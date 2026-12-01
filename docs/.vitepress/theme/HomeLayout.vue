@@ -18,6 +18,82 @@ const HERO = {
   sub: "Typed from your `$metadata`, with customizable tables, forms and value helps. Works with SAP® OData services, v2 and v4.",
 };
 
+/**
+ * The three ways, as tier cards. `art` names the illustration in `public/img/paths/`: one transparent
+ * `<art>.webp`, or `<art>-light.webp` and `<art>-dark.webp` when `PATH_ART_PER_THEME` is true.
+ */
+const PATH_ART_PER_THEME = true;
+const PATHS = [
+  {
+    art: "browser",
+    label: "Start here",
+    name: "Browser app",
+    pros: [
+      "No server code of your own",
+      "Each user's own login",
+      "Runs inside SAP as a BSP app",
+      "Reads, writes and actions",
+    ],
+    cons: [
+      "Needs one origin: BSP or proxy",
+      "Users call the service directly",
+      "No bulk actions on all matching rows",
+    ],
+    links: [
+      {
+        text: "In detail",
+        href: "/guide/choose-your-path#path-1",
+        label: "Browser app: in detail",
+      },
+      { text: "Live demo", href: DEMO.browser.app, label: "Live demo: browser app" },
+    ],
+  },
+  {
+    art: "moost",
+    label: "More control",
+    name: "Moost server",
+    pros: [
+      "Your own users and rules",
+      "The service stays hidden",
+      "Bulk actions, scripts and jobs",
+      "Your own tables next to OData",
+    ],
+    cons: [
+      "A Node.js server to run",
+      "Your server holds the credentials",
+      "SAP licensing still applies",
+    ],
+    links: [
+      {
+        text: "In detail",
+        href: "/guide/choose-your-path#path-2",
+        label: "Moost server: in detail",
+      },
+      { text: "Live demo", href: DEMO.moost.app, label: "Live demo: Moost server" },
+    ],
+  },
+  {
+    art: "open",
+    label: "For services you own",
+    name: "Open stack",
+    pros: [
+      "Data in PostgreSQL, MySQL, SQLite or MongoDB",
+      "No SAP CAP licence for what you moved",
+      "One group of sets at a time",
+      "Your screens stay",
+    ],
+    cons: [
+      "Only for services your team owns",
+      "You copy the data, rewrite actions",
+      "Related sets move together",
+    ],
+    links: [
+      { text: "In detail", href: "/guide/choose-your-path#path-3", label: "Open stack: in detail" },
+      { text: "Migrating from SAP CAP", href: "/from-cap/" },
+    ],
+  },
+];
+
 /** Splits `text` at `marker`: [part, marked] pairs, where every second part is the marked one. */
 const parts = (text, marker) => text.split(marker).map((part, i) => [part, i % 2 === 1]);
 
@@ -436,131 +512,65 @@ const asLines = [
           </div>
         </section>
 
-        <!-- ═══════════ Three paths ═══════════ -->
+        <!-- ═══════════ Three ways ═══════════ -->
         <section class="section section-paths" aria-labelledby="paths-title">
           <div class="section-inner od-reveal">
             <p class="eyebrow">Three paths</p>
-            <h2 id="paths-title" class="section-title">Start small, go further, no rewrite.</h2>
-            <p class="section-lead">
-              Each path builds on the one before, and your screens come along. Some code around them
-              changes:
-              <a href="/guide/choose-your-path#switching-later">what changes when you switch</a>.
-            </p>
-            <div class="paths">
-              <article class="mode">
-                <div class="mode-copy">
-                  <p class="mode-tag">
-                    <span class="mode-num" aria-hidden="true">1</span> Simplest
-                  </p>
-                  <h3>A browser app on your service</h3>
-                  <p>
-                    Your Vue app talks OData to the service, with each user's own login. Host it
-                    inside your SAP system as a BSP app, or behind a reverse proxy, so the page and
-                    the service share one origin.
-                  </p>
-                  <p class="mode-links">
-                    <a
-                      class="text-link"
-                      href="/guide/choose-your-path#path-1"
-                      aria-label="Path 1 in detail: a browser app"
-                      >In detail</a
-                    >
-                    <a
-                      class="text-link"
-                      :href="DEMO.browser.app"
-                      aria-label="Live demo: browser client app"
-                      >Live demo</a
-                    >
-                  </p>
+            <h2 id="paths-title" class="section-title">Three ways to use Atscript OData</h2>
+            <ol class="tiers">
+              <li v-for="(path, i) in PATHS" :key="path.art" class="tier">
+                <div class="tier-art" aria-hidden="true">
+                  <template v-if="PATH_ART_PER_THEME">
+                    <img
+                      class="only-light"
+                      :src="`/img/paths/${path.art}-light.webp`"
+                      alt=""
+                      loading="lazy"
+                    />
+                    <img
+                      class="only-dark"
+                      :src="`/img/paths/${path.art}-dark.webp`"
+                      alt=""
+                      loading="lazy"
+                    />
+                  </template>
+                  <img v-else :src="`/img/paths/${path.art}.webp`" alt="" loading="lazy" />
                 </div>
-                <div class="lane" aria-label="Browser, then your OData service">
-                  <span class="node">Browser<small>Atscript UI</small></span>
-                  <span class="link"><span class="link-label">OData</span></span>
-                  <span class="node node-service">Your OData service<small>v2 or v4</small></span>
-                </div>
-              </article>
-              <article class="mode">
-                <div class="mode-copy">
-                  <p class="mode-tag">
-                    <span class="mode-num" aria-hidden="true">2</span> More control
-                  </p>
-                  <h3>Your Moost server in front</h3>
-                  <p>
-                    Your server signs in your own users, applies your rules and calls the service
-                    with one technical account. It adds actions on all matching rows, and scripts
-                    and jobs.
-                  </p>
-                  <p class="mode-links">
-                    <a
-                      class="text-link"
-                      href="/guide/choose-your-path#path-2"
-                      aria-label="Path 2 in detail: your Moost server"
-                      >In detail</a
-                    >
-                    <a
-                      class="text-link"
-                      :href="DEMO.moost.app"
-                      aria-label="Live demo: Moost server app"
-                      >Live demo</a
-                    >
-                  </p>
-                </div>
-                <div
-                  class="lane"
-                  aria-label="Browser, then your Moost server, then your OData service"
-                >
-                  <span class="node">Browser<small>Atscript UI</small></span>
-                  <span class="link"><span class="link-label">REST</span></span>
-                  <span class="node node-server">Moost server<small>your rules</small></span>
-                  <span class="link"><span class="link-label">OData</span></span>
-                  <span class="node node-service">Your OData service<small>v2 or v4</small></span>
-                </div>
-              </article>
-              <article class="mode">
-                <div class="mode-copy">
-                  <p class="mode-tag">
-                    <span class="mode-num" aria-hidden="true">3</span> Services your team owns
-                  </p>
-                  <h3>Move to the open stack</h3>
-                  <p>
-                    For services your team owns, such as SAP CAP® apps: move one group of related
-                    collections at a time to Atscript DB, behind the same server. You copy the data
-                    and rewrite the actions; the rest stays on OData until you move it.
-                  </p>
-                  <p class="mode-links">
-                    <a
-                      class="text-link"
-                      href="/guide/choose-your-path#path-3"
-                      aria-label="Path 3 in detail: the open stack"
-                      >In detail</a
-                    >
-                    <a class="text-link" href="/from-cap/">Migrating from SAP CAP</a>
-                  </p>
-                </div>
-                <div
-                  class="lane"
-                  aria-label="Browser, then your Moost server, then Atscript DB for what you moved and your OData service for the rest"
-                >
-                  <span class="node">Browser<small>Atscript UI</small></span>
-                  <span class="link"><span class="link-label">REST</span></span>
-                  <span class="node node-server">Moost server<small>your rules</small></span>
-                  <span class="link link-fork" />
-                  <span class="fork">
-                    <span class="node node-db"
-                      >Atscript DB<small
-                        >what you moved: PostgreSQL, MySQL, SQLite, MongoDB</small
-                      ></span
-                    >
-                    <span class="node node-service">Your OData service<small>the rest</small></span>
-                  </span>
-                </div>
-              </article>
-            </div>
-            <p class="paths-note">
-              Since v9, SAP CAP's licence allows productive use for applications “operated on BTP or
-              any other platform licensed from SAP”.
-              <a href="/from-cap/#the-license">Quoted with its source</a>. Not legal advice.
-            </p>
+                <p class="tier-label">
+                  <span class="tier-num" aria-hidden="true">{{ i + 1 }}</span> {{ path.label }}
+                </p>
+                <h3 class="tier-name">{{ path.name }}</h3>
+                <ul class="tier-list" aria-label="Pros">
+                  <li v-for="pro in path.pros" :key="pro" class="tier-pro">
+                    <svg class="tier-mark" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4 8.4l2.7 2.6L12 5.4" />
+                    </svg>
+                    {{ pro }}
+                  </li>
+                </ul>
+                <ul class="tier-list tier-cons" aria-label="Cons">
+                  <li v-for="con in path.cons" :key="con" class="tier-con">
+                    <svg class="tier-mark" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6" />
+                    </svg>
+                    {{ con }}
+                  </li>
+                </ul>
+                <p class="tier-links">
+                  <a
+                    v-for="link in path.links"
+                    :key="link.href"
+                    class="text-link"
+                    :href="link.href"
+                    :aria-label="link.label"
+                    >{{ link.text }}</a
+                  >
+                </p>
+              </li>
+            </ol>
+            <a class="text-link tiers-foot" href="/guide/choose-your-path#switching-later"
+              >What changes when you switch</a
+            >
           </div>
         </section>
 
@@ -865,13 +875,6 @@ odata({
   font-size: 0.82em;
   font-weight: 600;
 }
-.section-lead {
-  margin: 0 0 40px;
-  max-width: 64ch;
-  font-size: 18px;
-  line-height: 1.65;
-  color: var(--od-ink-2);
-}
 .text-link {
   display: inline-flex;
   margin-top: 20px;
@@ -901,9 +904,7 @@ odata({
   transform: none;
 }
 
-.od-home .section-lead a,
 .od-home .pains-foot a,
-.od-home .paths-note a,
 .od-home .demo-shot figcaption a,
 .od-home .cta-skill a {
   color: var(--od-violet);
@@ -1624,11 +1625,12 @@ odata({
 }
 
 /* ════════════ Four pain points ════════════ */
+.section-pains .section-title,
+.section-paths .section-title {
+  max-width: none;
+}
 .section-pains {
   background: var(--vp-c-bg);
-}
-.section-pains .section-title {
-  max-width: none;
 }
 .pains {
   margin-top: 40px;
@@ -1861,34 +1863,72 @@ odata({
   color: #b7a4ff;
 }
 
-/* ════════════ Three paths ════════════ */
+/* ════════════ Three ways ════════════ */
 .section-paths {
   background: var(--vp-c-bg);
   border-top: 1px solid var(--od-line);
 }
-.paths {
-  margin-top: 8px;
-}
-.mode {
+.tiers {
   display: grid;
-  gap: 20px 48px;
-  align-items: center;
-  padding: 32px 0;
-  border-bottom: 1px solid var(--od-line);
+  gap: 20px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.mode:last-child {
-  border-bottom: 0;
+.tier {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 24px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--od-line);
+  background: var(--od-panel);
+  overflow: hidden;
 }
 @media (min-width: 960px) {
-  .mode {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  .tiers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Side by side, the cards share rows, so their lists and links line up. */
+  .tier {
+    display: grid;
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+    row-gap: 0;
   }
 }
-.mode-tag {
+.tier-art {
+  aspect-ratio: 3 / 2;
+  margin: 0 -24px 4px;
+}
+.tier-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Tablets: one card per row, the art beside the text instead of above it. */
+@media (min-width: 640px) and (max-width: 959px) {
+  .tier {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 28px;
+    padding: 24px 24px 24px 0;
+  }
+  .tier > * {
+    grid-column: 2;
+  }
+  .tier .tier-art {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    align-self: center;
+    margin: 0;
+  }
+}
+.tier-label {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-family: var(--od-font-display);
   font-stretch: 125%;
   font-weight: 700;
@@ -1897,170 +1937,80 @@ odata({
   text-transform: uppercase;
   color: var(--od-amber-ink);
 }
-.mode-num {
+.tier-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--od-violet);
   color: var(--od-panel);
   font-stretch: 100%;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   letter-spacing: 0;
 }
-.mode-copy h3 {
-  margin: 0 0 8px;
+.tier-name {
+  margin: 0 0 18px;
   font-family: var(--od-font-display);
   font-stretch: 108%;
-  font-weight: 750;
-  font-size: 22px;
-  line-height: 1.3;
+  font-weight: 760;
+  font-size: 24px;
+  line-height: 1.25;
   color: var(--od-ink);
 }
-.mode-copy p {
+.tier-list {
+  display: grid;
+  align-content: start;
+  gap: 10px;
   margin: 0;
-  line-height: 1.7;
+  padding: 0;
+  list-style: none;
+}
+.tier-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
   color: var(--od-ink-2);
 }
-.mode-copy .mode-links {
+.tier-cons {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--od-line);
+}
+.tier-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 0.5px;
+  border-radius: 50%;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tier-pro .tier-mark {
+  background: var(--od-violet-tint);
+  stroke: var(--od-violet);
+}
+.tier-con .tier-mark {
+  stroke: var(--od-ink-3);
+}
+.tier-links {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 24px;
-  margin-top: 12px;
+  margin: auto 0 0;
+  padding-top: 20px;
 }
-.mode-links .text-link {
+.tier-links .text-link {
   margin-top: 0;
 }
-.lane {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  row-gap: 10px;
-}
-.node {
-  display: inline-flex;
-  flex-direction: column;
-  padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--od-line-strong);
-  background: var(--od-panel);
-  font-family: var(--od-font-display);
-  font-stretch: 108%;
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--od-ink);
-  white-space: nowrap;
-}
-.node small {
-  font-family: var(--vp-font-family-base);
-  font-weight: 500;
-  font-size: 12.5px;
-  color: var(--od-ink-3);
-}
-.node-server {
-  border-color: var(--od-violet);
-  background: var(--od-violet-tint);
-}
-.node-service {
-  border-style: dashed;
-}
-.node-db {
-  border-color: var(--od-amber);
-  background: var(--od-amber-soft);
-  white-space: normal;
-}
-.link {
-  position: relative;
-  flex: 1 1 44px;
-  min-width: 44px;
-  max-width: 140px;
-  height: 2px;
-  margin: 0 6px;
-  background: var(--od-line-strong);
-  overflow: visible;
-}
-.link::after {
-  content: "";
-  position: absolute;
-  right: -1px;
-  top: -4px;
-  border: 5px solid transparent;
-  border-left: 7px solid var(--od-line-strong);
-  border-right: 0;
-}
-.link-label {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--od-amber-ink);
-}
-.link-fork {
-  flex: 0 1 32px;
-  min-width: 28px;
-}
-.fork {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  flex: 1 1 200px;
-}
-.fork .node {
-  max-width: 260px;
-}
-.paths-note {
-  margin: 24px 0 0;
-  padding: 16px 20px;
-  border-radius: 14px;
-  border: 1px solid var(--od-line-strong);
-  border-left: 4px solid var(--od-amber);
-  background: var(--od-panel);
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--od-ink-2);
-}
-
-@media (max-width: 640px) {
-  .lane {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .link {
-    flex: none;
-    width: 2px;
-    min-width: 0;
-    height: 30px;
-    margin: 6px 0 6px 22px;
-  }
-  .link::after {
-    right: auto;
-    left: -4px;
-    top: auto;
-    bottom: -1px;
-    border: 5px solid transparent;
-    border-top: 7px solid var(--od-line-strong);
-    border-bottom: 0;
-  }
-  .link-label {
-    left: 12px;
-    bottom: auto;
-    top: 50%;
-    transform: translateY(-50%);
-  }
-  .link-fork {
-    height: 22px;
-  }
-  .fork {
-    flex: none;
-    width: 100%;
-  }
+.tiers-foot {
+  margin-top: 24px;
 }
 
 /* ════════════ The code, and the demo ════════════ */
