@@ -6,31 +6,35 @@ outline: deep
 
 ## Why we built this
 
-We like model-driven UIs. You describe the data once, add annotations, and the screens follow: labels, value helps, checks. SAP Fiori® elements is built on that idea, and so is the model-first approach of the SAP Cloud Application Programming Model® (SAP CAP). It's a good idea.
+We like model-driven UIs. You describe the data once, add annotations, and the screens follow: labels, value helps, checks. SAP Fiori® elements is built on that idea, and so is the model-first approach of the SAP® Cloud Application Programming Model (SAP CAP). It's a good idea.
 
-What kept hurting was everything after it: making one screen a little different, making the app look like our company, getting types for the data, and the licence of the runtime underneath. Atscript OData is how we answer that. We keep the model, and the screens become plain code you can change.
-
-Three things about Atscript's model are easy to check:
-
-- annotations sit on the field they describe ([Enrich the generated types](./generating-models#enrich-the-generated-types));
-- a typo in an annotation is a build error, shown in the editor as you type ([Atscript for VS Code](https://atscript.dev/packages/vscode/features));
-- the model compiles to the TypeScript types your code imports ([Type Safety](./type-safety)).
+What kept hurting was everything after it: making one field or one screen work a little differently, laying out screens our own way, getting types for the data, calling the service from plain code, and, for SAP CAP apps, the licence of the runtime underneath. Atscript OData keeps the model, and the screens become plain code you can change.
 
 ## What it is
 
 Atscript OData reads the `$metadata` of your OData v2 or v4 service and generates typed [Atscript](https://atscript.dev) models from it. [Atscript UI](https://ui.atscript.dev) renders tables, forms and value helps from those models, as Vue components. The page talks to the service directly, or your own [Moost](https://moost.org) server sits in between. The service itself doesn't change ([Overview](./)).
 
-## Four things that hurt, and what we do instead
+Three things about Atscript's model you can check for yourself:
 
-### Leaving the happy path
+- annotations sit on the field they describe ([Enrich the generated types](./generating-models#enrich-the-generated-types));
+- a typo in an annotation is a build error, shown in the editor as you type ([Atscript for VS Code](https://atscript.dev/packages/vscode/features));
+- the model compiles to the TypeScript types your code imports ([Type Safety](./type-safety)).
 
-**What hurts.** Template apps are quick while the app fits the template. Step outside it, and the bill comes:
+## Four pain points in building OData apps {#four-pain-points}
 
-> "Developers have to re-write already tested and working parts, and management is frustrated." ([SAP Community, 2025](https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/sap-fiori-elements-vs-freestyle-apps-when-to-use-what/ba-p/14100734))
+The four from the home page, in more depth.
 
-SAP says it plainly too: "with SAP Fiori elements, you gain efficiency but give up some flexibility" ([SAP Community, 2021](https://community.sap.com/t5/technology-blog-posts-by-sap/questions-from-sap-teched-2021-session-on-sap-fiori-elements-iis108/ba-p/13508025)). To be fair, SAP has narrowed the gap: its flexible programming model takes your own controls in extension points, though it "is only supported with Fiori Elements v4" ([overview](https://btp.udina.de/development/fe/flexible-programming-model.html)).
+### Customization
 
-**What we do instead.** Screens are built from the model, out of Vue components. When one field has to look or work differently, one annotation names your component for it, and the rest of the form stays generated:
+**What hurts.** SAP Fiori elements, for OData v2 and v4, has extension points for custom columns, sections, fields and actions. In v4, the flexible programming model also builds custom pages and sections from SAP's annotation-driven building blocks ([SAP's explorer](https://ui5.sap.com/test-resources/sap/fe/core/fpmExplorer/index.html)). The cost: an extension's display and behaviour are your app's responsibility ([SAP's docs](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/extension-points-for-forms-on-the-object-page-4e49753.md)), and many extensions make upgrades harder ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)). From a comment on an SAP Community post (2025):
+
+> "Developers have to re-write already tested and working parts, and management is frustrated." ([SAP Community](https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/sap-fiori-elements-vs-freestyle-apps-when-to-use-what/ba-p/14100734))
+
+SAP's Fiori elements team replied in the same thread that in v4 "there are options for developer efficiency AND flexibility".
+
+Your own look works the same way. SAP's UI Theme Designer takes your colours and logo ([tutorial](https://developers.sap.com/tutorials/create-custom-theme.html)). Past that, it's custom CSS on UI5's own styles, and SAP warns: "the deeper such adaptations are, the more likely is it that they break with future SAPUI5 updates" ([CSS Styling Issues](https://ui5.sap.com/#/topic/9d87f925dfbb4e99b9e2963693aa00ef)). In the launchpad, where one UI5 version serves every app and the controls' CSS can change, SAP advises against overriding UI5's styles at all ([Walkthrough, step 14](https://ui5.sap.com/#/topic/723f4b2334e344c08269159797f6f796)).
+
+**What we do instead.** Customization is a first-class citizen. One annotation names your component for a form field (`@ui.form.component`) or a table cell (`@ui.table.component`); the rest stays generated:
 
 ```atscript
 annotate Coffee {
@@ -39,76 +43,82 @@ annotate Coffee {
 }
 ```
 
-Five fields of [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the demo work this way ([how](/demo/browser#custom-form-fields)).
+In the demo, [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) has four such fields, an item of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091) a fifth (its quantity), and the [Coffees](https://browser.demo.odata.atscript.dev/coffees) table two such cells ([how](/demo/browser#custom-form-fields)).
 
-**What we don't do.** There are no floorplans and no draft editing. Atscript UI gives you tables, forms and pickers; you put the screens together.
+The look is yours too: the demo's brand is a palette, fonts, a few images and a handful of shortcut overrides ([Your own look](/demo/browser#your-own-look), [Atscript UI styling](https://ui.atscript.dev/styling/)).
 
-### Your look and your components
+**What we don't do.** No floorplans and no draft editing: Atscript UI gives you tables, forms and pickers, and you compose the screens. We don't ship the SAP Fiori look ([when SAP's tools fit better](#when-sap-tools-fit-better)).
 
-**What hurts.**
+### Own layout
 
-> "I always found it really difficult to make the dreams of designers work with SAPUI5." ([Hacker News, 2020](https://news.ycombinator.com/item?id=22807700))
+**What hurts.** SAP's smart controls (`sap.ui.comp`, OData v2 only) and the v4 building blocks read value helps, texts and labels from the annotations (SAP's docs: [smart field](https://github.com/SAP-docs/sapui5/blob/main/docs/03_Get-Started/step-2-smart-field-with-value-help-3361e27.md), [sap.ui.comp](https://github.com/SAP-docs/sapui5/blob/main/docs/10_More_About_Controls/sap-ui-comp-0cbbeba.md), [building blocks](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/building-blocks-24c1304.md)). That's real help. With plain UI5 controls, or with React or Vue, you wire them up yourself.
 
-Inside the launchpad there's a rule on top: "SAP Fiori launchpad apps should not override styles" (SAP's guidance, quoted on [Stack Overflow](https://stackoverflow.com/questions/61653435)). That keeps apps consistent, and it also keeps them looking like SAP.
+**What we do instead.** Lay out screens your way, in Vue. Atscript UI's tables, forms and pickers still take value helps, texts, labels, fixed values, hidden fields, lengths, read-only fields, units and defaults from the generated model ([what the annotations become](./generating-models#what-is-generated)). [Order 1091](https://browser.demo.odata.atscript.dev/orders/1091) is a page of the app's own: pick a café, and the ship-to city follows from the service's value list.
 
-**What we do instead.** The screens take your palette and your fonts. Where a built-in style doesn't fit, you override that one style. Our demo is a coffee roaster's back office in the roaster's own brand: a palette, two fonts and a few images on the same components ([Your own look](/demo/browser#your-own-look), [Atscript UI styling](https://ui.atscript.dev/styling/)).
+**What we don't do.** The layout annotations aren't read: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (except their action records), and `Common.FieldControl` isn't applied. Your screens decide the layout.
 
-**What we don't do.** We don't ship the SAP Fiori look. If your users expect it, see [when SAP's own tools fit better](#when-sap-tools-fit-better).
+### Type safety
 
-### Types and the OData plumbing
+**What hurts.** You _can_ generate types for an OData service. Andreas Kunz (SAP) shows how with odata2ts ([SAP Community, 13 Apr 2023](https://community.sap.com/t5/technology-blog-posts-by-sap/ui5-and-typescript-how-to-generate-types-for-odata-services/ba-p/13569987)), SAP CAP has [cds-typer](https://cap.cloud.sap/docs/tools/cds-typer), and the SAP Cloud SDK [generates typed clients](https://sap.github.io/cloud-sdk/docs/js/features/odata/generate-client). But in a UI5 app, binding paths and filter fields are strings, so a misspelled field shows up only when the app runs.
 
-**What hurts.** In a 2023 post on typing OData services, SAP's Andreas Kunz pointed to two third-party generators, and noted that they disagree: "Date-related OData types are represented as string in odata2ts, but as Date in cds2types." ([SAP Community](https://community.sap.com/t5/technology-blog-posts-by-sap/ui5-and-typescript-how-to-generate-types-for-odata-services/ba-p/13569987)) Calls outside a screen's bindings are awkward too:
+**What we do instead.** Every entity set becomes a TypeScript type, regenerated from the _saved_ `$metadata` on each build. Filters, values and operations are typed, so the compiler catches a misspelled field, or a number where the service wants a decimal string ([Type Safety](./type-safety)).
 
-> "How should I submit OData requests that should not necessarily be bound to the UI?" ([Stack Overflow, 2021](https://stackoverflow.com/questions/70204048))
+**What we don't do.** Types reach where you write code, not further. Atscript UI components take a URL, and a filter on a host-computed column fails only at runtime ([what isn't checked](./type-safety#limitations)).
 
-**What we do instead.** Every entity set becomes a TypeScript type, regenerated from `$metadata` on each build. Misspell a field in a filter, or pass a number where the service wants a decimal string, and the compiler stops you. A call outside a screen is a typed function: `odata.client(type).query(…)`, `odata.call(handle, …)` ([Type Safety](./type-safety)). The client does the plumbing: it fetches the CSRF token once and reuses it, sends the ETag as `If-Match` with each write, groups a screen's calls into one `$batch`, and puts the service's messages on the form fields they name ([Writes](./writes), [Batching](./browser-client#batching), [Messages by field](./errors#messages-by-field)). What the generator can't express is listed at the end of the generated file ([the trailer](./generating-models#the-trailer-what-the-types-cannot-express)). Nothing is dropped quietly.
+### OData Client
 
-**What we don't do.** Types reach where you write code, not further: Atscript UI components take a URL, and a filter on a host-computed column fails only at runtime ([what isn't checked](./type-safety#limitations)). Some OData features aren't supported yet, such as JSON `$batch`, OData v2 analytical sets and singletons ([Limitations](./limitations)).
+**What hurts.** With UI5's OData v4 model, a call that isn't bound to a control takes extra steps. A Stack Overflow question (2 Dec 2021):
 
-### Licensing and lock-in
+> "How should I submit OData requests that should not necessarily be bound to the UI?" ([Stack Overflow](https://stackoverflow.com/questions/70204048))
 
-**What hurts.** The runtime under your app comes with terms you don't control. Since v9, SAP CAP's core packages ship under a new licence, and some developers walked away:
+The v2 model has `read` and `callFunction`. On a server, you need a separate client, such as the SAP Cloud SDK's generated one.
 
-> "I lost interest on cap due to the last license changes" ([GitHub, 2025](https://github.com/cap-js/cds-dbs/issues/400))
+**What we do instead.** One set of types for your screens and your code. In the browser: `odata.client(type).query(…)`, `odata.call(handle, …)`. On Node, in a Moost server, a script or a job: `space.getTable(Type).findMany(…)`, `space.callOperation(…)` ([From scripts and jobs](./server#from-scripts-and-jobs)). And the plumbing, as UI5's own models do it:
 
-The questions aren't new. This one is from 2023:
+- the CSRF token is fetched before the first write and reused;
+- the row's ETag goes out as `If-Match`, so a save over someone else's change is refused;
+- the service's messages are mapped to the fields they name;
+- the browser client groups the calls made together into one `$batch`.
 
-> "So is it impossible to commercially deploy applications for partners because of this license?" ([SAP Community](https://community.sap.com/t5/technology-q-a/develop-commercial-cap-services-impossible-because-of-approuter-license/qaq-p/12741936))
+See [Writes](./writes#version-tokens), [Batching](./browser-client#batching) and [Messages by field](./errors#messages-by-field).
 
-**What we do instead.** Every package we build on is MIT-licensed and open source: Atscript, Atscript DB, Atscript UI, Moost and the OData packages. Your screens don't depend on SAP's UI stack. For an SAP CAP app your team owns, there's a documented path to move off it ([path 3](./choose-your-path#path-3)).
-
-**What we don't do.** Nothing changes for your SAP S/4HANA® or SAP Gateway® licensing. A Moost server that calls the service as one technical user is a choice of architecture, not a way to save SAP user licences. Your SAP licensing still applies.
+**What we don't do.** The server doesn't auto-batch: only a call with several rows goes out as a `$batch`. No JSON `$batch` ([Limitations](./limitations)).
 
 ## Three paths
 
-You don't have to decide everything on day one. Start small and go further when you need to:
+Start small, and go further when you need to:
 
-1. **A browser app on your service.** The quickest start. Your Vue app talks OData with each user's own login. You host it inside your SAP system as a BSP app, or behind a reverse proxy.
-2. **Your Moost server in front.** Your own users and rules, one technical account toward the service, actions on all matching rows, scripts and jobs.
-3. **Move to the open stack.** For services your team owns, such as SAP CAP apps: one group of related collections at a time, to Atscript DB on PostgreSQL, MySQL, SQLite or MongoDB.
+1. **Browser app.** Each user's own login. It runs in your SAP ABAP® system as a BSP app, or behind a reverse proxy. No drafts yet.
+2. **Moost server.** Your own users and rules, actions on all matching rows, scripts and jobs. SAP's checks and change logs see one technical user.
+3. **Open stack.** For services your team owns, such as SAP CAP apps: one group of related sets at a time, to PostgreSQL, MySQL, SQLite or MongoDB. It needs the Moost server of path 2.
 
-[Choose Your Path](./choose-your-path) compares them and says what changes when you switch.
+[Choose Your Path](./choose-your-path) compares them.
 
 ## The licences, plainly
 
-- **Ours:** MIT, every package. See [npm](https://www.npmjs.com/package/@atscript/odata) and the [source on GitHub](https://github.com/moostjs/atscript-odata).
-- **SAP CAP's:** since v9, its components that are not published under an open-source licence ship under the SAP Developer License 3.2 CAP. SAP's [licence page](https://cap.cloud.sap/docs/resources/cap-license) states that productive use is allowed for applications "operated on BTP or any other platform licensed from SAP". [Migrating from SAP CAP](/from-cap/#the-license) quotes the rest, including what didn't change.
+- **Ours:** MIT for every package: Atscript, Atscript DB, Atscript UI, Moost, vunor and the OData packages ([source on GitHub](https://github.com/moostjs/atscript-odata)).
+- **SAP CAP's:** since v9 (May 2025), its components that aren't open source ship under the SAP Developer License 3.2 CAP. SAP presents it as clearer rules: productive use is allowed and supported on BTP or another platform licensed from SAP; elsewhere, it's for testing ([SAP's licence page](https://cap.cloud.sap/docs/resources/cap-license), [Migrating from SAP CAP](/from-cap/#the-license)). For some developers, that platform rule was a reason to leave:
 
-This is not legal advice. Read the licence for your own setup.
+  > "I lost interest on cap due to the last license changes" ([a comment on GitHub, 2025](https://github.com/cap-js/cds-dbs/issues/400#issuecomment-3480072411))
+
+- **Your SAP system's:** nothing changes for your SAP S/4HANA® or SAP® Gateway licensing. A Moost server that calls the service as one technical user is a choice of architecture, not a licence saving, and SAP's checks and change logs then see that user.
+
+This is not legal advice. Read the licences for your own setup.
 
 ## When SAP's own tools fit better {#when-sap-tools-fit-better}
 
 Stay with SAP's tools when:
 
-- **Your app fits the standard floorplans.** Fiori elements "generates a polished, standards-compliant UI in minutes" ([SAP Community, 2026](https://community.sap.com/t5/frontend-ui5-sap-fiori-blog-posts/use-fiori-elements-apps-as-views-in-sapui5/ba-p/14412125)), and an app expressed through annotations "survives an S/4HANA upgrade with minimal rework" ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)).
+- **Your app fits the standard floorplans.** Fiori elements "generates a polished, standards-compliant UI in minutes" ([SAP Community, 2026](https://community.sap.com/t5/frontend-ui5-sap-fiori-blog-posts/use-fiori-elements-apps-as-views-in-sapui5/ba-p/14412125)), and an app expressed almost entirely through annotations "survives an S/4HANA upgrade with minimal rework" ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)).
 - **You need draft editing.** We refuse writes to draft-enabled sets ([Limitations](./limitations)).
-- **The app must live inside the SAP Fiori launchpad.** Ours runs outside the launchpad shell; a URL tile or a direct link opens it ([Open it](./deploy-bsp#open-it)).
+- **The app must live inside the SAP Fiori launchpad.** A URL tile or a direct link opens ours, outside the shell, without intent-based navigation and the user's launchpad settings ([Open it](./deploy-bsp#open-it)).
+- **Key users adapt the app themselves.** SAP's apps take key-user changes and saved views without code ([SAPUI5 flexibility](https://github.com/SAP-docs/sapui5/blob/main/docs/04_Essentials/sapui5-flexibility-adapting-uis-made-easy-a8e55aa.md)).
+- **You need vendor support** and long-term maintenance for the UI.
 - **Your users expect the SAP look,** or you need what comes with it: "Navigation, responsiveness, accessibility, and behavior come built in." ([Software Unplugged](https://softwareunplugged.com/blog/sap-fiori-elements-explained-when-it-makes-sense-and-when-freestyle-fiori-is-the-better-choice))
+- **You want the SAP look in Vue or React:** SAP's open-source [UI5 Web Components](https://ui5.github.io/webcomponents/) bring it.
 - **Your team knows UI5 well,** and the app fits what UI5 does well.
 
 ## What it builds on
-
-All of these are MIT-licensed:
 
 - [Atscript](https://atscript.dev): types, metadata and validation from one `.as` file.
 - [Atscript DB](https://db.atscript.dev): tables on PostgreSQL, MySQL, SQLite or MongoDB, with schema sync and REST. Atscript OData is one of its adapters.
@@ -117,7 +127,7 @@ All of these are MIT-licensed:
 
 ## Where it stands today
 
-- **It's a preview.** The packages are 0.0.x, and their APIs may still change between releases.
+- **It's a preview.** The OData packages are 0.0.x, and their APIs may still change between releases.
 - **No drafts, no floorplans,** and it doesn't run inside the launchpad shell.
 - **No benchmarks.** We haven't measured speed against UI5, so we make no claims about it.
 - **The live demo runs on a mock server,** SAP's open-source [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core), not on a real SAP system ([The service](/demo/#the-service)).
