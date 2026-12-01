@@ -4,7 +4,6 @@ import { useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import SnippetModel from "./snippets/snippet-model.md";
 import SnippetVue from "./snippets/snippet-vue.md";
-import WhyArt from "./WhyArt.vue";
 import { DEMO, NPM_URL, REPO_URL, SOURCE_LINK } from "../links";
 
 /**
@@ -380,89 +379,60 @@ const asLines = [
           </div>
         </section>
 
-        <!-- ═══════════ Where it hurts ═══════════ -->
+        <!-- ═══════════ Four pain points ═══════════ -->
         <section class="section section-pains" aria-labelledby="pains-title">
           <div class="section-inner od-reveal">
             <p class="eyebrow">Why Atscript OData</p>
-            <h2 id="pains-title" class="section-title">Where it hurts, and what we do instead.</h2>
-            <p class="section-lead">
-              Four things SAP developers keep writing about, and our answer to each. Every answer
-              links to something you can open and check; the sources are on the
-              <a href="/guide/why">Why page</a>.
-            </p>
-            <ul class="pairs">
-              <li class="pair">
-                <WhyArt kind="override" />
-                <p class="pair-pain">
-                  A template app is quick until one screen has to be different. Then a small change
-                  can cost as much as a rewrite.
-                </p>
-                <h3>Change one field. Keep the rest.</h3>
-                <p>
-                  Tables, forms and value helps come from the model. When one field must look or
-                  work differently, you name your own Vue component for it, and the rest stays
-                  generated.
-                </p>
-                <a class="text-link" href="https://browser.demo.odata.atscript.dev/coffees/17"
-                  >Five custom fields on Coffee 17</a
-                >
-              </li>
-              <li class="pair">
-                <WhyArt kind="plumbing" />
-                <p class="pair-pain">
-                  Value lists, texts and labels are already in your <code>$metadata</code>. Wiring
-                  them up again by hand, screen after screen, is wasted work.
-                </p>
-                <h3>Your service's annotations already work.</h3>
-                <p>
-                  Value lists become pickers that filter by the form, fill related fields and show
-                  the text next to the code. What we can't bind is listed at the end of the
-                  generated file. Nothing is dropped quietly.
-                </p>
-                <a class="text-link" href="https://browser.demo.odata.atscript.dev/orders/1091"
-                  >Pick a café on order 1091</a
-                >
-              </li>
-              <li class="pair">
-                <WhyArt kind="types" />
-                <p class="pair-pain">
-                  Without types for the service's data, a misspelled field in a filter shows up at
-                  runtime, not in your editor.
-                </p>
-                <h3>Types from <code>$metadata</code>, not by hand.</h3>
-                <p>
-                  Every entity set becomes a TypeScript type on each build. Misspell a field in a
-                  filter, or pass a number where the service wants a decimal string, and the
-                  compiler tells you.
-                </p>
-                <a class="text-link" href="/guide/type-safety">What the compiler checks</a>
-              </li>
-              <li class="pair">
-                <WhyArt kind="theme" />
-                <p class="pair-pain">
-                  Your company has a brand. Making an app built on someone else's design system wear
-                  it takes real work.
-                </p>
-                <h3>Your look, your fonts.</h3>
-                <p>
-                  The screens take your palette and your fonts, and any built-in style can be
-                  overridden. Our demo is a coffee roaster's back office, in the roaster's own
-                  brand.
-                </p>
-                <a class="text-link" href="/demo/browser#your-own-look"
-                  >How the demo got its look</a
-                >
-              </li>
-            </ul>
-            <p class="pairs-foot">
-              Also handled for you: the <a href="/guide/writes#csrf-tokens">CSRF token</a>,
-              <a href="/guide/writes#version-tokens">ETags as <code>If-Match</code></a
-              >, <a href="/guide/browser-client#batching"><code>$batch</code></a
-              >, and
-              <a href="/guide/errors#messages-by-field"
-                >the service's messages on the fields they name</a
-              >.
-            </p>
+            <h2 id="pains-title" class="section-title">Four pain points about OData apps</h2>
+            <div class="pains">
+              <p class="pains-head" aria-hidden="true">
+                <span>The pain</span><span>What we do</span>
+              </p>
+              <dl class="pains-list">
+                <div class="pain-row">
+                  <dt class="pain">One screen has to be different.</dt>
+                  <dd class="fix">
+                    <p>Give that field your own Vue component. The rest stays generated.</p>
+                    <a class="text-link" href="https://browser.demo.odata.atscript.dev/coffees/17"
+                      >Coffee 17 in the demo</a
+                    >
+                  </dd>
+                </div>
+                <div class="pain-row">
+                  <dt class="pain">Value helps and texts wired by hand.</dt>
+                  <dd class="fix">
+                    <p>They come from your service's annotations.</p>
+                    <a class="text-link" href="https://browser.demo.odata.atscript.dev/orders/1091"
+                      >Order 1091 in the demo</a
+                    >
+                  </dd>
+                </div>
+                <div class="pain-row">
+                  <dt class="pain">Typos found at runtime.</dt>
+                  <dd class="fix">
+                    <p>Types come from your <code>$metadata</code>. The compiler catches them.</p>
+                    <a class="text-link" href="/guide/type-safety">Type safety</a>
+                  </dd>
+                </div>
+                <div class="pain-row">
+                  <dt class="pain">Hard to make it look like your brand.</dt>
+                  <dd class="fix">
+                    <p>Your palette, your fonts. Any built-in style can be overridden.</p>
+                    <a class="text-link" href="/demo/browser#your-own-look">The demo's look</a>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div class="pains-foot">
+              <p>
+                Also handled: <a href="/guide/writes#csrf-tokens">CSRF tokens</a>,
+                <a href="/guide/writes#version-tokens">ETags</a>,
+                <a href="/guide/browser-client#batching"><code>$batch</code></a
+                >,
+                <a href="/guide/errors#messages-by-field">server messages on the right fields</a>.
+              </p>
+              <a class="text-link" href="/guide/why">Why these four</a>
+            </div>
           </div>
         </section>
 
@@ -932,7 +902,7 @@ odata({
 }
 
 .od-home .section-lead a,
-.od-home .pairs-foot a,
+.od-home .pains-foot a,
 .od-home .paths-note a,
 .od-home .demo-shot figcaption a,
 .od-home .cta-skill a {
@@ -1653,69 +1623,107 @@ odata({
   }
 }
 
-/* ════════════ Where it hurts ════════════ */
+/* ════════════ Four pain points ════════════ */
 .section-pains {
   background: var(--vp-c-bg);
 }
-.pairs {
-  display: grid;
-  gap: 48px 40px;
+.section-pains .section-title {
+  max-width: none;
+}
+.pains {
+  margin-top: 40px;
+}
+/* Column labels: only where the two columns sit side by side. */
+.pains-head {
+  display: none;
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 760px) {
-  .pairs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.pair {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  min-width: 0;
-}
-.pair-pain {
-  margin: 0 0 16px;
-  padding-left: 14px;
-  border-left: 3px solid var(--od-amber);
-  font-size: 15px;
-  line-height: 1.6;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--od-line-strong);
+  font-family: var(--od-font-display);
+  font-stretch: 125%;
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--od-ink-3);
 }
-.pair-pain code {
-  font-size: 0.85em;
+.pains-head span:last-child {
+  color: var(--od-violet);
 }
-.pair h3 {
-  margin: 0 0 8px;
+.pains-list {
+  margin: 0;
+  border-top: 1px solid var(--od-line-strong);
+}
+.pain-row {
+  display: grid;
+  gap: 6px 48px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--od-line);
+}
+.pain {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--od-ink-3);
+}
+.fix {
+  margin: 0;
+}
+.fix p {
+  margin: 0;
   font-family: var(--od-font-display);
   font-stretch: 108%;
-  font-weight: 750;
-  font-size: 21px;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
   color: var(--od-ink);
 }
-.pair h3 code {
-  font-size: 0.85em;
+.fix p code {
+  font-size: 0.82em;
+  font-weight: 600;
 }
-.pair > p:not(.pair-pain) {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.65;
-  color: var(--od-ink-2);
+.fix .text-link {
+  margin-top: 8px;
+  font-size: 15px;
 }
-.pair .text-link {
-  margin-top: 14px;
-  align-self: flex-start;
+@media (min-width: 760px) {
+  .pains-head,
+  .pain-row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: 48px;
+  }
+  .pains-list {
+    border-top: 0;
+  }
+  .pain-row {
+    align-items: baseline;
+    padding: 28px 0;
+  }
+  .pain {
+    font-size: 18px;
+  }
+  .fix p {
+    font-size: 21px;
+  }
 }
-.pairs-foot {
-  margin: 56px 0 0;
-  padding-top: 24px;
-  border-top: 1px solid var(--od-line-strong);
+.pains-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 32px;
+  margin-top: 28px;
   font-size: 16px;
   line-height: 1.7;
   color: var(--od-ink-2);
+}
+.pains-foot p {
+  margin: 0;
+}
+.pains-foot .text-link {
+  margin-top: 0;
+  font-size: 15px;
 }
 
 /* ════════════ How it works ════════════ */
