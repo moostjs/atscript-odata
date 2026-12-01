@@ -4,6 +4,7 @@ import { useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import SnippetModel from "./snippets/snippet-model.md";
 import SnippetVue from "./snippets/snippet-vue.md";
+import PainCarousel from "./PainCarousel.vue";
 import { DEMO, NPM_URL, REPO_URL, SOURCE_LINK } from "../links";
 
 /**
@@ -460,73 +461,7 @@ const asLines = [
           <div class="section-inner od-reveal">
             <p class="eyebrow">Why Atscript OData</p>
             <h2 id="pains-title" class="section-title">Four pain points about OData apps</h2>
-            <div class="pains">
-              <p class="pains-head" aria-hidden="true">
-                <span>The pain</span><span>What we do</span>
-              </p>
-              <dl class="pains-list">
-                <div class="pain-row">
-                  <dt>
-                    <span class="pain-title">One field has to work differently</span>
-                    <span class="pain-why"
-                      >In template-driven apps, changing one field can mean taking over the whole
-                      screen.</span
-                    >
-                  </dt>
-                  <dd class="fix">
-                    <p>
-                      Give that field your own Vue component. The rest of the form stays generated.
-                    </p>
-                    <a class="text-link" href="https://browser.demo.odata.atscript.dev/coffees/17"
-                      >Coffee 17 in the demo</a
-                    >
-                  </dd>
-                </div>
-                <div class="pain-row">
-                  <dt>
-                    <span class="pain-title">Value helps and texts wired by hand</span>
-                    <span class="pain-why"
-                      >Your service already describes its value lists and texts, yet each screen
-                      wires them up again.</span
-                    >
-                  </dt>
-                  <dd class="fix">
-                    <p>They come from your service's annotations, on every screen.</p>
-                    <a class="text-link" href="https://browser.demo.odata.atscript.dev/orders/1091"
-                      >Order 1091 in the demo</a
-                    >
-                  </dd>
-                </div>
-                <div class="pain-row">
-                  <dt>
-                    <span class="pain-title">Typos found at runtime</span>
-                    <span class="pain-why"
-                      >Without types for the service's data, a misspelled field fails only when the
-                      request runs.</span
-                    >
-                  </dt>
-                  <dd class="fix">
-                    <p>
-                      Types come from your <code>$metadata</code>, so the compiler catches typos.
-                    </p>
-                    <a class="text-link" href="/guide/type-safety">Type safety</a>
-                  </dd>
-                </div>
-                <div class="pain-row">
-                  <dt>
-                    <span class="pain-title">Hard to give the app your brand's look</span>
-                    <span class="pain-why"
-                      >Apps built on a fixed design system look like that system, and changing it
-                      takes real work.</span
-                    >
-                  </dt>
-                  <dd class="fix">
-                    <p>Use your palette and fonts. Any built-in style can be overridden.</p>
-                    <a class="text-link" href="/demo/browser#your-own-look">The demo's look</a>
-                  </dd>
-                </div>
-              </dl>
-            </div>
+            <PainCarousel />
             <div class="pains-foot">
               <p>
                 Also handled: <a href="/guide/writes#csrf-tokens">CSRF tokens</a>,
@@ -729,7 +664,7 @@ odata({
                 </p>
                 <p class="fact-links">
                   <a class="text-link" href="/guide/why#when-sap-tools-fit-better"
-                    >When SAP Fiori® elements is the better fit</a
+                    >When SAP Fiori elements is the better fit</a
                   >
                 </p>
               </li>
@@ -1659,103 +1594,15 @@ odata({
 .section-pains {
   background: var(--vp-c-bg);
 }
-.pains {
-  margin-top: 40px;
-}
-/* Column labels: only where the two columns sit side by side. */
-.pains-head {
-  display: none;
-  margin: 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--od-line-strong);
-  font-family: var(--od-font-display);
-  font-stretch: 125%;
-  font-weight: 700;
-  font-size: 11.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--od-ink-3);
-}
-.pains-head span:last-child {
-  color: var(--od-violet);
-}
-.pains-list {
-  margin: 0;
-  border-top: 1px solid var(--od-line-strong);
-}
-.pain-row {
-  display: grid;
-  gap: 12px 48px;
-  padding: 24px 0;
-  border-bottom: 1px solid var(--od-line);
-}
-/* The pain labels the row; the answer stays the strongest text in it. */
-.pain-title {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--od-ink-2);
-}
-.pain-why {
-  display: block;
-  margin-top: 4px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--od-ink-3);
-}
-.fix {
-  margin: 0;
-}
-.fix p {
-  margin: 0;
-  font-family: var(--od-font-display);
-  font-stretch: 108%;
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.4;
-  letter-spacing: -0.005em;
-  color: var(--od-ink);
-}
-.fix p code {
-  font-size: 0.82em;
-  font-weight: 600;
-}
-.fix .text-link {
-  margin-top: 8px;
-  font-size: 15px;
-}
-@media (min-width: 760px) {
-  .pains-head,
-  .pain-row {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    column-gap: 48px;
-  }
-  .pains-list {
-    border-top: 0;
-  }
-  .pain-row {
-    align-items: baseline;
-    padding: 28px 0;
-  }
-  .pain-title {
-    font-size: 18px;
-  }
-  .pain-why {
-    font-size: 15px;
-  }
-  .fix p {
-    font-size: 21px;
-  }
-}
 .pains-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 32px;
-  margin-top: 28px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--od-line);
   font-size: 16px;
   line-height: 1.7;
   color: var(--od-ink-2);
