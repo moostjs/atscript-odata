@@ -22,9 +22,9 @@ const SLIDES = [
   },
   {
     title: "Own layout",
-    why: "SAP's smart controls (v2) and building blocks (v4) read value helps, texts and labels from the annotations. With plain controls or another framework, you wire them up yourself.",
+    why: "Apps start in SAP Fiori elements. When real requirements outgrow the template, teams rewrite them as freestyle apps.",
     answer:
-      "Lay out screens your way. Value helps, texts and labels still come from the annotations.",
+      "Lay out screens your way from day one. Value helps, texts and labels still come from the annotations.",
     links: [
       {
         text: "Order 1091 in the demo",
