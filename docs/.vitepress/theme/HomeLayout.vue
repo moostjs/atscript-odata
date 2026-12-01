@@ -462,16 +462,7 @@ const asLines = [
             <p class="eyebrow">Why Atscript OData</p>
             <h2 id="pains-title" class="section-title">Four pain points about OData apps</h2>
             <PainCarousel />
-            <div class="pains-foot">
-              <p>
-                Also handled: <a href="/guide/writes#csrf-tokens">CSRF tokens</a>,
-                <a href="/guide/writes#version-tokens">ETags</a>,
-                <a href="/guide/browser-client#batching"><code>$batch</code></a
-                >,
-                <a href="/guide/errors#messages-by-field">server messages on the right fields</a>.
-              </p>
-              <a class="text-link" href="/guide/why">Why these four</a>
-            </div>
+            <a class="text-link pains-foot" href="/guide/why">Why these four</a>
           </div>
         </section>
 
@@ -865,7 +856,6 @@ odata({
   transform: none;
 }
 
-.od-home .pains-foot a,
 .od-home .demo-shot figcaption a,
 .od-home .cta-skill a {
   color: var(--od-violet);
@@ -1595,24 +1585,7 @@ odata({
   background: var(--vp-c-bg);
 }
 .pains-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 32px;
-  margin-top: 40px;
-  padding-top: 24px;
-  border-top: 1px solid var(--od-line);
-  font-size: 16px;
-  line-height: 1.7;
-  color: var(--od-ink-2);
-}
-.pains-foot p {
-  margin: 0;
-}
-.pains-foot .text-link {
-  margin-top: 0;
-  font-size: 15px;
+  margin-top: 32px;
 }
 
 /* ════════════ How it works ════════════ */

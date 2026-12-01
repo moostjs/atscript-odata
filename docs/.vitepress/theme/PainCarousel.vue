@@ -8,9 +8,9 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
  */
 const SLIDES = [
   {
-    title: "Customize a form field or a table cell",
+    title: "Customization",
     why: "In SAP Fiori® elements, going beyond the template for one field or column can take real effort.",
-    answer: "Name your own Vue component for that field or cell. Everything else stays generated.",
+    answer: "Customization is a first-class citizen here: supply your own cell or field renderers.",
     links: [
       { text: "A custom cell: Coffees", href: "https://browser.demo.odata.atscript.dev/coffees" },
       {
@@ -21,9 +21,10 @@ const SLIDES = [
     art: "field",
   },
   {
-    title: "Building your own screens",
+    title: "Own layout",
     why: "Leave the template, and the value helps, texts and labels the annotations gave you are yours to wire up again.",
-    answer: "Your own screens still read the annotations.",
+    answer:
+      "Lay out screens your way. Value helps, texts and labels still come from the annotations.",
     links: [
       {
         text: "Order 1091 in the demo",
@@ -33,18 +34,19 @@ const SLIDES = [
     art: "valuehelp",
   },
   {
-    title: "No type-safety",
+    title: "Type safety",
     why: "Without types for the service's data, a misspelled field fails only when the request runs.",
-    answer: "Types come from your `$metadata`, so the compiler catches typos.",
+    answer: "Types come from your `$metadata`, so the compiler catches typos in your code.",
     links: [{ text: "Type safety", href: "/guide/type-safety" }],
     art: "types",
   },
   {
-    title: "Branding your app",
-    why: "Apps built on a fixed design system look like that system, and changing it takes real work.",
-    answer: "Use your palette and fonts. Any built-in style can be overridden.",
-    links: [{ text: "The demo's look", href: "/demo/browser#your-own-look" }],
-    art: "brand",
+    title: "OData Client",
+    why: "Outside a screen's bindings, a plain read or write takes extra work, and on a server you need another tool.",
+    answer:
+      "The same types check your calls, in the browser and in Node scripts and jobs. No CSRF, ETag or `$batch` code of your own.",
+    links: [{ text: "Typed calls", href: "/guide/type-safety" }],
+    art: "client",
   },
 ];
 
@@ -171,7 +173,7 @@ onBeforeUnmount(() => observer?.disconnect());
         <div class="pc-text">
           <h3 class="pc-title">{{ slide.title }}</h3>
           <p class="pc-why">{{ slide.why }}</p>
-          <p class="pc-label">What we do</p>
+          <p class="pc-label">Atscript OData</p>
           <p class="pc-answer">
             <template v-for="([text, code], j) in parts(slide.answer)" :key="j"
               ><code v-if="code">{{ text }}</code
