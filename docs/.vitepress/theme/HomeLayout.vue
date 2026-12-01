@@ -578,9 +578,7 @@ const asLines = [
         <section class="section section-how" aria-labelledby="how-title">
           <div class="section-inner od-reveal">
             <p class="eyebrow">How it works</p>
-            <h2 id="how-title" class="section-title">
-              From <code>$metadata</code> to a screen in three steps.
-            </h2>
+            <h2 id="how-title" class="section-title">Generate code from <code>$metadata</code></h2>
             <ol class="steps">
               <li class="step">
                 <span class="step-num" aria-hidden="true">1</span>
@@ -1626,7 +1624,8 @@ odata({
 
 /* ════════════ Four pain points ════════════ */
 .section-pains .section-title,
-.section-paths .section-title {
+.section-paths .section-title,
+.section-how .section-title {
   max-width: none;
 }
 .section-pains {
