@@ -22,7 +22,7 @@ Three things about Atscript's model you can check for yourself: annotations sit 
 
 ### Customization
 
-**What hurts.** In SAP Fiori elements, a custom field or column is an app extension: you write it, and its display and behaviour are your app's responsibility ([SAP's docs](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/extension-points-for-forms-on-the-object-page-4e49753.md)). A 2026 SAP Community post adds: "View extensions are custom code that must be maintained whenever the Fiori Elements framework is updated" ([SAP Community](https://community.sap.com/t5/technology-blog-posts-by-members/adding-a-custom-column-in-fiori-elements-list-report-object-page/ba-p/14414702)). To be fair, SAP has extension points for custom columns, sections, fields and actions in v2 and v4.
+**What hurts.** In SAP Fiori elements, a custom field or column is an app extension: you write it, and its display and behaviour are your app's responsibility ([SAP's docs](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/extension-points-for-forms-on-the-object-page-4e49753.md)). To be fair, SAP has extension points for custom columns, sections, fields and actions in v2 and v4.
 
 The look follows the same pattern. SAP's UI Theme Designer takes your colours and logo ([tutorial](https://developers.sap.com/tutorials/create-custom-theme.html)). Past that, it's custom CSS, and SAP warns: "the deeper such adaptations are, the more likely is it that they break with future SAPUI5 updates" ([CSS Styling Issues](https://ui5.sap.com/#/topic/9d87f925dfbb4e99b9e2963693aa00ef)). In the launchpad, SAP advises against overriding UI5's styles at all ([Walkthrough, step 14](https://ui5.sap.com/#/topic/723f4b2334e344c08269159797f6f796)).
 
@@ -35,7 +35,7 @@ annotate Coffee {
 }
 ```
 
-Try it on [a coffee's page](https://browser.demo.odata.atscript.dev/coffees/17) and [the coffee list](https://browser.demo.odata.atscript.dev/coffees) in the live demo ([how](/demo/browser#custom-form-fields)); its brand is a palette, fonts, a few images and a few style overrides ([how](/demo/browser#your-own-look)).
+Try it in the live demo on [a coffee's page](https://browser.demo.odata.atscript.dev/coffees/17) and [the coffee list](https://browser.demo.odata.atscript.dev/coffees) ([how](/demo/browser#custom-form-fields)). The demo's coffee brand is just a palette, fonts, a few images and a few style overrides ([how](/demo/browser#your-own-look)).
 
 **What we don't do.** No floorplans, no draft editing, and not the SAP Fiori look: you compose the screens from tables, forms and pickers ([when SAP's tools fit better](#when-sap-tools-fit-better)).
 
@@ -69,7 +69,7 @@ After a rewrite, SAP's [smart controls](https://github.com/SAP-docs/sapui5/blob/
 
 The v2 model has `read` and `callFunction`. On a server, you need a separate client, such as the SAP Cloud SDK's generated one.
 
-**What we do instead.** One set of types for your screens and your code: `odata.client(type)` in the browser, `space.getTable(Type)` on Node, in a Moost server, a script or a job ([how](./server#from-scripts-and-jobs)). The plumbing is done for you, as in UI5's models: CSRF tokens, ETags so a stale save is refused, the service's messages on their fields, and one `$batch` for calls made together ([Writes](./writes#version-tokens), [Batching](./browser-client#batching), [Messages](./errors#messages-by-field)).
+**What we do instead.** One set of types for your screens and your code: `odata.client(type)` in the browser, `space.getTable(Type)` in Node, in a Moost server, a script or a job ([how](./server#from-scripts-and-jobs)). CSRF tokens, ETags, the service's messages on their fields and `$batch` are handled for you, as in UI5's models ([Writes](./writes#version-tokens), [Batching](./browser-client#batching), [Messages](./errors#messages-by-field)).
 
 **What we don't do.** The server doesn't auto-batch, and there's no JSON `$batch` ([Limitations](./limitations)).
 
@@ -98,7 +98,7 @@ This is not legal advice. Read the licences for your own setup.
 
 Stay with SAP's tools when:
 
-- **Your app fits the standard floorplans.** Fiori elements "generates a polished, standards-compliant UI in minutes" ([SAP Community, 2026](https://community.sap.com/t5/frontend-ui5-sap-fiori-blog-posts/use-fiori-elements-apps-as-views-in-sapui5/ba-p/14412125)), and an app expressed almost entirely through annotations "survives an S/4HANA upgrade with minimal rework" ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)).
+- **Your app fits the standard floorplans.** An app expressed almost entirely through annotations "survives an S/4HANA upgrade with minimal rework" ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)).
 - **You need draft editing.** We refuse writes to draft-enabled sets ([Limitations](./limitations)).
 - **The app must live in the SAP Fiori launchpad.** Ours opens from a tile or a link, outside the shell, without intent-based navigation or launchpad settings ([Open it](./deploy-bsp#open-it)).
 - **Key users adapt the app themselves.** SAP's apps take key-user changes and saved views without code ([SAPUI5 flexibility](https://github.com/SAP-docs/sapui5/blob/main/docs/04_Essentials/sapui5-flexibility-adapting-uis-made-easy-a8e55aa.md)).
