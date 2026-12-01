@@ -50,7 +50,7 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 **Aggregation**
 
 - **OData v4 `$apply` only**, on a set that declares it. OData v2 analytical sets (`sap:semantics="aggregate"`) are not aggregated.
-- **No `count` / `countDistinct` on an SAP S/4HANA® or SAP Gateway® service**; no calendar buckets, expressions, `first` / `last`, conditional aggregates, field lists or two-level aggregates on either host. See [Aggregation](./aggregation).
+- **No `count` / `countDistinct` on an SAP S/4HANA® or SAP® Gateway service**; no calendar buckets, expressions, `first` / `last`, conditional aggregates, field lists or two-level aggregates on either host. See [Aggregation](./aggregation).
 
 **Views**
 

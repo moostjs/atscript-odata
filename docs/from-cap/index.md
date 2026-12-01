@@ -4,7 +4,7 @@ outline: deep
 
 # Migrating from SAP CAP
 
-The SAP Cloud Application Programming Model® (SAP CAP) and Atscript are separate tools that both work model-first: one model defines and glues the database, the service and the UI. Atscript is MIT open source end to end and runs on PostgreSQL, MySQL, SQLite or MongoDB, on any Node.js host. This guide shows how to move an SAP CAP application there one step at a time, with a working application after every step.
+The SAP® Cloud Application Programming Model (SAP CAP) and Atscript are separate tools that both work model-first: one model defines and glues the database, the service and the UI. Atscript is MIT open source end to end and runs on PostgreSQL, MySQL, SQLite or MongoDB, on any Node.js host. This guide shows how to move an SAP CAP application there one step at a time, with a working application after every step.
 
 ## Why teams look at it
 

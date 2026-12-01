@@ -4,7 +4,7 @@ outline: deep
 
 # Concept Map: SAP CAP to Atscript
 
-This page maps what you write in the SAP Cloud Application Programming Model® (SAP CAP) to the Atscript way of doing the same thing, with links to where each Atscript side is documented. The two are separate tools with their own building blocks: each row pairs things that do the same job. The [worked example](./example) shows them together in one model.
+This page maps what you write in the SAP® Cloud Application Programming Model (SAP CAP) to the Atscript way of doing the same thing, with links to where each Atscript side is documented. The two are separate tools with their own building blocks: each row pairs things that do the same job. The [worked example](./example) shows them together in one model.
 
 ## The table
 

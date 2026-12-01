@@ -15,7 +15,7 @@ createODataClientFactory({
 
 ## How a service is recognized
 
-The parser marks a document that SAP Gateway® or RAP produced as an SAP document; the engine then defaults to `sap`, and to `standard` for everything else.
+The parser marks a document that SAP® Gateway or RAP produced as an SAP document; the engine then defaults to `sap`, and to `standard` for everything else.
 
 - **OData v2**: the document declares the SAP data namespace (`http://www.sap.com/Protocols/SAPData`, the `sap:*` attributes) and carries no SAP CAP marker. The v2 output of SAP CAP declares that namespace too; it is told apart by a schema-level `Core.Links` annotation pointing at `cap.cloud.sap`, or by references to the public vocabulary addresses.
 - **OData v4**: a schema namespace starts with `com.sap.gateway.`, or an `edmx:Include` alias starts with `SAP__`.

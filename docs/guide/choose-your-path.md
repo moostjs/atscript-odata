@@ -16,7 +16,7 @@ There are three ways to use Atscript OData. Start with the first, and go further
 | An action on all the rows a filter matches                                          | [2](#path-2)                                                          |
 | Scripts and jobs that read and write the service                                    | [2](#path-2)                                                          |
 | Tables of your own database next to the OData sets                                  | [2](#path-2), or [1](#path-1) with a server of yours for those tables |
-| To move a service your team owns, such as an SAP CAP® app, off its stack            | [3, the open stack](#path-3)                                          |
+| To move a service your team owns, such as an SAP CAP app, off its stack             | [3, the open stack](#path-3)                                          |
 
 ## Path 1: a browser app on your service {#path-1}
 
@@ -38,7 +38,7 @@ There are three ways to use Atscript OData. Start with the first, and go further
   - upload the app into your SAP ABAP system as a BSP app. It's served from the same host as the services, with the user's logon: no proxy, and no server of your own ([Deploy into an SAP system](./deploy-bsp));
   - put a reverse proxy on your own host in front of both.
 
-  In development, Vite's proxy does it. Calls to another origin work only where the service allows them (CORS), and most SAP Gateway® systems don't ([Reaching the service](./browser-client#reaching-the-service)).
+  In development, Vite's proxy does it. Calls to another origin work only where the service allows them (CORS), and most SAP® Gateway systems don't ([Reaching the service](./browser-client#reaching-the-service)).
 
 - **Users who can sign in to the service.**
 
@@ -93,7 +93,7 @@ For a service your team owns, you can move its data and logic to [Atscript DB](h
 
 **The honest scope**
 
-- **Only for services your team owns:** an SAP CAP app or a custom service. Standard SAP S/4HANA® and SAP Gateway® services stay where they are.
+- **Only for services your team owns:** an SAP CAP app or a custom service. Standard SAP S/4HANA® and SAP Gateway services stay where they are.
 - **One group of related collections at a time.** A relation between a moved set and one still on the service isn't supported, so related sets move together ([What moves together](/from-cap/move-services#what-moves-together)).
 - **You copy the data, and rewrite the actions and handlers** as controller code of your own.
 - **REST, not OData.** Anything else that reads the OData service, such as an SAP Fiori® elements app or an integration, still needs it.

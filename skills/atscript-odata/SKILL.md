@@ -20,7 +20,7 @@ description: >-
 
 # atscript-odata
 
-Atscript OData turns the `$metadata` of an OData v2 or v4 service into typed Atscript models and serves the service to Atscript UI the way an Atscript DB backend is served. Works with services of SAP S/4HANA®, SAP Gateway®, ABAP® RAP and SAP CAP®, and with any other OData v2/v4 service.
+Atscript OData turns the `$metadata` of an OData v2 or v4 service into typed Atscript models and serves the service to Atscript UI the way an Atscript DB backend is served. Works with services of SAP S/4HANA®, SAP® Gateway, ABAP® RAP and SAP CAP, and with any other OData v2/v4 service.
 
 ## Install
 

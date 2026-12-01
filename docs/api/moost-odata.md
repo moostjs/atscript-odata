@@ -14,7 +14,7 @@ pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
 
 Two entry points: `.`, Node, and [`/client`](#atscript-moost-odata-client), for the browser. The package adds OData specifics to the controllers of [`@atscript/moost-db`](https://db.atscript.dev/http/): base classes for the controllers you declare, the operations of the service (the marker of the generated bases and the base of the operations controller), the read-only controllers of value-help targets, and credentials strategies for the space's `init`. Failures of the service need nothing of it: the adapter throws Atscript DB's store-failure codes, which every moost-db controller answers itself (see [Errors](/guide/errors#server-answers)). You declare one controller per entity set you serve; the OData plugin's `controllers` option generates bases with the operations for them to extend (see [Operations](/guide/operations)), and [`valueHelpControllers`](#valuehelpcontrollers) declares the controllers of the value-help targets. The sessions with the service are kept by the space of `@atscript/db-odata` (see [`ODataSessionOptions`](./db-odata#odatasessionoptions)).
 
-"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP Gateway® system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
+"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 
 ## Classes
 

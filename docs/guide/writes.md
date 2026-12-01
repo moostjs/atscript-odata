@@ -39,7 +39,7 @@ An array insert goes out as one OData `$batch`, each row in a changeset of its o
 await orders.insert([first, second, third]); // POST $batch: three changesets of one POST each
 ```
 
-- **Not atomic**: a row the service refuses rolls nothing else back, and the rows after it still run (on OData v4 the batch asks the service to continue past a failure). A changeset of one row works on every backend, also the classic SAP Gateway® services that refuse a changeset of several operations.
+- **Not atomic**: a row the service refuses rolls nothing else back, and the rows after it still run (on OData v4 the batch asks the service to continue past a failure). A changeset of one row works on every backend, also the classic SAP® Gateway services that refuse a changeset of several operations.
 - **One CSRF token, one round trip**, as many rows as `batch.maxParts` allows per `$batch` (100 by default; more rows go out as several).
 - **One row** is one plain `POST`, its failure its own.
 
@@ -156,7 +156,7 @@ Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the brow
 
 ## CSRF tokens
 
-Every write to a service with CSRF protection (SAP Gateway® and RAP services have it) needs a token. The transport handles it: it fetches one with a `HEAD` request on the service root before the first unsafe request, reuses it for three minutes, and fetches a new one and retries once when the service answers `403` with `x-csrf-token: required`. A service without CSRF protection costs no extra round trip per write: one that answers the `HEAD` without a token is not asked again for three minutes, one that answers it `404`, `405` or `501` (it has no token endpoint, as most non-SAP services) not for ten minutes, unless a write is refused for want of a token, which fetches one at once.
+Every write to a service with CSRF protection (SAP Gateway and RAP services have it) needs a token. The transport handles it: it fetches one with a `HEAD` request on the service root before the first unsafe request, reuses it for three minutes, and fetches a new one and retries once when the service answers `403` with `x-csrf-token: required`. A service without CSRF protection costs no extra round trip per write: one that answers the `HEAD` without a token is not asked again for three minutes, one that answers it `404`, `405` or `501` (it has no token endpoint, as most non-SAP services) not for ten minutes, unless a write is refused for want of a token, which fetches one at once.
 
 The token is bound to the service's session cookie, so it lives in a session:
 

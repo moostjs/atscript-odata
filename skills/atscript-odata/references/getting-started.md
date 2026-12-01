@@ -6,7 +6,7 @@ From a service's `$metadata` to a working screen, in the browser or behind a Moo
 
 - Node.js 22.12+ for builds and a Moost server.
 - An OData v2 or v4 service whose `$metadata` you can read: once to save it, then at runtime (browser: the signed-in user; server: its technical user).
-- Browser client only: the page and the service on one origin: the app uploaded into the SAP system as a BSP app ([deploy-bsp.md](deploy-bsp.md)), or a reverse proxy in front of both (most SAP Gateway® systems refuse CORS).
+- Browser client only: the page and the service on one origin: the app uploaded into the SAP system as a BSP app ([deploy-bsp.md](deploy-bsp.md)), or a reverse proxy in front of both (most SAP® Gateway systems refuse CORS).
 
 ## Install
 

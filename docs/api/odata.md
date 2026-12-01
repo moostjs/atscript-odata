@@ -21,7 +21,7 @@ Most applications use nothing of this page directly. They hand the generated `mo
 
 Values on the Atscript side are what the generated types declare: a `decimal` as a string, a date-only value as `YYYY-MM-DD`, a v2 `Edm.DateTime` as epoch milliseconds, an `Edm.DateTimeOffset` as an ISO string. Property paths use `.` between segments (`Address.City`).
 
-"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP Gateway® system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
+"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 
 ## Live metadata
 

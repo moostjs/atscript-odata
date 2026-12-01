@@ -62,7 +62,7 @@ A `400` or `409` of the service is its answer to what the caller sent, worded fo
 - the service's leading message is the error's `message`; it is an entry of `errors` when its target names a field, and else, when it carries a code (an SAP message id) no detail repeats, an entry at `""` with that code;
 - every message with a target is an entry at the field path its target maps to (`/OrderSet('1')/NetAmount` → `NetAmount`, `Items(ItemNo='10')/Quantity` → `Items.Quantity`), with the service's code;
 - a detail without a target is an entry at `""`, unless it repeats the leading message;
-- a pseudo target such as `/#TRANSIENT#` (written by SAP Gateway® and the v2 adapter of SAP CAP) counts as none;
+- a pseudo target such as `/#TRANSIENT#` (written by SAP® Gateway and the v2 adapter of SAP CAP) counts as none;
 - warnings and notes sent along with an error are left out.
 
 ::: tip See it live

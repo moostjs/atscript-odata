@@ -16,7 +16,7 @@ createODataClientFactory({ services: [{ baseUrl, model, types: sales, dialect: "
 | v2    | declares the SAP data namespace (`sap:*` attributes) and has no SAP CAP marker (`Core.Links` to `cap.cloud.sap`, or public vocabulary addresses) |
 | v4    | a schema namespace starts with `com.sap.gateway.`, or an `edmx:Include` alias starts with `SAP__`                                                |
 
-SAP Gateway® and RAP → `sap`; SAP CAP (v4, and v2 via its adapter) and everything else → `standard`.
+SAP® Gateway and RAP → `sap`; SAP CAP (v4, and v2 via its adapter) and everything else → `standard`.
 
 ## What a preset decides
 

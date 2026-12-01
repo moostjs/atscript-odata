@@ -6,7 +6,7 @@ outline: deep
 
 Atscript OData turns the `$metadata` of an OData v2 or v4 service into typed [Atscript](https://atscript.dev) models, and serves the service to [Atscript UI](https://ui.atscript.dev) the way an [Atscript DB](https://db.atscript.dev) backend is served. Tables, filters, value-help pickers and forms then work against the service you already run.
 
-It works with services of SAP S/4HANA®, SAP Gateway®, the ABAP® RESTful Application Programming Model (RAP) and the SAP Cloud Application Programming Model® (SAP CAP), and with other standard OData v2 or v4 services, within the [Limitations](./limitations).
+It works with services of SAP S/4HANA®, SAP® Gateway, the ABAP® RESTful Application Programming Model (RAP) and the SAP® Cloud Application Programming Model (SAP CAP), and with other standard OData v2 or v4 services, within the [Limitations](./limitations).
 
 ::: info Preview release
 The packages are a preview (0.0.x): their APIs may still change between releases.

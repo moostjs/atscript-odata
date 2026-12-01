@@ -132,7 +132,7 @@ The app waits for the document before its first screen and cannot import the typ
 The browser calls the service at `baseUrl`, so it must be reachable from the page:
 
 - **Same origin.** Serve the app from the system's own web server (for an SAP ABAP system: [Deploy into an SAP system (BSP)](./deploy-bsp)), or put both behind one reverse proxy. In development, proxy the service path in Vite (`server.proxy`), as the [Quick Start](./quick-start#_5a-browser-client) does.
-- **Cross-origin** needs the service to allow it (CORS), which most SAP Gateway® systems do not. Pass `credentials: "include"` in the registration when it does and the login travels in cookies.
+- **Cross-origin** needs the service to allow it (CORS), which most SAP® Gateway systems do not. Pass `credentials: "include"` in the registration when it does and the login travels in cookies.
 
 The transport options of a registration:
 
@@ -167,7 +167,7 @@ const [page, customers, currencies] = await Promise.all([
 
 - **Each call answers what it would alone**: its rows, `null` for a missing entity, its own `ClientError`. A read is a part of its own and each write a changeset of its own, so a write that fails rolls back no other call.
 - **A pass with one call** goes out alone, as a plain request. So does everything a call sends after its first answer: a paging link, the `/$count` of a read answered without its count, the read of a row after a `412`.
-- **One `$batch` per service root, session and headers.** On SAP Gateway® a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.
+- **One `$batch` per service root, session and headers.** On SAP Gateway a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.
 - **A write validates its payload first**, and reads it before writing where it carries no `__etag` (see [Writes](./writes#version-tokens)): it joins the pass in which it is ready.
 - The `$batch` request is a write: the first one of a session fetches the CSRF token, which is then reused for three minutes.
 - **A call of several rows makes its own `$batch`**: an array `insert` (a changeset per row, see [Writes](./writes#several-rows-at-once)) and an action on several rows (see [Operations](./operations#several-rows)). The registration's `batch: false` sends their rows one by one too; an array `insert` given `{ batch: false }` as well.

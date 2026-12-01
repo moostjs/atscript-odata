@@ -12,7 +12,7 @@ pnpm add @atscript/db-odata @atscript/odata @atscript/db @atscript/core @atscrip
 
 One entry point (`.`), Node. The package plugs an OData service into [Atscript DB](https://db.atscript.dev): its entity sets become tables that work with everything that takes an atscript-db table, the REST controllers of `@atscript/moost-db` included. Schema sync is never run: the service owns its schema.
 
-"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP Gateway® system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
+"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 
 ## Classes
 

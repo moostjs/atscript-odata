@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Works with SAP S/4HANA®, SAP Gateway and SAP RAP services, and with any standard OData v2/v4 service.
+  Works with SAP S/4HANA®, SAP® Gateway and SAP RAP services, and with any standard OData v2/v4 service.
 </p>
 
 > Preview release (0.0.x) — APIs may still change between releases.

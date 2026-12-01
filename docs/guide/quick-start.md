@@ -8,7 +8,7 @@ This page takes one OData service from its `$metadata` to a working screen: a ta
 
 The app is typed at build time and live at runtime: the saved `$metadata` gives the models and their TypeScript types, and at runtime the host reads the service's live `$metadata` and runs on it (see [Live Metadata](./live-metadata)).
 
-The service is a synthetic SAP Gateway® v2 service, `ZDEMO_ORDERS_SRV`, with sales orders (`OrderSet`), their items (`OrderItemSet`) and customers (`CustomerSet`). Your own v2 or v4 service works the same way, within the [Limitations](./limitations).
+The service is a synthetic SAP® Gateway v2 service, `ZDEMO_ORDERS_SRV`, with sales orders (`OrderSet`), their items (`OrderItemSet`) and customers (`CustomerSet`). Your own v2 or v4 service works the same way, within the [Limitations](./limitations).
 
 ::: info Prerequisites
 A Vue 3 + Vite app with Atscript UI set up as its [quick start](https://ui.atscript.dev/guide/quick-start) describes, and the packages of [Installation](./installation).

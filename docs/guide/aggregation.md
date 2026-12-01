@@ -54,7 +54,7 @@ A set without `$apply` lists no aggregate functions in its metadata, so Atscript
 
 ## Functions
 
-An SAP service here is one an SAP S/4HANA® or SAP Gateway® system produced (see [Dialects and Vendors](./dialects)).
+An SAP service here is one an SAP S/4HANA® or SAP® Gateway system produced (see [Dialects and Vendors](./dialects)).
 
 | Function                   | SAP service | Other services |
 | -------------------------- | ----------- | -------------- |
