@@ -341,182 +341,20 @@ const asLines = [
                 </div>
               </div>
             </div>
-            <div class="hero-visual">
-              <div class="stream" aria-hidden="true">
-                <img class="stream-img only-light" src="/img/hero-stream-light.webp" alt="" />
-                <img class="stream-img only-dark" src="/img/hero-stream-dark.webp" alt="" />
-              </div>
-              <div class="stage-wrap">
-                <div class="stage" :class="{ 'is-paused': paused }">
-                  <div
-                    class="stage-scene"
-                    role="img"
-                    aria-label="Animation: the Common.ValueList annotation in the $metadata of the service becomes @ui.valueHelp in the generated sales.as model, and then a value-help picker in a live form. Picking customer C-1004 fills Sold-To Party and Sold-To Name."
-                  >
-                    <svg
-                      class="wires"
-                      viewBox="0 0 600 700"
-                      preserveAspectRatio="xMidYMid meet"
-                      aria-hidden="true"
-                    >
-                      <path class="wire" d="M44 266 C44 306 70 310 102 310" />
-                      <path class="wire" d="M150 434 C150 459 184 457 222 457" />
-                      <path
-                        class="pulse pulse-1"
-                        pathLength="100"
-                        d="M44 266 C44 306 70 310 102 310"
-                      />
-                      <path
-                        class="pulse pulse-2"
-                        pathLength="100"
-                        d="M150 434 C150 459 184 457 222 457"
-                      />
-                      <circle class="socket" cx="44" cy="266" r="4" />
-                      <circle class="socket" cx="102" cy="310" r="4" />
-                      <circle class="socket" cx="150" cy="434" r="4" />
-                      <circle class="socket" cx="222" cy="457" r="4" />
-                    </svg>
-
-                    <!-- 1 · $metadata -->
-                    <div class="pane pane-xml" aria-hidden="true">
-                      <div class="pane-head">
-                        <span class="pane-step">1</span>
-                        <span class="pane-file">$metadata</span>
-                        <span class="pane-kind">your service</span>
-                      </div>
-                      <div class="pane-code">
-                        <div
-                          v-for="(line, i) in xmlLines"
-                          :key="i"
-                          class="ln"
-                          :class="line.hl && 'hl hl-xml'"
-                        >
-                          <template v-for="(part, j) in line.parts" :key="j"
-                            ><span v-if="part[0] === 'wrap'" class="wrap"
-                              ><span class="wrap-wide">{{ " " }}</span
-                              ><span class="wrap-narrow">{{ "\n" + part[1] }}</span></span
-                            ><span v-else :class="part[0]">{{ part[1] }}</span></template
-                          >
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- 2 · generated model -->
-                    <div class="pane pane-as" aria-hidden="true">
-                      <div class="pane-head">
-                        <span class="pane-step">2</span>
-                        <span class="pane-file">sales.as</span>
-                        <span class="pane-kind">generated</span>
-                      </div>
-                      <div class="pane-code">
-                        <div
-                          v-for="(line, i) in asLines"
-                          :key="i"
-                          class="ln"
-                          :class="line.hl && 'hl hl-as'"
-                        >
-                          <span v-for="(part, j) in line.parts" :key="j" :class="part[0]">{{
-                            part[1]
-                          }}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- 3 · live UI -->
-                    <div class="pane pane-ui" aria-hidden="true">
-                      <div class="pane-head">
-                        <span class="pane-step">3</span>
-                        <span class="pane-file">Sales order</span>
-                        <span class="pane-kind">live form</span>
-                      </div>
-                      <div class="form">
-                        <div class="field">
-                          <span class="field-label">Sold-To Party</span>
-                          <span class="input">
-                            <span class="input-text">
-                              <span class="ph">Pick a customer</span>
-                              <span class="val val-code">C-1004</span>
-                            </span>
-                            <span class="vh-btn">
-                              <svg viewBox="0 0 16 16" aria-hidden="true">
-                                <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
-                                <path d="M5 6h6M5 8.5h6M5 11h3.5" />
-                              </svg>
-                            </span>
-                          </span>
-                        </div>
-                        <div class="field">
-                          <span class="field-label">Sold-To Name</span>
-                          <span class="input input-readonly">
-                            <span class="input-text">
-                              <span class="ph">&nbsp;</span>
-                              <span class="val val-text">Kestrel Medical</span>
-                            </span>
-                          </span>
-                        </div>
-                        <div class="field">
-                          <span class="field-label">Order Type</span>
-                          <span class="input">
-                            <span class="input-text">Standard Order</span>
-                            <span class="select-caret">
-                              <svg viewBox="0 0 16 16" aria-hidden="true">
-                                <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
-                              </svg>
-                            </span>
-                          </span>
-                        </div>
-                        <div class="field">
-                          <span class="field-label">Net Amount</span>
-                          <span class="input input-readonly">
-                            <span class="input-text">12,480.00 <em>EUR</em></span>
-                          </span>
-                        </div>
-                        <div class="form-foot">
-                          <span class="form-btn">Save</span>
-                        </div>
-
-                        <div class="picker">
-                          <div class="picker-head">
-                            <span>Customer</span>
-                            <span>Customer Name</span>
-                          </div>
-                          <div class="picker-row">
-                            <span>C-1002</span><span>Brightwater Tools</span>
-                          </div>
-                          <div class="picker-row picker-row-pick">
-                            <span>C-1004</span><span>Kestrel Medical</span>
-                          </div>
-                          <div class="picker-row">
-                            <span>C-1009</span><span>Halvorsen Logistik</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+            <div class="hero-visual" aria-hidden="true">
+              <div class="hero-emblem">
+                <div class="stream">
+                  <img class="stream-img only-light" src="/img/hero-stream-light.webp" alt="" />
+                  <img class="stream-img only-dark" src="/img/hero-stream-dark.webp" alt="" />
                 </div>
-              </div>
-              <div class="stage-foot">
-                <p class="stage-caption">
-                  One value list in <code>$metadata</code>, a working picker on screen. No glue
-                  code.
-                </p>
-                <button
-                  type="button"
-                  class="stage-toggle"
-                  :aria-pressed="paused"
-                  @click="paused = !paused"
-                >
-                  <svg v-if="!paused" viewBox="0 0 16 16" aria-hidden="true">
-                    <rect x="4" y="3" width="3" height="10" rx="1" />
-                    <rect x="9" y="3" width="3" height="10" rx="1" />
-                  </svg>
-                  <svg v-else viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"
-                    />
-                  </svg>
-                  {{ paused ? "Play animation" : "Pause animation" }}
-                </button>
+                <img class="hero-logo only-light" src="/logo.svg" width="128" height="128" alt="" />
+                <img
+                  class="hero-logo only-dark"
+                  src="/logo-dark.svg"
+                  width="128"
+                  height="128"
+                  alt=""
+                />
               </div>
             </div>
           </div>
@@ -528,6 +366,214 @@ const asLines = [
             <h2 id="pains-title" class="section-title">Four pain points in building OData apps</h2>
             <PainCarousel />
             <a class="text-link pains-foot" href="/guide/why#four-pain-points">Why these four</a>
+          </div>
+        </section>
+
+        <!-- ═══════════ How $metadata becomes a screen ═══════════ -->
+        <section class="section section-how" aria-labelledby="how-title">
+          <div class="section-inner od-reveal">
+            <h2 id="how-title" class="section-title">
+              How your <code>$metadata</code> becomes a screen
+            </h2>
+            <div class="how">
+              <ol class="how-steps" :class="{ 'is-paused': paused }">
+                <li class="how-step how-step-1">
+                  <span class="how-num" aria-hidden="true">1</span>
+                  <p>
+                    <strong>Your service.</strong> The value list is an annotation in its
+                    <code>$metadata</code>.
+                  </p>
+                </li>
+                <li class="how-step how-step-2">
+                  <span class="how-num" aria-hidden="true">2</span>
+                  <p>
+                    <strong>Generated.</strong> The same facts become Atscript annotations in
+                    <code>sales.as</code>: label, value help, fill.
+                  </p>
+                </li>
+                <li class="how-step how-step-3">
+                  <span class="how-num" aria-hidden="true">3</span>
+                  <p>
+                    <strong>Live form.</strong> Atscript UI renders a working picker from them. No
+                    glue code.
+                  </p>
+                </li>
+              </ol>
+              <div class="how-stage">
+                <div class="stage-wrap">
+                  <div class="stage" :class="{ 'is-paused': paused }">
+                    <div
+                      class="stage-scene"
+                      role="img"
+                      aria-label="Animation: the Common.ValueList annotation in the $metadata of the service becomes @ui.valueHelp in the generated sales.as model, and then a value-help picker in a live form. Picking customer C-1004 fills Sold-To Party and Sold-To Name."
+                    >
+                      <svg
+                        class="wires"
+                        viewBox="0 0 600 700"
+                        preserveAspectRatio="xMidYMid meet"
+                        aria-hidden="true"
+                      >
+                        <path class="wire" d="M44 266 C44 306 70 310 102 310" />
+                        <path class="wire" d="M150 434 C150 459 184 457 222 457" />
+                        <path
+                          class="pulse pulse-1"
+                          pathLength="100"
+                          d="M44 266 C44 306 70 310 102 310"
+                        />
+                        <path
+                          class="pulse pulse-2"
+                          pathLength="100"
+                          d="M150 434 C150 459 184 457 222 457"
+                        />
+                        <circle class="socket" cx="44" cy="266" r="4" />
+                        <circle class="socket" cx="102" cy="310" r="4" />
+                        <circle class="socket" cx="150" cy="434" r="4" />
+                        <circle class="socket" cx="222" cy="457" r="4" />
+                      </svg>
+
+                      <!-- 1 · $metadata -->
+                      <div class="pane pane-xml" aria-hidden="true">
+                        <div class="pane-head">
+                          <span class="pane-step">1</span>
+                          <span class="pane-file">$metadata</span>
+                          <span class="pane-kind">your service</span>
+                        </div>
+                        <div class="pane-code">
+                          <div
+                            v-for="(line, i) in xmlLines"
+                            :key="i"
+                            class="ln"
+                            :class="line.hl && 'hl hl-xml'"
+                          >
+                            <template v-for="(part, j) in line.parts" :key="j"
+                              ><span v-if="part[0] === 'wrap'" class="wrap"
+                                ><span class="wrap-wide">{{ " " }}</span
+                                ><span class="wrap-narrow">{{ "\n" + part[1] }}</span></span
+                              ><span v-else :class="part[0]">{{ part[1] }}</span></template
+                            >
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- 2 · generated model -->
+                      <div class="pane pane-as" aria-hidden="true">
+                        <div class="pane-head">
+                          <span class="pane-step">2</span>
+                          <span class="pane-file">sales.as</span>
+                          <span class="pane-kind">generated</span>
+                        </div>
+                        <div class="pane-code">
+                          <div
+                            v-for="(line, i) in asLines"
+                            :key="i"
+                            class="ln"
+                            :class="line.hl && 'hl hl-as'"
+                          >
+                            <span v-for="(part, j) in line.parts" :key="j" :class="part[0]">{{
+                              part[1]
+                            }}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- 3 · live UI -->
+                      <div class="pane pane-ui" aria-hidden="true">
+                        <div class="pane-head">
+                          <span class="pane-step">3</span>
+                          <span class="pane-file">Sales order</span>
+                          <span class="pane-kind">live form</span>
+                        </div>
+                        <div class="form">
+                          <div class="field">
+                            <span class="field-label">Sold-To Party</span>
+                            <span class="input">
+                              <span class="input-text">
+                                <span class="ph">Pick a customer</span>
+                                <span class="val val-code">C-1004</span>
+                              </span>
+                              <span class="vh-btn">
+                                <svg viewBox="0 0 16 16" aria-hidden="true">
+                                  <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+                                  <path d="M5 6h6M5 8.5h6M5 11h3.5" />
+                                </svg>
+                              </span>
+                            </span>
+                          </div>
+                          <div class="field">
+                            <span class="field-label">Sold-To Name</span>
+                            <span class="input input-readonly">
+                              <span class="input-text">
+                                <span class="ph">&nbsp;</span>
+                                <span class="val val-text">Kestrel Medical</span>
+                              </span>
+                            </span>
+                          </div>
+                          <div class="field">
+                            <span class="field-label">Order Type</span>
+                            <span class="input">
+                              <span class="input-text">Standard Order</span>
+                              <span class="select-caret">
+                                <svg viewBox="0 0 16 16" aria-hidden="true">
+                                  <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
+                                </svg>
+                              </span>
+                            </span>
+                          </div>
+                          <div class="field">
+                            <span class="field-label">Net Amount</span>
+                            <span class="input input-readonly">
+                              <span class="input-text">12,480.00 <em>EUR</em></span>
+                            </span>
+                          </div>
+                          <div class="form-foot">
+                            <span class="form-btn">Save</span>
+                          </div>
+
+                          <div class="picker">
+                            <div class="picker-head">
+                              <span>Customer</span>
+                              <span>Customer Name</span>
+                            </div>
+                            <div class="picker-row">
+                              <span>C-1002</span><span>Brightwater Tools</span>
+                            </div>
+                            <div class="picker-row picker-row-pick">
+                              <span>C-1004</span><span>Kestrel Medical</span>
+                            </div>
+                            <div class="picker-row">
+                              <span>C-1009</span><span>Halvorsen Logistik</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="stage-foot">
+                  <p class="stage-caption">
+                    One value list in <code>$metadata</code>, a working picker on screen. No glue
+                    code.
+                  </p>
+                  <button
+                    type="button"
+                    class="stage-toggle"
+                    :aria-pressed="paused"
+                    @click="paused = !paused"
+                  >
+                    <svg v-if="!paused" viewBox="0 0 16 16" aria-hidden="true">
+                      <rect x="4" y="3" width="3" height="10" rx="1" />
+                      <rect x="9" y="3" width="3" height="10" rx="1" />
+                    </svg>
+                    <svg v-else viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"
+                      />
+                    </svg>
+                    {{ paused ? "Play animation" : "Pause animation" }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1046,11 +1092,7 @@ const asLines = [
   border: 0;
 }
 
-/* ── Stage: the three panes ── */
-.hero-visual {
-  position: relative;
-  min-width: 0;
-}
+/* ── Stage: the three panes, in "How your $metadata becomes a screen" ── */
 .stage-wrap {
   position: relative;
   container-type: inline-size;
@@ -1058,14 +1100,72 @@ const asLines = [
 .stage {
   position: relative;
 }
-/* The generated stream flows into pane 1; blending drops the image's own background. */
+/* The hero's mark: the logo, where the generated stream converges. */
+.hero-visual {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 24px;
+}
+@media (min-width: 1100px) {
+  .hero-visual {
+    min-height: 440px;
+    align-items: center;
+  }
+}
+.hero-emblem {
+  position: relative;
+  width: clamp(150px, 42vw, 220px);
+  aspect-ratio: 1;
+}
+@media (min-width: 1100px) {
+  .hero-emblem {
+    width: clamp(260px, 22vw, 320px);
+    margin-left: 18%;
+  }
+}
+/* A soft violet glow behind the logo. */
+.hero-emblem::before {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--od-violet) 34%, transparent),
+    color-mix(in srgb, var(--od-violet) 10%, transparent) 60%,
+    transparent
+  );
+  filter: blur(12px);
+}
+.dark .hero-emblem::before {
+  background: radial-gradient(
+    closest-side,
+    rgba(124, 91, 255, 0.5),
+    rgba(124, 91, 255, 0.14) 60%,
+    transparent
+  );
+}
+.hero-logo {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 36px rgba(52, 9, 210, 0.35));
+}
+.dark .hero-logo {
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.55));
+}
+/* The stream's tip (71% across, 48% down the image) meets the plug's prongs; blending drops the
+   image's own background. */
 .stream {
   position: absolute;
-  left: 0;
-  top: 17%;
-  width: 150%;
+  z-index: 1;
+  left: 4%;
+  top: 50%;
+  width: 300%;
   pointer-events: none;
-  transform: translate(-72%, -48%);
+  transform: translate(-71%, -48%);
   -webkit-mask-image:
     linear-gradient(90deg, transparent 40%, #000 60%, #000 73%, transparent 84%),
     linear-gradient(180deg, transparent 16%, #000 34%, #000 64%, transparent 82%);
@@ -1075,8 +1175,6 @@ const asLines = [
     linear-gradient(180deg, transparent 16%, #000 34%, #000 64%, transparent 82%);
   mask-composite: intersect;
   clip-path: inset(12% 15% 16% 39%);
-}
-.stream {
   mix-blend-mode: multiply;
 }
 .dark .stream {
@@ -1086,11 +1184,140 @@ const asLines = [
   width: 100%;
   height: auto;
 }
-@media (max-width: 1099px) {
-  .stream {
-    display: none;
+/* A slow glow pulse; nothing else moves in the hero. (A transform on the emblem would isolate the
+   stream's blending and show the image's own background.) */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-emblem::before {
+    animation: od-glow 7s ease-in-out infinite;
   }
 }
+@keyframes od-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+/* ════════════ How $metadata becomes a screen ════════════ */
+.section-how {
+  background: var(--od-paper);
+}
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 40px;
+}
+@media (min-width: 1024px) {
+  .how {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 56px;
+    align-items: center;
+  }
+}
+.how-steps {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.how-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.how-step p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--od-ink-2);
+}
+.how-step strong {
+  color: var(--od-ink);
+}
+.how-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: var(--od-violet);
+  color: var(--od-panel);
+  font-family: var(--od-font-display);
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.how-stage {
+  min-width: 0;
+}
+/* The step lines follow the panes' 12 s timeline: 1 while the metadata line lights up, 2 for the
+   model lines, 3 for the picker. Paused with the animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .how-step-1 {
+    animation: od-step-1 12s infinite both;
+  }
+  .how-step-2 {
+    animation: od-step-2 12s infinite both;
+  }
+  .how-step-3 {
+    animation: od-step-3 12s infinite both;
+  }
+  .how-steps.is-paused .how-step {
+    animation-play-state: paused;
+  }
+}
+@keyframes od-step-1 {
+  0%,
+  3% {
+    opacity: 0.45;
+  }
+  7%,
+  29% {
+    opacity: 1;
+  }
+  33%,
+  100% {
+    opacity: 0.45;
+  }
+}
+@keyframes od-step-2 {
+  0%,
+  29% {
+    opacity: 0.45;
+  }
+  33%,
+  50% {
+    opacity: 1;
+  }
+  54%,
+  100% {
+    opacity: 0.45;
+  }
+}
+@keyframes od-step-3 {
+  0%,
+  50% {
+    opacity: 0.45;
+  }
+  54%,
+  94% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0.45;
+  }
+}
+
 .stage-scene {
   position: relative;
   aspect-ratio: 600 / 700;
@@ -1665,6 +1892,7 @@ const asLines = [
 
 /* ════════════ Four pain points ════════════ */
 .section-pains .section-title,
+.section-how .section-title,
 .section-paths .section-title {
   max-width: none;
 }
@@ -1677,8 +1905,7 @@ const asLines = [
 
 /* ════════════ Three ways ════════════ */
 .section-paths {
-  background: var(--od-paper);
-  border-top: 1px solid var(--od-line);
+  background: var(--vp-c-bg);
 }
 .tiers {
   display: grid;
@@ -1827,8 +2054,7 @@ const asLines = [
 
 /* ════════════ Live demo ════════════ */
 .section-demo {
-  background: var(--vp-c-bg);
-  border-top: 1px solid var(--od-line);
+  background: var(--od-paper);
 }
 .demo {
   display: grid;
