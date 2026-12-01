@@ -323,7 +323,7 @@ export default defineConfig({
       "meta",
       {
         property: "og:image:alt",
-        content: "Atscript OData: OData apps. The right way.",
+        content: "Atscript OData: Flexible OData Apps",
       },
     ],
     ["meta", { name: "twitter:card", content: "summary_large_image" }],

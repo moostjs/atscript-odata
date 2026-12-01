@@ -12,9 +12,9 @@ import { DEMO, SOURCE_LINK } from "../links";
  *   `Backticks` in `sub` mark code.
  */
 const HERO = {
-  headline: ["OData apps.", "*The right way.*"],
-  lead: "OData has never been this easy to work with.",
-  sub: "Typed from your `$metadata`, with customizable tables, forms and value helps. Works with SAP® OData services, v2 and v4.",
+  headline: ["*Flexible*", "OData Apps"],
+  lead: "Metadata-driven, highly customizable UI.",
+  sub: "Works with SAP® OData services, v2 and v4.",
 };
 
 /**
@@ -894,12 +894,16 @@ const asLines = [
   display: block;
   font-stretch: 110%;
   font-weight: 820;
-  font-size: clamp(32px, 8.6vw, 64px);
+  font-size: clamp(32px, 11vw, 64px);
   line-height: 1;
   color: var(--od-ink);
 }
 .hero-line {
   display: block;
+}
+/* Room for the amber underline when it sits on a line with another below it. */
+.hero-line + .hero-line {
+  margin-top: 0.08em;
 }
 @media (min-width: 1100px) {
   .hero-headline {
