@@ -101,7 +101,7 @@ Then build the screens with Atscript UI: a table is `<AsTableRoot url="/api/cata
 With a Moost server, the browser only knows `/api/catalog/Books`. In step 2 the controller behind that URL changes from an OData one to an Atscript DB one, and the screens do not change at all. With the browser client, step 2 changes the URL each screen is given from `/odata/catalog/Books` to the new endpoint.
 :::
 
-## Credentials
+## Credentials toward the SAP CAP service {#credentials}
 
 - **Browser client**: the browser's own session is the login, as with a Fiori app on the same approuter or reverse proxy.
 - **Moost server**: it signs in its own users, and calls the service as a technical user (`basicAuth`, `bearerAuth`); the space keeps the session a write needs. See [Credentials and Sessions](/guide/credentials-sessions).

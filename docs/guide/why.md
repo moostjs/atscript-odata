@@ -10,7 +10,7 @@ We like model-driven UIs: describe the data once, add annotations, and the scree
 
 What kept hurting was everything after: a field or screen that has to work differently, our own layout, types for the data, calling the service from code, and, for SAP CAP apps, the runtime's licence. Atscript OData keeps the model and turns the screens into plain code you can change.
 
-## What it is
+## What Atscript OData is {#what-it-is}
 
 Atscript OData turns the `$metadata` of your OData v2 or v4 service into typed [Atscript](https://atscript.dev) models, and [Atscript UI](https://ui.atscript.dev) renders Vue tables, forms and value helps from them. The page talks to the service directly or through your own [Moost](https://moost.org) server; the service doesn't change ([Overview](./)).
 
@@ -73,7 +73,7 @@ The v2 model has `read` and `callFunction`. On a server, you need a separate cli
 
 **What we don't do.** The server doesn't auto-batch, and there's no JSON `$batch` ([Limitations](./limitations)).
 
-## Three paths
+## Three ways to use Atscript OData {#three-paths}
 
 Start small, and go further when you need to:
 
@@ -83,7 +83,7 @@ Start small, and go further when you need to:
 
 [Choose Your Path](./choose-your-path) compares them.
 
-## The licences, plainly
+## Licences: ours and SAP CAP's {#the-licences-plainly}
 
 - **Ours:** MIT, every package: Atscript, Atscript DB, Atscript UI, Moost, vunor and the OData packages ([GitHub](https://github.com/moostjs/atscript-odata)).
 - **SAP CAP's:** since v9 (May 2025), its components that aren't open source ship under the SAP Developer License 3.2 CAP. SAP presents it as clearer rules: productive use is allowed and supported on BTP or another platform licensed from SAP; elsewhere, it's for testing ([SAP's licence page](https://cap.cloud.sap/docs/resources/cap-license), [more](/from-cap/#the-license)). For some developers, that was a reason to leave:
@@ -107,14 +107,14 @@ Stay with SAP's tools when:
 - **You want the SAP look in Vue or React:** SAP's open-source [UI5 Web Components](https://ui5.github.io/webcomponents/) bring it.
 - **Your team knows UI5 well** and the app fits it.
 
-## What it builds on
+## What Atscript OData builds on {#what-it-builds-on}
 
 - [Atscript](https://atscript.dev): types, metadata and validation from one `.as` file.
 - [Atscript DB](https://db.atscript.dev): tables on PostgreSQL, MySQL, SQLite or MongoDB; Atscript OData is one of its adapters.
 - [Atscript UI](https://ui.atscript.dev): forms, smart tables and value helps from the model, in Vue.
 - [Moost](https://moost.org): a decorator-based Node.js framework for your server.
 
-## Where it stands today
+## What's missing today {#where-it-stands-today}
 
 - **It's a preview.** The OData packages are 0.0.x; their APIs may still change.
 - **No drafts, no floorplans,** no launchpad shell.

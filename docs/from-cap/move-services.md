@@ -60,7 +60,7 @@ npx asc db sync             # apply it
 
 PostgreSQL, MySQL, SQLite and MongoDB are supported; see [Atscript DB setup](https://db.atscript.dev/guide/setup) and [schema sync](https://db.atscript.dev/sync/). While some services still run on SAP CAP, keep their generated files out of sync with `exclude`, as above.
 
-### The data
+### Moving the data {#the-data}
 
 - **A new database.** Sync creates the tables; move the rows with your database's tools, or with a small script that reads each SAP CAP entity set through the OData service (Atscript OData's table API reads it like any table) and inserts into the new table.
 - **The database SAP CAP already uses** (PostgreSQL or SQLite). Name the tables and columns as SAP CAP created them, with `@db.table` and `@db.column`, and check with `asc db sync --dry-run` that the plan changes nothing you do not want changed; `--safe` skips destructive steps. SAP CAP's default names are the qualified entity name with dots as underscores (`my_bookshop_Books`), and `<association>_<key>` for the foreign key of a managed association (`author_ID`); compare with what your database holds.

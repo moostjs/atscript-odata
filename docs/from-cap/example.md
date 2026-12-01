@@ -247,6 +247,6 @@ await app.init();
 
 Unchanged. The URL is the same, and `/meta` now describes the Atscript DB table. The form gains what the new model says: the required title and the range of `stock` are checked before any request, and the `version` field lets an edit form detect a concurrent change. The handler's rule answers `400` with its message.
 
-## Step 3
+## Step 3: drop SAP CAP {#step-3}
 
 The bookshop no longer needs SAP CAP: remove the `.cds` files, `@sap/cds` and the OData plugin entry for `catalog`, and deploy the Node.js server with its database wherever you like. The checklist is in [Drop the SAP CAP runtime](./move-services#drop-the-sap-cap-runtime).

@@ -17,7 +17,7 @@ Keep your OData service as it is, and the app is entirely yours, down to its bra
 
 In both repos, `src/generated/` holds what the tools write from the service's `$metadata` (never edit it), and `src/model/` your `annotate` blocks. The browser app's client factory is `src/odata.ts`; the Moost app has its server in `src/server/` and its page in `src/ui/`.
 
-## Which one to read
+## Which demo app to read {#which-one-to-read}
 
 Read the browser app for path 1 and the Moost app for path 2; [Choose Your Path](/guide/choose-your-path) says which fits you.
 
@@ -43,10 +43,10 @@ The paths are the same in both apps; the links open the browser app. Coffee 17 a
 | Scrolling, columns, CSV          | Any list: scroll the whole set, Columns, Export CSV                                                                                                                                                   | [Atscript UI: pagination](https://ui.atscript.dev/tables/pagination)      |
 | Typed calls                      | [Overview](https://browser.demo.odata.atscript.dev/): its reads and the Bestsellers call, checked against the generated types and handles                                                             | [Type Safety](/guide/type-safety)                                         |
 
-## The service
+## The demo OData service {#the-service}
 
 The [Roastery service](https://demo.odata.atscript.dev/) is OData v4 at `https://demo.odata.atscript.dev/odata/v4/roastery`, with a public [`$metadata`](https://demo.odata.atscript.dev/odata/v4/roastery/$metadata). Every visitor shares its data, which resets every 30 minutes. It is the open-source mock server [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core) (Apache-2.0) behind a guard that admits the requests the apps send. Its source is the [atscript-odata-demo-service](https://github.com/moostjs/atscript-odata-demo-service) repo.
 
-## Run them locally
+## Run the demo apps locally {#run-them-locally}
 
 Each app runs with `pnpm install` and `pnpm dev` (Node 22.12 or newer, pnpm 10), against the public service. Each walkthrough's **Run it** has the details: [browser](./browser#run-it), [Moost](./moost#run-it).

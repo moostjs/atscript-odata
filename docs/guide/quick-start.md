@@ -34,7 +34,8 @@ ODATA_USER=me ODATA_PASSWORD=… npx atscript-odata fetch \
 
 For an OData v4 service that keeps its value lists in separate value-help services (as RAP does), the CLI also saves those documents and a manifest next to the file. Saved by hand, they go in the plugin's [`valueHelps`](./generating-models#service-options) option. Run the CLI again to refresh; unchanged files stay as they are. Its options are listed in the [API reference](/api/odata-plugin#cli-atscript-odata-fetch).
 
-## 2. Add the plugin
+<!-- prettier-ignore -->
+## 2. Add the Atscript OData plugin {#_2-add-the-plugin}
 
 ```ts
 // atscript.config.ts
@@ -60,7 +61,8 @@ export default defineConfig({
 
 `name` is how your app calls the service; `metadata` is relative to `rootDir`; `language` is the language the file was saved in, which the hosts ask for when they read the live `$metadata`. The example names it for a file saved from a browser (step 1, `sap-language=EN`). A file the CLI saved needs no `language`: the CLI wrote its `--language` next to the file. The generated types use `@db.*` and `@ui.*` annotations, so `dbPlugin()` and `uiPlugin()` stay in the list.
 
-## 3. Generate
+<!-- prettier-ignore -->
+## 3. Generate the models {#_3-generate}
 
 ```bash
 npx asc -f dts
@@ -137,7 +139,8 @@ export default model;
 
 Do not edit either file. Labels, validation and UI hints of your own go into `annotate` blocks in your own `.as` files (see [Enrich the generated types](./generating-models#enrich-the-generated-types)).
 
-## 4. The screen
+<!-- prettier-ignore -->
+## 4. Write one screen for both paths {#_4-the-screen}
 
 One component serves both paths: it takes the URL of the entity set, renders a table, and builds a create form from the entity set's metadata. Atscript UI asks its client factory for a client per URL; which client answers is decided in step 5.
 
@@ -199,7 +202,8 @@ The table shows the labels, sorts and filters what the service lets it, and page
 Filter [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser app: the URL keeps the filters, so a filtered list is a link. Code: [`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue) (the table and its URL query) and [`TableToolbar.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/TableToolbar.vue) (the filter bar).
 :::
 
-## 5a. Browser client
+<!-- prettier-ignore -->
+## 5a. Connect through the browser client {#_5a-browser-client}
 
 Register the service with a client factory, and mount the app once the factory has read the live `$metadata`:
 
@@ -248,7 +252,8 @@ export default defineConfig({
 
 The browser's own session with the service carries the login: a user signed in to the system (or redirected through single sign-on) is the user the service sees. More in [Browser Client](./browser-client).
 
-## 5b. Moost Server
+<!-- prettier-ignore -->
+## 5b. Connect through a Moost server {#_5b-moost-server}
 
 The browser needs nothing registered: Atscript UI's built-in factory gives every URL a plain Atscript DB client. The server declares one controller per entity set it serves, and reads the live `$metadata` before Moost creates them:
 
@@ -300,7 +305,7 @@ await app.init();
 - A form with the service's lengths, read-only fields and value help.
 - The same screen over OData directly or over your own server, chosen by one URL.
 
-## Next
+## Where to go next {#next}
 
 - [Generating Models](./generating-models): every option, and what lands in the trailer.
 - [Live Metadata](./live-metadata): what happens when the live service differs from the saved file.

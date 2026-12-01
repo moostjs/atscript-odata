@@ -8,7 +8,7 @@ The page talks OData v4 to the service itself, with the browser client of Atscri
 
 [Open the app](https://browser.demo.odata.atscript.dev/) · [Source: atscript-odata-demo-browser](https://github.com/moostjs/atscript-odata-demo-browser)
 
-## Run it
+## Run the browser app {#run-it}
 
 ```bash
 git clone https://github.com/moostjs/atscript-odata-demo-browser
@@ -25,7 +25,7 @@ ODATA_URL=https://your-host/odata/v4/your-service pnpm dev
 
 Its types must be regenerated too: see [On your own service](#on-your-own-service).
 
-## The layout
+## The repo layout {#the-layout}
 
 ```text
 atscript.config.ts      plugins; the OData service
@@ -159,7 +159,7 @@ export default defineConfig({
 
 The Changed pill above is another: `""` drops the change marker's left rail. See [Atscript UI: styling](https://ui.atscript.dev/styling/), [the palette](https://ui.atscript.dev/styling/theme#brand-palette-swap) and [overriding a built-in shortcut](https://ui.atscript.dev/styling/shortcuts#overriding-a-built-in-as-shortcut).
 
-## The wiring
+## Wiring Atscript UI to the OData client {#the-wiring}
 
 [`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/odata.ts) makes the OData client factory Atscript UI's source of data:
 
@@ -296,7 +296,7 @@ openDialog({
 
 See [Operations in the browser](/guide/operations#in-the-browser) and [Several rows](/guide/operations#several-rows).
 
-## On your own service
+## Run the app on your own service {#on-your-own-service}
 
 1. Put its URL in the `generate` script of `package.json`, and run `pnpm generate`.
 2. Set `ODATA_URL` to it.

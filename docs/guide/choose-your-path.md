@@ -4,7 +4,7 @@ outline: deep
 
 # Choose Your Path
 
-There are three ways to use Atscript OData. Start with the first, and go further when you need to. Your screens come with you on every step; [Switching later](#switching-later) says which code changes.
+There are three ways to use Atscript OData. Start with the first, and go further when you need to. Your screens come with you on every step; [Switching to another path](#switching-later) says which code changes.
 
 | You need                                                                            | Path                                                                  |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -103,13 +103,13 @@ For a service your team owns, you can move its data and logic to [Atscript DB](h
 
 **Start here:** [Migrating from SAP CAP](/from-cap/) · [Move the Services](/from-cap/move-services) · [Worked Example](/from-cap/example)
 
-## Switching later {#switching-later}
+## Switching to another path {#switching-later}
 
-The generated models, your `annotate` blocks and the Atscript UI screens come with you: a table or a form reads whatever URL you give it. The code around them changes in a few places.
+When you switch from the browser app to a Moost server, or from a Moost server to the open stack, the generated models, your `annotate` blocks and the Atscript UI screens come with you: a table or a form reads whatever URL you give it. The code around them changes in a few places.
 
-### From 1 to 2
+### Switching from a browser app to a Moost server
 
-|                        | Path 1, the browser                                    | Path 2, a page in front of your Moost server                                                    |
+|                        | Browser app (path 1)                                   | Moost server (path 2), from its page                                                            |
 | ---------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | A set's URL            | `odata.urlOf(type)`, such as `/odata/sales/OrderSet`   | your controller's path, such as `/api/sales/OrderSet`                                           |
 | Typed reads and writes | `odata.client(type)`                                   | `Client<typeof Type>` of `@atscript/db-client`, at that path                                    |
@@ -120,7 +120,7 @@ The generated models, your `annotate` blocks and the Atscript UI screens come wi
 
 See [Type Safety on a Moost page](./type-safety#on-a-moost-page) and [From a Moost page](./operations#from-a-moost-page). Every behavior that differs between the two hosts is in [Host differences](./limitations#host-differences) and, for operations, [What differs from the Moost server](./operations#what-differs-from-the-moost-server).
 
-### From 2 to 3
+### Switching from a Moost server to the open stack
 
 - **The same URLs.** For each group you move, the controller behind the URL changes from an OData one (`ODataTableController`) to an Atscript DB one (`AsDbController`). The screens don't notice.
 - **Your own model.** Copy each generated interface into a file of yours and drop its OData parts.
@@ -129,9 +129,9 @@ See [Type Safety on a Moost page](./type-safety#on-a-moost-page) and [From a Moo
 
 [Move the Services](/from-cap/move-services) walks through each of these.
 
-From path 1 you can go to 3 as well: the browser client's `fallback` gives every URL that isn't OData a plain Atscript DB client, so a Moost server can serve the moved sets next to the page. Those screens then get the new URLs ([Choose URLs you will keep](/from-cap/ui-first#build-the-screens)).
+From the browser app you can go straight to the open stack as well: the browser client's `fallback` gives every URL that isn't OData a plain Atscript DB client, so a Moost server can serve the moved sets next to the page. Those screens then get the new URLs ([Choose URLs you will keep](/from-cap/ui-first#build-the-screens)).
 
-## See it live {#see-it-live}
+## See both paths in the live demo {#see-it-live}
 
 Same screens, two data paths: the page of the [browser app](https://browser.demo.odata.atscript.dev/) talks OData to the service, the page of the [Moost server app](https://moost.demo.odata.atscript.dev/) talks REST to its own server. Code: [`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/odata.ts); [`src/server/space.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/space.ts) and [`src/ui/api.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/ui/api.ts). The [Demo Apps](/demo/) page walks through both.
 

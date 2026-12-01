@@ -6,9 +6,9 @@ outline: deep
 
 The SAP® Cloud Application Programming Model (SAP CAP) and Atscript are separate tools that both work model-first: one model defines and glues the database, the service and the UI. Atscript is MIT open source end to end and runs on PostgreSQL, MySQL, SQLite or MongoDB, on any Node.js host. This guide shows how to move an SAP CAP application there one step at a time, with a working application after every step.
 
-## Why teams look at it
+## Why teams look at Atscript {#why-teams-look-at-it}
 
-### The license
+### SAP CAP's license {#the-license}
 
 Since SAP CAP v9 (released May 2025), the SAP CAP components that are not published under an open-source license ship under the **SAP Developer License 3.2 CAP**. SAP's [license page for SAP CAP](https://cap.cloud.sap/docs/resources/cap-license) states that productive use is allowed for applications "operated on BTP or any other platform licensed from SAP", and that in other setups "CAP shall only be used for testing purposes and/or non-productive use". The page adds that the change is not retroactive.
 
@@ -18,7 +18,7 @@ The page also notes what did not change: "Many CAP components and CAP plugins ar
 The quotes above are from SAP's page at the time of writing. Read the license for your own setup, and ask your legal team where it matters.
 :::
 
-### Other reasons
+### Reasons besides the license {#other-reasons}
 
 One language for the model and the code, the database you choose, and Vue screens you can restyle: [Why Atscript OData](/guide/why) has the rest.
 
@@ -39,7 +39,7 @@ In both, the data is described once, with annotations, and every layer reads tha
 
 The [concept map](./concepts) pairs the details, annotation by annotation.
 
-## The path
+## The migration path, step by step {#the-path}
 
 Each step leaves a working application, and each can be the last one.
 

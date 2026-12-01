@@ -17,7 +17,7 @@ The packages are a preview (0.0.x): their APIs may still change between releases
 - An OData v2 or v4 service whose `$metadata` you can read, once to save it and then at runtime: in the browser with the signed-in user, on the server with its technical user.
 - For the browser client: the service reachable from the page's origin, directly or through a proxy. Most SAP® Gateway systems do not allow cross-origin calls.
 
-## Models: every setup
+## Packages every setup needs {#models-every-setup}
 
 The generated `.as` files use annotations of `@atscript/db` and `@atscript/ui`, so the build needs their plugins next to the OData one:
 
@@ -30,7 +30,7 @@ pnpm add -D unplugin-atscript
 
 Configure the plugins in `atscript.config.ts` as shown in [Generating Models](./generating-models#configure-the-plugin), and compile `.as` files in your bundler with [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup). The generated types write a decimal as `decimal`, which Atscript types as a string: don't declare it yourself (see [Type Safety](./type-safety#what-is-checked)).
 
-## Browser client
+## Packages for the browser client {#browser-client}
 
 ```bash
 pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
@@ -38,7 +38,7 @@ pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core 
 
 The screens come from Atscript UI: install it as its [installation guide](https://ui.atscript.dev/guide/installation) describes (`@atscript/ui`, `@atscript/vue-table`, `@atscript/vue-form`, `@atscript/ui-styles` and `vunor` for Vue). Continue with [Browser Client](./browser-client).
 
-## Moost Server
+## Packages for a Moost server {#moost-server}
 
 ```bash
 pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
@@ -48,7 +48,7 @@ pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
 
 The browser side of a Moost server is a plain Atscript DB client: `@atscript/db-client` and Atscript UI, no OData package. Continue with [Moost Server](./server).
 
-## Generate on install
+## Generate the models on install {#generate-on-install}
 
 The generated files are written by builds, never by the editor. Add a `prepare` script so a fresh checkout has them before the editor or the type checker asks for them:
 
@@ -62,7 +62,7 @@ The generated files are written by builds, never by the editor. Add a `prepare` 
 
 If you commit the generated files instead, commit both the `.as` file and the model module. See [When the files are generated](./generating-models#when-the-files-are-generated).
 
-## Next
+## Where to go next {#next}
 
 - [Quick Start](./quick-start): one service, one table, one form.
 - [API reference](/api/): every export of the four packages.

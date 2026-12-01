@@ -8,7 +8,7 @@ The page talks only to its own Moost server, in Atscript DB's REST protocol. The
 
 [Open the app](https://moost.demo.odata.atscript.dev/) · [Source: atscript-odata-demo-moost](https://github.com/moostjs/atscript-odata-demo-moost)
 
-## Run it
+## Run the Moost server app {#run-it}
 
 ```bash
 git clone https://github.com/moostjs/atscript-odata-demo-moost
@@ -27,7 +27,7 @@ ODATA_PASSWORD=
 
 Its types must be regenerated and its controllers declared too: see [On your own service](#on-your-own-service).
 
-## The layout
+## The repo layout {#the-layout}
 
 ```text
 atscript.config.ts        plugins; the service and its controllers
@@ -158,7 +158,7 @@ export class CoffeesController extends CoffeesBase {
 - The base's actions (Retire, Stock value) still work on the view's rows, which are the entity set's: see [Views and computed columns](/guide/server#computed-columns).
 - A filter or sort on Sold is refused `400` `FIELD_HOST_COMPUTED`; the table offers neither, since `/meta` marks it.
 
-## Startup
+## Server startup {#startup}
 
 [`src/server/main.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/main.ts) connects to the service first, trying for 30 seconds, then registers the controllers, then calls `app.init()`, which creates them:
 
@@ -173,7 +173,7 @@ await app.init();
 
 It also gives each visitor a request budget with [Aooth's rate limits](https://aooth.moost.org/moost/rate-limit). See [Connecting](/guide/server#connecting).
 
-## The page
+## Pointing the page at the server {#the-page}
 
 [`src/ui/api.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/ui/api.ts) points Atscript UI at the server, and gives the screens typed clients and the operations routes:
 
@@ -206,7 +206,7 @@ The look is the browser app's too: the same palette in `uno.config.ts`, the same
 
 See [What differs from the Moost server](/guide/operations#what-differs-from-the-moost-server) and [Host differences](/guide/limitations#host-differences).
 
-## On your own service
+## Run the app on your own service {#on-your-own-service}
 
 1. Put its URL in the `generate` script of `package.json`, and run `pnpm generate`.
 2. Set `ODATA_URL` to it, and `ODATA_USER` and `ODATA_PASSWORD` to the server's credentials.

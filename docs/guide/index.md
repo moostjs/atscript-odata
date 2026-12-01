@@ -12,7 +12,7 @@ It works with services of SAP S/4HANA®, SAP® Gateway, the ABAP® RESTful Appli
 The packages are a preview (0.0.x): their APIs may still change between releases.
 :::
 
-## What it does, and what it leaves to others
+## What Atscript OData does, and what it leaves to others {#what-it-does-and-what-it-leaves-to-others}
 
 Atscript OData owns the OData side:
 
@@ -24,7 +24,7 @@ Atscript OData owns the OData side:
 
 It does not render anything, and it does not run a database. Screens come from [Atscript UI](https://ui.atscript.dev); the server, when you have one, is [Moost](https://moost.org) with the controllers of [Atscript DB](https://db.atscript.dev/http/).
 
-## Two hosts, one core
+## Two hosts, one core: the browser client and the Moost server {#two-hosts-one-core}
 
 ```
                         ┌─ @atscript/odata-client ──────────────── browser ──────┐
@@ -45,7 +45,7 @@ Both hosts share the core, so they build the same requests and agree on what a s
 
 The browser client talks OData to the service from the page, which needs the page and the service on one origin: inside your SAP system as a BSP app, or behind a reverse proxy. A Moost server of your own sits between the page and the service, with your own users and rules and one technical account toward the service. [Choose Your Path](./choose-your-path) compares the two, adds a third path for services your team owns, and says what changes when you switch.
 
-## The 80% path
+## The common case: a table over your service {#the-80-path}
 
 Generate the models once, register the service, connect, and point a table at it:
 
