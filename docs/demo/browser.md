@@ -140,7 +140,7 @@ presets: asPresetVunor({
 Vunor derives every surface from it, in light and dark: the app's own shortcuts, and Atscript UI's tables, forms, menus and dialogs. The rest is files:
 
 - **Fonts:** IBM Plex Sans for the UI, which Atscript UI inherits, and Big Shoulders Stencil for titles and figures. Both are self-hosted in `public/fonts/` and declared in [`src/styles/app.css`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/styles/app.css).
-- **Images:** [`public/brand/`](https://github.com/moostjs/atscript-odata-demo-browser/tree/main/public/brand) holds the wordmark, the Overview's linocut banner, the latte art of the About dialog and the bean-paper tile under the page; `public/favicon.svg` is the tab's icon.
+- **Images:** [`public/brand/`](https://github.com/moostjs/atscript-odata-demo-browser/tree/main/public/brand) holds the wordmark, the latte cup and the paper of the Overview's banner, the latte art of the About dialog and the bean tile under the page; `public/favicon.svg` is the tab's icon.
 - **Espresso bands:** the header, in [`AppHeader.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/AppHeader.vue), and the Overview's banner carry vunor's `dark` class, so they are dark in both themes.
 
 Where a built-in style does not suit the brand, `uno.config.ts` overrides that Atscript UI shortcut: one variant key, with `!` to win over the built-in class, or `""` to drop the built-in classes of that key. The dialogs' backdrop is espresso in light and near-black in dark:
