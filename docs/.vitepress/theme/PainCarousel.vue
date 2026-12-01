@@ -9,7 +9,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 const SLIDES = [
   {
     title: "Customization",
-    why: "In SAP Fiori® elements, going beyond the template for one field or column can take real effort.",
+    why: "In SAP Fiori® elements, a custom field is an app extension, and SAP leaves its layout and behaviour to you. One is fine; many make upgrades harder.",
     answer: "Customization is a first-class citizen here: supply your own cell or field renderers.",
     links: [
       { text: "A custom cell: Coffees", href: "https://browser.demo.odata.atscript.dev/coffees" },
@@ -22,7 +22,7 @@ const SLIDES = [
   },
   {
     title: "Own layout",
-    why: "Leave the template, and the value helps, texts and labels the annotations gave you are yours to wire up again.",
+    why: "SAP's smart controls (v2) and building blocks (v4) read value helps, texts and labels from the annotations. With plain controls or another framework, you wire them up yourself.",
     answer:
       "Lay out screens your way. Value helps, texts and labels still come from the annotations.",
     links: [
@@ -35,16 +35,16 @@ const SLIDES = [
   },
   {
     title: "Type safety",
-    why: "Without types for the service's data, a misspelled field fails only when the request runs.",
+    why: "In UI5, binding paths and filter fields are strings, so a misspelled field shows up only when the app runs.",
     answer: "Types come from your `$metadata`, so the compiler catches typos in your code.",
     links: [{ text: "Type safety", href: "/guide/type-safety" }],
     art: "types",
   },
   {
     title: "OData Client",
-    why: "Outside a screen's bindings, a plain read or write takes extra work, and on a server you need another tool.",
+    why: "In UI5, data calls go through the UI's model, and on a server you need a second, separately generated client.",
     answer:
-      "The same types check your calls, in the browser and in Node scripts and jobs. No CSRF, ETag or `$batch` code of your own.",
+      "One set of types for your screens and your code, in the browser and in Node scripts and jobs. No CSRF, ETag or `$batch` code of your own.",
     links: [{ text: "Typed calls", href: "/guide/type-safety" }],
     art: "client",
   },

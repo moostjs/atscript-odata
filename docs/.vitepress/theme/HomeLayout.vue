@@ -2,10 +2,8 @@
 import { onMounted, nextTick, ref, watch } from "vue";
 import { useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
-import SnippetModel from "./snippets/snippet-model.md";
-import SnippetVue from "./snippets/snippet-vue.md";
 import PainCarousel from "./PainCarousel.vue";
-import { DEMO, NPM_URL, REPO_URL, SOURCE_LINK } from "../links";
+import { DEMO, SOURCE_LINK } from "../links";
 
 /**
  * The hero's headline and sub-line. Change the wording here: nothing else on the page depends on it.
@@ -32,12 +30,12 @@ const PATHS = [
     pros: [
       "No server code of your own",
       "Each user's own login",
-      "Runs inside SAP as a BSP app",
-      "Reads, writes and actions",
+      "Runs in your SAP ABAP system as a BSP app",
+      "Reads, writes and actions (no drafts yet)",
     ],
     cons: [
       "Needs one origin: BSP or proxy",
-      "Users call the service directly",
+      "No rules of your own on top of the service's",
       "No bulk actions on all matching rows",
     ],
     links: [
@@ -61,7 +59,7 @@ const PATHS = [
     ],
     cons: [
       "A Node.js server to run",
-      "Your server holds the credentials",
+      "SAP's checks and change logs see one technical user",
       "SAP licensing still applies",
     ],
     links: [
@@ -79,14 +77,14 @@ const PATHS = [
     name: "Open stack",
     pros: [
       "Data in PostgreSQL, MySQL, SQLite or MongoDB",
-      "No SAP CAP licence for what you moved",
+      "Runs anywhere, outside SAP CAP's licence terms",
       "One group of sets at a time",
-      "Your screens stay",
+      "Your screens come along",
     ],
     cons: [
       "Only for services your team owns",
       "You copy the data, rewrite actions",
-      "Related sets move together",
+      "Needs the Moost server of path 2",
     ],
     links: [
       { text: "In detail", href: "/guide/choose-your-path#path-3", label: "Open stack: in detail" },
@@ -94,6 +92,13 @@ const PATHS = [
     ],
   },
 ];
+
+/** The two demo apps of the "Try the live demo" section: live app and source repo, from links.ts. */
+const DEMO_APPS = [
+  { name: "Browser app", url: DEMO.browser.app, source: DEMO.browser.source },
+  { name: "Moost server", url: DEMO.moost.app, source: DEMO.moost.source },
+];
+const hostOf = (url) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 /** Splits `text` at `marker`: [part, marked] pairs, where every second part is the marked one. */
 const parts = (text, marker) => text.split(marker).map((part, i) => [part, i % 2 === 1]);
@@ -144,14 +149,33 @@ function setupReveal() {
 onMounted(setupReveal);
 watch(() => route.path, setupReveal);
 
-/** Lines of the hero's panes as [class, text] parts: spacing lives in the strings, not the template. */
+/**
+ * Lines of the hero's panes as [class, text] parts: spacing lives in the strings, not the template.
+ * A ["wrap", indent] part is a space in the wide stage and a line break plus that indent where the
+ * panes stack. The $metadata lines are real CSDL, abridged at the `…`.
+ */
+const pv = (indent, property, attr, value, hl) => ({
+  hl,
+  parts: [
+    ["t", `${indent}<PropertyValue `],
+    ["a", "Property"],
+    ["", "="],
+    ["s", `"${property}"`],
+    ["wrap", `${indent}  `],
+    ["a", attr],
+    ["", "="],
+    ["s", `"${value}"`],
+    ["t", "/>"],
+  ],
+});
 const xmlLines = [
   {
     parts: [
-      ["t", "<Annotations "],
+      ["t", "<Annotations"],
+      ["wrap", "  "],
       ["a", "Target"],
       ["", "="],
-      ["s", '"SalesOrder/SoldToParty"'],
+      ["s", '"Sales.SalesOrder/SoldToParty"'],
       ["t", ">"],
     ],
   },
@@ -162,45 +186,38 @@ const xmlLines = [
       ["a", "Term"],
       ["", "="],
       ["s", '"Common.ValueList"'],
+      ["t", "><Record>"],
+    ],
+  },
+  pv("    ", "CollectionPath", "String", "CustomerVH"),
+  { parts: [["k", "    …"]] },
+  {
+    parts: [
+      ["t", "    <Record "],
+      ["a", "Type"],
+      ["", "="],
+      ["s", '"Common.ValueListParameterInOut"'],
       ["t", ">"],
     ],
   },
+  pv("      ", "LocalDataProperty", "PropertyPath", "SoldToParty", true),
+  pv("      ", "ValueListProperty", "String", "Customer", true),
+  { parts: [["t", "    </Record>"]] },
   {
     parts: [
-      ["t", "    <PropertyValue "],
-      ["a", "Property"],
+      ["t", "    <Record "],
+      ["a", "Type"],
       ["", "="],
-      ["s", '"CollectionPath"'],
+      ["s", '"Common.ValueListParameterOut"'],
+      ["t", ">"],
     ],
   },
+  pv("      ", "LocalDataProperty", "PropertyPath", "SoldToPartyName", true),
+  pv("      ", "ValueListProperty", "String", "CustomerName", true),
   {
     parts: [
-      ["", "      "],
-      ["a", "String"],
-      ["", "="],
-      ["s", '"CustomerVH"'],
-      ["t", "/>"],
-    ],
-  },
-  {
-    hl: true,
-    parts: [["t", "    <ValueListParameterOut"]],
-  },
-  {
-    hl: true,
-    parts: [
-      ["a", "      LocalDataProperty"],
-      ["", "="],
-      ["s", '"SoldToPartyName"'],
-    ],
-  },
-  {
-    hl: true,
-    parts: [
-      ["a", "      ValueListProperty"],
-      ["", "="],
-      ["s", '"CustomerName"'],
-      ["t", "/>"],
+      ["t", "    </Record>"],
+      ["k", " …"],
     ],
   },
 ];
@@ -338,26 +355,26 @@ const asLines = [
                   >
                     <svg
                       class="wires"
-                      viewBox="0 0 600 585"
+                      viewBox="0 0 600 700"
                       preserveAspectRatio="xMidYMid meet"
                       aria-hidden="true"
                     >
-                      <path class="wire" d="M44 240 C44 280 70 284 102 284" />
-                      <path class="wire" d="M150 415 C150 440 184 438 222 438" />
+                      <path class="wire" d="M44 266 C44 306 70 310 102 310" />
+                      <path class="wire" d="M150 434 C150 459 184 457 222 457" />
                       <path
                         class="pulse pulse-1"
                         pathLength="100"
-                        d="M44 240 C44 280 70 284 102 284"
+                        d="M44 266 C44 306 70 310 102 310"
                       />
                       <path
                         class="pulse pulse-2"
                         pathLength="100"
-                        d="M150 415 C150 440 184 438 222 438"
+                        d="M150 434 C150 459 184 457 222 457"
                       />
-                      <circle class="socket" cx="44" cy="240" r="4" />
-                      <circle class="socket" cx="102" cy="284" r="4" />
-                      <circle class="socket" cx="150" cy="415" r="4" />
-                      <circle class="socket" cx="222" cy="438" r="4" />
+                      <circle class="socket" cx="44" cy="266" r="4" />
+                      <circle class="socket" cx="102" cy="310" r="4" />
+                      <circle class="socket" cx="150" cy="434" r="4" />
+                      <circle class="socket" cx="222" cy="457" r="4" />
                     </svg>
 
                     <!-- 1 · $metadata -->
@@ -374,9 +391,12 @@ const asLines = [
                           class="ln"
                           :class="line.hl && 'hl hl-xml'"
                         >
-                          <span v-for="(part, j) in line.parts" :key="j" :class="part[0]">{{
-                            part[1]
-                          }}</span>
+                          <template v-for="(part, j) in line.parts" :key="j"
+                            ><span v-if="part[0] === 'wrap'" class="wrap"
+                              ><span class="wrap-wide">{{ " " }}</span
+                              ><span class="wrap-narrow">{{ "\n" + part[1] }}</span></span
+                            ><span v-else :class="part[0]">{{ part[1] }}</span></template
+                          >
                         </div>
                       </div>
                     </div>
@@ -505,17 +525,15 @@ const asLines = [
         <!-- ═══════════ Four pain points ═══════════ -->
         <section class="section section-pains" aria-labelledby="pains-title">
           <div class="section-inner od-reveal">
-            <p class="eyebrow">Why Atscript OData</p>
-            <h2 id="pains-title" class="section-title">Four pain points about OData apps</h2>
+            <h2 id="pains-title" class="section-title">Four pain points in building OData apps</h2>
             <PainCarousel />
-            <a class="text-link pains-foot" href="/guide/why">Why these four</a>
+            <a class="text-link pains-foot" href="/guide/why#four-pain-points">Why these four</a>
           </div>
         </section>
 
         <!-- ═══════════ Three ways ═══════════ -->
         <section class="section section-paths" aria-labelledby="paths-title">
           <div class="section-inner od-reveal">
-            <p class="eyebrow">Three paths</p>
             <h2 id="paths-title" class="section-title">Three ways to use Atscript OData</h2>
             <ol class="tiers">
               <li v-for="(path, i) in PATHS" :key="path.art" class="tier">
@@ -574,138 +592,56 @@ const asLines = [
           </div>
         </section>
 
-        <!-- ═══════════ How it works ═══════════ -->
-        <section class="section section-how" aria-labelledby="how-title">
+        <!-- ═══════════ Live demo ═══════════ -->
+        <section class="section section-demo" aria-labelledby="demo-title">
           <div class="section-inner od-reveal">
-            <p class="eyebrow">How it works</p>
-            <h2 id="how-title" class="section-title">Generate code from <code>$metadata</code></h2>
-            <ol class="steps">
-              <li class="step">
-                <span class="step-num" aria-hidden="true">1</span>
-                <h3 class="step-title">Save</h3>
-                <p class="step-text">
-                  Open the service's <code>$metadata</code> in your browser and save it. One file
-                  holds every entity set.
+            <div class="demo">
+              <div class="demo-copy">
+                <h2 id="demo-title" class="section-title">Try the live demo</h2>
+                <p class="demo-lead">
+                  A coffee roaster's back office on a public OData v4 service, built two ways.
                 </p>
-                <div class="mini mini-browser" aria-hidden="true">
-                  <span class="mb-bar"
-                    ><i /><i /><i /><span class="mb-url">…/ZSALES_SRV/<b>$metadata</b></span></span
-                  >
-                  <span class="mb-save"
-                    ><span class="mb-icon">↓</span> Save as <b>src/odata/sales.xml</b></span
-                  >
-                </div>
-              </li>
-              <li class="step">
-                <span class="step-num" aria-hidden="true">2</span>
-                <h3 class="step-title">Generate</h3>
-                <p class="step-text">
-                  Every build writes typed models, tweakable in <code>annotate</code> blocks. At
-                  runtime they follow the live service.
-                </p>
-                <pre class="mini"><code><span class="c">// atscript.config.ts</span>
-odata({
-  services: [{
-    name: <span class="s">"sales"</span>,
-    metadata: <span class="s">"odata/sales.xml"</span>,
-    language: <span class="s">"EN"</span>,
-  }],
-})</code></pre>
-              </li>
-              <li class="step">
-                <span class="step-num" aria-hidden="true">3</span>
-                <h3 class="step-title">Render</h3>
-                <p class="step-text">
-                  Point Atscript UI at an entity set. Tables, forms and value helps appear.
-                </p>
-                <pre class="mini"><code>&lt;<span class="t">AsTableRoot</span>
-  url=<span class="s">"/odata/sales/SalesOrder"</span>&gt;
-  &lt;<span class="t">AsFilters</span> /&gt; &lt;<span class="t">AsTable</span> /&gt;
-&lt;/<span class="t">AsTableRoot</span>&gt;</code></pre>
-              </li>
-            </ol>
-
-            <div class="code-block">
-              <h3 class="code-title">The model is generated. The screen is plain Vue</h3>
-              <p class="code-lead">
-                Generated on every build, imported like any module, checked by the compiler.
-              </p>
-              <div class="code-pair">
-                <figure class="code-card">
-                  <figcaption>
-                    <span class="file">src/odata/sales.as</span><span class="tag">generated</span>
-                  </figcaption>
-                  <div class="vp-doc snippet"><SnippetModel /></div>
-                </figure>
-                <figure class="code-card">
-                  <figcaption>
-                    <span class="file">src/views/SalesOrders.vue</span
-                    ><span class="tag tag-yours">your code</span>
-                  </figcaption>
-                  <div class="vp-doc snippet"><SnippetVue /></div>
-                </figure>
+                <ul class="demo-apps">
+                  <li v-for="app in DEMO_APPS" :key="app.name" class="demo-app">
+                    <a class="demo-app-open" :href="app.url">
+                      <span class="demo-app-text">
+                        <span class="demo-app-name">{{ app.name }}</span>
+                        <span class="demo-app-host">{{ hostOf(app.url) }}</span>
+                      </span>
+                      <svg viewBox="0 0 16 16" aria-hidden="true" class="od-btn-icon-out">
+                        <path d="M6 3.5h6.5V10M12.2 3.8 3.5 12.5" />
+                      </svg>
+                    </a>
+                    <a
+                      class="demo-app-source"
+                      :href="app.source"
+                      :aria-label="`${app.name}: source on GitHub`"
+                      >Source</a
+                    >
+                  </li>
+                </ul>
+                <a class="text-link" href="/demo/">How it's built</a>
+                <p class="demo-note">Everyone shares the data, and it resets every 30 minutes.</p>
               </div>
-            </div>
-
-            <figure class="demo-shot">
-              <a class="demo-shot-link" :href="DEMO.browser.app">
+              <figure class="demo-art" aria-hidden="true">
                 <img
-                  src="/img/demo-overview.webp"
-                  width="1440"
-                  height="900"
+                  class="only-light"
+                  src="/img/demo-light.webp"
+                  width="800"
+                  height="533"
+                  alt=""
                   loading="lazy"
-                  alt="The demo app's Overview: a coffee roaster's back office in its own brand, with the order pipeline, revenue by month and the bestsellers, all read from an OData v4 service"
                 />
-              </a>
-              <figcaption>
-                The demo: a coffee roaster's back office on an OData v4 service, in the roaster's
-                own brand.
-                <a :href="DEMO.browser.app">Open it live</a> ·
-                <a href="/demo/">Walkthrough</a>
-              </figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <!-- ═══════════ Open and honest ═══════════ -->
-        <section class="section section-open" aria-labelledby="open-title">
-          <div class="section-inner od-reveal">
-            <p class="eyebrow">Open and honest</p>
-            <h2 id="open-title" class="section-title">Open source, and plain about its limits</h2>
-            <ul class="facts">
-              <li class="fact">
-                <h3>MIT-licensed and open source</h3>
-                <p>
-                  Every package: Atscript, Atscript DB, Atscript UI, Moost and the OData packages.
-                </p>
-                <p class="fact-links">
-                  <a class="text-link" :href="REPO_URL">Source on GitHub</a>
-                  <a class="text-link" :href="NPM_URL">npm</a>
-                </p>
-              </li>
-              <li class="fact">
-                <h3>A preview, said plainly</h3>
-                <p>
-                  The packages are 0.0.x, and their APIs may still change. No drafts and no
-                  floorplans yet, and no benchmarks.
-                </p>
-                <p class="fact-links">
-                  <a class="text-link" href="/guide/limitations">Limitations</a>
-                </p>
-              </li>
-              <li class="fact">
-                <h3>Sometimes SAP's tools fit better</h3>
-                <p>
-                  Standard floorplans, draft editing, an app that lives in the launchpad, or the SAP
-                  look: there, SAP's own tools are the better choice.
-                </p>
-                <p class="fact-links">
-                  <a class="text-link" href="/guide/why#when-sap-tools-fit-better"
-                    >When SAP Fiori elements is the better fit</a
-                  >
-                </p>
-              </li>
-            </ul>
+                <img
+                  class="only-dark"
+                  src="/img/demo-dark.webp"
+                  width="800"
+                  height="533"
+                  alt=""
+                  loading="lazy"
+                />
+              </figure>
+            </div>
           </div>
         </section>
 
@@ -846,16 +782,6 @@ odata({
   max-width: 1152px;
   margin: 0 auto;
 }
-.eyebrow {
-  margin: 0 0 14px;
-  font-family: var(--od-font-display);
-  font-stretch: 125%;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--od-amber-ink);
-}
 .section-title {
   margin: 0 0 20px;
   max-width: 22ch;
@@ -902,7 +828,6 @@ odata({
   transform: none;
 }
 
-.od-home .demo-shot figcaption a,
 .od-home .cta-skill a {
   color: var(--od-violet);
   font-weight: 600;
@@ -1164,7 +1089,7 @@ odata({
 }
 .stage-scene {
   position: relative;
-  aspect-ratio: 600 / 585;
+  aspect-ratio: 600 / 700;
 }
 .wires {
   position: absolute;
@@ -1208,21 +1133,25 @@ odata({
 }
 .pane-xml {
   left: 0;
-  top: 2%;
-  width: 62%;
-  height: 39%;
+  top: 1%;
+  width: 92%;
+  height: 37%;
+}
+/* The CSDL lines are long: a step smaller than the other panes' code. */
+.pane-xml .pane-code {
+  font-size: 0.88em;
 }
 .pane-as {
   left: 17%;
-  top: 35.4%;
+  top: 35%;
   width: 70%;
-  height: 35%;
+  height: 27%;
 }
 .pane-ui {
   left: 37%;
-  top: 60%;
+  top: 61%;
   width: 63%;
-  height: 40%;
+  height: 36%;
   z-index: 2;
 }
 .pane-head {
@@ -1275,6 +1204,9 @@ odata({
   white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.wrap-narrow {
+  display: none;
 }
 .pane-code .t {
   color: var(--od-violet);
@@ -1702,6 +1634,12 @@ odata({
   .pane-as {
     margin-left: 0;
   }
+  .wrap-wide {
+    display: none;
+  }
+  .wrap-narrow {
+    display: inline;
+  }
   .stage-scene {
     background: linear-gradient(var(--od-line-strong), var(--od-line-strong)) 28px 0 / 2px 100%
       no-repeat;
@@ -1723,8 +1661,7 @@ odata({
 
 /* ════════════ Four pain points ════════════ */
 .section-pains .section-title,
-.section-paths .section-title,
-.section-how .section-title {
+.section-paths .section-title {
   max-width: none;
 }
 .section-pains {
@@ -1734,144 +1671,9 @@ odata({
   margin-top: 32px;
 }
 
-/* ════════════ How it works ════════════ */
-.section-how {
-  background: var(--od-paper);
-}
-.steps {
-  list-style: none;
-  margin: 40px 0 0;
-  padding: 0;
-  display: grid;
-  /* One column that never grows past the page: the code minis scroll inside it. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-@media (min-width: 960px) {
-  .steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 26px 24px 24px;
-  border-radius: 18px;
-  background: var(--od-panel);
-  border: 1px solid var(--od-line);
-}
-.step-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 18px;
-  border-radius: 50%;
-  background: var(--od-violet);
-  color: var(--od-panel);
-  font-family: var(--od-font-display);
-  font-weight: 800;
-  font-size: 15px;
-}
-.step-title {
-  margin: 0 0 8px;
-  font-family: var(--od-font-display);
-  font-stretch: 112%;
-  font-weight: 760;
-  font-size: 22px;
-  color: var(--od-ink);
-}
-.step-text {
-  margin: 0 0 18px;
-  line-height: 1.65;
-  color: var(--od-ink-2);
-}
-.mini {
-  margin: auto 0 0;
-  padding: 14px 16px;
-  overflow-x: auto;
-  border-radius: 12px;
-  background: #160e3a;
-  color: #e7e2ff;
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-.dark .mini {
-  background: #0b0819;
-  border: 1px solid var(--od-line);
-}
-.mini-browser {
-  display: grid;
-  gap: 12px;
-  font-family: var(--vp-font-family-mono);
-}
-.mb-bar {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.07);
-}
-.mb-bar i {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgba(183, 164, 255, 0.35);
-}
-.mb-url {
-  margin-left: 6px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #c3bce3;
-}
-.mb-url b,
-.mb-save b {
-  color: #ffb938;
-  font-weight: 600;
-}
-.mb-save {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 2px;
-}
-.mb-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: #7c5bff;
-  color: #fff;
-  font-weight: 700;
-}
-.mini code {
-  padding: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-}
-.mini .c {
-  color: #9c94c4;
-}
-.mini .s {
-  color: #ffc65c;
-}
-.mini .t {
-  color: #b7a4ff;
-}
-
 /* ════════════ Three ways ════════════ */
 .section-paths {
-  background: var(--vp-c-bg);
+  background: var(--od-paper);
   border-top: 1px solid var(--od-line);
 }
 .tiers {
@@ -2019,163 +1821,115 @@ odata({
   margin-top: 24px;
 }
 
-/* ════════════ The code, and the demo ════════════ */
-.code-block {
-  margin-top: 72px;
+/* ════════════ Live demo ════════════ */
+.section-demo {
+  background: var(--vp-c-bg);
+  border-top: 1px solid var(--od-line);
 }
-.code-title {
-  margin: 0 0 8px;
-  font-family: var(--od-font-display);
-  font-stretch: 112%;
-  font-weight: 760;
-  font-size: 26px;
-  line-height: 1.25;
-  color: var(--od-ink);
-}
-.code-lead {
-  margin: 0 0 28px;
-  font-size: 17px;
-  line-height: 1.65;
-  color: var(--od-ink-2);
-}
-.code-pair {
+.demo {
   display: grid;
-  gap: 24px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
 }
-@media (min-width: 1024px) {
-  .code-pair {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+@media (min-width: 960px) {
+  .demo {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 56px;
   }
 }
-.code-card {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid var(--od-line-strong);
-  background: var(--vp-code-block-bg);
-  box-shadow: var(--od-shadow);
-}
-.code-card figcaption {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--od-line);
-  background: var(--od-panel);
-}
-.code-card .file {
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--od-ink);
-}
-.code-card .tag {
-  margin-left: auto;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-family: var(--od-font-display);
-  font-stretch: 125%;
-  font-weight: 700;
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--od-ink-3);
-  border: 1px solid var(--od-line-strong);
-}
-.code-card .tag-yours {
-  color: var(--od-amber-ink);
-  border-color: var(--od-amber);
-}
-.snippet :deep(div[class*="language-"]) {
-  margin: 0 !important;
-  border-radius: 0 !important;
-}
-.snippet :deep(code) {
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-}
-.demo-shot {
-  margin: 72px 0 0;
-}
-.demo-shot-link {
-  display: block;
-  overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid var(--od-line-strong);
-  box-shadow: var(--od-shadow);
-  transition:
-    border-color 0.2s,
-    transform 0.2s;
-}
-.demo-shot-link:hover {
-  border-color: var(--od-violet);
-  transform: translateY(-2px);
-}
-.demo-shot img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.demo-shot figcaption {
-  margin-top: 14px;
-  font-size: 15px;
+.demo-lead {
+  margin: 0 0 28px;
+  max-width: 46ch;
+  font-size: 18px;
   line-height: 1.6;
-  color: var(--od-ink-3);
+  color: var(--od-ink-2);
 }
-
-/* ════════════ Open and honest ════════════ */
-.section-open {
-  background: var(--vp-c-bg);
-}
-.facts {
+.demo-apps {
   display: grid;
-  gap: 16px;
-  margin: 32px 0 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-@media (min-width: 900px) {
-  .facts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.fact {
+.demo-app {
   display: flex;
-  flex-direction: column;
-  padding: 24px;
-  border-radius: 16px;
-  border: 1px solid var(--od-line);
+  align-items: stretch;
+  border: 1px solid var(--od-line-strong);
+  border-radius: 14px;
   background: var(--od-panel);
 }
-.fact h3 {
-  margin: 0 0 8px;
+.od-home .demo-app-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  color: var(--od-violet);
+  text-decoration: none;
+}
+.demo-app-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.demo-app-name {
   font-family: var(--od-font-display);
   font-stretch: 108%;
-  font-weight: 750;
-  font-size: 19px;
+  font-weight: 720;
+  font-size: 18px;
   line-height: 1.3;
   color: var(--od-ink);
+  transition: color 0.2s;
 }
-.fact p {
-  margin: 0;
-  line-height: 1.65;
-  color: var(--od-ink-2);
+.demo-app-open:hover .demo-app-name {
+  color: var(--od-violet);
 }
-.fact .fact-links {
+.demo-app-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12.5px;
+  color: var(--od-ink-3);
+}
+.demo-app-open .od-btn-icon-out {
+  flex: none;
+  margin-left: auto;
+}
+.od-home .demo-app-source {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-top: auto;
-  padding-top: 14px;
+  align-items: center;
+  padding: 0 18px;
+  border-left: 1px solid var(--od-line);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--od-violet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.fact-links .text-link {
-  /* Inline, so a link that wraps keeps its arrow after the last word. */
-  display: inline;
-  margin-top: 0;
+.section-demo .text-link {
+  margin-top: 24px;
+}
+.demo-note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--od-ink-3);
+}
+.demo-art {
+  margin: 0;
+  border-radius: 18px;
+  border: 1px solid var(--od-line);
+  background: var(--od-panel);
+  overflow: hidden;
+}
+.demo-art img {
+  width: 100%;
+  height: auto;
+  vertical-align: top;
 }
 
 /* ════════════ CTA ════════════ */
