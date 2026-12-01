@@ -8,7 +8,7 @@ Two apps over one OData v4 service, the wholesale desk of a coffee roaster. They
 
 Keep your OData service as it is, and the app is entirely yours, down to its brand. These two wear Roastery's: a palette, two fonts and a few images on the same Atscript UI components.
 
-![The browser app's Overview: an espresso header with the Roastery wordmark, a banner with a latte, the Atscript logo in its foam, that introduces Atscript OData ("Keep your OData. Own your app."), then the order pipeline, revenue by month and the bestsellers](/img/demo-overview.webp)
+![The browser app's Overview: an espresso header with the Roastery wordmark, a banner with a latte, the Atscript logo in its foam, that introduces Atscript OData one slide at a time (here "Typed from $metadata": models, value helps and operations generated from the service, every filter, select and aggregate checked as you type), then the order pipeline, revenue by month and the bestsellers](/img/demo-overview.webp)
 
 | App            | The page talks to                                     | Links                                                                                                                                              |
 | -------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
