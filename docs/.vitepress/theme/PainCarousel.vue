@@ -12,9 +12,9 @@ const SLIDES = [
     why: "In SAP Fiori® elements, a custom field is an app extension, and SAP leaves its layout and behaviour to you. One is fine; many make upgrades harder.",
     answer: "Customization is a first-class citizen here: supply your own cell or field renderers.",
     links: [
-      { text: "A custom cell: Coffees", href: "https://browser.demo.odata.atscript.dev/coffees" },
+      { text: "Custom cells in the demo", href: "https://browser.demo.odata.atscript.dev/coffees" },
       {
-        text: "Custom fields: Coffee 17",
+        text: "Custom fields in the demo",
         href: "https://browser.demo.odata.atscript.dev/coffees/17",
       },
     ],
@@ -27,7 +27,7 @@ const SLIDES = [
       "Lay out screens your way from day one. Value helps, texts and labels still come from the annotations.",
     links: [
       {
-        text: "Order 1091 in the demo",
+        text: "Try it in the demo",
         href: "https://browser.demo.odata.atscript.dev/orders/1091",
       },
     ],
