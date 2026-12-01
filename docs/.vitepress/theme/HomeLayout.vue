@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import PainCarousel from "./PainCarousel.vue";
@@ -148,6 +148,128 @@ function setupReveal() {
 
 onMounted(setupReveal);
 watch(() => route.path, setupReveal);
+
+/**
+ * "How your $metadata becomes a screen": a fibre bundle behind it (a bitmap) that gathers left of the
+ * steps and fans into three streams, one to each pane. Placed from the panes' badges, in the
+ * section's own pixels. Amber sparks ride invisible guides along the streams on the panes' 12 s
+ * timeline, while the section is on screen and not paused; with reduced motion there are none.
+ */
+const HOW_LOOP = 12;
+/**
+ * The bitmap's geometry, as fractions of it: where its streams meet, and the slopes of its upper and
+ * lower streams (px down per px right, the same at any scale).
+ */
+const FIBRES = { ratio: 2400 / 1100, knot: [0.39, 0.49], rise: -0.4, fall: 0.41 };
+/** When each stream carries its sparks, as fractions of the loop: just before its pane lights up. */
+const HOW_WIRE_WINDOWS = [
+  [0.02, 0.09],
+  [0.25, 0.32],
+  [0.46, 0.54],
+];
+const HOW_SPARKS = HOW_WIRE_WINDOWS.flatMap(([from, to], wire) =>
+  [0, 0.012, 0.024].map((lag, n) => ({
+    key: `w${wire}-${n}`,
+    path: `how-wire-${wire}`,
+    from: from + lag,
+    to: to + lag,
+  })),
+);
+const sparkTimes = ({ from, to }) => `0;${from};${to};1`;
+const sparkFade = ({ from, to }) =>
+  `0;${from};${(from + 0.006).toFixed(3)};${(to - 0.006).toFixed(3)};${to};1`;
+
+const howSection = ref(null);
+const howSvg = ref(null);
+const wiring = ref({ w: 0, h: 0, wires: [], fibres: null });
+const howVisible = ref(false);
+const motionOk = ref(false);
+const howRunning = computed(() => !paused.value && howVisible.value);
+/** The sparks whose guide is drawn at this width. */
+const howSparks = computed(() =>
+  HOW_SPARKS.filter((spark) => Number(spark.path.at(-1)) < wiring.value.wires.length),
+);
+
+function drawWiring() {
+  const section = howSection.value;
+  if (!section) return;
+  const box = section.getBoundingClientRect();
+  const at = (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left - box.left, y: r.top - box.top, r: r.right - box.left, h: r.height };
+  };
+  const inner = at(section.querySelector(".section-inner"));
+  const steps = at(section.querySelector(".how-steps"));
+  // The layer spans the content column and 144px either side.
+  const width = inner.r - inner.x + 288;
+  const height = width / FIBRES.ratio;
+  const left = inner.x - 144;
+  const kx = left + FIBRES.knot[0] * width;
+  let top;
+  let wires = [];
+  if (window.matchMedia("(min-width: 1100px)").matches) {
+    // The streams meet where pane 2's badge is level with the knot, in the gap before the panes.
+    const panes = [...section.querySelectorAll(".pane")].map(at);
+    const badge = at(section.querySelectorAll(".pane-step")[1]);
+    const ky = badge.y + badge.h / 2;
+    top = ky - FIBRES.knot[1] * height;
+    // Each spark guide runs from the knot to where its stream reaches a pane's left edge.
+    const lower = ky + FIBRES.fall * (panes[1].x - kx);
+    const ends = [
+      [panes[0].x, ky + FIBRES.rise * (panes[0].x - kx)],
+      [panes[1].x, ky],
+      lower < panes[1].y + panes[1].h
+        ? [panes[1].x, lower]
+        : [panes[2].x, ky + FIBRES.fall * (panes[2].x - kx)],
+    ];
+    wires = ends.map(([x2, y2]) => `M${kx - 12} ${ky} Q${kx + 12} ${ky} ${x2} ${y2}`);
+  } else {
+    // Stacked: the same layer, fainter, its knot level with the middle of the steps.
+    top = steps.y + steps.h / 2 - FIBRES.knot[1] * height;
+  }
+  wiring.value = {
+    w: Math.round(box.width),
+    h: Math.round(box.height),
+    wires,
+    fibres: { left, top, width, height },
+  };
+  nextTick(syncWiring);
+}
+
+/** Keeps the sparks on the panes' timeline, and pauses them with it. */
+function syncWiring() {
+  const svg = howSvg.value;
+  if (!svg?.pauseAnimations) return;
+  const anim = howSection.value?.querySelector(".hl-xml")?.getAnimations?.()[0];
+  if (typeof anim?.currentTime === "number") {
+    svg.setCurrentTime((anim.currentTime / 1000) % HOW_LOOP);
+  }
+  if (howRunning.value) svg.unpauseAnimations();
+  else svg.pauseAnimations();
+}
+watch(howRunning, syncWiring);
+
+let howResize;
+let howSeen;
+onMounted(() => {
+  motionOk.value = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const section = howSection.value;
+  if (!section) return;
+  howResize = new ResizeObserver(drawWiring);
+  howResize.observe(section);
+  howResize.observe(section.querySelector(".how"));
+  document.fonts?.ready.then(drawWiring);
+  if ("IntersectionObserver" in window) {
+    howSeen = new IntersectionObserver(([entry]) => (howVisible.value = entry.isIntersecting));
+    howSeen.observe(section);
+  } else {
+    howVisible.value = true;
+  }
+});
+onBeforeUnmount(() => {
+  howResize?.disconnect();
+  howSeen?.disconnect();
+});
 
 /**
  * Lines of the hero's panes as [class, text] parts: spacing lives in the strings, not the template.
@@ -370,13 +492,69 @@ const asLines = [
         </section>
 
         <!-- ═══════════ How $metadata becomes a screen ═══════════ -->
-        <section class="section section-how" aria-labelledby="how-title">
+        <section ref="howSection" class="section section-how" aria-labelledby="how-title">
+          <div
+            v-if="wiring.fibres"
+            class="how-fibres"
+            :class="{ 'is-paused': !howRunning }"
+            :style="{
+              left: `${wiring.fibres.left}px`,
+              top: `${wiring.fibres.top}px`,
+              width: `${wiring.fibres.width}px`,
+              height: `${wiring.fibres.height}px`,
+            }"
+            aria-hidden="true"
+          >
+            <img class="only-light" src="/img/how-fibres-light.webp" alt="" loading="lazy" />
+            <img class="only-dark" src="/img/how-fibres-dark.webp" alt="" loading="lazy" />
+          </div>
+          <svg
+            v-if="wiring.w && motionOk && wiring.wires.length"
+            ref="howSvg"
+            class="how-wiring"
+            :viewBox="`0 0 ${wiring.w} ${wiring.h}`"
+            :width="wiring.w"
+            :height="wiring.h"
+            aria-hidden="true"
+          >
+            <path
+              v-for="(d, i) in wiring.wires"
+              :id="`how-wire-${i}`"
+              :key="i"
+              class="how-guide"
+              :d="d"
+            />
+            <circle
+              v-for="spark in howSparks"
+              :key="spark.key"
+              class="how-spark"
+              r="2.5"
+              opacity="0"
+            >
+              <animateMotion
+                :dur="`${HOW_LOOP}s`"
+                repeatCount="indefinite"
+                calcMode="linear"
+                keyPoints="0;0;1;1"
+                :keyTimes="sparkTimes(spark)"
+              >
+                <mpath :href="`#${spark.path}`" />
+              </animateMotion>
+              <animate
+                attributeName="opacity"
+                :dur="`${HOW_LOOP}s`"
+                repeatCount="indefinite"
+                values="0;0;1;1;0;0"
+                :keyTimes="sparkFade(spark)"
+              />
+            </circle>
+          </svg>
           <div class="section-inner od-reveal">
             <h2 id="how-title" class="section-title">
               How your <code>$metadata</code> becomes a screen
             </h2>
             <div class="how">
-              <ol class="how-steps" :class="{ 'is-paused': paused }">
+              <ol class="how-steps" :class="{ 'is-paused': !howRunning }">
                 <li class="how-step how-step-1">
                   <span class="how-num" aria-hidden="true">1</span>
                   <p>
@@ -401,7 +579,7 @@ const asLines = [
               </ol>
               <div class="how-stage">
                 <div class="stage-wrap">
-                  <div class="stage" :class="{ 'is-paused': paused }">
+                  <div class="stage" :class="{ 'is-paused': !howRunning }">
                     <div
                       class="stage-scene"
                       role="img"
@@ -903,7 +1081,7 @@ const asLines = [
   display: grid;
   /* Never wider than the page: the skill command scrolls inside its box instead. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 48px;
+  gap: 20px;
   align-items: center;
 }
 @media (min-width: 1100px) {
@@ -1100,21 +1278,22 @@ const asLines = [
 .stage {
   position: relative;
 }
-/* The hero's mark: the logo, where the generated stream converges. */
+/* The hero's mark: the logo, where the generated stream converges. Stacked, it comes first. */
 .hero-visual {
+  order: -1;
   display: flex;
   justify-content: center;
-  padding: 8px 0 24px;
 }
 @media (min-width: 1100px) {
   .hero-visual {
+    order: 0;
     min-height: 440px;
     align-items: center;
   }
 }
 .hero-emblem {
   position: relative;
-  width: clamp(150px, 42vw, 220px);
+  width: clamp(120px, 34vw, 150px);
   aspect-ratio: 1;
 }
 @media (min-width: 1100px) {
@@ -1205,7 +1384,79 @@ const asLines = [
 
 /* ════════════ How $metadata becomes a screen ════════════ */
 .section-how {
-  background: var(--od-paper);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 42% 58% at 70% 56%, rgba(124, 91, 255, 0.1), transparent 70%),
+    radial-gradient(ellipse 26% 36% at 20% 52%, rgba(124, 91, 255, 0.06), transparent 70%),
+    var(--od-paper);
+}
+.dark .section-how {
+  background:
+    radial-gradient(ellipse 42% 58% at 70% 56%, rgba(124, 91, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 26% 36% at 20% 52%, rgba(124, 91, 255, 0.12), transparent 70%),
+    var(--od-paper);
+}
+.section-how .section-inner {
+  position: relative;
+  z-index: 1;
+}
+/* The fibres sit behind the content, blended into the section's colour; the panes cover the
+   streams' ends. A slow breathe, paused with the animation. */
+.how-fibres {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  /* Quieter under the steps, so their text stays easy to read. */
+  -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.3) 0 35%, #000 42%);
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.3) 0 35%, #000 42%);
+}
+.dark .how-fibres {
+  mix-blend-mode: screen;
+  opacity: 1;
+}
+.how-fibres img {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 1099px) {
+  .how-fibres {
+    opacity: 0.4;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .dark .how-fibres {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .how-fibres {
+    animation: od-breathe 8s ease-in-out infinite;
+  }
+  .how-fibres.is-paused {
+    animation-play-state: paused;
+  }
+}
+@keyframes od-breathe {
+  50% {
+    filter: brightness(1.18) saturate(1.1);
+  }
+}
+.how-wiring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.how-guide {
+  fill: none;
+  stroke: none;
+}
+.how-spark {
+  fill: var(--od-amber);
+  filter: drop-shadow(0 0 3px var(--od-amber));
 }
 .how {
   display: grid;
@@ -1213,11 +1464,11 @@ const asLines = [
   gap: 32px;
   margin-top: 40px;
 }
-@media (min-width: 1024px) {
+/* Side by side, each step sits level with its pane (their tops are at 1%, 35% and 61%). */
+@media (min-width: 1100px) {
   .how {
     grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
     gap: 56px;
-    align-items: center;
   }
 }
 .how-steps {
@@ -1226,6 +1477,16 @@ const asLines = [
   margin: 0;
   padding: 0;
   list-style: none;
+}
+@media (min-width: 1100px) {
+  .how-steps {
+    grid-template-rows: 34fr 26fr 40fr;
+    gap: 0;
+    padding: 12px 0 56px;
+  }
+  .how-step {
+    align-self: start;
+  }
 }
 .how-step {
   display: flex;
