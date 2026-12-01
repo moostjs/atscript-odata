@@ -466,34 +466,62 @@ const asLines = [
               </p>
               <dl class="pains-list">
                 <div class="pain-row">
-                  <dt class="pain">One screen has to be different.</dt>
+                  <dt>
+                    <span class="pain-title">One field has to work differently</span>
+                    <span class="pain-why"
+                      >In template-driven apps, changing one field can mean taking over the whole
+                      screen.</span
+                    >
+                  </dt>
                   <dd class="fix">
-                    <p>Give that field your own Vue component. The rest stays generated.</p>
+                    <p>
+                      Give that field your own Vue component. The rest of the form stays generated.
+                    </p>
                     <a class="text-link" href="https://browser.demo.odata.atscript.dev/coffees/17"
                       >Coffee 17 in the demo</a
                     >
                   </dd>
                 </div>
                 <div class="pain-row">
-                  <dt class="pain">Value helps and texts wired by hand.</dt>
+                  <dt>
+                    <span class="pain-title">Value helps and texts wired by hand</span>
+                    <span class="pain-why"
+                      >Your service already describes its value lists and texts, yet each screen
+                      wires them up again.</span
+                    >
+                  </dt>
                   <dd class="fix">
-                    <p>They come from your service's annotations.</p>
+                    <p>They come from your service's annotations, on every screen.</p>
                     <a class="text-link" href="https://browser.demo.odata.atscript.dev/orders/1091"
                       >Order 1091 in the demo</a
                     >
                   </dd>
                 </div>
                 <div class="pain-row">
-                  <dt class="pain">Typos found at runtime.</dt>
+                  <dt>
+                    <span class="pain-title">Typos found at runtime</span>
+                    <span class="pain-why"
+                      >Without types for the service's data, a misspelled field fails only when the
+                      request runs.</span
+                    >
+                  </dt>
                   <dd class="fix">
-                    <p>Types come from your <code>$metadata</code>. The compiler catches them.</p>
+                    <p>
+                      Types come from your <code>$metadata</code>, so the compiler catches typos.
+                    </p>
                     <a class="text-link" href="/guide/type-safety">Type safety</a>
                   </dd>
                 </div>
                 <div class="pain-row">
-                  <dt class="pain">Hard to make it look like your brand.</dt>
+                  <dt>
+                    <span class="pain-title">Hard to give the app your brand's look</span>
+                    <span class="pain-why"
+                      >Apps built on a fixed design system look like that system, and changing it
+                      takes real work.</span
+                    >
+                  </dt>
                   <dd class="fix">
-                    <p>Your palette, your fonts. Any built-in style can be overridden.</p>
+                    <p>Use your palette and fonts. Any built-in style can be overridden.</p>
                     <a class="text-link" href="/demo/browser#your-own-look">The demo's look</a>
                   </dd>
                 </div>
@@ -1657,13 +1685,23 @@ odata({
 }
 .pain-row {
   display: grid;
-  gap: 6px 48px;
+  gap: 12px 48px;
   padding: 24px 0;
   border-bottom: 1px solid var(--od-line);
 }
-.pain {
+/* The pain labels the row; the answer stays the strongest text in it. */
+.pain-title {
+  display: block;
   font-size: 16px;
-  line-height: 1.5;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--od-ink-2);
+}
+.pain-why {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--od-ink-3);
 }
 .fix {
@@ -1701,8 +1739,11 @@ odata({
     align-items: baseline;
     padding: 28px 0;
   }
-  .pain {
+  .pain-title {
     font-size: 18px;
+  }
+  .pain-why {
+    font-size: 15px;
   }
   .fix p {
     font-size: 21px;
