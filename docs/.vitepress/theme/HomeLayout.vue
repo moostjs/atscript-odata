@@ -104,6 +104,21 @@ const route = useRoute();
 /** The hero animation loops; WCAG 2.2.2 asks for a way to pause it. */
 const paused = ref(false);
 
+/** The agent skill's install command, as in guide/agent-skill.md, and its copy button's state. */
+const SKILL_COMMAND = "npx skills add moostjs/atscript-odata";
+const copied = ref(false);
+let copiedTimer;
+async function copySkillCommand() {
+  try {
+    await navigator.clipboard.writeText(SKILL_COMMAND);
+  } catch {
+    return;
+  }
+  copied.value = true;
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => (copied.value = false), 1500);
+}
+
 function setupReveal() {
   nextTick(() => {
     const items = document.querySelectorAll(".od-reveal");
@@ -276,6 +291,37 @@ const asLines = [
                     <path d="M6 3.5h6.5V10M12.2 3.8 3.5 12.5" />
                   </svg>
                 </a>
+              </div>
+              <div class="hero-skill">
+                <p id="hero-skill-label" class="hero-skill-label">Give your AI agent the skill</p>
+                <div class="hero-skill-row">
+                  <div class="skill-box" role="group" aria-labelledby="hero-skill-label">
+                    <span class="skill-prompt" aria-hidden="true">$</span>
+                    <code class="skill-command">{{ SKILL_COMMAND }}</code>
+                    <button
+                      class="skill-copy"
+                      :class="{ 'is-copied': copied }"
+                      type="button"
+                      aria-label="Copy the install command"
+                      @click="copySkillCommand"
+                    >
+                      <svg v-if="copied" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                      </svg>
+                      <svg v-else viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" />
+                        <path
+                          d="M10.5 3.2V3a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.2"
+                        />
+                      </svg>
+                      <span v-if="copied" aria-hidden="true">Copied</span>
+                    </button>
+                    <span class="sr-only" role="status" aria-live="polite">{{
+                      copied ? "Copied" : ""
+                    }}</span>
+                  </div>
+                  <a class="text-link hero-skill-link" href="/guide/agent-skill">What it does</a>
+                </div>
               </div>
             </div>
             <div class="hero-visual">
@@ -884,6 +930,8 @@ odata({
   max-width: 1280px;
   margin: 0 auto;
   display: grid;
+  /* Never wider than the page: the skill command scrolls inside its box instead. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px;
   align-items: center;
 }
@@ -969,6 +1017,104 @@ odata({
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The agent skill: a quiet command box under the buttons. */
+.hero-skill {
+  margin-top: 28px;
+}
+.hero-skill-label {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--od-ink-3);
+}
+.hero-skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.skill-box {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 4px 0 14px;
+  border: 1px solid var(--od-line-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--od-panel) 80%, transparent);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13.5px;
+}
+.skill-prompt {
+  flex: none;
+  margin-right: 10px;
+  color: var(--od-ink-3);
+  user-select: none;
+}
+.od-home .skill-command {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  color: var(--od-ink);
+}
+.skill-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-family: var(--vp-font-family-base);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--od-ink-3);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.skill-copy:hover,
+.skill-copy.is-copied {
+  background: var(--od-violet-tint);
+  color: var(--od-violet);
+}
+.skill-copy svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hero-skill-link {
+  margin-top: 0;
+  font-size: 14px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ── Stage: the three panes ── */
