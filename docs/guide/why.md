@@ -26,13 +26,13 @@ The four from the home page, in more depth.
 
 ### Customization
 
-**What hurts.** SAP Fiori elements, for OData v2 and v4, has extension points for custom columns, sections, fields and actions. In v4, the flexible programming model also builds custom pages and sections from SAP's annotation-driven building blocks ([SAP's explorer](https://ui5.sap.com/test-resources/sap/fe/core/fpmExplorer/index.html)). The cost: an extension's display and behaviour are your app's responsibility ([SAP's docs](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/extension-points-for-forms-on-the-object-page-4e49753.md)), and many extensions make upgrades harder ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)). From a comment on an SAP Community post (2025):
+**What hurts.** In SAP Fiori elements, a custom field or column is an app extension: you write it, and its display and behaviour are your app's responsibility ([SAP's docs](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/extension-points-for-forms-on-the-object-page-4e49753.md)). A few are fine; many make upgrades harder ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)). From a comment on an SAP Community post (2025):
 
 > "Developers have to re-write already tested and working parts, and management is frustrated." ([SAP Community](https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/sap-fiori-elements-vs-freestyle-apps-when-to-use-what/ba-p/14100734))
 
-SAP's Fiori elements team replied in the same thread that in v4 "there are options for developer efficiency AND flexibility".
+SAP's Fiori elements team replied in the same thread that in v4 "there are options for developer efficiency AND flexibility". To be fair, SAP keeps opening the template up: for OData v2 and v4 there are extension points for custom columns, sections, fields and actions, and in v4 the flexible programming model builds custom pages and sections from SAP's annotation-driven building blocks ([SAP's explorer](https://ui5.sap.com/test-resources/sap/fe/core/fpmExplorer/index.html)).
 
-Your own look works the same way. SAP's UI Theme Designer takes your colours and logo ([tutorial](https://developers.sap.com/tutorials/create-custom-theme.html)). Past that, it's custom CSS on UI5's own styles, and SAP warns: "the deeper such adaptations are, the more likely is it that they break with future SAPUI5 updates" ([CSS Styling Issues](https://ui5.sap.com/#/topic/9d87f925dfbb4e99b9e2963693aa00ef)). In the launchpad, where one UI5 version serves every app and the controls' CSS can change, SAP advises against overriding UI5's styles at all ([Walkthrough, step 14](https://ui5.sap.com/#/topic/723f4b2334e344c08269159797f6f796)).
+The look follows the same pattern. SAP's UI Theme Designer takes your colours and logo ([tutorial](https://developers.sap.com/tutorials/create-custom-theme.html)). Past that, it's custom CSS on UI5's own styles, and SAP warns: "the deeper such adaptations are, the more likely is it that they break with future SAPUI5 updates" ([CSS Styling Issues](https://ui5.sap.com/#/topic/9d87f925dfbb4e99b9e2963693aa00ef)). In the launchpad, where one UI5 version serves every app and the controls' CSS can change, SAP advises against overriding UI5's styles at all ([Walkthrough, step 14](https://ui5.sap.com/#/topic/723f4b2334e344c08269159797f6f796)).
 
 **What we do instead.** Customization is a first-class citizen. One annotation names your component for a form field (`@ui.form.component`) or a table cell (`@ui.table.component`); the rest stays generated:
 
@@ -43,7 +43,7 @@ annotate Coffee {
 }
 ```
 
-In the demo, [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) has four such fields, an item of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091) a fifth (its quantity), and the [Coffees](https://browser.demo.odata.atscript.dev/coffees) table two such cells ([how](/demo/browser#custom-form-fields)).
+In the demo: four custom fields on [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17), one on the items of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091), and two custom cells in the [Coffees](https://browser.demo.odata.atscript.dev/coffees) table ([how](/demo/browser#custom-form-fields)).
 
 The look is yours too: the demo's brand is a palette, fonts, a few images and a handful of shortcut overrides ([Your own look](/demo/browser#your-own-look), [Atscript UI styling](https://ui.atscript.dev/styling/)).
 
