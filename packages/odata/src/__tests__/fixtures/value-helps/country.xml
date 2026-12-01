@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the style of the $metadata of a RAP value-help service, the
+  document a Common.ValueListReferences URL of orders.xml points to. It annotates the property of
+  the parent service through the SAP__ParentService alias. Not taken from any real system; all
+  names are invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+    xmlns="http://docs.oasis-open.org/odata/ns/edm">
+    <edmx:Reference
+        Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="SAP__common" />
+    </edmx:Reference>
+    <edmx:Reference
+        Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_CAPABILITIES',Version='0001',SAP__Origin='LOCAL')/$value">
+        <edmx:Include Namespace="Org.OData.Capabilities.V1" Alias="SAP__capabilities" />
+    </edmx:Reference>
+    <edmx:Reference Uri="../../../../srvd/sap/zdemo_vh_orders/0001/$metadata">
+        <edmx:Include Namespace="com.sap.gateway.srvd.zdemo_vh_orders.v0001" Alias="SAP__ParentService" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="com.sap.gateway.srvd_f4.zdemo_country_vh.v0001" Alias="SAP__self">
+            <EntityType Name="ZDEMO_COUNTRY_VHType">
+                <Key>
+                    <PropertyRef Name="Country" />
+                </Key>
+                <Property Name="Country" Type="Edm.String" Nullable="false" MaxLength="3" />
+                <Property Name="CountryName" Type="Edm.String" Nullable="false" MaxLength="40" />
+            </EntityType>
+            <EntityContainer Name="Container">
+                <EntitySet Name="ZDEMO_COUNTRY_VH" EntityType="com.sap.gateway.srvd_f4.zdemo_country_vh.v0001.ZDEMO_COUNTRY_VHType" />
+            </EntityContainer>
+            <Annotations Target="SAP__self.ZDEMO_COUNTRY_VHType/Country">
+                <Annotation Term="SAP__common.Label" String="Country" />
+            </Annotations>
+            <Annotations Target="SAP__self.ZDEMO_COUNTRY_VHType/CountryName">
+                <Annotation Term="SAP__common.Label" String="Name" />
+            </Annotations>
+            <Annotations Target="SAP__ParentService.OrderType/Country">
+                <Annotation Term="SAP__common.ValueListMapping">
+                    <Record>
+                        <PropertyValue Property="Label" String="Countries" />
+                        <PropertyValue Property="CollectionPath" String="ZDEMO_COUNTRY_VH" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="SAP__common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty" PropertyPath="Country" />
+                                    <PropertyValue Property="ValueListProperty" String="Country" />
+                                </Record>
+                                <Record Type="SAP__common.ValueListParameterDisplayOnly">
+                                    <PropertyValue Property="ValueListProperty" String="CountryName" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.ZDEMO_COUNTRY_VHType">
+                <Annotation Term="SAP__common.Label" String="Countries" />
+            </Annotations>
+            <Annotations Target="SAP__self.Container/ZDEMO_COUNTRY_VH">
+                <Annotation Term="SAP__capabilities.SearchRestrictions">
+                    <Record>
+                        <PropertyValue Property="Searchable" Bool="false" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="SAP__capabilities.InsertRestrictions">
+                    <Record>
+                        <PropertyValue Property="Insertable" Bool="false" />
+                    </Record>
+                </Annotation>
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

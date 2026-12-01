@@ -1,0 +1,240 @@
+import type { Uniquery } from "@uniqu/core";
+import { describe, expect, it } from "vite-plus/test";
+
+import { buildReadRequest, readSpecFromUniquery } from "../../query";
+import { northwindV2, northwindV4, queryError, SAP_V2, SAP_V4, urlOf } from "./helpers";
+
+describe("readSpecFromUniquery", () => {
+  it("converts an empty query", () => {
+    expect(readSpecFromUniquery("Products", undefined)).toEqual({ entitySet: "Products" });
+    expect(readSpecFromUniquery("Products", {})).toEqual({ entitySet: "Products" });
+    expect(readSpecFromUniquery("Products", { filter: {}, controls: {} })).toEqual({
+      entitySet: "Products",
+    });
+  });
+
+  it("converts filter, sort, paging, count and search", () => {
+    const filter = { CategoryID: 1, ProductName: { $regex: "/^Ch/i" } };
+    expect(
+      readSpecFromUniquery("Products", {
+        filter,
+        controls: {
+          $sort: { CategoryID: 1, ProductName: -1 },
+          $skip: 20,
+          $limit: 10,
+          $count: true,
+          $search: "tea",
+        },
+      }),
+    ).toEqual({
+      entitySet: "Products",
+      filter,
+      orderBy: [{ path: "CategoryID" }, { path: "ProductName", desc: true }],
+      skip: 20,
+      top: 10,
+      count: true,
+      search: "tea",
+    });
+  });
+
+  it("converts $select given as a list or as an inclusion map", () => {
+    expect(
+      readSpecFromUniquery("Products", { controls: { $select: ["ProductID", "ProductName"] } })
+        .select,
+    ).toEqual(["ProductID", "ProductName"]);
+    expect(
+      readSpecFromUniquery("Products", { controls: { $select: { ProductName: 1, UnitPrice: 1 } } })
+        .select,
+    ).toEqual(["ProductName", "UnitPrice"]);
+    expect(
+      readSpecFromUniquery("Products", { controls: { $select: { ProductName: 1, UnitPrice: 0 } } })
+        .select,
+    ).toEqual(["ProductName"]);
+    expect(readSpecFromUniquery("Products", { controls: { $select: [] } }).select).toEqual([]);
+  });
+
+  it("converts an exclusion map with the help of the model", () => {
+    const query: Uniquery = { controls: { $select: { Picture: 0, Description: 0 } } };
+    expect(readSpecFromUniquery("Categories", query, { model: northwindV4() }).select).toEqual([
+      "CategoryID",
+      "CategoryName",
+    ]);
+    const error = queryError(() => readSpecFromUniquery("Categories", query));
+    expect(error.code).toBe("UNSUPPORTED_CONTROL");
+    expect(error.path).toBe("$select");
+    expect(error.message).toBe(
+      "$select: an exclusion projection needs the service model to name the remaining properties",
+    );
+    // Inside a relation the target type is found through the navigation.
+    const nested: Uniquery = {
+      controls: { $with: [{ name: "Category", controls: { $select: { Picture: 0 } } }] },
+    };
+    expect(readSpecFromUniquery("Products", nested, { model: northwindV4() }).expand).toEqual([
+      { navigation: "Category", select: ["CategoryID", "CategoryName", "Description"] },
+    ]);
+  });
+
+  it("converts $with recursively, in both forms", () => {
+    const spec = readSpecFromUniquery("Orders", {
+      controls: {
+        $with: [
+          "Customer",
+          {
+            name: "Order_Details",
+            filter: { Quantity: { $gt: 10 } },
+            controls: {
+              $select: ["Quantity"],
+              $sort: { Quantity: -1 },
+              $limit: 5,
+              $skip: 5,
+              $count: true,
+              $with: [{ name: "Product", controls: { $select: { ProductName: 1 } } }],
+            },
+          },
+        ],
+      },
+    });
+    expect(spec).toEqual({
+      entitySet: "Orders",
+      expand: [
+        { navigation: "Customer" },
+        {
+          navigation: "Order_Details",
+          filter: { Quantity: { $gt: 10 } },
+          select: ["Quantity"],
+          orderBy: [{ path: "Quantity", desc: true }],
+          top: 5,
+          skip: 5,
+          count: true,
+          expand: [{ navigation: "Product", select: ["ProductName"] }],
+        },
+      ],
+    });
+    expect(urlOf(buildReadRequest(spec, northwindV4(), SAP_V4))).toBe(
+      "Orders?$expand=Customer,Order_Details($filter=Quantity gt 10;$select=Quantity,OrderID,ProductID;$top=5;$skip=5;$orderby=Quantity desc;$count=true;$expand=Product($select=ProductName,ProductID))",
+    );
+  });
+
+  it("converts the page controls of the client's pages()", () => {
+    expect(readSpecFromUniquery("Products", { controls: { $page: 3, $size: 25 } })).toEqual({
+      entitySet: "Products",
+      top: 25,
+      skip: 50,
+    });
+    expect(readSpecFromUniquery("Products", { controls: { $page: 1, $size: 25 } })).toEqual({
+      entitySet: "Products",
+      top: 25,
+    });
+    expect(readSpecFromUniquery("Products", { controls: { $page: "2" } })).toEqual({
+      entitySet: "Products",
+      top: 10,
+      skip: 10,
+    });
+    expect(
+      queryError(() => readSpecFromUniquery("Products", { controls: { $page: 2, $skip: 5 } })).code,
+    ).toBe("UNSUPPORTED_CONTROL");
+  });
+
+  it("accepts numbers that arrived as URL text and refuses what is not a count", () => {
+    expect(
+      readSpecFromUniquery("Products", { controls: { $skip: "20", $limit: "10" } as never }),
+    ).toMatchObject({ skip: 20, top: 10 });
+    for (const controls of [{ $limit: -1 }, { $skip: 1.5 }, { $limit: "ten" }, { $size: {} }]) {
+      const error = queryError(() =>
+        readSpecFromUniquery("Products", { controls: controls as never }),
+      );
+      expect(error.code).toBe("INVALID_VALUE");
+      expect(error.path).toBe(Object.keys(controls)[0]);
+    }
+    expect(
+      queryError(() => readSpecFromUniquery("Products", { controls: { $search: 5 } })).code,
+    ).toBe("INVALID_VALUE");
+  });
+
+  it("reports the controls that are not a read", () => {
+    const cases: [Uniquery["controls"], string][] = [
+      [{ $groupBy: ["CategoryID"] }, "$groupBy"],
+      [{ $having: { total: { $gt: 1 } } }, "$having"],
+      [{ $rowOrder: { ProductName: 1 } }, "$rowOrder"],
+      [{ $nulls: { ProductName: "last" } }, "$nulls"],
+      [{ $from: { $groupBy: ["CategoryID"] } }, "$from"],
+      [{ $vector: "embedding" }, "$vector"],
+      [{ $actions: true }, "$actions"],
+      [{ $select: ["CategoryID", { $fn: "sum", $field: "UnitPrice" }] }, "$select"],
+      [{ $select: [{ $bucket: "month", $field: "OrderDate" }] }, "$select"],
+      [{ $select: "ProductID" as never }, "$select"],
+      [{ $with: "Category" as never }, "$with"],
+      [{ $with: [{ filter: {} } as never] }, "$with"],
+    ];
+    for (const [controls, control] of cases) {
+      const error = queryError(() => readSpecFromUniquery("Products", { controls }));
+      expect(error.code).toBe("UNSUPPORTED_CONTROL");
+      expect(error.path).toBe(control);
+    }
+    expect(
+      queryError(() => readSpecFromUniquery("Products", { controls: { $groupBy: ["CategoryID"] } }))
+        .message,
+    ).toBe("$groupBy: the control has no OData read equivalent");
+  });
+
+  it("reports untranslatable controls of a relation with its name", () => {
+    const search = queryError(() =>
+      readSpecFromUniquery("Products", {
+        controls: { $with: [{ name: "Category", controls: { $search: "x" } }] },
+      }),
+    );
+    expect(search.code).toBe("UNSUPPORTED_CONTROL");
+    expect(search.message).toBe(
+      "Category.$search: free-text search applies to the root of a read only",
+    );
+    const group = queryError(() =>
+      readSpecFromUniquery("Orders", {
+        controls: {
+          $with: [
+            {
+              name: "Order_Details",
+              controls: { $with: [{ name: "Product", controls: { $groupBy: ["x"] } }] },
+            },
+          ],
+        },
+      }),
+    );
+    expect(group.message).toBe(
+      "Order_Details.Product.$groupBy: the control has no OData read equivalent",
+    );
+  });
+
+  it("ignores absent controls and the ones the host says it handles", () => {
+    expect(
+      readSpecFromUniquery("Products", { controls: { $groupBy: undefined, $limit: 5 } }),
+    ).toEqual({ entitySet: "Products", top: 5 });
+    expect(
+      readSpecFromUniquery(
+        "Products",
+        { controls: { $actions: true, $limit: 5 } },
+        { ignoreControls: ["$actions"] },
+      ),
+    ).toEqual({ entitySet: "Products", top: 5 });
+  });
+
+  it("feeds buildReadRequest", () => {
+    const query: Uniquery = {
+      filter: { $or: [{ CategoryID: 1 }, { CategoryID: 2 }], Discontinued: false },
+      controls: {
+        $select: ["ProductName", "UnitPrice"],
+        $sort: { UnitPrice: -1 },
+        $skip: 40,
+        $limit: 20,
+        $count: true,
+        $with: [{ name: "Category", controls: { $select: ["CategoryName"] } }],
+      },
+    };
+    const spec = readSpecFromUniquery("Products", query);
+    expect(urlOf(buildReadRequest(spec, northwindV2(), SAP_V2))).toBe(
+      "Products?$top=20&$skip=40&$filter=((CategoryID eq 1 or CategoryID eq 2) and Discontinued eq false)&$select=ProductName,UnitPrice,ProductID,Category/CategoryName,Category/CategoryID&$orderby=UnitPrice desc&$inlinecount=allpages&$expand=Category",
+    );
+    expect(urlOf(buildReadRequest(spec, northwindV4(), SAP_V4))).toBe(
+      "Products?$top=20&$skip=40&$filter=((CategoryID eq 1 or CategoryID eq 2) and Discontinued eq false)&$select=ProductName,UnitPrice,ProductID&$orderby=UnitPrice desc&$count=true&$expand=Category($select=CategoryName,CategoryID)",
+    );
+  });
+});

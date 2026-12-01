@@ -1,0 +1,98 @@
+{
+  "name": "@atscript/moost-odata",
+  "version": "0.0.7",
+  "description": "Moost integration for serving OData services as Atscript DB controllers.",
+  "keywords": [
+    "atscript",
+    "moost",
+    "moost-server",
+    "odata",
+    "odata-v2",
+    "odata-v4"
+  ],
+  "homepage": "https://odata.atscript.dev/api/moost-odata",
+  "bugs": {
+    "url": "https://github.com/moostjs/atscript-odata/issues"
+  },
+  "license": "MIT",
+  "author": "Artem Maltsev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moostjs/atscript-odata.git",
+    "directory": "packages/moost-odata"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./client": {
+      "import": {
+        "types": "./dist/client.d.mts",
+        "default": "./dist/client.mjs"
+      },
+      "require": {
+        "types": "./dist/client.d.cts",
+        "default": "./dist/client.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test --typecheck",
+    "check": "vp check"
+  },
+  "dependencies": {
+    "@atscript/db-odata": "workspace:^",
+    "@atscript/odata": "workspace:^"
+  },
+  "devDependencies": {
+    "@atscript/core": "catalog:",
+    "@atscript/db": "catalog:",
+    "@atscript/db-client": "catalog:",
+    "@atscript/moost-db": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@moostjs/event-http": "catalog:",
+    "@uniqu/core": "catalog:",
+    "@wooksjs/event-core": "catalog:",
+    "@wooksjs/event-http": "catalog:",
+    "@wooksjs/http-body": "catalog:",
+    "moost": "catalog:",
+    "typescript": "catalog:",
+    "unplugin-atscript": "catalog:"
+  },
+  "peerDependencies": {
+    "@atscript/db": "catalog:",
+    "@atscript/db-client": "catalog:",
+    "@atscript/moost-db": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@moostjs/event-http": "catalog:",
+    "@uniqu/core": "catalog:",
+    "@wooksjs/event-core": "catalog:",
+    "@wooksjs/event-http": "catalog:",
+    "@wooksjs/http-body": "catalog:",
+    "moost": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@atscript/db-client": {
+      "optional": true
+    }
+  }
+}

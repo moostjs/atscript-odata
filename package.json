@@ -1,0 +1,39 @@
+{
+  "name": "atscript-odata",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Atscript OData: OData v2/v4 services as a data source for Atscript",
+  "homepage": "https://github.com/moostjs/atscript-odata#readme",
+  "bugs": {
+    "url": "https://github.com/moostjs/atscript-odata/issues"
+  },
+  "license": "MIT",
+  "author": "Artem Maltsev <artem@maltsev.nl>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moostjs/atscript-odata.git"
+  },
+  "type": "module",
+  "scripts": {
+    "ready": "vp fmt && pnpm run lint && vp run --filter './packages/*' build && vp run --filter './packages/*' test",
+    "lint": "vp lint",
+    "build": "vp run --filter './packages/*' build",
+    "test": "vp run --filter './packages/*' test",
+    "docs:dev": "pnpm --filter docs run dev",
+    "docs:build": "pnpm --filter docs run build",
+    "release": "node scripts/release.js patch",
+    "release:minor": "node scripts/release.js minor",
+    "release:major": "node scripts/release.js major",
+    "release:dry": "node scripts/release.js patch --dry-run",
+    "prepare": "vp config"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@10.32.1"
+}

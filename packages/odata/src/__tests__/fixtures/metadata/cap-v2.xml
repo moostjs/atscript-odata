@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  $metadata of a CAP service served as OData v2 by the community v2 adapter, dumped from the
+  CAP mock of the integration tests (an invented test domain). The adapter imitates SAP Gateway
+  metadata, including the SAP data namespace, but the server is not an SAP Gateway.
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Capabilities.V1.xml" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Alias="Capabilities" Namespace="Org.OData.Capabilities.V1"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/Common.xml" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Alias="Common" Namespace="com.sap.vocabularies.Common.v1"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Validation.V1.xml" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Alias="Validation" Namespace="Org.OData.Validation.V1"/>
+  </edmx:Reference>
+  <edmx:DataServices m:DataServiceVersion="2.0">
+    <Schema Namespace="SecureService" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+      <Annotation Term="Core.Links" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Collection>
+          <Record>
+            <PropertyValue Property="rel" String="author"/>
+            <PropertyValue Property="href" String="https://cap.cloud.sap"/>
+          </Record>
+        </Collection>
+      </Annotation>
+      <EntityContainer Name="EntityContainer" m:IsDefaultEntityContainer="true">
+        <EntitySet Name="Products" EntityType="SecureService.Products"/>
+        <EntitySet Name="Categories" EntityType="SecureService.Categories"/>
+        <AssociationSet Name="Products_category" Association="SecureService.Products_category">
+          <End Role="Products" EntitySet="Products"/>
+          <End Role="Categories" EntitySet="Categories"/>
+        </AssociationSet>
+        <AssociationSet Name="Categories_parent" Association="SecureService.Categories_parent">
+          <End Role="Categories" EntitySet="Categories"/>
+          <End Role="Categories1" EntitySet="Categories"/>
+        </AssociationSet>
+      </EntityContainer>
+      <EntityType Name="Products">
+        <Key>
+          <PropertyRef Name="ID"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="sku" Type="Edm.String" MaxLength="20"/>
+        <Property Name="name" Type="Edm.String" MaxLength="80"/>
+        <Property Name="description" Type="Edm.String"/>
+        <NavigationProperty Name="category" Relationship="SecureService.Products_category" FromRole="Products" ToRole="Categories"/>
+        <Property Name="category_ID" Type="Edm.Int32"/>
+        <Property Name="supplier_ID" Type="Edm.Guid"/>
+        <Property Name="price" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="currency_code" Type="Edm.String" MaxLength="3"/>
+        <Property Name="stock" Type="Edm.Int32"/>
+        <Property Name="weight" Type="Edm.Double"/>
+        <Property Name="weightUnit_code" Type="Edm.String" MaxLength="3"/>
+        <Property Name="status" Type="Edm.String" MaxLength="10"/>
+        <Property Name="discontinued" Type="Edm.Boolean"/>
+        <Property Name="releasedOn" Type="Edm.DateTime" sap:display-format="Date"/>
+        <Property Name="rating" Type="Edm.Decimal" Precision="3" Scale="1"/>
+        <Property Name="createdAt" Type="Edm.DateTimeOffset" Precision="7"/>
+      </EntityType>
+      <EntityType Name="Categories">
+        <Key>
+          <PropertyRef Name="ID"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="name" Type="Edm.String" MaxLength="60"/>
+        <NavigationProperty Name="parent" Relationship="SecureService.Categories_parent" FromRole="Categories" ToRole="Categories1"/>
+        <Property Name="parent_ID" Type="Edm.Int32"/>
+        <NavigationProperty Name="children" Relationship="SecureService.Categories_parent" FromRole="Categories1" ToRole="Categories"/>
+        <NavigationProperty Name="products" Relationship="SecureService.Products_category" FromRole="Categories" ToRole="Products"/>
+      </EntityType>
+      <Association Name="Products_category">
+        <End Role="Products" Type="SecureService.Products" Multiplicity="*"/>
+        <End Role="Categories" Type="SecureService.Categories" Multiplicity="0..1"/>
+        <ReferentialConstraint>
+          <Principal Role="Categories">
+            <PropertyRef Name="ID"/>
+          </Principal>
+          <Dependent Role="Products">
+            <PropertyRef Name="category_ID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <Association Name="Categories_parent">
+        <End Role="Categories" Type="SecureService.Categories" Multiplicity="*"/>
+        <End Role="Categories1" Type="SecureService.Categories" Multiplicity="0..1"/>
+        <ReferentialConstraint>
+          <Principal Role="Categories1">
+            <PropertyRef Name="ID"/>
+          </Principal>
+          <Dependent Role="Categories">
+            <PropertyRef Name="parent_ID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <Annotations Target="SecureService.EntityContainer/Products" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Capabilities.DeleteRestrictions">
+          <Record Type="Capabilities.DeleteRestrictionsType">
+            <PropertyValue Property="Deletable" Bool="false"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="Capabilities.InsertRestrictions">
+          <Record Type="Capabilities.InsertRestrictionsType">
+            <PropertyValue Property="Insertable" Bool="false"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="Capabilities.UpdateRestrictions">
+          <Record Type="Capabilities.UpdateRestrictionsType">
+            <PropertyValue Property="Updatable" Bool="false"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="SecureService.Products/status" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Validation.AllowedValues">
+          <Collection>
+            <Record Type="Validation.AllowedValue">
+              <Annotation Term="Core.SymbolicName" String="draft"/>
+              <PropertyValue Property="Value" String="draft"/>
+            </Record>
+            <Record Type="Validation.AllowedValue">
+              <Annotation Term="Core.SymbolicName" String="active"/>
+              <PropertyValue Property="Value" String="active"/>
+            </Record>
+            <Record Type="Validation.AllowedValue">
+              <Annotation Term="Core.SymbolicName" String="retired"/>
+              <PropertyValue Property="Value" String="retired"/>
+            </Record>
+          </Collection>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="SecureService.EntityContainer/Categories" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Capabilities.DeleteRestrictions">
+          <Record Type="Capabilities.DeleteRestrictionsType">
+            <PropertyValue Property="Deletable" Bool="false"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="Capabilities.InsertRestrictions">
+          <Record Type="Capabilities.InsertRestrictionsType">
+            <PropertyValue Property="Insertable" Bool="false"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="Capabilities.UpdateRestrictions">
+          <Record Type="Capabilities.UpdateRestrictionsType">
+            <PropertyValue Property="Updatable" Bool="false"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

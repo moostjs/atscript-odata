@@ -1,0 +1,218 @@
+# Moost Server
+
+A Moost server re-serves an OData service through Atscript DB's REST controllers: the browser sees a plain Atscript DB backend. `@atscript/db-odata` makes each entity set a table; you declare one controller per set with the base classes of `@atscript/moost-odata`, and `valueHelpControllers` declares those of the value-help targets.
+
+## Quick start
+
+```ts
+// server/main.ts
+import { createODataSpace } from "@atscript/db-odata";
+import { ReadableController, TableController, provideDbSpace } from "@atscript/moost-db";
+import { ODataReadableController, ODataTableController, basicAuth } from "@atscript/moost-odata";
+import { MoostHttp } from "@moostjs/event-http";
+import { Moost } from "moost";
+import * as sales from "../src/odata/sales.as";
+import { model } from "../src/odata/sales.model.gen";
+
+const space = createODataSpace({
+  baseUrl: "https://my-gateway.example.com/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",
+  query: { "sap-client": "100" },
+  model,
+  types: sales,
+  init: basicAuth({ user: process.env.ODATA_USER!, password: process.env.ODATA_PASSWORD! }), // technical user
+});
+provideDbSpace(space, "sales"); // the generated types carry @db.space 'sales'
+
+@TableController(sales.Order, "api/sales/OrderSet") // model token
+export class OrderSetController extends ODataTableController<typeof sales.Order> {}
+
+// FK / value-help target declared by hand (or use valueHelpControllers, below)
+@ReadableController(sales.Customer, "api/sales/CustomerSet")
+export class CustomerSetController extends ODataReadableController<typeof sales.Customer> {}
+
+await space.connect(); // the live $metadata, before app.init()
+
+const app = new Moost();
+// app.init() refuses a path registered twice (Moost keeps both silently otherwise)
+app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen(3000);
+app.registerControllers(OrderSetController, CustomerSetController);
+await app.init();
+```
+
+`createODataSpace` live options: transport options, `model`, `types`, `copies`, `name`, `onDrift`, `init`, `sessions`, `batch`, `search` ([dialects.md](dialects.md) #8), `logger`, `onClose`; returns an `ODataSpace` (a `DbSpace`) with `connect(init?)`, `connection`, `service`. The fixed form `createODataSpace({ service, init })` is for tests and tools only.
+
+Browser: no OData package; `<AsTableRoot url="/api/sales/OrderSet">` uses Atscript UI's default db-client. Endpoints are Moost DB's: `GET /query`, `/pages`, `/one/:id`, `/meta`; `POST`, `PATCH`, `PUT`, `DELETE` only on `ODataTableController`.
+
+## Base classes
+
+| Class                     | Endpoints                                   | Use for                          |
+| ------------------------- | ------------------------------------------- | -------------------------------- |
+| `ODataReadableController` | `/query`, `/pages`, `/one`, `/meta`         | sets you read                    |
+| `ODataTableController`    | the same + `POST`, `PUT`, `PATCH`, `DELETE` | sets you create/change/delete in |
+
+Both extend Moost DB's `AsDbReadableController` / `AsDbController` and add: `runOperation()` and the build's operation check in `prepareRequest` ([operations.md](operations.md)); `$search` on a non-searchable set refused `400` (plain Moost DB would answer unsearched); `/meta.crud` lists exactly the allowed writes and other writes are refused `400` `NOT_SUPPORTED`.
+
+## Rules
+
+| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | One controller per served entity set, declared by hand: nothing declares them for you. **Exceptions**: `valueHelpControllers` (read-only, value-help targets only, your `base`; see below), and the plugin's `controllers` option, which writes operation **bases** you extend ([operations.md](operations.md)).                                                                                                                                                                                                                                      |
+| 2   | `ODataTableController` over a set that takes no write at all (not insertable/updatable/deletable, not addressable, draft-enabled, parameterized view) **starts**: reads work, `crud` lists no write, each write answers `400 NOT_SUPPORTED` naming why. `ODataReadableController` has no write routes (writes answer `404`).                                                                                                                                                                                                                          |
+| 3   | Serve every value-help target (`valueHelpControllers`) and every FK target (a controller of yours) ([invariants.md](invariants.md) #7). Several controllers for one type: Moost DB warns; fix with its `canonical: true`.                                                                                                                                                                                                                                                                                                                             |
+| 4   | Value-help service sets are tables of the same space. Declared by hand: explicit path when the name clashes (e.g. `"api/sales/vh/CountryVH"`), and pass that controller in `own`.                                                                                                                                                                                                                                                                                                                                                                     |
+| 5   | One space per service, registered with `provideDbSpace(space, "<service>")` under the types' `@db.space` (the plugin's `name`); bind by model token `@TableController(sales.Order, …)`. A table reads the set its `@db.table` names. `space.getTable(Type)` / a lazy factory bind too. `model` + `types` from the generated modules ([invariants.md](invariants.md) #2).                                                                                                                                                                              |
+| 6   | Never sync a schema over the OData space. An app that also runs `asc db sync` must exclude generated files: Atscript config `db.exclude: ["src/odata/**"]`, or sync creates tables for OData types. With the model manifest, sync your own DB from `modelsBySpace.default`, not `atscriptModels` (OData types sit in `modelsBySpace.<service>`).                                                                                                                                                                                                      |
+| 7   | Failures of the service need no base: moost-db answers the adapter's `STORE_*` codes on any controller. Moost DB's own classes / Aooth ARBAC controllers over an OData table work but lack the bases' three additions (`$search` refusal, `crud` pruning, `404` for a set gone live) until their base adds them: `refuseGoneEntitySet(this.readable)` first in `prepareRequest`, `refuseUnappliedSearch(this.readable, filter, controls, applied)` after `super.applySearchFallback`, `allowedCrud(super.buildCrud(), this.readable)` in `buildCrud`. |
+| 8   | Writes need credentials in `init` (the space then keeps a session per credential) ([invariants.md](invariants.md) #8, [credentials-sessions.md](credentials-sessions.md)).                                                                                                                                                                                                                                                                                                                                                                            |
+| 9   | Tests booting several Moost HTTP apps in one process: call `clearGlobalWooks()` (from `moost`) before creating each, or give each its own `Wooks` instance. A generated module holds one live version per process ([live-metadata.md](live-metadata.md) #6).                                                                                                                                                                                                                                                                                          |
+| 10  | **`await space.connect()` once, before `app.init()`** (controllers read the tables' structure there). A model token binds at `app.init()`; `space.getTable(…)` may be created at import. Reads with the space's `init` (`connect(init)` overrides). Fails → rejects, app does not start. Reads once: restart to pick up service changes.                                                                                                                                                                                                              |
+| 11  | **Set gone live**: server starts, every endpoint of its `ODataReadableController` / `ODataTableController` (`/meta` included) → moost-db's `404` `NOT_FOUND` from `prepareRequest` (an override must `await super.prepareRequest(ctx)` first: it also holds the operations' check); the start warning names it. A plain moost-db controller over it → `500`.                                                                                                                                                                                          |
+| 12  | **Set no longer writable live**: server starts, `/meta.crud` drops the refused writes, a refused write → `400` `NOT_SUPPORTED`; the start warning names it.                                                                                                                                                                                                                                                                                                                                                                                           |
+| 13  | Value-help sets only the live service has (a reference the build could not read, e.g. a browser-saved `$metadata`, or a new one) get a type at connect; `valueHelpControllers` serves them, a hand-declared list cannot. The drift report lists them as entity sets added.                                                                                                                                                                                                                                                                            |
+| 14  | Operations in code: `space.callOperation({ operation: ops.GetPrice, params })` (also `ODataAdapter.callOperation` with `rows`) is typed by the handle alone: `params` required when the operation requires one, `rows` required on a rows operation and refused otherwise, `value` its result (one per row on rows). By name, untyped (live-only operations): `callOperationByName({ operation: "Z_RECALC", params })`.                                                                                                                               |
+
+## Value-help controllers
+
+```ts
+import { ArbacResource } from "@aooth/arbac-moost"; // or any guard of yours
+import { ODataReadableController, valueHelpControllers } from "@atscript/moost-odata";
+import { Inherit } from "moost";
+
+@Inherit() // required; the helper throws without it
+@ArbacResource("sales.valueHelp") // one grant for every value-help route
+export class SalesValueHelp<T extends TAtscriptAnnotatedType> extends ODataReadableController<T> {}
+
+await space.connect(); // first
+const own = [OrderSetController]; // every controller of this space you register
+app.registerControllers(
+  ...own,
+  ...valueHelpControllers(space, { prefix: "api/vh", base: SalesValueHelp, own }),
+);
+await app.init();
+```
+
+| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Call after `await space.connect()`, before `app.init()`. Throws before connect, for a fixed space (`createODataSpace({ service })`), for a write `base` (`ODataTableController`), for a `base` chain missing `@Inherit()`, and for a route made twice for the space (second call, same prefix, base of another name; refs differing only by `.`/`..`). One call per space and prefix; a same-named base again (dev reload) remakes its routes. Bases are told apart by name (nameless: by identity), so give the classes a factory makes distinct names; `disableDuplicatePath` is the guard that refuses duplicates at `app.init()`. |
+| 2   | Without `own`: every value-help service set (v4 `Common.ValueListReferences`, RAP). With `own`: every `@ui.valueHelp` target of the `own` types (nested objects too), in-service or value-help service, minus sets an `own` class serves. OData v2 in-service lists need `own`.                                                                                                                                                                                                                                                                                                                                                       |
+| 3   | Routes: `<prefix>/<service>/<EntitySet>` (in-service), `<prefix>/<service>/<VH reference path without ..>/<EntitySet>`. Never hard-code them: the parent's `/meta` carries them (`db.http.path`, `globalPrefix` included).                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 4   | Read-only: writes `404`; `$with` and relational filters `400 INVALID_QUERY`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 5   | **Reads as the technical user** (space `init`, session, language). Your guards on `base` + global interceptors are the only per-user check; with neither, the routes are open: every row and field the technical user reads (with `own`, an in-service set is served whole). Aooth: put `@ArbacResource` on `base` (class-name fallback `<EntitySet>ValueHelpController` repeats across services); ARBAC row/field scopes do not apply — per-set rules in `base` hooks (`this.boundType`).                                                                                                                                            |
+| 6   | Pass **every** controller of the space in `own`: one left out over a helper-served set → two routes → Moost DB warns, publishes no path, no picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 7   | Not served: targets of targets, `@db.rel.FK` targets (declare those). Sets fixed at start (restart for a new reference). A route segment outside `[A-Za-z0-9_.~-]` → skipped, console warning. Targets match the live types by identity: a `@ui.valueHelp` re-pointed at an `annotate … as` copy gets no route — declare the copy's controller, pass it in `own`.                                                                                                                                                                                                                                                                     |
+| 8   | **Two spaces need distinct service names.** Same name + same prefix → same routes the helper cannot see across spaces; Moost keeps both and runs the twin when the first one's guard throws → guard bypass and reads across spaces. Always create the adapter with `new MoostHttp({ router: { disableDuplicatePath: true } })`: `app.init()` then throws on any duplicate path.                                                                                                                                                                                                                                                       |
+| 9   | Do not build a generic proxy controller or a generated `.ts` controller list instead — the helper is the supported form.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+## Your own base class
+
+Shared hooks go into a class between yours and ours, marked `@Inherit()` (Moost passes routes and DI down only through it):
+
+```ts
+import type { FilterExpr, TDbWriteAction } from "@atscript/db";
+import type { TDbControlsType } from "@atscript/moost-db";
+import { ODataTableController } from "@atscript/moost-odata";
+import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
+import type { WithRelation } from "@uniqu/core";
+import { Inherit } from "moost";
+
+@Inherit()
+export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
+  protected override transformFilter(filter: FilterExpr): FilterExpr {
+    return { ...filter, SalesOrg: currentSalesOrg() }; // own rows only
+  }
+  protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
+    return { ...(data as object), SalesOrg: currentSalesOrg() };
+  }
+  protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
+    const error = super.validateControls(controls, type);
+    if (error) return error;
+    for (const entry of (controls.$with ?? []) as WithRelation[]) {
+      const scope = { SalesOrg: currentSalesOrg() }; // $with rows: transformFilter does not reach them
+      entry.filter = entry.filter ? { $and: [scope, entry.filter] } : scope;
+    }
+    return undefined;
+  }
+}
+```
+
+A computed column: a view + `computeHost`, see [Views and computed columns](#views-and-computed-columns). Give read-only sets an `ODataReadableController` subclass with the same read hooks. On OData v2 a scoped relation is refused `400` `NOT_SUPPORTED`, never answered unscoped. Other Moost DB hooks (`guardWrite`, `applyMetaOverlay`, `returnRepresentation`, …) and Aooth's `@ArbacResource` work as on any Moost DB controller (atscript-db skill); `prepareRequest` too, but the bases implement it (the gone-set check): an override calls `await super.prepareRequest(ctx)` first.
+
+## Views and computed columns
+
+`ODataAdapter.supportsNativeViews()` is `false`: Atscript DB reads a managed view (`@db.view.for`) through its entity set, selecting the view's columns. A column the service lacks = a `@db.compute.host` field of a writable view, filled in the controller's `computeHost` (moost-db hook, atscript-db skill). The `.as` view: [browser-client.md](browser-client.md#views-and-computed-columns) (same file on both hosts).
+
+```ts
+import { TableController, type TDbComputeHostContext } from "@atscript/moost-db";
+import { CoffeeRow } from "../model/coffee-row.as";
+
+@TableController(CoffeeRow, "api/roastery/CoffeeRows") // the view: reads through it, writes to Coffees
+export class CoffeesController extends CoffeesBase {
+  // generated base of the set (or ODataTableController<typeof roastery.Coffee>)
+  protected override async computeHost(
+    rows: Partial<CoffeeRow>[],
+    ctx: TDbComputeHostContext<CoffeeRow>,
+  ) {
+    if (!ctx.fields.has("soldKg") || rows.length === 0) return;
+    const sold = await space.getTable(roastery.OrderItem).aggregate({
+      filter: { coffee_ID: { $in: rows.map((row) => row.ID!) } },
+      controls: {
+        $groupBy: ["coffee_ID"],
+        $select: ["coffee_ID", { $fn: "sum", $field: "quantityKg", $as: "kg" }],
+      },
+    });
+    const kg = new Map(sold.map((group) => [group.coffee_ID, group.kg]));
+    for (const row of rows) row.soldKg = kg.get(row.ID!) ?? 0;
+  }
+}
+```
+
+| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W1  | A `@db.view.writable` view takes `@TableController(View)` over the set's generated base (or `ODataTableController`); a read-only view `@ReadableController(View)` over `ODataReadableController`. The OData additions keep working on the entity set: `crud` pruning, `404` for a set gone live, refused operations, the generated `@DbAction`s (they run on the view's rows: identity is the table's).              |
+| W2  | `computeHost` is required once the view has `@db.compute.host` fields (the controller fails to construct without it). Typed by the view even over a base typed by the table.                                                                                                                                                                                                                                         |
+| W3  | The view declares `@db.space '<service>'` itself (interface annotations don't travel through `extends`) so the model token finds the space.                                                                                                                                                                                                                                                                          |
+| W4  | Projection views only (filtered read-only views too). Joins, aggregates, `@db.view.having`, `@db.compute`, renamed fields, materialized → refused when the view is first got (`app.init()` for its controller): `View "X": ODataAdapter has no native views, so the view is read through its entry table — that works for projection views only (…)`. An external view (`@db.view 'Set'`, no `.for`) reads that set. |
+| W5  | Host field in filter/`$sort`/`$groupBy`/`$having`/aggregate → `400` `FIELD_HOST_COMPUTED` (moost-db).                                                                                                                                                                                                                                                                                                                |
+| W6  | In `valueHelpControllers`' `own`, a writable view's controller counts as its entity set's: no duplicate read-only controller; Moost DB publishes the view's route as the set's `db.http.path` (pickers open the view). The set has no route of its own then: read it through `client(View)`.                                                                                                                         |
+| W7  | Get views after `await space.connect()` (model-token controllers do, at `app.init()`): a view got before keeps the saved structure ([live-metadata.md](live-metadata.md) #5).                                                                                                                                                                                                                                        |
+
+## What `/meta` says (server)
+
+- `crud`: exactly the allowed writes; every Moost DB query control, even on a set that cannot count.
+- `filterOps`: operators the service allows per field; others refused `400` before any call.
+- `groupable` marks fields even where the set cannot aggregate; mandatory filters are not marked.
+- `/pages` without `$sort` is ordered by key; refused on a set that cannot sort by its key.
+- A view: Moost DB's `/meta` of the view; host fields `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`.
+- The browser client's `meta()` can say more (count, aggregation): see [limitations.md](limitations.md#host-differences).
+
+## Key imports
+
+```ts
+import { createODataSpace, ODataSpace, ODataAdapter, ODATA_SEARCH_INDEX } from "@atscript/db-odata";
+import {
+  ODataReadableController,
+  ODataTableController,
+  valueHelpControllers,
+  basicAuth,
+  refuseGoneEntitySet, // for a base of your own (ARBAC): prepareRequest
+  refuseUnappliedSearch, // applySearchFallback
+  allowedCrud, // buildCrud
+} from "@atscript/moost-odata";
+import { ReadableController, TableController, provideDbSpace } from "@atscript/moost-db";
+import type { TDbComputeHostContext } from "@atscript/moost-db"; // computeHost of a view's controller
+```
+
+## References
+
+| Domain                | File                                               | When                                        |
+| --------------------- | -------------------------------------------------- | ------------------------------------------- |
+| Live metadata         | [live-metadata.md](live-metadata.md)               | `connect()`, drift report, `copies`, limits |
+| Credentials, sessions | [credentials-sessions.md](credentials-sessions.md) | Building `init`, `sessions`                 |
+| Writes                | [writes.md](writes.md)                             | What each endpoint sends                    |
+| Errors                | [errors.md](errors.md)                             | Status codes the controllers answer         |
+| Value helps           | [value-helps.md](value-helps.md)                   | Which bindings a set is a target of         |
+
+## See also
+
+- https://odata.atscript.dev/guide/server · https://odata.atscript.dev/api/db-odata · https://odata.atscript.dev/api/moost-odata
+- Moost DB controllers and hooks: https://db.atscript.dev/http/ (atscript-db skill)

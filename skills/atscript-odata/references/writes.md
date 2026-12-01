@@ -1,0 +1,126 @@
+# Writes and concurrency
+
+Both hosts write one entity at a time, by key, where the set allows it. A write carrying the row's version token is conditional; without it the last write wins.
+
+## Quick start
+
+```ts
+import { VersionMismatchError } from "@atscript/db-client";
+import { getDefaultClientFactory } from "@atscript/ui";
+
+const orders = getDefaultClientFactory()("/odata/sales/OrderSet"); // or "/api/sales/OrderSet" (Moost server)
+
+const { insertedId } = await orders.insert({ CustomerId: "C0001", Country: "DE" });
+const row = await orders.one(insertedId); // carries __etag
+try {
+  await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that read
+} catch (error) {
+  if (error instanceof VersionMismatchError)
+    reload(); // changed since read
+  else throw error;
+}
+```
+
+Edit forms: build with `createFormDef(deserializeServedType(meta.type), { mode: "edit", versionColumn: meta.versionColumn })` so the token is no form field but is sent ([screens.md](screens.md#edit-form)).
+
+## What each write sends
+
+| Call / Moost DB endpoint      | OData                                  | Result                                 |
+| ----------------------------- | -------------------------------------- | -------------------------------------- |
+| `insert(row)` / `POST` object | `POST` to the set                      | `{ insertedId }` (value or key object) |
+| `insert(rows)` / `POST` array | one `$batch`, a changeset per row      | `{ insertedCount, insertedIds }`       |
+| `update(patch)` / `PATCH`     | `MERGE` (v2) / `PATCH` (v4) of changes | `{ matchedCount, modifiedCount }`      |
+| `replace(row)` / `PUT`        | `PUT` of the whole entity              | `{ matchedCount, modifiedCount }`      |
+| `remove(id)` / `DELETE`       | `DELETE` by key                        | `{ deletedCount }`; missing → `404`    |
+
+- Patch = key properties + changed members (form `getPatch()` + the row's key). No write by filter.
+- `insertedId`: from the returned entity, else `Location` / `OData-EntityId`, else the row's key.
+- `insert(row, { returning: true })` (browser) answers the returned entity; server: controller's `returnRepresentation()`.
+- Update/replace of a missing entity: `{ matchedCount: 0 }` (or `404` with a token).
+- v4: a type in an inheritance hierarchy (base type, or derived types) is sent with `"@odata.type": "#Ns.Type"` on create, update, replace and deep-insert rows (some services refuse it otherwise); v2 never.
+- **Array insert = one `$batch`, a changeset per row, not atomic**: rows after a refused one still run. Rows refused → error with the first refused row's status/code, message `"k of N rows were created; the row at [i] failed"`, refused rows' entries at `[i].field` / `[i]`, `{ path: "[j]", code: "INSERTED", params: { insertedId } }` per created row (all refused: first row's message, no `INSERTED`). Both hosts alike. `batch: false` (space, registration, browser per call) → one `POST` per row, same answers. One row = plain `POST`, its own error. An array insert can't join `createBatch()` (`TypeError`).
+- Server array update/replace stops at the first refused row and names no row.
+
+## Dropped, not sent
+
+| Property kind                                               | Behavior                                                                                |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| computed (`Core.Computed`, `sap:creatable/updatable=false`) | never sent; scalars are `@db.default.store` so create forms don't require them          |
+| `Core.ComputedDefaultValue` GUID (`@db.default.uuid`)       | Server generates one when absent; browser leaves it to the service; a given one is sent |
+| immutable                                                   | dropped from update/replace (no annotation: forms still offer it)                       |
+| update-only                                                 | dropped from create                                                                     |
+
+A row as read can be written back unchanged; an update of only such properties sends nothing (`modifiedCount: 0`). Don't strip them by hand.
+
+## Refused before any request
+
+| What                                                    | Browser client                                                | Server                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| write the set does not allow                            | `400` `NOT_SUPPORTED` (same body as the server)               | `400` `NOT_SUPPORTED`                                     |
+| any write to a draft-enabled set                        | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                     |
+| any write to a set reached only via navigation          | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                     |
+| payload the type rejects                                | `ClientValidationError`, by field                             | `400` with field paths                                    |
+| value in a `@db.rel.store` navigation                   | `NAV_STORE_WRITE`                                             | `NAV_STORE_WRITE`                                         |
+| `$inc`, `$dec`, `$mul`                                  | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_FIELD_OPERATOR`     | the same                                                  |
+| `$insert`/`$update`/`$upsert`/`$remove` on a collection | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_ARRAY_OPERATOR`     | emulated: read + write whole collection (last-write-wins) |
+| related entities in update/replace                      | `INVALID_QUERY`, entry `UNSUPPORTED_DEEP_UPDATE`              | split into one write per table                            |
+| `$cas` other than the set's token                       | `400` `NOT_SUPPORTED`, entry `CAS_NOT_SUPPORTED`              | integer version: the same                                 |
+| `onConflict: "ignore"`                                  | `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict` | —                                                         |
+
+Allowed writes come from one function, `writeRefusal` / `allowedWrites` of `@atscript/odata`, used by both hosts and by `crud` in their metadata. Both hosts judge writes by the live `$metadata`: a write the live service stopped allowing is refused (server: [server.md](server.md) rule 12). Collections are written whole (plain array or `$replace`); a complex value in a server update replaces the stored value (omitted members sent `null`) unless `@db.patch.strategy "merge"`.
+
+## Version tokens
+
+| Case                                                              | Behavior                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| update/replace with `__etag` (row as read, or `$cas: { __etag }`) | sent as `If-Match` without a prior read; `412` → entity read, as moost-db does: `409` `VERSION_MISMATCH` + `currentVersion` (browser `VersionMismatchError`), `404` when gone; an array row counts `{ 0, 0 }`                                                                                                                             |
+| update/replace without it, **every delete**                       | host reads the current ETag right before writing: last write wins; a `412` (change in between) → read + write again, 3 attempts, then `503` `SERIALIZATION_FAILURE`; a set without a token: no read, sent once, a `412`/`428` (no If-Match sent) → server `502` `STORE_FAILED` `PRECONDITION_REQUIRED`, browser the service's `412`/`428` |
+| set without optimistic concurrency                                | no token, no `If-Match`                                                                                                                                                                                                                                                                                                                   |
+| token in an insert row                                            | not sent                                                                                                                                                                                                                                                                                                                                  |
+| rows from `$with`                                                 | no token                                                                                                                                                                                                                                                                                                                                  |
+
+`__etag` is never sent as data, filtered or sorted by. SAP services declaring concurrency without properties carry no ETag → no token.
+
+## CSRF
+
+Transport fetches a token with `HEAD` on the service root before the first unsafe request, reuses it 3 minutes (`DEFAULT_CSRF_TTL`), refetches and retries once on `403` + `x-csrf-token: required`. Token is bound to the session cookie:
+
+- Browser: automatic (one session per service; cookies are the browser's).
+- Server: the space keeps a session per credential; a write without credentials or with `sessions: false` → `DbError` `STORE_FAILED` (cause's `hint: "session-required"`) → `502`.
+- `csrf: false` in the registration / space for services without CSRF; `csrf: { ttl }` to tune.
+- Without it no write pays a `HEAD` each: a `HEAD` answered without a token is not repeated for `ttl`, one answered `404`/`405`/`501` (no token endpoint) not for 10 minutes (per transport), unless a write gets `403` + `Required` (then one fetch).
+- v2 `MERGE` refused by a proxy: `merge: "tunnel"` in the registration / space.
+
+## Rules
+
+| #   | Rule                                                                                                                                                                                                                                                                                                                                               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Carry `__etag` into updates; read by key before editing ([invariants.md](invariants.md) #9).                                                                                                                                                                                                                                                       |
+| 2   | Array and nested writes are not atomic ([invariants.md](invariants.md) #10).                                                                                                                                                                                                                                                                       |
+| 3   | Not possible: writes by filter (`updateMany`, `replaceMany`, `deleteMany`), transactions, server deep insert, draft editing, actions. Server nested writes (one write per row) need `@db.depth.limit` raised on the type (an `annotate`; generated types have `0` → `400` `DEPTH_EXCEEDED`), see [relations.md](relations.md#relations-in-writes). |
+
+## Key imports
+
+```ts
+import { VersionMismatchError, ClientError } from "@atscript/db-client";
+import {
+  writeRefusal,
+  allowedWrites,
+  describeEntitySet,
+  isConcurrencyError,
+  isNotFoundError,
+} from "@atscript/odata";
+```
+
+## References
+
+| Domain                | File                                               | When                                 |
+| --------------------- | -------------------------------------------------- | ------------------------------------ |
+| Errors                | [errors.md](errors.md)                             | Showing service messages on the form |
+| Credentials, sessions | [credentials-sessions.md](credentials-sessions.md) | Server sessions for writes           |
+| Relations             | [relations.md](relations.md)                       | Nested writes                        |
+| Screens               | [screens.md](screens.md)                           | Create and edit forms                |
+
+## See also
+
+- https://odata.atscript.dev/guide/writes · Atscript DB versioning: https://db.atscript.dev/api/versioning

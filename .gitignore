@@ -1,0 +1,41 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+.claude
+.agents
+
+node_modules
+dist
+dist-ssr
+docs/.vitepress/cache
+docs/.vitepress/dist
+*.tgz
+
+# Generated atscript outputs
+*.as.js
+*.as.d.ts
+# The typed fixture of the type tests is committed (a test keeps it what a build generates)
+!packages/odata-client/src/__tests__/fixtures/roastery/roastery.as.d.ts
+!packages/odata-client/src/__tests__/fixtures/roastery/coffee-row.as.d.ts
+!packages/odata-client/src/__tests__/fixtures/roastery/metrics.as.d.ts
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
+*.local.md
+TODO.md
+
+openspec
+.specs
+
+# Generated modules of the tests
+.tests-tmp

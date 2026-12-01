@@ -1,0 +1,68 @@
+{
+  "name": "@atscript/db-odata",
+  "version": "0.0.7",
+  "description": "Atscript DB adapter that uses an OData v2/v4 service as the database.",
+  "keywords": [
+    "adapter",
+    "atscript",
+    "database",
+    "odata",
+    "odata-v2",
+    "odata-v4"
+  ],
+  "homepage": "https://odata.atscript.dev/api/db-odata",
+  "bugs": {
+    "url": "https://github.com/moostjs/atscript-odata/issues"
+  },
+  "license": "MIT",
+  "author": "Artem Maltsev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moostjs/atscript-odata.git",
+    "directory": "packages/db-odata"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test --typecheck",
+    "check": "vp check"
+  },
+  "dependencies": {
+    "@atscript/odata": "workspace:^"
+  },
+  "devDependencies": {
+    "@atscript/core": "catalog:",
+    "@atscript/db": "catalog:",
+    "@atscript/db-client": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@uniqu/core": "catalog:",
+    "unplugin-atscript": "catalog:"
+  },
+  "peerDependencies": {
+    "@atscript/db": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@uniqu/core": "catalog:"
+  }
+}

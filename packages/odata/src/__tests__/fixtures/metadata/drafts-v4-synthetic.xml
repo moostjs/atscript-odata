@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A synthetic v4 service with a draft-enabled root (Notes) and node (NoteItems), keyed by an
+     ID and IsActiveEntity as draft-enabled entity sets are. -->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/Common.xml">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="demo.notes.v1" Alias="self" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="Note">
+                <Key>
+                    <PropertyRef Name="ID" />
+                    <PropertyRef Name="IsActiveEntity" />
+                </Key>
+                <Property Name="ID" Type="Edm.Guid" Nullable="false" />
+                <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="true" />
+                <Property Name="title" Type="Edm.String" MaxLength="40" />
+                <NavigationProperty Name="items" Type="Collection(self.NoteItem)" />
+            </EntityType>
+            <EntityType Name="NoteItem">
+                <Key>
+                    <PropertyRef Name="ID" />
+                    <PropertyRef Name="IsActiveEntity" />
+                </Key>
+                <Property Name="ID" Type="Edm.Guid" Nullable="false" />
+                <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="true" />
+                <Property Name="text" Type="Edm.String" MaxLength="80" />
+            </EntityType>
+            <EntityContainer Name="Notes">
+                <EntitySet Name="Notes" EntityType="self.Note">
+                    <NavigationPropertyBinding Path="items" Target="NoteItems" />
+                </EntitySet>
+                <EntitySet Name="NoteItems" EntityType="self.NoteItem" />
+            </EntityContainer>
+            <Annotations Target="self.Notes/Notes">
+                <Annotation Term="Common.DraftRoot">
+                    <Record>
+                        <PropertyValue Property="ActivationAction" String="demo.notes.v1.draftActivate" />
+                    </Record>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="self.Notes/NoteItems">
+                <Annotation Term="Common.DraftNode">
+                    <Record>
+                        <PropertyValue Property="PreparationAction" String="demo.notes.v1.draftPrepare" />
+                    </Record>
+                </Annotation>
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

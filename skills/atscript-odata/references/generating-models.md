@@ -1,0 +1,144 @@
+# Generating models
+
+Save a service's `$metadata` once with `atscript-odata fetch`; the build plugin of `@atscript/odata` generates a `.as` file and a model module from it on every build.
+
+## Quick start
+
+```bash
+ODATA_USER=me ODATA_PASSWORD=… npx atscript-odata fetch \
+  'https://host/sap/opu/odata/sap/ZDEMO_ORDERS_SRV/$metadata' \
+  --out src/odata/sales.xml --query sap-client=100
+```
+
+```ts
+// atscript.config.ts
+import { defineConfig } from "@atscript/core";
+import ts from "@atscript/typescript";
+import dbPlugin from "@atscript/db/plugin";
+import uiPlugin from "@atscript/ui/plugin";
+import odataPlugin from "@atscript/odata/plugin";
+
+export default defineConfig({
+  rootDir: "src",
+  plugins: [
+    ts(),
+    dbPlugin(),
+    uiPlugin(),
+    odataPlugin({
+      services: [
+        { name: "sales", metadata: "odata/sales.xml" },
+        {
+          name: "masterData",
+          metadata: "odata/master.xml",
+          entitySets: ["CustomerSet", "PlantSet"],
+        },
+      ],
+    }),
+  ],
+});
+```
+
+## `atscript-odata fetch`
+
+| Flag                     | Meaning                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `--out <file>`           | Required. Where to save `$metadata`                                                |
+| `--user` / `--password`  | Basic auth; default `$ODATA_USER` / `$ODATA_PASSWORD`                              |
+| `--header "Name: value"` | Repeatable; an `Authorization` header wins over basic auth (bearer tokens go here) |
+| `--query name=value`     | Repeatable; for every call (`sap-client=100`)                                      |
+
+- Also saves, for OData v4 `Common.ValueListReferences` (RAP), the first referenced document per property into `<out>.value-helps/` plus the manifest `<out>.value-helps.json`; the plugin reads the manifest by itself.
+- Re-run to refresh: unchanged files are not rewritten; documents of vanished references are removed.
+- Exit `0` all saved, `1` something unreadable (rest saved), `2` usage error.
+- No OAuth flow or client certificate; a self-signed certificate needs `NODE_EXTRA_CA_CERTS`.
+- Same as a function: `fetchODataMetadata({ url, out, headers, query })` from `@atscript/odata/plugin`.
+- A `$metadata` saved any other way works just as well.
+
+## Plugin options
+
+| Service option | Default                    | Meaning                                                                                                                                  |
+| -------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | required                   | Service name; written as `@db.space` (the server's `provideDbSpace` name); browser URL segment; not `default`                            |
+| `metadata`     | required                   | Path of the saved `$metadata`                                                                                                            |
+| `output`       | `metadata` with `.as`      | Generated `.as` path; must be inside `rootDir`                                                                                           |
+| `model`        | `output` + `.model.gen.ts` | Model module path, or `false` for none                                                                                                   |
+| `entitySets`   | all                        | Only these sets plus what they reference; shrinks the browser bundle                                                                     |
+| `valueHelps`   | manifest beside `metadata` | `{ [reference]: path }` for value-help documents saved by hand; wins over the manifest                                                   |
+| `language`     | the manifest's `language`  | Language the file was saved in (`EN`, or `en`); every metadata read asks for it. Set it ([live-metadata.md](live-metadata.md) #1)        |
+| `operations`   | all                        | `{ exclude: [...] }`: operations left out of types, `ops`, controllers and model (import, local or qualified name)                       |
+| `controllers`  | off                        | `true` / `{ output?, writable? }`: also `<name>.controllers.gen.ts`, the Moost server's operation bases ([operations.md](operations.md)) |
+
+Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; absolute base for relative paths).
+
+## What is generated
+
+- **`<name>.as`**: one exported interface per entity set (`@db.table` = the entity set, `@db.space` = the service name), named after the entity type; complex types → interfaces; enums → string-literal unions (flags enums → `string`). A type served by several sets → one plain interface + one `@db.table` interface per set extending it.
+- **`<name>.model.gen.ts`**: `export const model: ServiceModel` — capabilities, keys, navigations, value lists, value-help services, operations, and `model.build` (service, `entitySets`, `language`, digests of the saved documents; the hosts compare the live documents with it — never write it). Hand it to the host with the whole `.as` module (`{ baseUrl, model, types: sales }`).
+- **Operations**: each gets `<Name>Params` (a plain interface: label + parameters; rows ops leave out the key-filled params; v4 bound: `<EntityType><LocalName>Params`); `model.gen.ts` exports `ops` handles (`ops.GetPrice`, `ops.OrderSet.ReleaseOrder`); drafts and never-available ones are not generated. With `controllers`: [operations.md](operations.md).
+- A service without `language` gets a trailer note: the hosts read the live `$metadata` in whatever language the service picks.
+
+| `$metadata`                                                                            | Generated                                                                              |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| key property                                                                           | `@meta.id`                                                                             |
+| label (`sap:label`, `Common.Label`, else `Display.DisplayName`) / heading / quick info | `@meta.label` (the heading when no label), `@meta.description`                         |
+| `MaxLength`                                                                            | `@expect.maxLength`                                                                    |
+| computed property                                                                      | `@meta.readonly`; scalars also `@db.default.store` (not required on create)            |
+| `Core.ComputedDefaultValue` GUID (SAP CAP `cuid`)                                      | `@db.default.uuid`                                                                     |
+| `DefaultValue`                                                                         | `@meta.default` (a new entity's form starts at it; not on a v2 `DateTime`)             |
+| upper case only                                                                        | `@normalize.uppercase`                                                                 |
+| hidden                                                                                 | `@ui.table.exclude` + `@ui.form.hidden`                                                |
+| amount + currency, quantity + unit                                                     | `@db.amount.currency.ref`, `@db.unit.ref`                                              |
+| decimal precision/scale                                                                | `@db.column.precision`                                                                 |
+| optimistic concurrency                                                                 | `__etag: string` with `@db.column.version` + `@db.column.version.token`                |
+| text of a code / of the single key                                                     | `@ui.valueLabel` / `@ui.dict.label` ([value-helps.md](value-helps.md))                 |
+| value list, fixed values                                                               | `@ui.valueHelp` + `.fill` + `.column`; `@ui.type 'select'`                             |
+| navigation                                                                             | `@db.rel.FK` + `@db.rel.to`/`.from`, or `@db.rel.store` ([relations.md](relations.md)) |
+
+Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write and filter it as text); `Decimal` → `decimal`, a **string** in rows; v2 `DateTime` → `number.timestamp` (epoch ms, no zone) or `string.date` with a date-only format; `DateTimeOffset` → `string.isoDate`; `Time`/`TimeOfDay` → `string` (`HH:MM:SS`); `Binary` → base64 `string`; nullable → optional `?`. `Stream`, geo types and `Untyped` are left out.
+
+## The trailer
+
+The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts. Read it after the first generation and after every metadata change.
+
+## Enrich the generated types
+
+```atscript
+// src/odata/sales-ui.as — changes Order for every host
+import { Order } from './sales'
+
+annotate Order {
+    @meta.label 'Ordered on'
+    @ui.form.order 1
+    OrderDate
+
+    @expect.pattern '^[^@]+@[^@]+$', '', 'Enter an e-mail address'
+    ContactEmail
+}
+```
+
+Import `./odata/sales-ui.as` once at startup (browser and server entry) before the first table/form/space. The compiler warns "applies only in builds including this file": expected. For one screen only, `export annotate Order as OrderForm { … }` makes a copy without the warning. Annotation vocabularies: `@meta.*` / `@expect.*` (atscript skill), `@ui.*` (atscript-ui skill); adding or changing a value help: [value-helps.md](value-helps.md#add-or-change-one-annotate). Validation added here is checked before any request (form, browser preflight, server table); the service still validates on its own.
+
+## Without a build step
+
+A browser registration without `model`/`types` (`{ name, baseUrl, entitySets, language }`) builds the types from the live `$metadata`; take them from `(await odata.connect()).sales.types` ([browser-client.md](browser-client.md#runtime-mode-no-generated-models)). `buildServiceTypes(model, { service })` of `@atscript/odata` builds them from a model at hand (tools, own hosts). Types cannot be imported, the app waits at start. Fine for tools and prototypes.
+
+## Rules
+
+| #   | Rule                                                                                                                                                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Build fails on: missing/unreadable metadata, unreadable value-help manifest, unknown name in `entitySets`. A missing value-help document does not fail (trailer line).                           |
+| 2   | The editor never generates; it reads what the last build left.                                                                                                                                   |
+| 3   | A relative `rootDir` resolves against the config file's folder (a missing one is that folder) in `asc`, the bundler and the editor alike; the plugin's `root` is for metadata outside `rootDir`. |
+| 4   | Use `entitySets` in browser apps; a whole service's model module can be large.                                                                                                                   |
+| 5   | Generated files, model module, commit policy: [invariants.md](invariants.md) #2–#4, #13.                                                                                                         |
+
+## References
+
+| Domain      | File                             | When                                       |
+| ----------- | -------------------------------- | ------------------------------------------ |
+| Value helps | [value-helps.md](value-helps.md) | A trailer line about a value list; pickers |
+| Relations   | [relations.md](relations.md)     | A trailer line about a navigation          |
+
+## See also
+
+- https://odata.atscript.dev/guide/generating-models · https://odata.atscript.dev/api/odata-plugin

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the style of the $metadata of a RAP value-help service, the
+  document a Common.ValueListReferences URL of orders.xml points to. It annotates the property of
+  the parent service through the SAP__ParentService alias. Not taken from any real system; all
+  names are invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+    xmlns="http://docs.oasis-open.org/odata/ns/edm">
+    <edmx:Reference
+        Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="SAP__common" />
+    </edmx:Reference>
+    <edmx:Reference
+        Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_CAPABILITIES',Version='0001',SAP__Origin='LOCAL')/$value">
+        <edmx:Include Namespace="Org.OData.Capabilities.V1" Alias="SAP__capabilities" />
+    </edmx:Reference>
+    <edmx:Reference Uri="../../../../srvd/sap/zdemo_vh_orders/0001/$metadata">
+        <edmx:Include Namespace="com.sap.gateway.srvd.zdemo_vh_orders.v0001" Alias="SAP__ParentService" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="com.sap.gateway.srvd_f4.zdemo_status_vh.v0001" Alias="SAP__self">
+            <EntityType Name="ZDEMO_STATUS_VHType">
+                <Key>
+                    <PropertyRef Name="Code" />
+                </Key>
+                <Property Name="Code" Type="Edm.String" Nullable="false" MaxLength="1" />
+                <Property Name="Text" Type="Edm.String" Nullable="false" MaxLength="20" />
+            </EntityType>
+            <EntityContainer Name="Container">
+                <EntitySet Name="ZDEMO_STATUS_VH" EntityType="com.sap.gateway.srvd_f4.zdemo_status_vh.v0001.ZDEMO_STATUS_VHType" />
+            </EntityContainer>
+
+            <Annotations Target="SAP__ParentService.OrderType/Status">
+                <Annotation Term="SAP__common.ValueListMapping">
+                    <Record>
+                        <PropertyValue Property="Label" String="Statuses" />
+                        <PropertyValue Property="CollectionPath" String="ZDEMO_STATUS_VH" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="SAP__common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty" PropertyPath="Status" />
+                                    <PropertyValue Property="ValueListProperty" String="Code" />
+                                </Record>
+                                <Record Type="SAP__common.ValueListParameterDisplayOnly">
+                                    <PropertyValue Property="ValueListProperty" String="Text" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.ZDEMO_STATUS_VHType">
+                <Annotation Term="SAP__common.Label" String="Statuses" />
+            </Annotations>
+            <Annotations Target="SAP__self.Container/ZDEMO_STATUS_VH">
+                <Annotation Term="SAP__capabilities.SearchRestrictions">
+                    <Record>
+                        <PropertyValue Property="Searchable" Bool="false" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="SAP__capabilities.InsertRestrictions">
+                    <Record>
+                        <PropertyValue Property="Insertable" Bool="false" />
+                    </Record>
+                </Annotation>
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

@@ -1,0 +1,115 @@
+/**
+ * Atscript OData theme.
+ *
+ * Family violet (#471AEC) carries the brand; one accent, amber, marks activity: data in transit,
+ * the highlighted line, the picked value. Archivo (variable width) sets the display type.
+ */
+
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-var-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --vp-c-brand-1: #471aec;
+  --vp-c-brand-2: #5a2dfc;
+  --vp-c-brand-3: #6f4bf2;
+  --vp-c-brand-soft: rgba(71, 26, 236, 0.12);
+
+  --od-font-display: "Archivo", var(--vp-font-family-base);
+
+  --od-ink: #160e3a;
+  --od-ink-2: #4a4270;
+  --od-ink-3: #6b6490;
+  --od-violet: #471aec;
+  --od-violet-tint: #efebff;
+  --od-paper: #f8f6ff;
+  --od-panel: #ffffff;
+  --od-line: rgba(71, 26, 236, 0.14);
+  --od-line-strong: rgba(71, 26, 236, 0.28);
+  --od-amber: #f2a516;
+  --od-amber-soft: rgba(242, 165, 22, 0.16);
+  --od-amber-ink: #8f5300;
+  --od-shadow: 0 1px 2px rgba(22, 14, 58, 0.06), 0 12px 32px -12px rgba(41, 16, 140, 0.22);
+  --od-annotation: #471aec;
+}
+
+.dark {
+  --vp-c-brand-1: #b7a4ff;
+  --vp-c-brand-2: #9a80ff;
+  --vp-c-brand-3: #7c5bff;
+  --vp-c-brand-soft: rgba(154, 128, 255, 0.16);
+
+  --vp-c-bg: #110c26;
+  --vp-c-bg-alt: #160f30;
+  --vp-c-bg-elv: #1f1840;
+  --vp-c-bg-soft: #1a1436;
+
+  --od-ink: #f4f1ff;
+  --od-ink-2: #c3bce3;
+  --od-ink-3: #9c94c4;
+  --od-violet: #b7a4ff;
+  --od-violet-tint: #221a48;
+  --od-paper: #140e2d;
+  --od-panel: #1a1436;
+  --od-line: rgba(183, 164, 255, 0.14);
+  --od-line-strong: rgba(183, 164, 255, 0.3);
+  --od-amber: #ffb938;
+  --od-amber-soft: rgba(255, 185, 56, 0.14);
+  --od-amber-ink: #ffc65c;
+  --od-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -16px rgba(0, 0, 0, 0.6);
+  --od-annotation: #b7a4ff;
+}
+
+/* Annotations in atscript code blocks (marked by theme/index.ts). */
+.language-atscript .as-annotation {
+  color: var(--od-annotation) !important;
+  font-weight: 600;
+}
+
+/* The custom home layout replaces the default hero. */
+.VPHome .VPHero {
+  display: none;
+}
+.VPHome {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/*
+ * Footer on doc pages too. The default theme hides it wherever a sidebar is shown (with a scoped,
+ * more specific rule, hence !important); the trademark attribution belongs on every page, so it
+ * stays, beside the sidebar as the content is.
+ */
+.VPFooter.has-sidebar {
+  display: block !important;
+}
+@media (min-width: 960px) {
+  .VPFooter.has-sidebar {
+    padding-left: calc(var(--vp-sidebar-width) + 32px) !important;
+  }
+}
+@media (min-width: 1440px) {
+  .VPFooter.has-sidebar {
+    padding-left: calc(
+      (100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width) + 32px
+    ) !important;
+  }
+}
+
+/* Footer: the trademark attribution reads as fine print above the license line. */
+.VPFooter .od-footer-attribution {
+  display: inline-block;
+  max-width: 760px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}

@@ -1,0 +1,306 @@
+---
+outline: deep
+---
+
+# Browser Client App
+
+The page talks OData v4 to the service itself, with the browser client of Atscript OData. There is no server code of your own: the page and the service share one origin, through Vite's proxy in development and the host's proxy in production. The screens are Atscript UI tables and forms over the generated types.
+
+[Open the app](https://browser.demo.odata.atscript.dev/) · [Source: atscript-odata-demo-browser](https://github.com/moostjs/atscript-odata-demo-browser)
+
+## Run it
+
+```bash
+git clone https://github.com/moostjs/atscript-odata-demo-browser
+cd atscript-odata-demo-browser
+pnpm install
+pnpm dev
+```
+
+In development, Vite proxies the service path `/odata/v4/roastery` to the public service at `demo.odata.atscript.dev`, so there is nothing to set. For your own service, set `ODATA_URL` in the shell or in `.env.local`:
+
+```bash
+ODATA_URL=https://your-host/odata/v4/your-service pnpm dev
+```
+
+Its types must be regenerated too: see [On your own service](#on-your-own-service).
+
+## The layout
+
+```text
+atscript.config.ts      plugins; the OData service
+vite.config.ts          the proxy to ODATA_URL
+uno.config.ts           the theme: the palette, the app's shortcuts and its overrides of Atscript UI's
+public/brand/           the wordmark and the brand's images
+public/fonts/           the two fonts, self-hosted
+src/
+  generated/            GENERATED: $metadata, types, model
+  model/roastery.ui.as  YOURS: annotate blocks
+  model/coffee-row.as   YOURS: the Sold column, a view of Coffees
+  odata.ts              YOURS: the client factory, and how Sold is computed
+  main.ts               YOURS: live $metadata, then mount
+  routes.ts, screens/   YOURS: the screens and their typed configs
+  components/, lib/     YOURS: toolbar, form, cells, toasts, the dialog
+  components/forms/     YOURS: the custom form fields
+  styles/app.css        YOURS: layout and type, the fonts' @font-face
+```
+
+Never edit `src/generated/`: `pnpm generate` and the build write it. Your changes go into `src/model/`.
+
+## From `$metadata` to types
+
+The `generate` script saves the service's `$metadata`:
+
+```bash
+atscript-odata fetch https://demo.odata.atscript.dev/odata/v4/roastery \
+  --out src/generated/roastery.xml --language EN
+```
+
+The OData plugin in [`atscript.config.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/atscript.config.ts) turns it into types on every build:
+
+```ts
+odataPlugin({
+  services: [{ name: "roastery", metadata: "generated/roastery.xml" }],
+}),
+```
+
+`src/generated/` then holds `roastery.xml`, the language it was read in (`roastery.value-helps.json`), `roastery.as` (an interface per entity set and code list, with labels, value helps and texts) and `roastery.model.gen.ts` (the service model and the operation handles). See [Generating Models](/guide/generating-models).
+
+## Your UI hints
+
+What the service does not say, the app adds in [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as): column widths, the form grid, hidden fields and custom cells. The coffee's ID column draws the bag:
+
+```atscript
+annotate Coffee {
+    @ui.table.component 'coffee'
+    @ui.table.selectWith 'origin_code'
+    @ui.table.selectWith 'process_code'
+    @ui.table.selectWith 'roastLevel'
+    ID
+}
+```
+
+`'coffee'` names [`CoffeeCell.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/CoffeeCell.vue), and `selectWith` reads the fields the bag is drawn from, even when their columns are hidden. The cell types its `row` prop by the set's type, `Partial<Coffee>`: partial, since a page may not select every field. The blocks change the generated types in place, so a regeneration keeps them. See [Enrich the generated types](/guide/generating-models#enrich-the-generated-types) and [Atscript UI: custom cells](https://ui.atscript.dev/tables/custom-cells).
+
+### Custom form fields
+
+Five form fields are drawn by the app's own components: open [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17), or an item of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091). Each is one line in `roastery.ui.as`, which names the component:
+
+```atscript
+annotate Coffee {
+    @ui.form.component 'tags'
+    notes
+}
+```
+
+The components are in [`src/components/forms/`](https://github.com/moostjs/atscript-odata-demo-browser/tree/main/src/components/forms). [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue) registers them by those names and passes them to `<AsForm :components>`:
+
+```ts
+const components = {
+  switch: SwitchField,
+  "roast-scale": RoastScale,
+  tags: TagsField,
+  "cup-score": CupScore,
+  quantity: QuantityStepper,
+};
+```
+
+| Name            | Field                                 | Component             | Shows                                                                                             |
+| --------------- | ------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `'switch'`      | `Coffee.active`, On sale              | `SwitchField.vue`     | a switch                                                                                          |
+| `'roast-scale'` | `Coffee.roastLevel`, Roast            | `RoastScale.vue`      | five steps, light to dark                                                                         |
+| `'tags'`        | `Coffee.notes`, Tasting notes         | `TagsField.vue`       | a chip per note; what is saved is still one comma-separated string                                |
+| `'cup-score'`   | `Coffee.score`, Cup score             | `CupScore.vue`        | the score and its SCA grade                                                                       |
+| `'quantity'`    | `OrderItem.quantityKg`, Quantity (kg) | `QuantityStepper.vue` | a stepper, and the line total at the item's Price per kg, a sibling field read with `useAsData()` |
+
+Each wraps its control in Atscript UI's `AsFieldShell`, so its label, error and change marker are those of every other field. Edited fields carry a Changed pill by their label: [`uno.config.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/uno.config.ts) restyles Atscript UI's [change marker](https://ui.atscript.dev/forms/change-tracking#the-default-marker-and-how-to-restyle-it) by overriding its `as-default-field` shortcut. See [Atscript UI: customization](https://ui.atscript.dev/forms/customization) and [custom components](https://ui.atscript.dev/forms/custom-components).
+
+### Your own look
+
+The app is yours down to its brand: Roastery's look is a palette, two fonts and a few images, plus a handful of shortcut overrides, on the same Atscript UI components. The palette is in [`uno.config.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/uno.config.ts):
+
+```ts
+presets: asPresetVunor({
+  baseRadius: "8px",
+  palette: {
+    // roast caramel, espresso, taupe; bag kraft, coffee cherry, leaf; crema
+    colors: {
+      primary: "#a5592a", neutral: "#3a2418", grey: "#76645a",
+      secondary: "#c49b68", error: "#c0283a", good: "#3c7d46",
+      warn: { color: "#e3a33a", flatness: 0.5 },
+    },
+    darkest: 0.16, // a deep espresso dark theme
+    layersDepth: 0.1, // the page a shade below its panels
+    // the surfaces keep the coffee's hue
+    layerPalette: { desaturate: 0.5, saturate: { dark: 0.3 } },
+  },
+}),
+```
+
+Vunor derives every surface from it, in light and dark: the app's own shortcuts, and Atscript UI's tables, forms, menus and dialogs. The rest is files:
+
+- **Fonts:** IBM Plex Sans for the UI, which Atscript UI inherits, and Big Shoulders Stencil for titles and figures. Both are self-hosted in `public/fonts/` and declared in [`src/styles/app.css`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/styles/app.css).
+- **Images:** [`public/brand/`](https://github.com/moostjs/atscript-odata-demo-browser/tree/main/public/brand) holds the wordmark, the Overview's linocut banner, the latte art of the About dialog and the bean-paper tile under the page; `public/favicon.svg` is the tab's icon.
+- **Espresso bands:** the header, in [`AppHeader.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/AppHeader.vue), and the Overview's banner carry vunor's `dark` class, so they are dark in both themes.
+
+Where a built-in style does not suit the brand, `uno.config.ts` overrides that Atscript UI shortcut: one variant key, with `!` to win over the built-in class, or `""` to drop the built-in classes of that key. The dialogs' backdrop is espresso in light and near-black in dark:
+
+```ts
+const app = defineShortcuts({
+  // and the same for each other dialog's overlay
+  "as-confirm-dialog-overlay": { "": "!bg-neutral-dark-0/58 dark:!bg-black/68" },
+});
+export default defineConfig({
+  presets: asPresetVunor({ … }),
+  // the app's shortcuts last, so they win
+  shortcuts: [vunorShortcuts(mergeVunorShortcuts([allShortcuts, app]))],
+});
+```
+
+The Changed pill above is another: `""` drops the change marker's left rail. See [Atscript UI: styling](https://ui.atscript.dev/styling/), [the palette](https://ui.atscript.dev/styling/theme#brand-palette-swap) and [overriding a built-in shortcut](https://ui.atscript.dev/styling/shortcuts#overriding-a-built-in-as-shortcut).
+
+## The wiring
+
+[`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/odata.ts) makes the OData client factory Atscript UI's source of data:
+
+```ts
+import "./model/roastery.ui.as"; // the app's annotate blocks, before the types are used
+
+export const odata = createODataClientFactory({
+  services: [{ baseUrl: "/odata/v4/roastery", model, types: roastery, fetch: serviceFetch }],
+});
+setDefaultClientFactory(odata);
+```
+
+A table or form is given `odata.urlOf(roastery.Coffee)`, `/odata/roastery/Coffees`: a name the factory answers, not a URL that is fetched. The calls go to `baseUrl`. In code, `odata.client(roastery.Order)` is the set's client, typed by the type. [`src/main.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/main.ts) reads the live `$metadata` before the first screen renders:
+
+```ts
+await odata.connect().catch(() => (service.down = true));
+```
+
+See [Browser Client](/guide/browser-client), [Typed clients](/guide/browser-client#typed-clients) and [Live Metadata](/guide/live-metadata).
+
+## A column the page adds
+
+Sold is not in the service: it is the kilograms of the coffee in the orders that were not cancelled. [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/coffee-row.as) declares it on a view of Coffees, the same file as in the [Moost server app](./moost#a-column-the-server-adds):
+
+```atscript
+// Coffees as the screens read them: every field of the service's Coffee, plus Sold, which the service doesn't have:
+// the kg of the coffee in the orders that weren't cancelled. The host serving the view fills it after each read: the
+// Moost server's controller (computeHost) or the browser's client factory (odata.computeHost). Writes go to Coffees.
+// https://db.atscript.dev/views/host-computed
+import { Coffee } from '../generated/roastery'
+
+@db.view 'CoffeeRows'
+@db.view.for Coffee
+@db.view.writable
+@db.space 'roastery'
+export interface CoffeeRow extends Coffee {
+    @meta.label 'Sold'
+    @db.unit 'kg'
+    @ui.table.width '11ch'
+    @db.compute.host 'ID'
+    soldKg?: number.int
+}
+```
+
+[`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/odata.ts) computes it, after `setDefaultClientFactory(odata)`, with one `aggregate()` on OrderItems per page of rows. The body is the Moost app's `computeHost`; only the handle that reads OrderItems differs:
+
+```ts
+import { CoffeeRow } from "./model/coffee-row.as";
+
+// Sold on Coffees (src/model/coffee-row.as), which the service doesn't have: the kg of the coffee in the orders that
+// weren't cancelled, one aggregate() on OrderItems per page of rows. The Moost app fills it in its controller.
+// https://odata.atscript.dev/guide/browser-client#computed-columns
+odata.computeHost(CoffeeRow, async (rows, ctx) => {
+  if (!ctx.fields.has("soldKg") || rows.length === 0) return;
+  const sold = await odata.client(roastery.OrderItem).aggregate({
+    filter: {
+      coffee_ID: { $in: rows.map((row) => row.ID!) },
+      order: { $some: { status_code: { $ne: "X" } } },
+    },
+    controls: {
+      $groupBy: ["coffee_ID"],
+      $select: ["coffee_ID", { $fn: "sum", $field: "quantityKg", $as: "kg" }],
+    },
+  });
+  const kg = new Map(sold.map((group) => [group.coffee_ID, group.kg]));
+  for (const row of rows) row.soldKg = kg.get(row.ID!) ?? 0;
+});
+```
+
+The Coffees screen is given `odata.urlOf(CoffeeRow)`, `/odata/roastery/CoffeeRows`: its table reads the Coffees entity set and fills Sold, and its side sheet shows Sold read-only and saves to Coffees. The aggregate calls go out after each page read, as the signed-in user. See [Views and computed columns](/guide/browser-client#computed-columns).
+
+## Calls made together go out together
+
+The [Overview](https://browser.demo.odata.atscript.dev/) makes three `aggregate()` calls and calls the service's `bestsellers` function at once, so the four leave as one `$batch`: open the network tab to see it. From [`OverviewScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/OverviewScreen.vue):
+
+```ts
+const orders = odata.client(roastery.Order);
+const overview = Promise.all([
+  orders.aggregate({
+    controls: { $groupBy: ["status_code", "statusName"], $select: ["status_code", "statusName", { $fn: "count", $field: "*", $as: "orders" }] },
+  }),
+  orders.aggregate({ … }), // revenue by month
+  odata.client(roastery.Coffee).aggregate({ … }), // stock by origin
+  odata.call(ops.bestsellers, { params: { weeks: 12, count: 5 } }),
+]);
+```
+
+Each result is typed: the first call's rows have `status_code`, `statusName` and `orders`, and `bestsellers` answers `roastery.Coffee[]`. See [Batching](/guide/browser-client#batching) and [Aggregation](/guide/aggregation).
+
+## Typed by the generated types
+
+The app passes generated types where it can, so a misspelled field is a compile error. [`src/routes.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/routes.ts) configures each list screen with a `ListConfig<R>`, its field names checked against the rows' type:
+
+```ts
+const coffees: ListConfig<CoffeeRow> = {
+  path: "/coffees",
+  type: CoffeeRow,
+  title: "Coffees",
+  name: "name",
+  columns: [
+    "ID",
+    "origin_code",
+    "process_code",
+    "roastLevel",
+    "score",
+    "price",
+    "stockKg",
+    "soldKg",
+  ],
+  filters: ["origin_code", "process_code", "active"],
+  // …
+};
+```
+
+[`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue) gets the table's URL from the type, `odata.urlOf(props.screen.type)`: for Coffees, the view's. The form dialog of [`src/lib/dialog.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/lib/dialog.ts) is typed by the form's type: its `submit` gets that type's values. See [Type Safety](/guide/type-safety).
+
+## Operations
+
+The service's bound operations appear with no code: Retire and Stock value in a coffee's row menu, Reprice all in the Coffees toolbar, and Confirm, Ship and Cancel order where an order's status allows them. Several selected rows go out as one `$batch`, each row in a changeset of its own, so a refused row fails alone.
+
+Receive beans… is a row action of the app's own over the unbound action `receiveBeans`, in [`src/routes.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/routes.ts). Its dialog is a form of the generated `receiveBeansParams`, and its submit calls the action by its handle, which checks the parameters:
+
+```ts
+openDialog({
+  title: `Receive beans · ${row.name}`,
+  submitText: "Receive",
+  type: roastery.receiveBeansParams,
+  data: { coffee: Number(row.ID) },
+  async submit(params) {
+    toast("good", "Receive beans", (await odata.call(ops.receiveBeans, { params })).message);
+  },
+});
+```
+
+See [Operations in the browser](/guide/operations#in-the-browser) and [Several rows](/guide/operations#several-rows).
+
+## On your own service
+
+1. Put its URL in the `generate` script of `package.json`, and run `pnpm generate`.
+2. Set `ODATA_URL` to it.
+3. If its path is not `/odata/v4/roastery` (for example `/sap/opu/odata/sap/…`), change `baseUrl` in `src/odata.ts` and the proxied path in `vite.config.ts`.
+4. Write `annotate` blocks and screens for its types.
+
+The page calls the service on its own origin, with the user's session: see [Reaching the service](/guide/browser-client#reaching-the-service). The [Quick Start](/guide/quick-start) builds the same setup from scratch.

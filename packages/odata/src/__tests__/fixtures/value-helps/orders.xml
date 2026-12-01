@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the style of a RAP v4 service whose value helps live in
+  separate value-help services: each property names the `$metadata` of one in
+  `Common.ValueListReferences`. The documents those references point to are the other files of
+  this directory, named after the property in their `va` parameter (`carrier.xml` is missing on
+  purpose). Not taken from any real system; all names are invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"
+    xmlns="http://docs.oasis-open.org/odata/ns/edm">
+    <edmx:Reference
+        Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="SAP__common" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="com.sap.gateway.srvd.zdemo_vh_orders.v0001" Alias="SAP__self">
+            <EntityType Name="OrderType">
+                <Key>
+                    <PropertyRef Name="OrderId" />
+                </Key>
+                <Property Name="OrderId" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="CustomerId" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="CustomerName" Type="Edm.String" Nullable="false" MaxLength="40" />
+                <Property Name="Country" Type="Edm.String" Nullable="false" MaxLength="3" />
+                <Property Name="ShipCountry" Type="Edm.String" Nullable="false" MaxLength="3" />
+                <Property Name="Region" Type="Edm.String" Nullable="false" MaxLength="3" />
+                <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="1" />
+                <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4" />
+                <Property Name="Carrier" Type="Edm.String" Nullable="false" MaxLength="3" />
+            </EntityType>
+            <EntityContainer Name="Container">
+                <EntitySet Name="Orders"
+                    EntityType="com.sap.gateway.srvd.zdemo_vh_orders.v0001.OrderType" />
+            </EntityContainer>
+            <Annotations Target="SAP__self.OrderType/CustomerId">
+                <Annotation Term="SAP__common.Label" String="Customer" />
+                <Annotation Term="SAP__common.Text" Path="CustomerName" />
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_customer_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.customerid'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.OrderType/Country">
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_country_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.country'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.OrderType/ShipCountry">
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_country_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.shipcountry'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.OrderType/Region">
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_region_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.region'/$metadata</String>
+                        <String>../../../../srvd_f4/sap/zdemo_region_alt_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.regionalt'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.OrderType/Status">
+                <Annotation Term="SAP__common.ValueListWithFixedValues" />
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_status_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.status'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.OrderType/Plant">
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_plant_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.plant'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="SAP__self.OrderType/Carrier">
+                <Annotation Term="SAP__common.ValueListReferences">
+                    <Collection>
+                        <String>../../../../srvd_f4/sap/zdemo_carrier_vh/0001;ps='srvd-zdemo_vh_orders-0001';va='com.sap.gateway.srvd.zdemo_vh_orders.v0001.et-zdemo_order.carrier'/$metadata</String>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

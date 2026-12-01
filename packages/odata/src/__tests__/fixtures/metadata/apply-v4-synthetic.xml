@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written OData 4.0 $metadata of a generic (non-SAP) service: one entity
+  set declares $apply (Aggregation.ApplySupported on the set), another does not. No measures are
+  declared, so any property can be aggregated. Not taken from any real system; all names are
+  invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Measures.V1.xml">
+        <edmx:Include Alias="Measures" Namespace="Org.OData.Measures.V1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Aggregation.V1.xml">
+        <edmx:Include Alias="Aggregation" Namespace="Org.OData.Aggregation.V1" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="demo.sales.v1" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <ComplexType Name="Place">
+                <Property Name="Country" Type="Edm.String" MaxLength="2" />
+                <Property Name="City" Type="Edm.String" MaxLength="40" />
+            </ComplexType>
+            <EntityType Name="Sale">
+                <Key>
+                    <PropertyRef Name="SaleId" />
+                </Key>
+                <Property Name="SaleId" Type="Edm.Int32" Nullable="false" />
+                <Property Name="Region" Type="Edm.String" MaxLength="10" />
+                <Property Name="Product" Type="Edm.String" MaxLength="10" />
+                <Property Name="SoldOn" Type="Edm.Date" />
+                <Property Name="Currency" Type="Edm.String" MaxLength="3" />
+                <Property Name="Revenue" Type="Edm.Decimal" Precision="12" Scale="2" />
+                <Property Name="Units" Type="Edm.Int32" />
+                <Property Name="Views" Type="Edm.Int64" />
+                <Property Name="ShipTo" Type="demo.sales.v1.Place" />
+                <NavigationProperty Name="Item" Type="demo.sales.v1.Product" />
+            </EntityType>
+            <EntityType Name="Product">
+                <Key>
+                    <PropertyRef Name="ProductId" />
+                </Key>
+                <Property Name="ProductId" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="Name" Type="Edm.String" MaxLength="40" />
+                <Property Name="Price" Type="Edm.Double" />
+            </EntityType>
+            <EntityContainer Name="Container">
+                <EntitySet Name="Sales" EntityType="demo.sales.v1.Sale">
+                    <NavigationPropertyBinding Path="Item" Target="Products" />
+                </EntitySet>
+                <EntitySet Name="Products" EntityType="demo.sales.v1.Product" />
+            </EntityContainer>
+            <Annotations Target="demo.sales.v1.Sale/Revenue">
+                <Annotation Term="Measures.ISOCurrency" Path="Currency" />
+            </Annotations>
+            <Annotations Target="demo.sales.v1.Container/Sales">
+                <Annotation Term="Aggregation.ApplySupported" />
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

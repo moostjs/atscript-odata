@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["es2023", "dom"],
+    "moduleDetection": "force",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@atscript/odata": ["./packages/odata/src"],
+      "@atscript/odata/*": ["./packages/odata/src/*"],
+      "@atscript/odata-client": ["./packages/odata-client/src"],
+      "@atscript/odata-client/*": ["./packages/odata-client/src/*"],
+      "@atscript/db-odata": ["./packages/db-odata/src"],
+      "@atscript/db-odata/*": ["./packages/db-odata/src/*"],
+      "@atscript/moost-odata": ["./packages/moost-odata/src"],
+      "@atscript/moost-odata/*": ["./packages/moost-odata/src/*"]
+    }
+  }
+}

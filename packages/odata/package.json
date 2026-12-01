@@ -1,0 +1,96 @@
+{
+  "name": "@atscript/odata",
+  "version": "0.0.7",
+  "description": "OData v2/v4 core for Atscript: $metadata to Atscript types, query translation, OData transport.",
+  "keywords": [
+    "atscript",
+    "codegen",
+    "edmx",
+    "metadata",
+    "odata",
+    "odata-v2",
+    "odata-v4"
+  ],
+  "homepage": "https://odata.atscript.dev/api/odata",
+  "bugs": {
+    "url": "https://github.com/moostjs/atscript-odata/issues"
+  },
+  "license": "MIT",
+  "author": "Artem Maltsev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moostjs/atscript-odata.git",
+    "directory": "packages/odata"
+  },
+  "bin": {
+    "atscript-odata": "dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./plugin": {
+      "import": {
+        "types": "./dist/plugin.d.mts",
+        "default": "./dist/plugin.mjs"
+      },
+      "require": {
+        "types": "./dist/plugin.d.cts",
+        "default": "./dist/plugin.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test",
+    "check": "vp check"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  },
+  "devDependencies": {
+    "@atscript/core": "catalog:",
+    "@atscript/db": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@atscript/ui": "catalog:",
+    "@uniqu/core": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@atscript/core": "catalog:",
+    "@atscript/db": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@atscript/ui": "catalog:",
+    "@uniqu/core": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@atscript/core": {
+      "optional": true
+    },
+    "@atscript/db": {
+      "optional": true
+    },
+    "@atscript/ui": {
+      "optional": true
+    }
+  }
+}

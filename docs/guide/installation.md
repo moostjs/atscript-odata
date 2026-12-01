@@ -1,0 +1,68 @@
+---
+outline: deep
+---
+
+# Installation
+
+Install the core and the Atscript toolchain once, then the packages of the host you choose. [Choose Your Path](./choose-your-path) helps you choose.
+
+::: info Preview release
+The packages are a preview (0.0.x): their APIs may still change between releases.
+:::
+
+## Requirements
+
+- Node.js 22.12 or newer, for the build and for a Moost server.
+- Atscript 0.2.31 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), Atscript DB 0.1.209 or newer (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.205 or newer and uniqu 0.3.0 or newer (`@uniqu/core`). A Moost server needs Moost 0.7.13 and Wooks 0.8.8 or newer. The packages declare these as peer dependencies.
+- An OData v2 or v4 service whose `$metadata` you can read, once to save it and then at runtime: in the browser with the signed-in user, on the server with its technical user.
+- For the browser client: the service reachable from the page's origin, directly or through a proxy. Most SAP Gateway® systems do not allow cross-origin calls.
+
+## Models: every setup
+
+The generated `.as` files use annotations of `@atscript/db` and `@atscript/ui`, so the build needs their plugins next to the OData one:
+
+```bash
+pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscript/ui @uniqu/core
+pnpm add -D unplugin-atscript
+```
+
+`@atscript/odata` brings the `atscript-odata` command that saves a service's `$metadata`, and the build plugin `@atscript/odata/plugin`. Its main entry is browser-safe; the plugin entry is Node only. Only `unplugin-atscript` is build-time: the rest are runtime dependencies. Both hosts use `@atscript/db` and `@atscript/ui`, and a Moost server loads `@atscript/core` (its `nav` entry, through `@atscript/db`) and `@atscript/typescript` from `node_modules` when it runs, so don't install them with `-D`.
+
+Configure the plugins in `atscript.config.ts` as shown in [Generating Models](./generating-models#configure-the-plugin), and compile `.as` files in your bundler with [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup). The generated types write a decimal as `decimal`, which Atscript types as a string: don't declare it yourself (see [Type Safety](./type-safety#what-is-checked)).
+
+## Browser client
+
+```bash
+pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
+```
+
+The screens come from Atscript UI: install it as its [installation guide](https://ui.atscript.dev/guide/installation) describes (`@atscript/ui`, `@atscript/vue-table`, `@atscript/vue-form`, `@atscript/ui-styles` and `vunor` for Vue). Continue with [Browser Client](./browser-client).
+
+## Moost Server
+
+```bash
+pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
+  @atscript/moost-db @atscript/db @atscript/core @atscript/typescript @uniqu/core \
+  moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body
+```
+
+The browser side of a Moost server is a plain Atscript DB client: `@atscript/db-client` and Atscript UI, no OData package. Continue with [Moost Server](./server).
+
+## Generate on install
+
+The generated files are written by builds, never by the editor. Add a `prepare` script so a fresh checkout has them before the editor or the type checker asks for them:
+
+```json
+{
+  "scripts": {
+    "prepare": "asc -f dts"
+  }
+}
+```
+
+If you commit the generated files instead, commit both the `.as` file and the model module. See [When the files are generated](./generating-models#when-the-files-are-generated).
+
+## Next
+
+- [Quick Start](./quick-start): one service, one table, one form.
+- [API reference](/api/): every export of the four packages.

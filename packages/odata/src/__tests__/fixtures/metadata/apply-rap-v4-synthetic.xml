@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written OData 4.0 $metadata in the shape an SAP RAP analytical service
+  writes it: SAP__ vocabulary aliases, Aggregation.ApplySupported on the container,
+  Aggregation.CustomAggregate on each measure property (qualified with its own name),
+  Measures.ISOCurrency / Measures.Unit on amounts and quantities. Not taken from any real system;
+  all names are invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="/sap/opu/odata/vocabularies/Common/$value">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="SAP__common" />
+    </edmx:Reference>
+    <edmx:Reference Uri="/sap/opu/odata/vocabularies/Measures/$value">
+        <edmx:Include Namespace="Org.OData.Measures.V1" Alias="SAP__measures" />
+    </edmx:Reference>
+    <edmx:Reference Uri="/sap/opu/odata/vocabularies/Aggregation/$value">
+        <edmx:Include Namespace="Org.OData.Aggregation.V1" Alias="SAP__aggregation" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="com.sap.gateway.srvd.z_demo_items.v0001" Alias="SAP__self"
+            xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="LineItemsType">
+                <Key>
+                    <PropertyRef Name="DocumentId" />
+                    <PropertyRef Name="ItemNo" />
+                </Key>
+                <Property Name="DocumentId" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="ItemNo" Type="Edm.String" Nullable="false" MaxLength="4" />
+                <Property Name="CompanyCode" Type="Edm.String" Nullable="false" MaxLength="4" />
+                <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="12" />
+                <Property Name="Partner" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="PostingDate" Type="Edm.Date" />
+                <Property Name="Currency" Type="Edm.String" Nullable="false" MaxLength="5" />
+                <Property Name="Amount" Type="Edm.Decimal" Nullable="false" Precision="18"
+                    Scale="variable" />
+                <Property Name="TaxAmount" Type="Edm.Decimal" Nullable="false" Precision="18"
+                    Scale="variable" />
+                <Property Name="Unit" Type="Edm.String" Nullable="false" MaxLength="3" />
+                <Property Name="Quantity" Type="Edm.Decimal" Nullable="false" Precision="13"
+                    Scale="3" />
+                <Property Name="ItemCount" Type="Edm.Int32" Nullable="false" />
+                <Property Name="Note" Type="Edm.String" Nullable="false" MaxLength="40" />
+            </EntityType>
+            <EntityContainer Name="Container">
+                <EntitySet Name="LineItems" EntityType="SAP__self.LineItemsType" />
+            </EntityContainer>
+            <Annotations Target="SAP__self.LineItemsType/Currency">
+                <Annotation Term="SAP__common.IsCurrency" />
+            </Annotations>
+            <Annotations Target="SAP__self.LineItemsType/Amount">
+                <Annotation Term="SAP__measures.ISOCurrency" Path="Currency" />
+                <Annotation Term="SAP__aggregation.CustomAggregate" Qualifier="Amount"
+                    String="Edm.Decimal" />
+            </Annotations>
+            <Annotations Target="SAP__self.LineItemsType/TaxAmount">
+                <Annotation Term="SAP__measures.ISOCurrency" Path="Currency" />
+            </Annotations>
+            <Annotations Target="SAP__self.LineItemsType/Unit">
+                <Annotation Term="SAP__common.IsUnit" />
+            </Annotations>
+            <Annotations Target="SAP__self.LineItemsType/Quantity">
+                <Annotation Term="SAP__measures.Unit" Path="Unit" />
+                <Annotation Term="SAP__aggregation.CustomAggregate" Qualifier="Quantity"
+                    String="Edm.Decimal" />
+            </Annotations>
+            <Annotations Target="SAP__self.LineItemsType/ItemCount">
+                <Annotation Term="SAP__aggregation.CustomAggregate" Qualifier="ItemCount"
+                    String="Edm.Int32" />
+            </Annotations>
+            <Annotations Target="SAP__self.Container">
+                <Annotation Term="SAP__aggregation.ApplySupported">
+                    <Record>
+                        <PropertyValue Property="Transformations">
+                            <Collection>
+                                <String>aggregate</String>
+                                <String>groupby</String>
+                                <String>filter</String>
+                            </Collection>
+                        </PropertyValue>
+                        <PropertyValue Property="Rollup"
+                            EnumMember="SAP__aggregation.RollupType/None" />
+                    </Record>
+                </Annotation>
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

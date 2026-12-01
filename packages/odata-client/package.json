@@ -1,0 +1,89 @@
+{
+  "name": "@atscript/odata-client",
+  "version": "0.0.7",
+  "description": "Browser client that talks OData directly and looks like an Atscript DB client.",
+  "keywords": [
+    "atscript",
+    "browser",
+    "client",
+    "odata",
+    "odata-v2",
+    "odata-v4"
+  ],
+  "homepage": "https://odata.atscript.dev/api/odata-client",
+  "bugs": {
+    "url": "https://github.com/moostjs/atscript-odata/issues"
+  },
+  "license": "MIT",
+  "author": "Artem Maltsev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moostjs/atscript-odata.git",
+    "directory": "packages/odata-client"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./vite": {
+      "import": {
+        "types": "./dist/vite.d.mts",
+        "default": "./dist/vite.mjs"
+      },
+      "require": {
+        "types": "./dist/vite.d.cts",
+        "default": "./dist/vite.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test --typecheck",
+    "check": "vp check"
+  },
+  "dependencies": {
+    "@atscript/odata": "workspace:^"
+  },
+  "devDependencies": {
+    "@atscript/core": "catalog:",
+    "@atscript/db": "catalog:",
+    "@atscript/db-client": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@atscript/ui": "catalog:",
+    "@atscript/ui-table": "catalog:",
+    "@uniqu/core": "catalog:",
+    "unplugin-atscript": "catalog:",
+    "vite": "catalog:"
+  },
+  "peerDependencies": {
+    "@atscript/db": "catalog:",
+    "@atscript/db-client": "catalog:",
+    "@atscript/typescript": "catalog:",
+    "@uniqu/core": "catalog:",
+    "vite": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,52 @@
+---
+outline: deep
+---
+
+# Demo Apps
+
+Two apps over one OData v4 service, the wholesale desk of a coffee roaster. They have the same screens: Overview, Coffees, Orders with a page per order, and Cafés. Each repo is one approach, end to end, and runs on its own.
+
+Keep your OData service as it is, and the app is entirely yours, down to its brand. These two wear Roastery's: a palette, two fonts and a few images on the same Atscript UI components.
+
+![The browser app's Overview: an espresso header with the Roastery wordmark, a banner with a linocut coffee roaster that introduces Atscript OData ("Keep your OData. Own your app."), then the order pipeline, revenue by month and the bestsellers](/img/demo-overview.webp)
+
+| App            | The page talks to                                     | Links                                                                                                                                              |
+| -------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser client | the OData service, with the browser client            | [Live app](https://browser.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-browser) · [Walkthrough](./browser) |
+| Moost server   | its own Moost server, in REST; the server talks OData | [Live app](https://moost.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-moost) · [Walkthrough](./moost)       |
+
+In both repos, `src/generated/` holds what the tools write from the service's `$metadata` (never edit it), and `src/model/` your `annotate` blocks. The browser app's client factory is `src/odata.ts`; the Moost app has its server in `src/server/` and its page in `src/ui/`.
+
+## Which one to read
+
+Read the browser app for path 1 and the Moost app for path 2; [Choose Your Path](/guide/choose-your-path) says which fits you.
+
+## What the apps show
+
+The paths are the same in both apps; the links open the browser app. Coffee 17 and order 1091 are there after every reset.
+
+| Feature                          | Where                                                                                                                                                                                                 | Guide                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Grouped reads                    | [Overview](https://browser.demo.odata.atscript.dev/): the pipeline, revenue and stock charts                                                                                                          | [Aggregation](/guide/aggregation)                                         |
+| Filters, search and the URL      | [Orders](https://browser.demo.odata.atscript.dev/orders): the filter bar; the URL keeps the filters                                                                                                   | [Atscript UI: filtering](https://ui.atscript.dev/tables/filtering)        |
+| Code lists                       | [Orders](https://browser.demo.odata.atscript.dev/orders): the Status filter, a checklist of codes with their texts                                                                                    | [Fixed values](/guide/value-helps#fixed-values)                           |
+| A picker narrowed by the form    | [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17): Region lists only the regions of its Origin                                                                                          | [Narrowing](/guide/value-helps#narrowing-by-the-form-s-values)            |
+| A pick fills other fields        | [Order 1091](https://browser.demo.odata.atscript.dev/orders/1091): pick a Café, and the Ship-to city follows                                                                                          | [Filling other fields](/guide/value-helps#filling-other-fields)           |
+| Version tokens                   | [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in two tabs: save both                                                                                                                | [Version tokens](/guide/writes#version-tokens)                            |
+| The service's messages on fields | [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17): a price below cost                                                                                                                   | [Messages by field](/guide/errors#messages-by-field)                      |
+| A 1:n relation                   | [Order 1091](https://browser.demo.odata.atscript.dev/orders/1091): its items                                                                                                                          | [Relations](/guide/relations)                                             |
+| Operations on rows               | [Coffees](https://browser.demo.odata.atscript.dev/coffees): Retire, Stock value, Reprice all; [Orders](https://browser.demo.odata.atscript.dev/orders): Confirm, Ship, Cancel order                   | [Actions in Atscript UI](/guide/operations#actions-in-atscript-ui)        |
+| Several rows at once             | [Orders](https://browser.demo.odata.atscript.dev/orders?status_code='C'): select some confirmed orders, then Ship                                                                                     | [Several rows](/guide/operations#several-rows)                            |
+| Cells of your own                | [Coffees](https://browser.demo.odata.atscript.dev/coffees): the bag and the roast dots; Orders: the status pill                                                                                       | [Atscript UI: custom cells](https://ui.atscript.dev/tables/custom-cells)  |
+| Form fields of your own          | [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17): On sale, Roast, Tasting notes, Cup score; an item of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091): its Quantity | [Atscript UI: customization](https://ui.atscript.dev/forms/customization) |
+| Your own look                    | Every screen and dialog: Roastery's palette, fonts and images; see [Your own look](./browser#your-own-look)                                                                                           | [Atscript UI: styling](https://ui.atscript.dev/styling/)                  |
+| Scrolling, columns, CSV          | Any list: scroll the whole set, Columns, Export CSV                                                                                                                                                   | [Atscript UI: pagination](https://ui.atscript.dev/tables/pagination)      |
+| Typed calls                      | [Overview](https://browser.demo.odata.atscript.dev/): its reads and the Bestsellers call, checked against the generated types and handles                                                             | [Type Safety](/guide/type-safety)                                         |
+
+## The service
+
+The [Roastery service](https://demo.odata.atscript.dev/) is OData v4 at `https://demo.odata.atscript.dev/odata/v4/roastery`, with a public [`$metadata`](https://demo.odata.atscript.dev/odata/v4/roastery/$metadata). Every visitor shares its data, which resets every 30 minutes. It is the open-source mock server [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core) (Apache-2.0) behind a guard that admits the requests the apps send. Its source is the [atscript-odata-demo-service](https://github.com/moostjs/atscript-odata-demo-service) repo.
+
+## Run them locally
+
+Each app runs with `pnpm install` and `pnpm dev` (Node 22.12 or newer, pnpm 10), against the public service. Each walkthrough's **Run it** has the details: [browser](./browser#run-it), [Moost](./moost#run-it).

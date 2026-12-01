@@ -1,0 +1,108 @@
+# Changelog
+
+## 0.0.7 (2026-12-01)
+
+Ecosystem round 23: exact numbers, the `long` type and read-only fields in `/meta`, as Atscript DB 0.1.209 has them on both hosts, and the business forms of Atscript UI 0.1.205.
+
+### Forms
+
+- Forms over the generated types are business forms, Atscript UI's new default: an optional scalar field (a nullable property) is a plain input, with no × and no "Not set". Emptied on an edit form built with `mode: "edit"`, text holds `""`, a checkbox `false`, and a number, a date or a picked value `null`, so an update clears it. For the old tri-state, opt in to the `technical` mode for the app, a form or a field (see Atscript UI's [Optional fields](https://ui.atscript.dev/forms/validation#optional-fields)).
+- A create form starts at the service's `DefaultValue`: the generator writes it as `@meta.default` (see Added).
+- Read-only fields come from `/meta`'s `fields[path].readOnly` on both hosts (a view's host fields): pass `metaFields: meta.fields` to the form and Atscript UI keeps them out of what it sends. A property the service computes is read-only through the `@meta.readonly` the generator writes, as before.
+- Letters typed into the value-help picker of an entity set with a numeric key and no free-text search no longer fail with a `400`: Atscript UI compares the key only with text that can be a value of it.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript 0.2.31 (`@atscript/typescript`; `@atscript/core`, an optional peer of `@atscript/odata`), Atscript DB 0.1.209 (`@atscript/db`, optional for `@atscript/odata`; `@atscript/db-client` of `@atscript/odata-client`, optional for `@atscript/moost-odata`; `@atscript/moost-db` of `@atscript/moost-odata`), Atscript UI 0.1.205 (`@atscript/ui`, an optional peer of `@atscript/odata` only) and uniqu 0.3.0 (`@uniqu/core`). Build your models with `unplugin-atscript` 0.2.31 and regenerate your `.as.d.ts` files and the generated OData files after the upgrade (`asc -f dts`, or your build). Upgrade a browser app with its server: a served type can carry `designType: "long"`, which an older `@atscript/typescript` runtime refuses.
+- **`Edm.Int64` is now a `long`: a string, not a number.** The generated type of an Int64 property is `long` (it was `number.int.int64`), typed `string` in TypeScript and validated as the canonical text of a signed 64-bit integer. Rows read it as text on both hosts (`"9007199254740993"`, exact beyond 2^53; a service that sends a JSON number gets it written out as text). Write it as text: a number in an insert or update is a compile error and a validation error (`400`). Filter it by text too: the types take a string. At run time a safe-integer number still works on both hosts, as in Atscript DB, and a JS number beyond 2^53 (already rounded) is refused with `400` (`INVALID_QUERY`) on both: the browser client sent it rounded. `sum`, `min` and `max` of an Int64 are long text, its `avg` is decimal text; `count` stays a number. Code that did arithmetic on such a field converts it (`BigInt(value)`, or `Number(value)` within 2^53). An enumeration whose `UnderlyingType` is `Edm.Int64` is unchanged (its members by name). A complex type or enumeration the service names `long` is generated as `long_`, since `long` is an Atscript keyword now.
+- **`/meta` marks read-only fields in `fields`, not in the type.** As Atscript DB 0.1.209 serves it, `fields[path].readOnly: true` marks a field that is not in the write model; in an OData `/meta` that is a view's host field (`@db.compute.host`), on both hosts. The served type no longer carries an injected `@meta.readonly` on a writable view's own fields: read `fields[path].readOnly`. A property the service computes (`Core.Computed`, v2 `sap:creatable` / `sap:updatable` false) keeps the `@meta.readonly` the generator writes into the type, and gets no `fields[path].readOnly`: a write sends no value for it either way.
+- **A numeric string compared with a number field is that number, and numeric text no JS number holds is refused.** `{ score: "5" }` filters as `score eq 5` on both hosts, as before on the browser client; `{ score: "1e400" }` (and `"Infinity"`, hex) is a `400` (`INVALID_QUERY`) on both hosts, where the browser client sent `INF`.
+
+### Added
+
+- `@atscript/odata-client/vite`: `bspApp()`, a Vite plugin that builds a browser-client app for the BSP repository of an SAP ABAP system, so its `dist/` uploads as it is with `/UI5/UI5_REPOSITORY_LOAD` and the app runs on the host of the OData services, with the user's own logon. It sets `base` from the app's name, writes `.Ui5RepositoryBinaryFiles`, fails the build on a file type the upload would skip, and in the dev server forwards `/sap/opu` and `/sap/public` to `SAP_HOST`, signed in with `SAP_COOKIE` or `SAP_USER` / `SAP_PASSWORD` from `.env.local`. `vite` is a new optional peer dependency. See [Deploy into an SAP system (BSP)](https://odata.atscript.dev/guide/deploy-bsp).
+- The generator writes the `DefaultValue` of a property as `@meta.default`, so a form for a new entity starts at the service's default (Atscript reads a string field's text as it is and any other as JSON: `3`, `true`). Not for a v2 `DateTime`, a complex value or a collection. Drop the `@meta.default` lines you wrote by hand for those defaults.
+- `long` aggregates and filters are tested on both hosts: a `$having` comparand of an Int64 alias is written as an integer literal, exact at every digit (`{ total: { $gte: "9007199254740993" } }` → `filter(total ge 9007199254740993)`).
+
+### Fixed
+
+- `@atscript/odata-client`: an action on several rows of an entity set whose key has an `Edm.Decimal` part matched the rows it read by the key's text, so `"1.5"` did not find the service's `"1.50"` (`404`). It compares a decimal by value now, also one typed by a type definition over `Edm.Decimal`.
+
+### Known limitations
+
+- A `$having` comparand of a `sum` of an Int64 outside the int64 range is refused (`400`) on both hosts; Atscript DB itself takes any integer there.
+
+## 0.0.6 (2026-12-01)
+
+Ecosystem round 22: the calls of both hosts are typed as Atscript DB 0.1.208 types them.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript 0.2.30 (`@atscript/typescript`; `@atscript/core`, an optional peer of `@atscript/odata`), Atscript DB 0.1.208 (`@atscript/db`, optional for `@atscript/odata`; `@atscript/db-client` of `@atscript/odata-client`, optional for `@atscript/moost-odata`; `@atscript/moost-db` of `@atscript/moost-odata`), Atscript UI 0.1.204 (`@atscript/ui`, an optional peer of `@atscript/odata` only) and uniqu 0.2.3 (`@uniqu/core`); Moost 0.7.13 and Wooks 0.8.8 are unchanged. These are hard floors: the browser client builds on db-client's `WriteOf` and its new `aggregate()` signature, and on the view helpers of `@atscript/db/meta`. Build your models with `unplugin-atscript` 0.2.30 and regenerate your `.as.d.ts` files after the upgrade (`asc -f dts`, or your build).
+- `@atscript/odata-client`: **a writable view's client writes its entity set's type by default.** The second type parameter (the write model) of `ODataClient`, of the factory call (`odata<T, W>(url)`) and of `odata.client<T, W>(type)` defaults to db-client's `WriteOf<T>` instead of `T`: the table of a `@db.view.writable` view (Atscript 0.2.30 writes it into the view's class as `static __write`), else `T` itself. So `odata.client(CoffeeRow).update({ ID: 1, soldKg: 2 })` no longer compiles, since `soldKg` is no field of `Coffee`. The explicit `odata.client<typeof CoffeeRow, typeof Coffee>(CoffeeRow)` still compiles but is no longer needed. Generic code that writes an `InsertOf<T>` through an `ODataClient<T>` (or a `ClientLike<T>`) no longer compiles, because a generic `T` does not resolve `WriteOf<T>`: declare the client `ODataClient<T, T>`.
+- Upstream, `decimal` fields are now typed `string` (Atscript 0.2.30; they were `any`). A number in a decimal filter or write payload is now a compile error: write `"10"`, which the runtime accepts like a number. Remove your own `declare type decimal = string` (the demos kept it in `env.d.ts`): it now collides with the compiler's declaration.
+- Upstream, `aggregate()` is typed by its query on both hosts: the browser client's (db-client 0.1.207) and a Moost server's `space.getTable(T).aggregate()` (Atscript DB 0.1.207). A misspelled field in the filter, `$groupBy`, an aggregate's `$field` or a `$sort` key is a compile error. A query built at run time (a value typed `AggregateQuery`, or a `$groupBy` typed `string[]`) needs a cast, `aggregate(query as never)`, and its rows are then `Record<string, unknown>`.
+- The `sum` and `avg` of a decimal are typed `string` in the aggregate rows (they were typed `number`). The value always was a decimal string, so code that did arithmetic on it was already wrong: convert it with `Number(…)` or a decimal library.
+- Upstream, a literal `$select` narrows the rows to the selected fields (and the `$with` relations): in `query`, `pages` and `one` of the browser client, and in `findMany`, `findOne` and the other reads of a server's table. Reading an unselected field is a compile error, and so is passing the rows where full rows are expected, such as a function that takes `Order[]` (`TS2345`). Type the consumer by the fields it reads (`Pick<Order, "ID" | "status_code">[]`), or select every field it needs.
+
+### Added
+
+- Upstream type checks that now apply to your calls on both hosts. A relation filter (`{ items: { $some: { … } } }`) and the `controls` of a `$with` entry are typed by the related type. The browser client's `aggregate()` types its filter and checks its `$sort` keys against the grouped fields and aliases. A server's `aggregate()` types its rows from `$select`, as the client's always did.
+- Decimal aggregates are tested on both hosts. `sum`, `avg`, `min` and `max` of an `Edm.Decimal` answer decimal strings, as Atscript DB 0.1.207+ answers them on every adapter and as reads answer decimals. On OData v4 every request asks for decimals as strings (`IEEE754Compatible=true`); a decimal the service still sends as a JSON number arrives as its decimal string, without exponent notation. A `$having` comparand of a decimal alias, a numeric string included, is sent as a decimal literal (`{ total: { $gte: "1000.5" } }` → `filter(total ge 1000.5)`). No runtime change.
+
+### Fixed
+
+- `@atscript/odata-client`: an `annotate … as` copy of a view (`export annotate CoffeeRow as CoffeeRowForm { … }`) that declares no view of its own is served as its view, as a copy of an entity set's type is served as its entity set: `odata.urlOf(copy)` and `odata.client(copy)` give the view's URL and client (typed and described by the view), and `odata.computeHost(copy, fn)` registers the view's computation. A copy that declares a view of its own (its own `@db.view` name, or another `@db.view.filter`, `.joins`, `.having`, `.materialized` or `.writable`) is that view: served at its own URL with its own client and computation when it is thin, refused like any other view when not. Before, a copy that labelled an inherited field was refused as no thin view (`it declares "name" again`), and any other copy could not be used next to its view (`serves another view named …`).
+- `@atscript/odata`: on the slow path, `ODataConnection.rebase` makes an `annotate … as` copy of a view follow the live entity set: the view is rebased and the copy is made a copy of it again, its own annotations kept. A `db.http.path` a host wrote on the copy itself stays (also for the `copies` of a generated declaration). Before, a copy that annotated fields kept the compiled fields, and the fields it annotated kept their compiled structure. The browser factory rebases each copy it served; on a Moost server, `ODataSpace.getView(copy)` does.
+
+### Changed
+
+- `@atscript/odata-client`: `ODataClientView.own` lists the fields a write through the view drops, taken from `@atscript/db/meta`'s `writableViewReadOnlyFields`. It is empty for a view that is not `@db.view.writable`, which takes no writes. Before, it listed the view's own fields for any view.
+
+### Known limitations
+
+- A filter, sort or grouping on a view's `@db.compute.host` field still fails at run time (`400 FIELD_HOST_COMPUTED`), not at compile time. Atscript DB decided against a compile-time check.
+- Still not caught at compile time: a misspelled `$having` alias, a misspelled control keyword (`$sortt`), `sum` over a string field (the call is refused at run time), and an operation called by its name (`callByName`). A misspelled aggregate `$sort` key reads `Type 'number' is not assignable to type 'never'`, without naming the key.
+
+## 0.0.5 (2026-12-01)
+
+Views and computed columns on both hosts, and the write model of the clients.
+
+### Breaking (preview)
+
+- `@atscript/odata-client`: the second type parameter of `ODataClient`, of the factory call (`odata<T, W>(url)`) and of `odata.client<T, W>(type)` is now the write model, as in db-client 0.1.205's `ClientLike<T, W, O>`: `insert`, `update`, `replace` and `remove` are typed by `W`, reads by `T`, and `W` defaults to `T`. Replace `ClientLike<T, Record<never, never>, ODataClientCallOptions>`, which the docs showed for typing `batch`, with `ClientLike<T, T, ODataClientCallOptions>`. **The old form still compiles but leaves the writes untyped**, so no error points it out: search your code for `Record<never, never>`.
+- Peer dependencies: Atscript 0.2.29 (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), Atscript DB 0.1.206 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and Atscript UI 0.1.203; Moost 0.7.13 and Wooks 0.8.8 are unchanged. `@atscript/db-odata` needs `@atscript/db` 0.1.206: it does not compile against 0.1.204.
+- Upstream, Atscript DB 0.1.205 removed `@DbDecorations`: a column your server adds is now a `@db.compute.host` field of a view of the table, filled in the controller's `computeHost`. `/meta.decorations` and `fields[].decoration` are gone, and `FIELD_DISPLAY_ONLY` is now `FIELD_HOST_COMPUTED`. See [Migrating from `@DbDecorations`](https://db.atscript.dev/http/customization#migrating-from-dbdecorations) and [Views and computed columns](https://odata.atscript.dev/guide/server#computed-columns).
+
+### Added
+
+- `@atscript/odata-client`: thin views in the browser (a view that `extends` an entity set's type and adds `@db.compute.host` fields). `odata.urlOf(View)` and `odata.client(View)` serve it at `<prefix>/<service>/<view name>`, and `resolve()` names it in `view`. `odata.computeHost(View, fn)` registers the computation of its host fields, run after `query`, `pages`, `one` and an insert's returned row, with moost-db's `computeHost` signature: the `$select` is planned, the inputs read only for it are taken out again (the key stays on every row), so is every host field the read does not serve, a host field in a filter (an aggregate's `$where` too), a sort, a grouped read or a calendar bucket is refused `400` `FIELD_HOST_COMPUTED` (an aggregate's alias names no field), and `meta()` lists host fields as moost-db does. A computation that fails on an insert's returned row leaves the insert standing: no `row`, a `console.warn`. A `@db.view.writable` view writes to its entity set without the view's own fields; any other view refuses writes `400` `NOT_SUPPORTED`. Joined, filtered and other views are refused with a pointer to the Moost server. New: `ODataClientView`, `ODataClientTarget.view`, `BuildMetaOptions.view`, the error code `FIELD_HOST_COMPUTED`.
+- `@atscript/db-odata`: `ODataAdapter.supportsNativeViews()` is `false`, so Atscript DB reads a managed projection view through its entity set, selecting the view's columns, and refuses other managed views with its own message. `ODataSpace.getView` makes an owned view follow the live entity set first.
+- `@atscript/moost-odata`: a controller bound to a view (a writable view's combined controller over a generated base included) keeps the OData bases' checks (`crud` pruning, `404` for a set gone live, refused operations) and the generated db actions, which run on the view's rows. In `valueHelpControllers`' `own`, a writable view's controller counts as one of its entity set.
+- `@atscript/odata`: `ODataConnection.rebase(view)`: on the slow path an app's own view of a generated declaration follows the live declaration, and an `annotate` change of an inherited field is written on the live field again.
+
+### Docs
+
+- "Views and computed columns" in the Browser Client and Moost Server guides; the demos' Sold column on Coffees replaces the Moost demo's Ordered.
+
+## 0.0.4 (2026-11-30)
+
+Type safety: calls are typed by the generated types and handles you pass in.
+
+### Breaking (preview)
+
+- `@atscript/odata-client`: `odata.call()` takes a handle of the model module's `ops` only, and the handle types it: `params` is required when the operation has a required parameter, `row` when it is called on rows (and refused on any other), so `odata.call(ops.X)` without required parameters, which compiled in 0.0.3, no longer does. Call an operation by its name (one only the live service has) with `odata.callByName(name, input?, opts?)`; `call("name")` rejects with an error pointing there.
+- `@atscript/db-odata`: `ODataSpace.callOperation()` and `ODataAdapter.callOperation()` take a handle only (typed: `params` and `rows` required as the operation needs them); by name: `callOperationByName()`.
+
+### Added
+
+- `@atscript/odata-client`: `odata.client(type)` and `odata.urlOf(type)`: the URL the factory serves the type at (before a live service is connected, read from the type's `@db.space`, `@db.table` and `@odata.valueHelpService`); the factory call is generic (`odata<typeof sales.Order>(url)`).
+- `@atscript/moost-odata/client`: `operationsClient(baseUrl, { fetch?, headers? })`, a browser-safe caller of the operations routes, typed by the handles.
+- `@atscript/db-odata`: reads, counts and `aggregate()` filter by a related row of a to-one navigation (`{ order: { $some: { status_code: { $ne: "X" } } } }` → `(order ne null and order/status_code ne 'X')`); a to-many one is refused `REL_FILTER_NOT_SUPPORTED`.
+- `@atscript/odata`: a filter by a related row of a to-one navigation is guarded by the entity's presence, `(nav ne null and nav/… )`, in both hosts, so a row without one never matches `$some` (OData compares a missing value as `null`, and `null ne 'X'` holds); `$none` is its negation, as `$not` of `$some`.
+- `@atscript/odata`: the generated files name the saved `$metadata` they come from and how it is refreshed.
+- Type tests of every host in the gate.
+
+### Docs
+
+- `@atscript/core` and `@atscript/typescript` are runtime dependencies; only `unplugin-atscript` is a dev dependency.

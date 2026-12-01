@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written OData 4.01 $metadata covering CSDL features the public fixtures
+  do not use. Not taken from any real system; all names are invented.
+-->
+<edmx:Edmx Version="4.01" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://example.org/vocabularies/Common.xml">
+        <edmx:Include Alias="Common" Namespace="com.sap.vocabularies.Common.v1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/UI.xml">
+        <edmx:Include Alias="UI" Namespace="com.sap.vocabularies.UI.v1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Analytics.xml">
+        <edmx:Include Alias="Analytics" Namespace="com.sap.vocabularies.Analytics.v1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Core.V1.xml">
+        <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Capabilities.V1.xml">
+        <edmx:Include Alias="Capabilities" Namespace="Org.OData.Capabilities.V1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Measures.V1.xml">
+        <edmx:Include Alias="Measures" Namespace="Org.OData.Measures.V1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Aggregation.V1.xml">
+        <edmx:Include Alias="Aggregation" Namespace="Org.OData.Aggregation.V1" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="demo.shop.types.v1" Alias="t"
+            xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <TypeDefinition Name="Sku" UnderlyingType="Edm.String" MaxLength="18" Unicode="false">
+                <Annotation Term="Core.Description" String="Stock keeping unit" />
+            </TypeDefinition>
+            <EnumType Name="Permission" UnderlyingType="Edm.Int64" IsFlags="true">
+                <Member Name="Read" Value="1" />
+                <Member Name="Write" Value="2">
+                    <Annotation Term="Common.Label" String="Write access" />
+                    <Annotation Term="Core.Description" String="May change orders" />
+                </Member>
+                <Member Name="Delete" Value="4" />
+            </EnumType>
+            <EnumType Name="Color">
+                <Member Name="Red" />
+                <Member Name="Green" />
+            </EnumType>
+            <ComplexType Name="Money">
+                <Property Name="amount" Type="Edm.Decimal" Scale="variable" />
+                <Property Name="currency" Type="Edm.String" MaxLength="3" />
+            </ComplexType>
+            <ComplexType Name="Address" Abstract="true" OpenType="true">
+                <Property Name="street" Type="Edm.String" />
+                <Property Name="city" Type="Edm.String" />
+            </ComplexType>
+            <ComplexType Name="PostalAddress" BaseType="t.Address">
+                <Property Name="postalCode" Type="Edm.String" MaxLength="10" />
+                <Property Name="position" Type="Edm.GeographyPoint" SRID="4326" />
+            </ComplexType>
+        </Schema>
+        <Schema Namespace="demo.shop.v1" Alias="self"
+            xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="Document" Abstract="true">
+                <Key>
+                    <PropertyRef Name="id" />
+                </Key>
+                <Property Name="id" Type="Edm.Guid" Nullable="false" />
+                <Property Name="createdAt" Type="Edm.DateTimeOffset" Precision="7">
+                    <Annotation Term="Core.Computed" Bool="true" />
+                </Property>
+            </EntityType>
+            <EntityType Name="Order" BaseType="self.Document" OpenType="true">
+                <Property Name="number" Type="Edm.String" MaxLength="10" Nullable="false"
+                    DefaultValue="NEW">
+                    <Annotation Term="Core.Immutable" Bool="true" />
+                </Property>
+                <Property Name="sku" Type="t.Sku" />
+                <Property Name="permissions" Type="t.Permission" Nullable="false" />
+                <Property Name="color" Type="demo.shop.types.v1.Color" />
+                <Property Name="price" Type="t.Money" />
+                <Property Name="shipTo" Type="t.PostalAddress" />
+                <Property Name="tags" Type="Collection(Edm.String)" Nullable="false" />
+                <Property Name="quantity" Type="Edm.Decimal" Precision="13" Scale="floating" />
+                <Property Name="uom" Type="Edm.String" MaxLength="3" />
+                <Property Name="total" Type="Edm.Decimal" Precision="15" Scale="2" />
+                <Property Name="currency" Type="Edm.String" MaxLength="3" />
+                <Property Name="status" Type="Edm.String" MaxLength="1" />
+                <Property Name="statusText" Type="Edm.String" />
+                <Property Name="statusFc" Type="Edm.Byte" />
+                <Property Name="customer_id" Type="Edm.Guid" Nullable="false" />
+                <Property Name="payload" Type="Edm.Untyped" />
+                <NavigationProperty Name="customer" Type="self.Customer" Nullable="false"
+                    Partner="orders">
+                    <ReferentialConstraint Property="customer_id" ReferencedProperty="id" />
+                    <OnDelete Action="Cascade" />
+                </NavigationProperty>
+                <NavigationProperty Name="items" Type="Collection(self.OrderItem)" Partner="order"
+                    ContainsTarget="true" />
+            </EntityType>
+            <EntityType Name="OrderItem">
+                <Key>
+                    <PropertyRef Name="order_id" />
+                    <PropertyRef Name="pos" />
+                </Key>
+                <Property Name="order_id" Type="Edm.Guid" Nullable="false" />
+                <Property Name="pos" Type="Edm.Int32" Nullable="false" />
+                <NavigationProperty Name="order" Type="self.Order" Nullable="false" Partner="items">
+                    <ReferentialConstraint Property="order_id" ReferencedProperty="id" />
+                </NavigationProperty>
+            </EntityType>
+            <EntityType Name="Customer" BaseType="self.Document" HasStream="true">
+                <Property Name="name" Type="Edm.String" />
+                <NavigationProperty Name="orders" Type="Collection(self.Order)" Partner="customer" />
+            </EntityType>
+            <Action Name="cancel" IsBound="true" EntitySetPath="_it">
+                <Parameter Name="_it" Type="self.Order" />
+                <Parameter Name="reason" Type="Edm.String" MaxLength="80" />
+                <ReturnType Type="self.Order" />
+            </Action>
+            <Action Name="cancel" IsBound="true">
+                <Parameter Name="_it" Type="Collection(self.Order)" />
+            </Action>
+            <Action Name="reset" />
+            <Function Name="topCustomers" IsComposable="true">
+                <Parameter Name="count" Type="Edm.Int32" Nullable="false" />
+                <ReturnType Type="Collection(self.Customer)" />
+            </Function>
+            <Function Name="topCustomers">
+                <Parameter Name="count" Type="Edm.Int32" Nullable="false" />
+                <Parameter Name="region" Type="Edm.String" />
+                <ReturnType Type="Collection(self.Customer)" />
+            </Function>
+            <Function Name="total" IsBound="true">
+                <Parameter Name="_it" Type="self.Order" />
+                <ReturnType Type="Edm.Decimal" Precision="15" Scale="2" Nullable="false" />
+            </Function>
+            <EntityContainer Name="Shop">
+                <EntitySet Name="Orders" EntityType="self.Order">
+                    <NavigationPropertyBinding Path="customer" Target="self.Shop/Customers" />
+                    <Annotation Term="Capabilities.TopSupported" Bool="false" />
+                </EntitySet>
+                <EntitySet Name="Customers" EntityType="self.Customer">
+                    <NavigationPropertyBinding Path="orders" Target="Orders" />
+                </EntitySet>
+                <Singleton Name="Me" Type="self.Customer">
+                    <NavigationPropertyBinding Path="orders" Target="Orders" />
+                </Singleton>
+                <FunctionImport Name="TopCustomers" Function="self.topCustomers"
+                    EntitySet="Customers" />
+                <ActionImport Name="Reset" Action="self.reset">
+                    <Annotation Term="Core.Description" String="Resets the demo data" />
+                </ActionImport>
+            </EntityContainer>
+
+            <Annotations Target="self.Order">
+                <Annotation Term="Common.Label" String="Order" />
+                <Annotation Term="UI.HeaderInfo">
+                    <Record Type="UI.HeaderInfoType">
+                        <PropertyValue Property="TypeName" String="Order" />
+                        <PropertyValue Property="TypeNamePlural" String="Orders" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="Common.SemanticKey">
+                    <Collection>
+                        <PropertyPath>number</PropertyPath>
+                    </Collection>
+                </Annotation>
+                <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextLast" />
+                <Annotation Term="Capabilities.DeleteRestrictions">
+                    <Record>
+                        <PropertyValue Property="Deletable" Bool="false" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="UI.LineItem" Qualifier="Simple">
+                    <Collection>
+                        <Record Type="UI.DataField">
+                            <PropertyValue Property="Value" Path="number" />
+                        </Record>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="self.Order/status">
+                <Annotation Term="Common.Text" Path="statusText">
+                    <Annotation Term="UI.TextArrangement"
+                        EnumMember="UI.TextArrangementType/TextOnly" />
+                </Annotation>
+                <Annotation Term="Common.FieldControl" Path="statusFc" />
+                <Annotation Term="Common.ValueListWithFixedValues" />
+                <Annotation Term="Common.ValueList">
+                    <Record>
+                        <PropertyValue Property="CollectionPath" String="Customers" />
+                        <PropertyValue Property="CollectionRoot" String="../lookup/" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="Common.ValueListParameterOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="status" />
+                                    <PropertyValue Property="ValueListProperty" String="name" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                        <PropertyValue Property="PresentationVariantQualifier" String="Sorted" />
+                    </Record>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="self.Order/customer_id">
+                <Annotation Term="Common.Text" Path="customer/name" />
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="self.Order/statusFc">
+                <Annotation Term="UI.Hidden" />
+            </Annotations>
+            <Annotations Target="self.Order/total">
+                <Annotation Term="Measures.ISOCurrency" Path="currency" />
+                <Annotation Term="Analytics.Measure" />
+            </Annotations>
+            <Annotations Target="self.Order/quantity">
+                <Annotation Term="Measures.Unit" Path="uom" />
+            </Annotations>
+            <Annotations Target="self.Order/color">
+                <Annotation Term="Analytics.Dimension" />
+                <Annotation Term="UI.Hidden" Path="statusFc" />
+            </Annotations>
+            <Annotations Target="self.Order/customer">
+                <Annotation Term="Common.Label" String="Customer" />
+            </Annotations>
+            <Annotations Target="self.Customer" Qualifier="Mobile">
+                <Annotation Term="UI.Identification">
+                    <Collection />
+                </Annotation>
+                <Annotation Term="UI.Identification" Qualifier="Desk">
+                    <Collection />
+                </Annotation>
+            </Annotations>
+            <Annotations Target="t.Money/amount">
+                <Annotation Term="Measures.ISOCurrency" Path="currency" />
+            </Annotations>
+            <Annotations Target="t.Permission">
+                <Annotation Term="Core.Description" String="Access rights" />
+            </Annotations>
+            <Annotations Target="t.Permission/Read">
+                <Annotation Term="Common.Label" String="Read access" />
+            </Annotations>
+            <Annotations Target="t.Sku">
+                <Annotation Term="Common.IsUpperCase" />
+            </Annotations>
+
+            <Annotations Target="self.Shop">
+                <Annotation Term="Capabilities.BatchSupported" Bool="true" />
+            </Annotations>
+            <Annotations Target="self.Shop/Orders">
+                <Annotation Term="Capabilities.InsertRestrictions">
+                    <Record>
+                        <PropertyValue Property="Insertable" Bool="false" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="Capabilities.FilterRestrictions">
+                    <Record>
+                        <PropertyValue Property="RequiresFilter" Bool="true" />
+                        <PropertyValue Property="RequiredProperties">
+                            <Collection>
+                                <PropertyPath>status</PropertyPath>
+                            </Collection>
+                        </PropertyValue>
+                        <PropertyValue Property="NonFilterableProperties">
+                            <Collection>
+                                <PropertyPath>tags</PropertyPath>
+                            </Collection>
+                        </PropertyValue>
+                        <PropertyValue Property="FilterExpressionRestrictions">
+                            <Collection>
+                                <Record>
+                                    <PropertyValue Property="Property" PropertyPath="status" />
+                                    <PropertyValue Property="AllowedExpressions"
+                                        String="SingleValue" />
+                                </Record>
+                                <Record>
+                                    <PropertyValue Property="Property" PropertyPath="createdAt" />
+                                    <PropertyValue Property="AllowedExpressions"
+                                        String="SingleRange" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+                <Annotation Term="Capabilities.SortRestrictions">
+                    <Record>
+                        <PropertyValue Property="NonSortableProperties">
+                            <Collection>
+                                <PropertyPath>tags</PropertyPath>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+                <Annotation Term="Capabilities.ExpandRestrictions">
+                    <Record>
+                        <PropertyValue Property="NonExpandableProperties">
+                            <Collection>
+                                <NavigationPropertyPath>items</NavigationPropertyPath>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+                <Annotation Term="Capabilities.CountRestrictions">
+                    <Record>
+                        <PropertyValue Property="Countable" Bool="false" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="Capabilities.SkipSupported" Bool="false" />
+                <Annotation Term="Capabilities.SearchRestrictions">
+                    <Record>
+                        <PropertyValue Property="Searchable" Bool="false" />
+                        <PropertyValue Property="UnsupportedExpressions"
+                            EnumMember="Capabilities.SearchExpressions/phrase Capabilities.SearchExpressions/group" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="Common.DraftRoot">
+                    <Record>
+                        <PropertyValue Property="ActivationAction" String="demo.shop.v1.activate" />
+                    </Record>
+                </Annotation>
+                <Annotation Term="Core.OptimisticConcurrency">
+                    <Collection>
+                        <PropertyPath>createdAt</PropertyPath>
+                    </Collection>
+                </Annotation>
+                <Annotation Term="Aggregation.ApplySupported" />
+            </Annotations>
+            <Annotations Target="self.Shop/Me">
+                <Annotation Term="Core.Description" String="The signed-in customer" />
+            </Annotations>
+            <Annotations Target="self.Shop/TopCustomers">
+                <Annotation Term="Core.LongDescription" String="Best customers by revenue" />
+            </Annotations>
+
+            <Annotations Target="self.cancel(self.Order)">
+                <Annotation Term="Common.Label" String="Cancel order" />
+            </Annotations>
+            <Annotations Target="self.cancel(Collection(self.Order))">
+                <Annotation Term="Common.Label" String="Cancel orders" />
+            </Annotations>
+            <Annotations Target="self.cancel(self.Order)/reason">
+                <Annotation Term="Common.Label" String="Reason" />
+            </Annotations>
+            <Annotations Target="self.topCustomers">
+                <Annotation Term="Common.Label" String="Top customers" />
+            </Annotations>
+            <Annotations Target="self.topCustomers(Edm.Int32,Edm.String)">
+                <Annotation Term="Core.Description" String="Top customers of a region" />
+            </Annotations>
+            <Annotations Target="self.total(self.Order)/$ReturnType">
+                <Annotation Term="Measures.ISOCurrency" Path="currency" />
+            </Annotations>
+            <Annotations Target="self.Order/shipTo/city">
+                <Annotation Term="Common.Label" String="Ship-to city" />
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

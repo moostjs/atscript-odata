@@ -1,0 +1,1251 @@
+import {
+  ActionNotFoundError,
+  type AtscriptClientShape,
+  type ClientLike,
+  type ClientValidator,
+  type MetaResponse,
+  type MetaStore,
+  type PageResult,
+  type TDbAvailableActions,
+  type TDbUpdateResult,
+  type WriteOf,
+} from "@atscript/db-client";
+import {
+  aggregateSpecFromUniquery,
+  changeByKey,
+  createSession,
+  demandsOtherFilter,
+  formatKey,
+  keyProperties,
+  ODataQueryError,
+  readSpecFromUniquery,
+  describeEntitySet,
+  metadataDigest,
+  runParameters,
+  sendEach,
+  withLocale,
+  type EntitySetDescription,
+  type ODataCallInit,
+  type ODataOperationConnection,
+  type ODataReadResult,
+  type ODataRunInput,
+  type ODataService,
+  type ODataSession,
+  type ODataWriteInit,
+  type ODataWriteResult,
+  type ReadSpec,
+  type WriteRequestOptions,
+} from "@atscript/odata";
+import { exactKey } from "@atscript/db/meta";
+import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
+import type { Uniquery } from "@uniqu/core";
+
+import {
+  atRow,
+  notFound,
+  readOnlyView,
+  toClientError,
+  unsupportedOperation,
+  versionMismatch,
+  type ODataClientErrorContext,
+} from "./errors";
+import { joinBatch, type BatchTicket, type CallEngine, type ODataClientCallOptions } from "./batch";
+import { buildMeta } from "./meta";
+import {
+  callOperation,
+  dropPath,
+  offered,
+  rowsAnswer,
+  setActions,
+  type SetAction,
+} from "./operations";
+import { hostRead, refuseHostFields, withoutOwn, type ODataClientView } from "./views";
+import {
+  checkCas,
+  insertedIdOf,
+  insertedRows,
+  keyOf,
+  membersOf,
+  payloadKey,
+  withoutKey,
+  refusalOf,
+  versionOf,
+  versionTokenOf,
+  writableRow,
+  type WriteOperation,
+} from "./writes";
+
+/** Rows `query()` returns when the query sets no `$limit`, as moost-db's `/query` does. */
+export const DEFAULT_QUERY_LIMIT = 1000;
+
+/** The engine and the type a client reads through, once they are known. */
+export interface ODataClientTarget {
+  service: ODataService;
+  type: TAtscriptAnnotatedType;
+  /** The service's operations, whose ones bound to the set's type are the client's actions. */
+  operations?: ODataOperationConnection;
+  /** When `type` is a view of the entity set: what reading and writing through it takes. */
+  view?: ODataClientView;
+}
+
+export interface ODataClientOptions {
+  /**
+   * The OData service the entity set belongs to. With `connect` instead, the service and the type
+   * are taken from what it resolves with, before the client's first call.
+   */
+  service?: ODataService;
+  /** Entity set name, as in the service model. */
+  entitySet: string;
+  /** The annotated type of the entity set: compiled from the generated `.as`, or built at runtime. */
+  type?: TAtscriptAnnotatedType;
+  /**
+   * With `service` and `type`: the service's operations, the connection of its live source (or
+   * anything with the engine, the operation types and, off the fast path, the plan). The
+   * operations bound to the set's type are the client's db actions. Without it the client has
+   * none. The client factory passes it.
+   */
+  operations?: ODataOperationConnection;
+  /**
+   * Resolves with the service and the type when they are not known yet (a live registration of
+   * the client factory, which reads the `$metadata` first). Asked before every call until it
+   * resolves; a rejection is the call's.
+   */
+  connect?: () => Promise<ODataClientTarget>;
+  /**
+   * The URL atscript-ui knows this entity set by. Nothing is fetched from it: it names the client
+   * in errors. Default: the type's `db.http.path`, else the entity set name.
+   */
+  url?: string;
+  /**
+   * Sent as `Accept-Language` with every OData call, so texts the service translates (text
+   * properties, error messages) come back in that language. A function is read per call. The
+   * metadata is not affected: its labels are those of the type.
+   */
+  locale?: string | (() => string | undefined);
+  /**
+   * Rows `query()` returns when the query sets no `$limit`. Default {@link DEFAULT_QUERY_LIMIT};
+   * `0` reads everything the service returns (within the service's `maxPages`).
+   */
+  queryLimit?: number;
+  /**
+   * Applied to every OData call of this client: session, headers, read option overrides. Without
+   * a `session` the calls are made with the one session the clients of the service share (see
+   * {@link ODataClient}): the service's own, else one per service, so a CSRF token is fetched once
+   * and reused.
+   */
+  call?: ODataCallInit;
+}
+
+type Controls = Record<string, unknown>;
+
+type Row = Record<string, unknown>;
+
+/** The modes of db-client's write preflight. */
+type PreflightMode = "insert" | "patch" | "replace";
+
+/** Controls a table sends that mean nothing to a read here; they are accepted and ignored. */
+const IGNORED_CONTROLS = ["$actions"];
+
+/** Where a call given `{ batch }` keeps its ticket, on its own copy of the options. */
+const TICKET = Symbol("batch ticket");
+
+/** The options of one call, with the ticket of the batch it joins. */
+type CallOptions = ODataClientCallOptions & { [TICKET]?: BatchTicket };
+
+/**
+ * The session of the clients of a service whose call defaults name none: one per service, the
+ * one the service was created with (its transport's), else created on first use, held by the
+ * service object. In a browser the cookies are the browser's and the session keeps the CSRF
+ * token; without one, every write whose call carries its own headers (the locale) would fetch a
+ * token of its own.
+ */
+const sessions = new WeakMap<ODataService, ODataSession>();
+
+/** The session the clients of `service` share: the service's own, else one created on first use. */
+export function sharedSession(service: ODataService): ODataSession {
+  let session = sessions.get(service);
+  if (!session) {
+    session = service.transport.session ?? createSession();
+    sessions.set(service, session);
+  }
+  return session;
+}
+
+/** Makes `session` the one the clients of `service` share (that of the service referencing it). */
+export function shareSession(service: ODataService, session: ODataSession): void {
+  sessions.set(service, session);
+}
+
+/**
+ * The options of one OData call of the clients of `service` (and of the factory's `call`): the
+ * call defaults, the session the clients share unless the defaults name one, the call's signal
+ * and `batch: false`, and `locale` sent as `Accept-Language`, so the texts the service translates
+ * (text properties, messages) come in it; unless the defaults' headers name one (they win), or
+ * there is no locale.
+ */
+export function callInit(
+  defaults: ODataCallInit,
+  service: ODataService,
+  opts: { signal?: AbortSignal; batch?: unknown } | undefined,
+  locale: string | undefined,
+): ODataCallInit {
+  const init: ODataCallInit = { ...defaults };
+  init.session ??= sharedSession(service);
+  if (opts?.signal) init.signal = opts.signal;
+  if (opts?.batch === false) init.batch = false;
+  return withLocale(init, locale);
+}
+
+/** Whether a select of `by` reads `path`: the path itself, or a property it lies in. */
+const taken = (path: string, by: string): boolean => path === by || path.startsWith(`${by}.`);
+
+const names = (actions: readonly SetAction[]): string[] =>
+  actions.map((action) => action.info.name);
+
+/** The availability paths of actions, each once. */
+const availabilityPaths = (actions: readonly SetAction[]): string[] => [
+  ...new Set(actions.flatMap((action) => action.op.available ?? [])),
+];
+
+/** What a value is, as db-client's `action()` names a wrong identifier. */
+function shapeOf(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function wholeNumber(value: unknown, fallback: number): number {
+  const number = Math.trunc(Number(value));
+  return Number.isFinite(number) && number >= 1 ? number : fallback;
+}
+
+/**
+ * The implementation behind {@link ODataClient}: every public member of db-client's `Client`
+ * (`ClientLike`), without extending the class. Its own methods are typed loosely; the exported
+ * `ODataClient` type gives them the signatures of `Client<T, W, ODataClientCallOptions>`.
+ */
+class ODataEntityClient implements ClientLike<
+  AtscriptClientShape,
+  AtscriptClientShape,
+  ODataClientCallOptions
+> {
+  readonly entitySet: string;
+  readonly url: string;
+
+  private target?: ODataClientTarget;
+  private readonly connect?: () => Promise<ODataClientTarget>;
+  private readonly locale: ODataClientOptions["locale"];
+  private readonly queryLimit: number;
+  private readonly callDefaults: ODataCallInit;
+  private errorContext: ODataClientErrorContext;
+  /**
+   * The version token field of the type (`@db.column.version.token`, which the generator emits on
+   * an entity set with optimistic concurrency); `undefined` when it has none.
+   */
+  private token?: string;
+  private described?: EntitySetDescription;
+  private loadedMeta?: Promise<MetaResponse>;
+  private loadedEtag?: string;
+  private loadedValidator?: Promise<ClientValidator>;
+  private loadedActions?: SetAction[];
+
+  constructor(options: ODataClientOptions) {
+    const { service, type } = options;
+    if (!(service && type) && !options.connect) {
+      throw new Error("ODataClient: pass `service` and `type`, or `connect`");
+    }
+    const declared = type
+      ? (type.metadata as ReadonlyMap<string, unknown>).get("db.http.path")
+      : undefined;
+    const url = options.url ?? (typeof declared === "string" ? declared : options.entitySet);
+    this.entitySet = options.entitySet;
+    this.url = url;
+    this.locale = options.locale;
+    this.queryLimit = options.queryLimit ?? DEFAULT_QUERY_LIMIT;
+    this.callDefaults = options.call ?? {};
+    this.errorContext = { entitySet: options.entitySet, url };
+    if (service && type) this.settle({ service, type, operations: options.operations });
+    else this.connect = options.connect;
+  }
+
+  /** The engine the client reads through. Known once the client is connected. */
+  get service(): ODataService {
+    return this.connected().service;
+  }
+
+  /** The type of the entity set. Known once the client is connected. */
+  get type(): TAtscriptAnnotatedType {
+    return this.connected().type;
+  }
+
+  private connected(): ODataClientTarget {
+    if (!this.target) {
+      throw new Error(
+        `The client of "${this.url}" is not connected yet: call one of its methods first`,
+      );
+    }
+    return this.target;
+  }
+
+  private settle(target: ODataClientTarget): void {
+    this.target = target;
+    this.token = versionTokenOf(target.type);
+    this.errorContext = { ...this.errorContext, model: target.service.model };
+  }
+
+  /** The view the client reads, when its type is one. */
+  private get view(): ODataClientView | undefined {
+    return this.target?.view;
+  }
+
+  /** Resolves once the service and the type are known. */
+  private async ready(): Promise<void> {
+    if (!this.target) this.settle(await this.connect!());
+  }
+
+  // ── Reads ──────────────────────────────────────────────────────────────────────────────────
+
+  query(query?: any, opts?: ODataClientCallOptions): Promise<any> {
+    const uniquery = query as Uniquery | undefined;
+    return this.guarded(opts, async (call) => {
+      // `/query` with `$count` answers the number of matching rows, not rows.
+      if ((uniquery?.controls as Controls | undefined)?.$count) {
+        return this.engine(call).count(this.countSpec(uniquery), this.init(call));
+      }
+      const read = this.planned(uniquery);
+      const spec = this.stableOrder(this.spec(read.query), false);
+      if (spec.top === undefined && this.queryLimit > 0) {
+        spec.top = this.queryLimit;
+      }
+      const finish = this.actionHints(spec, uniquery?.controls);
+      const rows = this.rowsOf(await this.engine(call).read(spec, this.init(call)));
+      return read.finish(finish(rows));
+    });
+  }
+
+  count(query?: any, opts?: ODataClientCallOptions): Promise<number> {
+    return this.guarded(opts, (call) =>
+      this.engine(call).count(this.countSpec(query), this.init(call)),
+    );
+  }
+
+  pages(query?: any, page = 1, size = 10, opts?: ODataClientCallOptions): Promise<PageResult<any>> {
+    const uniquery = query as Uniquery | undefined;
+    return this.guarded(opts, async (call) => {
+      const $page = wholeNumber(page, 1);
+      const $size = wholeNumber(size, 10);
+      const controls = { ...uniquery?.controls, $page, $size, $count: true };
+      const read = this.planned({ ...uniquery, controls } as Uniquery);
+      const spec = this.stableOrder(this.spec(read.query), true);
+      const finish = this.actionHints(spec, controls);
+      const result = await this.engine(call).read(spec, this.init(call));
+      const count = result.count ?? 0;
+      return {
+        data: await read.finish(finish(this.rowsOf(result))),
+        page: $page,
+        itemsPerPage: $size,
+        pages: Math.ceil(count / $size),
+        count,
+      };
+    });
+  }
+
+  /**
+   * A grouped read, as one OData v4 `$apply` request (see `planAggregate` of `@atscript/odata`): the
+   * rows of each group with the grouped fields and every aggregate under its alias; with
+   * `$count`, `[{ count }]`, the number of groups, as moost-db answers it.
+   */
+  aggregate(query?: any, opts?: ODataClientCallOptions): Promise<any> {
+    return this.guarded(opts, async (call) => {
+      refuseHostFields(this.view, query as Uniquery | undefined, true);
+      const spec = aggregateSpecFromUniquery(this.entitySet, query as Uniquery | undefined, {
+        ignoreControls: IGNORED_CONTROLS,
+      });
+      if (spec.count) {
+        // The number of groups: no group is read.
+        delete spec.skip;
+        spec.top = 0;
+      }
+      const result = await this.engine(call).aggregate(spec, this.init(call));
+      return spec.count ? [{ count: result.count }] : result.rows;
+    });
+  }
+
+  one(id: any, query?: any, opts?: ODataClientCallOptions): Promise<any> {
+    const controls = (query as Uniquery | undefined)?.controls;
+    return this.guarded(opts, async (call) => {
+      const read = this.planned(controls && ({ controls } as Uniquery));
+      const spec = { ...this.spec(read.query), key: this.key(id) };
+      const finish = this.actionHints(spec, controls);
+      const found = await this.engine(call).readOne(spec, this.init(call));
+      if (!found) return null;
+      return (await read.finish(finish([this.withToken(found.row, found.etag)])))[0];
+    });
+  }
+
+  // ── Writes ─────────────────────────────────────────────────────────────────────────────────
+
+  insert(
+    data: any,
+    opts?: ODataClientCallOptions & { onConflict?: "ignore" | "error"; returning?: true },
+  ): Promise<any> {
+    return this.guarded(opts, async (call) => {
+      this.allow("insert");
+      if (opts?.onConflict === "ignore") {
+        throw new ODataQueryError(
+          "UNSUPPORTED_CONTROL",
+          'onConflict "ignore" is not supported: an OData service has no way to skip an entity that already exists',
+          { path: "$onConflict" },
+        );
+      }
+      const many = Array.isArray(data);
+      if (many) this.single(call, "insert");
+      data = this.writable(data);
+      const items: unknown[] = many ? data : [data];
+      items.forEach((item, index) =>
+        checkCas(item, many ? `[${index}].` : "", "a create is not compared with a version"),
+      );
+      // The service issues the ETag: a token given with a new entity means nothing.
+      const rows = this.asRows(await this.preflight(data, "insert")).map((row) =>
+        this.withoutToken(row),
+      );
+      const members = membersOf(this.service.model, this.entitySet);
+      const key = this.describe().key;
+      const idOf = (row: Row, result: ODataWriteResult) =>
+        insertedIdOf(result.key ?? payloadKey(row, members), key);
+      if (!many || rows.length === 1) {
+        // On v4 the entity comes back only when asked for; v2 always returns it.
+        const init = this.writeInit(
+          call,
+          opts?.returning && !many ? { returnEntity: true } : undefined,
+        );
+        // One row is one create, its failure its own (no row named), as moost-db answers it.
+        const created = await this.row(false, 0, () =>
+          this.engine(call).create(this.entitySet, rows[0]!, init),
+        );
+        if (many) return { insertedCount: 1, insertedIds: [idOf(rows[0]!, created)] };
+        const result: Record<string, unknown> = { insertedId: idOf(rows[0]!, created) };
+        if (opts?.returning && created.row) {
+          // The create stands: a failed read-back (the view's computation) leaves the row out and
+          // is logged, as moost-db's `_readRepresentation` does.
+          try {
+            const [row] = await this.planned(undefined).finish([
+              this.withToken(created.row, created.etag),
+            ]);
+            result.row = row;
+          } catch (error) {
+            console.warn(`insert(…, { returning: true }): the read-back failed: ${String(error)}`);
+          }
+        }
+        return result;
+      }
+      // Several rows: one `$batch`, each row in a changeset of its own, as a Moost server sends them.
+      const { batch: off, ...init } = this.writeInit(call);
+      const settled = await sendEach(
+        this.service,
+        rows.length,
+        (index, target) =>
+          target.batch
+            ? target.batch.create(this.entitySet, rows[index]!)
+            : this.service.create(this.entitySet, rows[index]!, target.init),
+        init,
+        off === false ? { batch: false } : {},
+      );
+      return insertedRows(settled, rows, idOf, (error) => toClientError(error, this.errorContext));
+    });
+  }
+
+  update(data: any, opts?: ODataClientCallOptions): Promise<any> {
+    return this.changeAll("update", data, opts);
+  }
+
+  replace(data: any, opts?: ODataClientCallOptions): Promise<any> {
+    return this.changeAll("replace", data, opts);
+  }
+
+  remove(id: any, opts?: ODataClientCallOptions): Promise<any> {
+    return this.guarded(opts, async (call) => {
+      this.allow("remove");
+      const key = keyOf(this.key(id), this.describe().key, this.entitySet);
+      // Last-write-wins, as a Moost server deletes: the ETag read again after a 412.
+      const { matched } = await changeByKey(
+        (etag) =>
+          this.engine(call).remove(this.entitySet, key, this.writeInit(call, undefined, etag)),
+        this.byKey(key, call),
+      );
+      if (!matched) throw notFound();
+      return { deletedCount: 1 };
+    });
+  }
+
+  // ── Metadata ───────────────────────────────────────────────────────────────────────────────
+
+  meta(): Promise<MetaResponse> {
+    if (!this.loadedMeta) {
+      const loading = this.ready().then(() => {
+        const meta = buildMeta({
+          model: this.service.model,
+          entitySet: this.entitySet,
+          type: this.type,
+          context: this.service.context,
+          actions: this.actions.map((action) => action.info),
+          ...(this.view ? { view: this.view } : {}),
+        });
+        this.loadedEtag = `W/"meta-${metadataDigest(JSON.stringify(meta))}"`;
+        return meta;
+      });
+      // A failure is not kept: the next call tries again.
+      loading.catch(() => {
+        if (this.loadedMeta === loading) this.loadedMeta = undefined;
+      });
+      this.loadedMeta = loading;
+    }
+    return this.loadedMeta;
+  }
+
+  metaEtag(): string | undefined {
+    return this.loadedEtag;
+  }
+
+  /** The metadata is built locally and never revalidated over HTTP: there is no store. */
+  get metaStore(): MetaStore | undefined {
+    return undefined;
+  }
+
+  invalidateMeta(): void {
+    this.loadedMeta = undefined;
+    this.loadedEtag = undefined;
+    this.loadedValidator = undefined;
+  }
+
+  getValidator(): Promise<ClientValidator> {
+    if (!this.loadedValidator) {
+      // Loaded on demand, as db-client does, to keep the validator out of an app's first chunk.
+      const loading: Promise<ClientValidator> = Promise.all([
+        this.meta(),
+        import("@atscript/db-client/validator"),
+      ])
+        .then(([meta, { createClientValidator }]) => createClientValidator(meta))
+        .catch((error: unknown) => {
+          if (this.loadedValidator === loading) this.loadedValidator = undefined;
+          throw error;
+        });
+      this.loadedValidator = loading;
+    }
+    return this.loadedValidator;
+  }
+
+  // ── Actions: the operations of the live service bound to the set's type ─────────────────
+
+  /**
+   * The row-level actions the live service offers on one row, by its availability (one read of
+   * the key and the availability paths): `{ actions }`, as moost-db's `GET /meta/actions/:id`
+   * answers; `{ actions: [] }` for a row that does not exist. A hint: no call is refused by it.
+   */
+  async availableActions(id: unknown): Promise<TDbAvailableActions> {
+    return this.guarded(undefined, async () => {
+      const actions = this.rowActions();
+      if (actions.length === 0) return { actions: [] };
+      const $select = [...this.describe().key, ...availabilityPaths(actions)];
+      const spec = { ...this.spec({ controls: { $select } } as Uniquery), key: this.key(id) };
+      const found = await this.service.readOne(spec, this.init(undefined));
+      if (!found) return { actions: [] };
+      return { actions: names(actions.filter((action) => offered(action, found.row))) };
+    });
+  }
+
+  /** The live form of an action (its `<Name>Params` type); `null` when it has none or no such action. */
+  async getActionForm(name: string): Promise<any> {
+    return this.guarded(undefined, async () => {
+      const action = this.actionNamed(name);
+      return action?.info.inputForm ? action.form : null;
+    });
+  }
+
+  /** The forms carry their labels: there are no texts served with them. */
+  async getActionFormTexts(): Promise<any> {
+    return undefined;
+  }
+
+  /**
+   * Runs an action: an operation of the live service bound to the set's type (see `meta().actions`),
+   * its input validated against the action's live form first (`ClientValidationError`). On rows
+   * (`ids`, an array of key objects, as atscript-ui sends them) it is called on the rows of
+   * {@link actionRows}, each row's token as `If-Match` (a `412` on it is that row's
+   * `VersionMismatchError`), several rows as one `$batch` by the live operation's grouping
+   * (`runOperation` of `@atscript/odata`), and answers {@link rowsAnswer}'s summary; a refused
+   * `changeSet` run is its one error, nothing applied. On the collection:
+   * `{ value, message?, messages?, details? }`. No row is filtered by its availability: the
+   * service decides.
+   */
+  async action(name: string, id?: unknown, input?: unknown): Promise<any> {
+    return this.guarded(undefined, async () => {
+      const action = this.actionNamed(name);
+      if (!action) throw new ActionNotFoundError(name);
+      const params = (input ?? {}) as Record<string, unknown>;
+      action.form.validator().validate(params);
+      const { op } = action;
+      const run: ODataRunInput = {
+        // Found by name, binding and form: the service name does not take part.
+        operation: {
+          service: "",
+          operation: op.operation,
+          entitySet: this.entitySet,
+          paramsType: op.type,
+        },
+        params,
+      };
+      const connection = this.connected().operations!;
+      // A message about a parameter at its field of the input form. Asked once the run is
+      // complete: the rows take part in finding the operation (a rows-level one, not a
+      // collection-level one of the same name).
+      const mapped = (error: unknown) =>
+        toClientError(error, {
+          ...this.errorContext,
+          parameters: runParameters(connection, run),
+        });
+      const call = () =>
+        callOperation(connection, run, this.init(undefined)).catch((error: unknown) => {
+          throw mapped(error);
+        });
+      if (action.info.level !== "rows") return call();
+      if (id !== undefined && !Array.isArray(id)) {
+        throw new TypeError(
+          `client.action("${name}"): rows-level actions require an array of identifier objects; received ${shapeOf(id)}.`,
+        );
+      }
+      const rows = await this.actionRows(action, (id ?? []) as unknown[]);
+      run.rows = rows;
+      const answer = await call();
+      return rowsAnswer(answer, rows, this.describe().key, mapped);
+    });
+  }
+
+  // ── Not supported yet ──────────────────────────────────────────────────────────────────────
+
+  geoSearch(): Promise<any> {
+    return this.unsupported("geoSearch");
+  }
+
+  geoPages(): Promise<any> {
+    return this.unsupported("geoPages");
+  }
+
+  actionOnQuery(): Promise<any> {
+    return this.unsupported("actionOnQuery");
+  }
+
+  countActionTarget(): Promise<any> {
+    return this.unsupported("countActionTarget");
+  }
+
+  // ── Internals ──────────────────────────────────────────────────────────────────────────────
+
+  private unsupported(operation: string): Promise<never> {
+    return Promise.reject(unsupportedOperation(operation, this.entitySet));
+  }
+
+  /** The db actions of the set: the operations of its service bound to its type. */
+  private get actions(): SetAction[] {
+    const { operations } = this.connected();
+    this.loadedActions ??= operations ? setActions(operations, this.entitySet, this.url) : [];
+    return this.loadedActions;
+  }
+
+  private actionNamed(name: string): SetAction | undefined {
+    return this.actions.find((action) => action.info.name === name);
+  }
+
+  /** The actions on rows: those `$actions` and `availableActions` judge. */
+  private rowActions(): SetAction[] {
+    return this.actions.filter((action) => action.info.level === "rows");
+  }
+
+  /**
+   * `$actions` of a read (atscript-ui asks for it where it shows row actions): every row gets the
+   * names of the row-level actions the live service offers on it, by their availability paths,
+   * as moost-db lists them. The read's `$select` is widened by the paths it does not hold, and
+   * what was read for them alone is taken out of the rows again. Returns what finishes the rows;
+   * they are left as they are when `$actions` is not asked for or the set has no row actions.
+   */
+  private actionHints(spec: ReadSpec, controls: unknown): (rows: Row[]) => Row[] {
+    const actions = (controls as Controls | undefined)?.$actions ? this.rowActions() : [];
+    if (actions.length === 0) return (rows) => rows;
+    const selected = spec.select;
+    const added = selected
+      ? availabilityPaths(actions).filter((path) => !selected.some((by) => taken(path, by)))
+      : [];
+    if (selected && added.length > 0) spec.select = [...selected, ...added];
+    // A property nothing of the select named goes whole; else only what was added.
+    const drops = added.map((path) => {
+      const top = path.split(".")[0]!;
+      return selected!.some((by) => taken(by, top)) ? { path } : { top };
+    });
+    return (rows) => {
+      for (const row of rows) {
+        row.$actions = names(actions.filter((action) => offered(action, row)));
+        for (const drop of drops) {
+          if (drop.top !== undefined) delete row[drop.top];
+          else dropPath(row, drop.path);
+        }
+      }
+      return rows;
+    };
+  }
+
+  /**
+   * The rows an action on rows is called on, from the ids: each one's key, and for an operation
+   * that writes on a set with a version token its current token, read in one collection read
+   * (the key filter, `$select` of the key), as a Moost server's row load reads it right before the
+   * call. A row that read does not find is a 404, as a Moost server answers an id its row load
+   * does not find (on an action without an availability gate). One id and one row read
+   * is that id's row, whatever literal form the id was written in; several are matched by their
+   * keys as the codec writes them, a decimal part by value (`exactKey`: `1.5` is `1.50`). A set
+   * whose reads must filter on another property cannot be read by key: the runner reads each
+   * entity's ETag.
+   */
+  private async actionRows(action: SetAction, ids: unknown[]): Promise<Row[]> {
+    const { key } = this.describe();
+    const rows = ids.map((id) => {
+      if (id === null || typeof id !== "object" || Array.isArray(id)) {
+        throw new TypeError(
+          `client.action("${action.info.name}"): rows-level actions require an array of identifier objects; received an array holding ${shapeOf(id)}.`,
+        );
+      }
+      return keyOf(id as Row, key, this.entitySet);
+    });
+    const { model } = this.service;
+    if (
+      !this.token ||
+      !action.writes ||
+      rows.length === 0 ||
+      demandsOtherFilter(model, this.entitySet, key)
+    ) {
+      return rows;
+    }
+    const filter = rows.length === 1 ? rows[0] : { $or: rows };
+    const spec = this.spec({ filter, controls: { $select: key } } as Uniquery);
+    const read = this.rowsOf(await this.service.read(spec, this.init(undefined)));
+    if (rows.length === 1 && read.length === 1) return read;
+    const entityType = model.entitySets[this.entitySet]!.entityType;
+    // An `Edm.Decimal` key part, directly or through a type definition.
+    const decimals = keyProperties(entityType, model)
+      .filter(({ type }) => {
+        const edm =
+          type.kind === "typeDefinition"
+            ? model.typeDefinitions[type.name]?.underlyingType
+            : type.kind === "primitive" && type.name;
+        return edm === "Decimal";
+      })
+      .map(({ name }) => name);
+    const literal = (row: Row) => {
+      const byValue = { ...row };
+      for (const name of decimals) byValue[name] = exactKey(row[name]) ?? row[name];
+      try {
+        return formatKey(entityType, byValue, model, this.service.context);
+      } catch {
+        return undefined;
+      }
+    };
+    const byKey = new Map<string, Row>();
+    for (const candidate of read) {
+      const at = literal(candidate);
+      if (at !== undefined && !byKey.has(at)) byKey.set(at, candidate);
+    }
+    return rows.map((row) => {
+      const wanted = literal(row);
+      const found = wanted === undefined ? undefined : byKey.get(wanted);
+      if (!found) throw notFound();
+      return found;
+    });
+  }
+
+  /**
+   * Refuses, before anything else, a write the service model does not allow on the set: the
+   * engine's refusal, which the call answers as a Moost server does (`NOT_SUPPORTED`).
+   */
+  private allow(operation: WriteOperation): void {
+    if (this.view && !this.view.writable) throw readOnlyView(operation, this.view.name);
+    const known = Object.hasOwn(this.service.model.entitySets, this.entitySet);
+    const refusal = refusalOf(known ? this.describe() : undefined, this.entitySet, operation);
+    if (refusal) throw refusal;
+  }
+
+  /**
+   * db-client's write preflight: the type's `@normalize.*` applied, then validated in `mode`
+   * against the metadata's type. What it returns is what is sent.
+   *
+   * @throws ClientValidationError before any call.
+   */
+  private async preflight(data: unknown, mode: PreflightMode): Promise<unknown> {
+    const validator = await this.getValidator();
+    const prepared = validator.normalize(data, mode);
+    validator.validate(prepared, mode);
+    return prepared;
+  }
+
+  private asRows(data: unknown): Row[] {
+    return (Array.isArray(data) ? data : [data]) as Row[];
+  }
+
+  /** The rows of a read, each with its ETag as the version token. */
+  private rowsOf(result: ODataReadResult): Row[] {
+    const etags = result.etags ?? [];
+    return result.rows.map((row, i) => this.withToken(row, etags[i]));
+  }
+
+  /** The row with its ETag in the version token field, when the type has one. */
+  private withToken(row: Row, etag: string | undefined): Row {
+    const { token } = this;
+    if (token && etag !== undefined) row[token] = etag;
+    return row;
+  }
+
+  private withoutToken(row: Row): Row {
+    const { token } = this;
+    if (!token || !Object.hasOwn(row, token)) return row;
+    const { [token]: _token, ...rest } = row;
+    return rest;
+  }
+
+  /**
+   * Runs the write of one row. In an array write a `ClientError` names the row in its paths
+   * (`[2].Country`); the rows before it are written, since OData has no transaction here.
+   */
+  private async row<R>(many: boolean, index: number, run: () => Promise<R>): Promise<R> {
+    try {
+      return await run();
+    } catch (error) {
+      const mapped = toClientError(error, this.errorContext);
+      throw many ? atRow(mapped, index) : mapped;
+    }
+  }
+
+  /** Update or replace one row or an array of rows, as `Client.update` / `Client.replace` do. */
+  private changeAll(
+    mode: "update" | "replace",
+    data: unknown,
+    opts: ODataClientCallOptions | undefined,
+  ): Promise<TDbUpdateResult> {
+    return this.guarded(opts, async (call) => {
+      this.allow(mode);
+      const members = membersOf(this.service.model, this.entitySet);
+      const patch = mode === "update";
+      const many = Array.isArray(data);
+      if (many) this.single(call, mode);
+      data = this.writable(data);
+      // Refused before the preflight: its own messages would not say why OData cannot do it.
+      const prepared = (many ? (data as unknown[]) : [data]).map((item: unknown, index: number) => {
+        const at = many ? `[${index}].` : "";
+        const { row, version } = versionOf(item, this.token, at);
+        return { row: writableRow(row, members, patch, at), version };
+      });
+      const translated = many ? prepared.map((item) => item.row) : prepared[0]!.row;
+      const rows = this.asRows(await this.preflight(translated, patch ? "patch" : "replace"));
+      const key = this.describe().key;
+      const targets = rows.map((row, index) => {
+        const identity = keyOf(row, key, this.entitySet, many ? `[${index}].` : "");
+        // A partial update leaves the key to the URL; a replace sends the whole entity.
+        const body = patch ? withoutKey(row, key) : row;
+        return { key: identity, body, version: prepared[index]!.version };
+      });
+      const total: TDbUpdateResult = { matchedCount: 0, modifiedCount: 0 };
+      for (const [index, target] of targets.entries()) {
+        const { key: identity, body, version } = target;
+        const counted = await this.row(many, index, () =>
+          version === undefined
+            ? this.changeOne(mode, identity, body, call)
+            : this.changeAt(mode, { key: identity, body, version, many }, call),
+        );
+        total.matchedCount += counted.matchedCount;
+        total.modifiedCount += counted.modifiedCount;
+      }
+      return total;
+    });
+  }
+
+  /**
+   * Update or replace one entity, answering what moost-db answers: `{ 1, 1 }` when it was
+   * written, `{ 0, 0 }` when it does not exist, `{ 1, 0 }` when there was nothing to write (only
+   * the key, or only read-only members the engine drops) and the entity exists.
+   *
+   * Without the caller's version token ({@link changeAt} has it) the write is last-write-wins.
+   * Where the entity set declares optimistic concurrency, the entity's current ETag is read right
+   * before the write and sent as `If-Match`, which satisfies the service's If-Match requirement
+   * and nothing more: a change made since the caller read the row is overwritten. A `412` (a
+   * change between the pre-read and the write) has the ETag read again and the write sent again,
+   * three attempts in all (`changeByKey`), as a Moost server writes; the last one's `412` is a
+   * `ClientError` 503 `SERIALIZATION_FAILURE`.
+   */
+  private async changeOne(
+    mode: "update" | "replace",
+    key: Row,
+    body: Row,
+    opts: ODataClientCallOptions | undefined,
+  ): Promise<TDbUpdateResult> {
+    const { matched, modified } = await changeByKey(
+      this.sender(mode, key, body, opts),
+      this.byKey(key, opts),
+    );
+    return { matchedCount: matched ? 1 : 0, modifiedCount: modified ? 1 : 0 };
+  }
+
+  /**
+   * Update or replace one entity on the condition that it still has the caller's version token
+   * (its ETag when the caller read it), sent as `If-Match`; nothing is read first. With nothing to
+   * send, the token is compared with the entity's current one. A write that matches nothing (a
+   * `412`: the entity changed; a missing entity; a token that is not the current one) is
+   * {@link unmatched}.
+   */
+  private async changeAt(
+    mode: "update" | "replace",
+    target: { key: Row; body: Row; version: string; many: boolean },
+    opts: ODataClientCallOptions | undefined,
+  ): Promise<TDbUpdateResult> {
+    const { key, body, version, many } = target;
+    const { matched, modified, current } = await changeByKey(this.sender(mode, key, body, opts), {
+      ...this.byKey(key, opts),
+      etag: version,
+    });
+    if (matched) return { matchedCount: 1, modifiedCount: modified ? 1 : 0 };
+    const known = current === undefined ? undefined : { found: current !== null, ...current };
+    return this.unmatched(key, many, opts, known);
+  }
+
+  /** The update or replace of one entity, sent with an ETag as `If-Match`; an empty patch is skipped. */
+  private sender(
+    mode: "update" | "replace",
+    key: Row,
+    body: Row,
+    opts: ODataClientCallOptions | undefined,
+  ): (etag: string | undefined) => Promise<unknown> {
+    if (mode === "update" && Object.keys(body).length === 0) {
+      return () => Promise.resolve({ skipped: true });
+    }
+    return (etag) =>
+      this.engine(opts)[mode](this.entitySet, key, body, this.writeInit(opts, undefined, etag));
+  }
+
+  /**
+   * How a write by key reads the entity (`changeByKey` of `@atscript/odata`): the whole entity,
+   * for its ETag, read right before a write without the caller's token where the entity set
+   * declares optimistic concurrency, and for its existence after a write with nothing to send.
+   */
+  private byKey(key: Row, opts: ODataClientCallOptions | undefined) {
+    return {
+      read: async () => {
+        const current = await this.currentETag(key, opts);
+        return current.found ? { etag: current.etag } : undefined;
+      },
+      readEtag: this.etags,
+    };
+  }
+
+  /**
+   * A write with the caller's version token that matched nothing, as moost-db answers it: `{ 0, 0 }`
+   * for a row of an array; alone, by the entity as it is now (read unless `current` has it): a 404
+   * `NOT_FOUND` when it is gone, else a `VersionMismatchError` with its current token.
+   */
+  private async unmatched(
+    key: Row,
+    many: boolean,
+    opts: ODataClientCallOptions | undefined,
+    current?: { found: boolean; etag?: string },
+  ): Promise<TDbUpdateResult> {
+    if (many) return { matchedCount: 0, modifiedCount: 0 };
+    const { found, etag } = current ?? (await this.currentETag(key, opts));
+    if (!found) throw notFound();
+    throw versionMismatch(etag);
+  }
+
+  /** Reads the entity for its ETag: whether it exists, and the ETag it has now, if any. */
+  private async currentETag(
+    key: Row,
+    opts: ODataClientCallOptions | undefined,
+  ): Promise<{ found: boolean; etag?: string }> {
+    const current = await this.service.readOne({ ...this.spec(undefined), key }, this.init(opts));
+    return current ? { found: true, etag: current.etag } : { found: false };
+  }
+
+  /** The options of one write: the session, signal and headers of the client's calls. */
+  private writeInit(
+    opts: ODataClientCallOptions | undefined,
+    write?: WriteRequestOptions,
+    etag?: string,
+  ): ODataWriteInit {
+    const { session, signal, headers, batch } = this.init(opts);
+    const init: ODataWriteInit = {};
+    if (session) init.session = session;
+    if (signal) init.signal = signal;
+    if (headers) init.headers = headers;
+    if (batch === false) init.batch = false;
+    if (write) init.write = write;
+    if (etag !== undefined) init.etag = etag;
+    return init;
+  }
+
+  /**
+   * Runs a call and rethrows what the engine throws as db-client's errors. A call given
+   * `{ batch }` holds that batch back from its start until its request is queued (through
+   * {@link engine}) or it settles; `run` gets the options with its ticket.
+   */
+  private guarded<R>(
+    opts: ODataClientCallOptions | undefined,
+    run: (call: CallOptions | undefined) => Promise<R>,
+  ): Promise<R> {
+    let ticket: BatchTicket | undefined;
+    try {
+      ticket = joinBatch(opts?.batch);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    const call: CallOptions | undefined = ticket ? { ...opts, [TICKET]: ticket } : opts;
+    const promise = (async () => {
+      try {
+        await this.ready();
+        return await run(call);
+      } catch (error) {
+        throw toClientError(error, this.errorContext);
+      } finally {
+        ticket?.release();
+      }
+    })();
+    ticket?.track(promise);
+    return promise;
+  }
+
+  /**
+   * The methods the call's own request goes through: the batch it was given, once (a pre-read
+   * before it uses the service); the service otherwise, auto-batched unless `batch: false`.
+   */
+  private engine(call: CallOptions | undefined): CallEngine {
+    return call?.[TICKET]?.take(this.service) ?? this.service;
+  }
+
+  /**
+   * Refuses an array write given a batch: its rows go out on their own (an insert as a `$batch` of
+   * its own, an update or replace one after the other).
+   */
+  private single(call: CallOptions | undefined, method: string): void {
+    if (call?.[TICKET]) {
+      throw new TypeError(
+        `client.${method}([...]) cannot join a batch: its rows go out on their own${method === "insert" ? ", as a $batch of their own" : ", one after the other"}. Give each row its own call.`,
+      );
+    }
+  }
+
+  /** What the entity set allows, as the query layer judges it (the target is settled once). */
+  private describe(): EntitySetDescription {
+    this.described ??= describeEntitySet(this.service.model, this.entitySet, this.service.context);
+    return this.described;
+  }
+
+  /**
+   * Whether the entity set declares optimistic concurrency (`Core.OptimisticConcurrency`, v2
+   * `ConcurrencyMode="Fixed"`), so that the service requires `If-Match` on a write. An empty
+   * property list declares it too: the ETag is in use, its properties are not named.
+   */
+  private get etags(): boolean {
+    return this.describe().optimisticConcurrency !== undefined;
+  }
+
+  /**
+   * A read of the client's view: `query` with its `$select` planned (`hostRead`), and what
+   * finishes the rows (the host fields computed, the inputs read only for them taken out); for
+   * an entity set or a view without host fields, `query` as it is.
+   */
+  private planned(query: Uniquery | undefined): {
+    query: Uniquery | undefined;
+    finish: (rows: Row[]) => Promise<Row[]>;
+  } {
+    const { view } = this;
+    if (!view || view.hosts.size === 0) return { query, finish: async (rows) => rows };
+    const { $select, ...controls } = (query?.controls ?? {}) as Controls;
+    const read = hostRead(view, this.type, $select, this.describe().key);
+    if (read.select !== undefined) controls.$select = read.select;
+    return { query: { ...query, controls } as Uniquery, finish: read.finish };
+  }
+
+  /** A write's payload through the client's view: each item without the view's own fields. */
+  private writable(data: unknown): unknown {
+    const { view } = this;
+    if (!view) return data;
+    return Array.isArray(data)
+      ? data.map((item) => withoutOwn(view, item))
+      : withoutOwn(view, data);
+  }
+
+  private spec(query: Uniquery | undefined): ReadSpec {
+    refuseHostFields(this.view, query);
+    const spec = readSpecFromUniquery(this.entitySet, query, {
+      model: this.service.model,
+      ignoreControls: IGNORED_CONTROLS,
+    });
+    // The version token is no property of the service: every row gets it from its ETag.
+    const { token } = this;
+    if (token && spec.select) spec.select = spec.select.filter((path) => path !== token);
+    return spec;
+  }
+
+  /**
+   * Orders a read exactly as an atscript-db backend over the same service does, so both hosts
+   * return the same rows on the same page:
+   *
+   * - a sort gets the key properties it leaves out appended in key order, in the direction of
+   *   its last key (`price desc` reads `price desc, id desc`), as the atscript-db core does for
+   *   every row read; a sort that names the whole key is left as it is;
+   * - without a sort, a page (`paged`) comes in key order, ascending, as moost-db's `/pages`
+   *   returns it, unless it is a free-text search, which keeps the order of the service;
+   * - without a sort, any other read keeps the order of the service.
+   *
+   * Only key properties the entity set can sort by are used.
+   */
+  private stableOrder(spec: ReadSpec, paged: boolean): ReadSpec {
+    const orderBy = spec.orderBy ?? [];
+    const { sortableKey } = this.describe();
+    if (orderBy.length === 0) {
+      if (paged && spec.search === undefined && sortableKey.length > 0) {
+        spec.orderBy = sortableKey.map((path) => ({ path }));
+      }
+      return spec;
+    }
+    const missing = sortableKey.filter((key) => !orderBy.some((entry) => entry.path === key));
+    if (missing.length === 0) return spec;
+    const desc = orderBy.at(-1)!.desc === true;
+    spec.orderBy = [...orderBy, ...missing.map((path) => (desc ? { path, desc } : { path }))];
+    return spec;
+  }
+
+  /** What a count is taken over: the filter, and the search term when there is one. */
+  private countSpec(query: Uniquery | undefined): ReadSpec {
+    const search = (query?.controls as Controls | undefined)?.$search;
+    return this.spec({
+      filter: query?.filter,
+      controls: search === undefined ? {} : { $search: search },
+    } as Uniquery);
+  }
+
+  /** The key of one entity from what `one()` takes: a key object, or the value of a single key. */
+  private key(id: unknown): Record<string, unknown> {
+    if (id !== null && typeof id === "object" && !Array.isArray(id) && !(id instanceof Date)) {
+      return id as Record<string, unknown>;
+    }
+    const { key } = this.describe();
+    if (key.length !== 1 || id === undefined || id === null || Array.isArray(id)) {
+      throw new ODataQueryError(
+        "INVALID_KEY",
+        key.length === 1
+          ? `${this.entitySet}: no key value given`
+          : `${this.entitySet} is identified by ${key.join(", ") || "no key"}: pass an object with these properties`,
+      );
+    }
+    return { [key[0]!]: id };
+  }
+
+  private init(opts: ODataClientCallOptions | undefined): ODataCallInit {
+    const locale = typeof this.locale === "function" ? this.locale() : this.locale;
+    return callInit(this.callDefaults, this.service, opts, locale);
+  }
+}
+
+/**
+ * A client for one entity set of an OData service that atscript-ui (or any code written against
+ * `@atscript/db-client`) uses like the `Client` of an atscript-db backend: the same methods, the
+ * same result shapes, the same error classes. It talks to the OData service through the
+ * `@atscript/odata` engine; no Atscript server is involved.
+ *
+ * It is a `ClientLike<T, W, ODataClientCallOptions>` of `@atscript/db-client` (every public member
+ * of `Client`, its methods taking {@link ODataClientCallOptions}), not a subclass: `instanceof
+ * Client` is false. atscript-ui's client factories return `ClientLike`, which takes it as it is.
+ * `T` types the reads, `W` the writes: `insert`, `update`, `replace` and `remove`, as db-client's
+ * `Client<T, W>`. `W` defaults to `WriteOf<T>`: a `@db.view.writable` view's table (the
+ * `static __write` of its generated class), else `T`.
+ *
+ * Works: `meta`, `query`, `count`, `pages`, `one`, `getValidator`, `metaEtag`, `invalidateMeta`,
+ * the writes `insert`, `update`, `replace`, `remove` where the service allows them, and
+ * `aggregate` where the service declares `$apply` (OData v4, `Aggregation.ApplySupported`):
+ * grouping, `sum` / `min` / `max` / `avg` (and `count(*)` / `countDistinct` on a non-SAP
+ * service), `$having`, sort, paging and `$count` of the groups. A grouped read the set cannot
+ * answer, geo search and query targets of actions (`actionOnQuery`, `countActionTarget`) reject
+ * with a `ClientError` (status 400, code `NOT_SUPPORTED`, as moost-db answers an adapter's
+ * `NOT_SUPPORTED`).
+ *
+ * Actions, with the `operations` of its service (the client factory passes them): the
+ * operations of the live service bound to the set's type are its db actions, as a Moost server's
+ * generated base declares them. `meta().actions` lists them (`rows` or `table`, the label of the
+ * live `<Name>Params` type, `inputForm` where it has parameters); `getActionForm` is that type;
+ * `action(name, ids, input)` validates the input against it and calls the operation (on rows: the
+ * rows' tokens read first where the call writes, each sent as `If-Match`; several rows go out as
+ * one `$batch` by the operation's grouping, answered as a Moost server answers them: moost-db's
+ * action target summary with the values). `availableActions(id)` and `$actions` on a read pass on the
+ * service's availability as hints; no call is refused by them. Without operations it declares no
+ * actions, as `Client` answers for such a backend.
+ *
+ * Writes, with the results `Client` gets from moost-db:
+ *
+ * - `insert(row)` creates the entity (`POST`) → `{ insertedId }`: the key value, or the key
+ *   object for a composite key; with `returning: true` also `row`, the entity the service
+ *   returned. `insert(rows)` sends them as one `$batch`, each row in a changeset of its own (one
+ *   after the other with `batch: false`): not atomic, the rows after a failed one still run →
+ *   `{ insertedCount, insertedIds }`; when rows failed, a `ClientError` as a Moost server answers
+ *   it: the first failed row's status and code, every failed row's entries at that row (`[1].City`)
+ *   and an `INSERTED` entry (`params.insertedId`) for each row created. An array of one row is one
+ *   `POST`, its failure that of `insert(row)`, no row named.
+ * - `update(patch)` changes the members the patch names (`MERGE` on v2, `PATCH` on v4); the
+ *   patch carries the key and the changes, as db-client sends it. `replace(row)` sends the whole
+ *   entity (`PUT`). Both → `{ matchedCount, modifiedCount }`: `0, 0` for an entity that does not
+ *   exist. Arrays are written one by one and summed.
+ * - `remove(id)` deletes one entity, by the key value or a key object → `{ deletedCount: 1 }`; an
+ *   entity that does not exist is a `ClientError` 404 (`NOT_FOUND`), as moost-db answers it.
+ *
+ * Refused before any call: a write the entity set does not allow (400 `NOT_SUPPORTED`, as a
+ * Moost server answers it: the set is not insertable, updatable or deletable, or is
+ * draft-enabled), a payload the metadata's type rejects (`ClientValidationError`), and what OData
+ * cannot express (400): a `$cas` that is not the set's version token, array operators other than
+ * `$replace`, field operators, related entities in an update or replace, `onConflict: "ignore"`.
+ *
+ * Every call is made with a session (`call.session`, else the session the service was created
+ * with, else one per service), so the CSRF token is fetched once.
+ *
+ * Batching: the read and write methods take `batch` in their options
+ * ({@link ODataClientCallOptions}). Absent, the call is
+ * auto-batched with the calls of the same pass where the service's engine auto-batches (the
+ * factory's live registrations do); `false` sends it alone; a batch or changeset of the factory's
+ * `createBatch()` queues its request there (see `ODataClientBatch`). A call answers the same
+ * either way.
+ *
+ * On an entity set with optimistic concurrency every row read carries its ETag as the version
+ * token (`__etag`, `versionColumn` of the meta). An update or replace that carries it (the row as
+ * read, or `$cas`) sends it as `If-Match`, and a write that matches nothing is answered as moost-db
+ * answers it: a change made since the read is a `VersionMismatchError` with the entity's current
+ * token (`currentVersion`), a missing entity a 404; a row of an array counts `{ 0, 0 }`. Without
+ * it, an update, replace or remove is last-write-wins: the client reads the entity's current ETag
+ * right before the write and sends that, which only satisfies the service's If-Match requirement
+ * (it would answer `428` otherwise); a change in between has the ETag read and the write sent
+ * again, three attempts in all, then a `ClientError` 503 `SERIALIZATION_FAILURE`. An array write
+ * is not a transaction: when a row fails, the rows before it stay written (and, for an insert,
+ * the rows after it).
+ */
+export interface ODataClient<
+  T extends AtscriptClientShape = AtscriptClientShape,
+  W extends AtscriptClientShape = WriteOf<T>,
+> extends ClientLike<T, W, ODataClientCallOptions> {
+  readonly service: ODataService;
+  readonly entitySet: string;
+  readonly type: TAtscriptAnnotatedType;
+  /** The URL atscript-ui knows the entity set by. */
+  readonly url: string;
+}
+
+export interface ODataClientConstructor {
+  new <
+    T extends AtscriptClientShape = AtscriptClientShape,
+    W extends AtscriptClientShape = WriteOf<T>,
+  >(
+    options: ODataClientOptions,
+  ): ODataClient<T, W>;
+  readonly prototype: ODataClient;
+}
+
+export const ODataClient: ODataClientConstructor =
+  ODataEntityClient as unknown as ODataClientConstructor;

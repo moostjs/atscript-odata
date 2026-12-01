@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the style of an SAP Gateway OData v2 $metadata document to
+  exercise sap:* attributes; it is not taken from any real system. All names are invented.
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+    xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+    xmlns:sap="http://www.sap.com/Protocols/SAPData">
+    <edmx:Reference
+        Uri="./IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value"
+        xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common" />
+    </edmx:Reference>
+    <edmx:DataServices m:DataServiceVersion="2.0">
+        <Schema Namespace="ZDEMO_ORDERS_SRV" xml:lang="en" sap:schema-version="1"
+            xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+            <EntityType Name="Order" sap:label="Sales Order" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="OrderId" />
+                </Key>
+                <Property Name="OrderId" Type="Edm.String" Nullable="false" MaxLength="10"
+                    sap:display-format="UpperCase" sap:label="Order" sap:heading="Ord."
+                    sap:quickinfo="Sales order number" sap:creatable="false" sap:updatable="false" />
+                <Property Name="CustomerId" Type="Edm.String" Nullable="false" MaxLength="10"
+                    sap:label="Customer" sap:text="CustomerName" sap:value-list="standard"
+                    sap:required-in-filter="true" sap:filter-restriction="single-value"
+                    sap:updatable="false" />
+                <Property Name="CustomerName" Type="Edm.String" MaxLength="40"
+                    sap:label="Customer Name" sap:creatable="false" sap:updatable="false"
+                    sap:sortable="false" sap:filterable="false" />
+                <Property Name="Country" Type="Edm.String" MaxLength="3" sap:label="Country"
+                    sap:filter-restriction="multi-value" />
+                <Property Name="Status" Type="Edm.String" MaxLength="1" sap:label="Status"
+                    sap:value-list="fixed-values" sap:field-control="StatusFc"
+                    sap:creatable="false" />
+                <Property Name="StatusFc" Type="Edm.Byte" sap:visible="false" sap:sortable="false"
+                    sap:filterable="false" />
+                <Property Name="OrderDate" Type="Edm.DateTime" Precision="0"
+                    sap:display-format="Date" sap:label="Order Date"
+                    sap:filter-restriction="interval" />
+                <Property Name="PostingPeriod" Type="Edm.String" MaxLength="3"
+                    sap:display-format="NonNegative" sap:label="Period" />
+                <Property Name="NetAmount" Type="Edm.Decimal" Precision="15" Scale="2"
+                    sap:unit="Currency" sap:label="Net Amount" sap:aggregation-role="measure" />
+                <Property Name="Currency" Type="Edm.String" MaxLength="5"
+                    sap:semantics="currency-code" sap:label="Currency" sap:value-list="standard" />
+                <Property Name="Quantity" Type="Edm.Decimal" Precision="13" Scale="3"
+                    sap:unit="QuantityUnit" sap:label="Quantity" />
+                <Property Name="QuantityUnit" Type="Edm.String" MaxLength="3"
+                    sap:semantics="unit-of-measure" sap:label="Unit" />
+                <Property Name="Weight" Type="Edm.Decimal" Precision="13" Scale="3"
+                    sap:variable-scale="true" sap:label="Weight" />
+                <Property Name="ContactEmail" Type="Edm.String" MaxLength="241"
+                    sap:semantics="email;type=work" sap:label="E-Mail" />
+                <Property Name="ChangedAt" Type="Edm.DateTime" Precision="7" ConcurrencyMode="Fixed"
+                    sap:label="Changed At" sap:creatable="false" sap:updatable="false" />
+                <NavigationProperty Name="Items" Relationship="ZDEMO_ORDERS_SRV.Order_Items"
+                    FromRole="FromRole_Order_Items" ToRole="ToRole_Order_Items" sap:label="Items"
+                    sap:filterable="false" />
+            </EntityType>
+            <EntityType Name="OrderItem" sap:label="Sales Order Item" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="OrderId" />
+                    <PropertyRef Name="ItemNo" />
+                </Key>
+                <Property Name="OrderId" Type="Edm.String" Nullable="false" MaxLength="10"
+                    sap:label="Order" />
+                <Property Name="ItemNo" Type="Edm.String" Nullable="false" MaxLength="6"
+                    sap:display-format="NonNegative" sap:label="Item" />
+                <Property Name="Product" Type="Edm.String" MaxLength="18" sap:label="Product" />
+                <NavigationProperty Name="Order" Relationship="ZDEMO_ORDERS_SRV.Order_Items"
+                    FromRole="ToRole_Order_Items" ToRole="FromRole_Order_Items" />
+            </EntityType>
+            <EntityType Name="Customer" sap:label="Customer" sap:content-version="1"
+                sap:value-list="true">
+                <Key>
+                    <PropertyRef Name="CustomerId" />
+                </Key>
+                <Property Name="CustomerId" Type="Edm.String" Nullable="false" MaxLength="10"
+                    sap:label="Customer" />
+                <Property Name="CustomerName" Type="Edm.String" MaxLength="40" sap:label="Name" />
+                <Property Name="Country" Type="Edm.String" MaxLength="3" sap:label="Country" />
+                <Property Name="City" Type="Edm.String" MaxLength="40" sap:label="City" />
+            </EntityType>
+            <Association Name="Order_Items" sap:content-version="1">
+                <End Type="ZDEMO_ORDERS_SRV.Order" Multiplicity="1" Role="FromRole_Order_Items" />
+                <End Type="ZDEMO_ORDERS_SRV.OrderItem" Multiplicity="*" Role="ToRole_Order_Items" />
+                <ReferentialConstraint>
+                    <Principal Role="FromRole_Order_Items">
+                        <PropertyRef Name="OrderId" />
+                    </Principal>
+                    <Dependent Role="ToRole_Order_Items">
+                        <PropertyRef Name="OrderId" />
+                    </Dependent>
+                </ReferentialConstraint>
+            </Association>
+            <EntityContainer Name="ZDEMO_ORDERS_SRV_Entities" m:IsDefaultEntityContainer="true"
+                sap:supported-formats="atom json xlsx" sap:message-scope-supported="true">
+                <EntitySet Name="OrderSet" EntityType="ZDEMO_ORDERS_SRV.Order" sap:label="Orders"
+                    sap:deletable="false" sap:searchable="true" sap:requires-filter="true"
+                    sap:content-version="1" />
+                <EntitySet Name="OrderItemSet" EntityType="ZDEMO_ORDERS_SRV.OrderItem"
+                    sap:creatable="false" sap:updatable="false" sap:deletable="false"
+                    sap:pageable="false" sap:addressable="false" sap:content-version="1" />
+                <EntitySet Name="CustomerSet" EntityType="ZDEMO_ORDERS_SRV.Customer"
+                    sap:creatable="false" sap:updatable="false" sap:deletable="false"
+                    sap:searchable="true" sap:countable="false" sap:content-version="1" />
+                <AssociationSet Name="Order_ItemsSet" Association="ZDEMO_ORDERS_SRV.Order_Items"
+                    sap:creatable="false" sap:updatable="false" sap:deletable="false"
+                    sap:content-version="1">
+                    <End EntitySet="OrderSet" Role="FromRole_Order_Items" />
+                    <End EntitySet="OrderItemSet" Role="ToRole_Order_Items" />
+                </AssociationSet>
+                <FunctionImport Name="ReleaseOrder" ReturnType="ZDEMO_ORDERS_SRV.Order"
+                    EntitySet="OrderSet" m:HttpMethod="POST" sap:action-for="ZDEMO_ORDERS_SRV.Order"
+                    sap:label="Release" sap:applicable-path="CanRelease">
+                    <Parameter Name="OrderId" Type="Edm.String" Mode="In" MaxLength="10"
+                        sap:label="Order" />
+                    <Parameter Name="Note" Type="Edm.String" Mode="In" Nullable="true" />
+                </FunctionImport>
+                <FunctionImport Name="GetOpenOrderCount" ReturnType="Edm.Int32" m:HttpMethod="GET" />
+            </EntityContainer>
+            <Annotations Target="ZDEMO_ORDERS_SRV.Order/CustomerId"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.ValueList">
+                    <Record>
+                        <PropertyValue Property="Label" String="Customers" />
+                        <PropertyValue Property="CollectionPath" String="CustomerSet" />
+                        <PropertyValue Property="SearchSupported" Bool="true" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="Common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="CustomerId" />
+                                    <PropertyValue Property="ValueListProperty" String="CustomerId" />
+                                </Record>
+                                <Record Type="Common.ValueListParameterOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="CustomerName" />
+                                    <PropertyValue Property="ValueListProperty"
+                                        String="CustomerName" />
+                                </Record>
+                                <Record Type="Common.ValueListParameterIn">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="Country" />
+                                    <PropertyValue Property="ValueListProperty" String="Country" />
+                                </Record>
+                                <Record Type="Common.ValueListParameterDisplayOnly">
+                                    <PropertyValue Property="ValueListProperty" String="City" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+                <Annotation Term="Common.ValueList" Qualifier="Domestic">
+                    <Record>
+                        <PropertyValue Property="Label" String="Domestic customers" />
+                        <PropertyValue Property="CollectionPath" String="CustomerSet" />
+                        <PropertyValue Property="SearchSupported" Bool="false" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="Common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="CustomerId" />
+                                    <PropertyValue Property="ValueListProperty" String="CustomerId" />
+                                </Record>
+                                <Record Type="Common.ValueListParameterConstant">
+                                    <PropertyValue Property="ValueListProperty" String="Country" />
+                                    <PropertyValue Property="Constant" String="DE" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+                <!-- "UI" is not declared by an edmx:Reference: the well-known alias applies. -->
+                <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextFirst" />
+            </Annotations>
+            <Annotations Target="ZDEMO_ORDERS_SRV.Order"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.SemanticKey">
+                    <Collection>
+                        <PropertyPath>OrderId</PropertyPath>
+                    </Collection>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="ZDEMO_ORDERS_SRV.ZDEMO_ORDERS_SRV_Entities"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Core.Description" String="Demo order service" />
+            </Annotations>
+            <Annotations Target="ZDEMO_ORDERS_SRV.ZDEMO_ORDERS_SRV_Entities/CustomerSet"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.Label" String="Customers" />
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

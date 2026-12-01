@@ -1,0 +1,283 @@
+import { ClientError } from "@atscript/db-client";
+import { fetchDistinctValues, isPickerDeclined } from "@atscript/ui";
+import { describe, expect, it } from "vite-plus/test";
+
+import { ODataClient } from "../index";
+import {
+  fixture,
+  json,
+  model,
+  northwindV2,
+  rejection,
+  v4Rows,
+  type Fixture,
+  type Reply,
+} from "./helpers";
+
+const RAP_ROOT = "/sap/opu/odata4/sap/z_demo_items_o4/srvd/sap/z_demo_items/0001";
+const SALES_ROOT = "/odata/v4/sales";
+
+const clientOf = (f: Fixture, entitySet: string, type: string) =>
+  new ODataClient({ service: f.service, entitySet, type: f.types[type]! });
+
+/** The RAP-shaped synthetic service: `$apply` on the container, measures by `CustomAggregate`. */
+const lineItems = (script: Reply[] = []) => {
+  const f = fixture(model("apply-rap-v4-synthetic.xml"), RAP_ROOT, script);
+  return { ...f, client: clientOf(f, "LineItems", "LineItemsType") };
+};
+
+/**
+ * The generic service: Revenue is an Edm.Decimal (an amount in Currency), Units an Edm.Int32,
+ * Views an Edm.Int64.
+ */
+const sales = (script: Reply[] = []) => {
+  const f = fixture(model("apply-v4-synthetic.xml"), SALES_ROOT, script);
+  return { ...f, client: clientOf(f, "Sales", "Sale") };
+};
+
+const decoded = (f: Fixture, root = RAP_ROOT) =>
+  f.net.urls().map((url) => url.replace(`${root}/`, ""));
+
+describe("aggregate", () => {
+  it("sends one $apply and answers the groups, decimals as strings", async () => {
+    const f = lineItems([
+      v4Rows([
+        {
+          CompanyCode: "1000",
+          Currency: "EUR",
+          Aggregate1: "1500.25",
+          "Aggregate1@odata.type": "#Decimal",
+        },
+      ]),
+    ]);
+
+    const rows = await f.client.aggregate({
+      filter: { CompanyCode: "1000" },
+      controls: {
+        $groupBy: ["CompanyCode", "Currency"],
+        $select: ["CompanyCode", "Currency", { $fn: "sum", $field: "Amount", $as: "Amount" }],
+        $sort: { Amount: -1 },
+        $limit: 5,
+      },
+    } as never);
+
+    expect(decoded(f)).toEqual([
+      "LineItems?$apply=filter(CompanyCode eq '1000')/groupby((CompanyCode,Currency)," +
+        "aggregate(Amount with sum as Aggregate1))&$orderby=Aggregate1 desc&$top=5",
+    ]);
+    expect(rows).toEqual([{ CompanyCode: "1000", Currency: "EUR", Amount: "1500.25" }]);
+  });
+
+  describe("decimals, as a Moost server answers them", () => {
+    const decimalColumns = {
+      $groupBy: ["Currency"],
+      $select: [
+        "Currency",
+        { $fn: "sum", $field: "Revenue", $as: "total" },
+        { $fn: "avg", $field: "Revenue", $as: "mean" },
+        { $fn: "min", $field: "Revenue", $as: "low" },
+        { $fn: "max", $field: "Revenue", $as: "high" },
+        { $fn: "avg", $field: "Units", $as: "units" },
+      ],
+    };
+
+    it("answers sum, avg, min and max of a decimal as strings, as reads answer decimals", async () => {
+      const f = sales([
+        v4Rows([
+          { Currency: "EUR", total: "0.30", mean: "0.15", low: "0.10", high: "0.20", units: 2.5 },
+        ]),
+      ]);
+
+      const rows = await f.client.aggregate({ controls: decimalColumns } as never);
+
+      // Asked as every read is: Int64 and Decimal as strings, which keep their digits.
+      expect(f.net.calls[0]!.headers.accept).toBe("application/json;IEEE754Compatible=true");
+      expect(rows).toEqual([
+        { Currency: "EUR", total: "0.30", mean: "0.15", low: "0.10", high: "0.20", units: 2.5 },
+      ]);
+    });
+
+    it("answers a decimal the service sends as a JSON number as a string too", async () => {
+      // A service that ignores IEEE754Compatible: the decimal comes as a number.
+      const f = sales([
+        v4Rows([
+          { Currency: "EUR", total: 1500.25, mean: 750.125, low: 0.00000005, high: 1e21, units: 3 },
+        ]),
+      ]);
+
+      expect(await f.client.aggregate({ controls: decimalColumns } as never)).toEqual([
+        {
+          Currency: "EUR",
+          total: "1500.25",
+          mean: "750.125",
+          low: "0.00000005",
+          high: "1000000000000000000000",
+          units: 3,
+        },
+      ]);
+    });
+
+    it("writes a $having comparand of a decimal alias as a decimal literal, a numeric string included", async () => {
+      const f = sales([v4Rows([]), v4Rows([])]);
+
+      for (const comparand of ["1000.5", 1000.5]) {
+        await f.client.aggregate({
+          controls: {
+            $groupBy: ["Currency"],
+            $select: ["Currency", { $fn: "sum", $field: "Revenue", $as: "total" }],
+            $having: { total: { $gte: comparand } },
+          },
+        } as never);
+      }
+
+      const apply =
+        "Sales?$apply=groupby((Currency),aggregate(Revenue with sum as total))" +
+        "/filter(total ge 1000.5)";
+      expect(decoded(f, SALES_ROOT)).toEqual([apply, apply]);
+    });
+  });
+
+  describe("longs, as a Moost server answers them", () => {
+    const longColumns = {
+      $groupBy: ["Region"],
+      $select: [
+        "Region",
+        { $fn: "sum", $field: "Views", $as: "total" },
+        { $fn: "avg", $field: "Views", $as: "mean" },
+        { $fn: "min", $field: "Views", $as: "low" },
+        { $fn: "max", $field: "Views", $as: "high" },
+        { $fn: "count", $field: "*", $as: "n" },
+      ],
+    };
+
+    it("answers sum, min and max of a long as its text, avg as a decimal's, a count as a number", async () => {
+      const f = sales([
+        v4Rows([
+          {
+            Region: "North",
+            total: "18014398509481986",
+            mean: "9007199254740993",
+            low: "9007199254740993",
+            high: "9007199254740993",
+            n: "2",
+          },
+          // A service that ignores IEEE754Compatible: numbers.
+          { Region: "South", total: 12, mean: 1.5, low: 1, high: 11, n: 4 },
+        ]),
+      ]);
+
+      expect(await f.client.aggregate({ controls: longColumns } as never)).toEqual([
+        {
+          Region: "North",
+          total: "18014398509481986",
+          mean: "9007199254740993",
+          low: "9007199254740993",
+          high: "9007199254740993",
+          n: 2,
+        },
+        { Region: "South", total: "12", mean: "1.5", low: "1", high: "11", n: 4 },
+      ]);
+    });
+
+    it("writes a $having comparand of a long alias as an exact integer literal", async () => {
+      const f = sales([v4Rows([]), v4Rows([])]);
+
+      for (const comparand of ["9007199254740993", 9007199254740993n]) {
+        await f.client.aggregate({
+          controls: {
+            $groupBy: ["Region"],
+            $select: ["Region", { $fn: "max", $field: "Views", $as: "high" }],
+            $having: { high: { $gte: comparand } },
+          },
+        } as never);
+      }
+
+      const apply =
+        "Sales?$apply=groupby((Region),aggregate(Views with max as high))" +
+        "/filter(high ge 9007199254740993)";
+      expect(decoded(f, SALES_ROOT)).toEqual([apply, apply]);
+    });
+  });
+
+  it("counts the groups as moost-db answers $count: [{ count }]", async () => {
+    const f = lineItems([json({ "@odata.count": 7, value: [] })]);
+
+    const answer = await f.client.aggregate({
+      controls: { $groupBy: ["Status"], $select: ["Status"], $count: true, $skip: 20 },
+    } as never);
+
+    expect(decoded(f)).toEqual(["LineItems?$apply=groupby((Status))&$top=0&$count=true"]);
+    expect(answer).toEqual([{ count: 7 }]);
+  });
+
+  it("serves atscript-ui's distinct-values picker", async () => {
+    const f = lineItems([v4Rows([{ Partner: "P1" }, { Partner: "P2" }])]);
+
+    const values = await fetchDistinctValues(f.client, "Partner", { text: "p", sortable: true });
+
+    expect(decoded(f)).toEqual([
+      "LineItems?$apply=filter(startswith(Partner,'p'))/groupby((Partner))" +
+        "&$orderby=Partner asc&$top=51",
+    ]);
+    expect(values).toEqual({ items: ["P1", "P2"], hasMore: false });
+  });
+
+  it("advertises the set's functions, grouping and groupable fields in the metadata", async () => {
+    const meta = await lineItems().client.meta();
+    expect(meta.aggregateFns).toEqual(["sum", "avg", "min", "max"]);
+    expect(meta.crud.query).toContain("groupBy");
+    // What atscript-ui's distinct-values picker (`@ui.valueHelp.distinct`) needs of a field.
+    expect(meta.fields.Partner).toMatchObject({ filterable: true, groupable: true });
+
+    const generic = fixture(model("apply-v4-synthetic.xml"), SALES_ROOT);
+    const products = await clientOf(generic, "Products", "Product").meta();
+    expect(products.aggregateFns).toEqual([]);
+    expect(products.crud.query).not.toContain("groupBy");
+    expect(products.fields.Name).not.toHaveProperty("groupable");
+    expect((await clientOf(generic, "Sales", "Sale").meta()).aggregateFns).toEqual([
+      "sum",
+      "count",
+      "countDistinct",
+      "avg",
+      "min",
+      "max",
+    ]);
+  });
+
+  it("refuses what the set cannot aggregate with a 400 NOT_SUPPORTED and makes no call", async () => {
+    const f = lineItems();
+    const error = (await rejection(() =>
+      f.client.aggregate({
+        controls: {
+          $groupBy: ["Currency"],
+          $select: ["Currency", { $fn: "sum", $field: "Note", $as: "notes" }],
+        },
+      } as never),
+    )) as ClientError;
+
+    expect(error).toBeInstanceOf(ClientError);
+    expect(error.status).toBe(400);
+    expect(error.body.code).toBe("NOT_SUPPORTED");
+    expect(error.message).toMatch(/"Note" is not a number/);
+    expect(error.body.errors).toEqual([
+      { path: "Note", message: error.message, code: "NOT_SUPPORTED" },
+    ]);
+    expect(f.net.calls).toEqual([]);
+  });
+
+  it("refuses OData v2, and atscript-ui's picker declines", async () => {
+    const f = northwindV2();
+    const customers = clientOf(f, "Customers", "Customer");
+    const error = (await rejection(() =>
+      customers.aggregate({ controls: { $groupBy: ["Country"], $select: ["Country"] } } as never),
+    )) as ClientError;
+
+    expect(error.status).toBe(400);
+    expect(error.body).toMatchObject({ statusCode: 400, code: "NOT_SUPPORTED" });
+    expect(error.message).toMatch(/^Customers cannot be aggregated: OData v2 has no \$apply/);
+    expect(isPickerDeclined(await rejection(() => fetchDistinctValues(customers, "Country")))).toBe(
+      true,
+    );
+    expect(f.net.calls).toEqual([]);
+  });
+});
