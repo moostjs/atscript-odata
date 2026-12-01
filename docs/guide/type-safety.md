@@ -58,7 +58,9 @@ await coffees.update({ ID: 1, soldKg: 2 }); // compile error: soldKg is the view
 
 The explicit `odata.client<typeof CoffeeRow, typeof roastery.Coffee>(CoffeeRow)` still compiles, but is not needed. In generic code a `T` does not resolve `WriteOf<T>`: a function that writes an `InsertOf<T>` through a client takes an `ODataClient<T, T>`.
 
-## On a Moost server
+## On Node: a Moost server, a script or a job
+
+In a Moost server, a script or a job, the calls go through the space, typed the same way ([From scripts and jobs](./server#from-scripts-and-jobs)):
 
 ```ts
 const coffees = await space.getTable(roastery.Coffee).findMany({
@@ -73,7 +75,7 @@ const answer = await space.callOperation({
 answer?.value; // roastery.Coffee[]
 ```
 
-The tables of `space.getTable(type)` are Atscript DB tables, typed by the type. `space.callOperation()` takes a handle, `params` and `rows` as the operation needs them; `space.callOperationByName()` a name, untyped. See [From scripts and jobs](./server#from-scripts-and-jobs).
+The tables of `space.getTable(type)` are Atscript DB tables, typed by the type. `space.callOperation()` takes a handle, `params` and `rows` as the operation needs them; `space.callOperationByName()` a name, untyped.
 
 ## On a Moost page
 

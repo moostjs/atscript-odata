@@ -10,7 +10,7 @@ const orders = odata.client(sales.Order); // ODataClient<typeof sales.Order>
 const url = odata.urlOf(sales.Order); // for Atscript UI's :url
 const { value } = await odata.call(ops.GetPrice, { params: { Material: "M-100" } });
 
-// Moost server
+// Node: a Moost server, a script or a job (the space)
 const rows = await space.getTable(sales.Order).findMany({ filter: { Status: "O" } });
 const answer = await space.callOperation({
   operation: ops.GetPrice,
