@@ -65,6 +65,7 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 - **The server reads the live `$metadata` once**, at start: restart it to pick up a changed service.
 - **One value list per property**: the first (unqualified first). Lists in another service, in OData v2 annotation documents outside the `$metadata`, and after the first reference of a value-help service, are not bound. See [Value Helps](./value-helps#what-is-not-bound).
 - **Not emitted**: singletons, media streams, `Edm.Stream`, geography and geometry, `Edm.Untyped`; navigations without exactly one target entity set. Each is listed in the trailer of the `.as` file.
+- **Layout annotations are not read**: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (except their `UI.DataFieldForAction` records, for an operation's label and grouping), and `Common.FieldControl` is not applied. They are not listed in the trailer: your screens decide the layout. See [The trailer](./generating-models#the-trailer-what-the-types-cannot-express).
 - **Presets only**: a service uses the `sap` or the `standard` dialect as a whole, no single switches.
 
 **Hosts**

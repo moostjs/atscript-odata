@@ -98,7 +98,9 @@ Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write an
 
 ## The trailer
 
-The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts. Read it after the first generation and after every metadata change.
+The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts, operations left out. Read it after the first generation and after every metadata change.
+
+Not read and not listed: the layout annotations `UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup` (only their `UI.DataFieldForAction` records: an operation's label and grouping); `Common.FieldControl` / `sap:field-control` is kept in the model module but never applied. Layout = your screens (`@ui.*` annotate blocks, your Vue code).
 
 ## Enrich the generated types
 

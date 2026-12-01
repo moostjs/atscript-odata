@@ -210,7 +210,7 @@ A Moost server serves them through the [controllers module](./operations), which
 
 ### The trailer: what the types cannot express
 
-The `.as` file ends with a comment block that lists everything the service declares and the types do not express, one line each, with the reason:
+The `.as` file ends with a comment block that lists what the service declares about its data and operations and the types do not express, one line each, with the reason:
 
 ```atscript
 // Not expressed in these types (9):
@@ -225,7 +225,7 @@ The `.as` file ends with a comment block that lists everything the service decla
 // - Me: singleton (singletons are not emitted yet)
 ```
 
-Nothing is dropped in silence. What you typically find there:
+What you typically find there:
 
 - **Value lists the generator does not bind**: the lists after the first of a property, lists in another service (`CollectionRoot`), lists whose mapping is in a separate OData v2 annotation document, lists that would repeat a value. See [Value Helps](./value-helps#what-is-not-bound).
 - **Properties without an Atscript type**: streams, geography and geometry, `Edm.Untyped`.
@@ -233,6 +233,8 @@ Nothing is dropped in silence. What you typically find there:
 - **Singletons and media streams**, which are not emitted yet.
 - **Operations left out**: one whose types fall outside the selected entity sets, one the engine cannot call (a structured OData v2 parameter, a structured v4 function parameter, overloads bound alike), an availability path no row can be checked by.
 - **Texts the generator cannot place**: a text through a navigation path, or on a code whose value help does not fill it.
+
+The layout annotations are not read, so they are not listed either: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (only their `UI.DataFieldForAction` records are read, for an operation's label and grouping), and `Common.FieldControl` (`sap:field-control`), which the model module keeps but neither the types nor Atscript UI apply. Your screens decide the layout.
 
 Read the trailer after the first generation and after every metadata change. Each line is either something you can live with, or a hint for an `annotate` block of your own. A service without `language` gets one more line, a note that the hosts read the live `$metadata` in whatever language the service picks.
 
