@@ -2,42 +2,48 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 
 /**
- * The landing's four pain points, one slide each. `answer` marks code with `backticks`; `art` names
- * the before/after illustration pair in `public/img/pains/` (`<art>-light.webp`, `<art>-dark.webp`).
+ * The landing's four pain points, one slide each: all the copy is here. `title` is also the tab's
+ * label; `answer` marks code with `backticks`; `links` are the proof under the answer; `art` names the
+ * before/after illustration pair in `public/img/pains/` (`<art>-light.webp`, `<art>-dark.webp`).
  */
-const PAINS = [
+const SLIDES = [
   {
-    title: "One field has to work differently",
-    why: "In SAP Fiori® elements, going off the template for one field can turn into a project.",
-    answer: "Give that field your own Vue component. The rest of the form stays generated.",
-    link: {
-      text: "Coffee 17 in the demo",
-      href: "https://browser.demo.odata.atscript.dev/coffees/17",
-    },
+    title: "Customize a form field or a table cell",
+    why: "In SAP Fiori® elements, going beyond the template for one field or column can take real effort.",
+    answer: "Name your own Vue component for that field or cell. Everything else stays generated.",
+    links: [
+      { text: "A custom cell: Coffees", href: "https://browser.demo.odata.atscript.dev/coffees" },
+      {
+        text: "Custom fields: Coffee 17",
+        href: "https://browser.demo.odata.atscript.dev/coffees/17",
+      },
+    ],
     art: "field",
   },
   {
-    title: "Going freestyle means wiring it all by hand",
-    why: "Leave the template, and much of what the annotations gave you (value helps, texts, labels) is yours to wire up again.",
+    title: "Building your own screens",
+    why: "Leave the template, and the value helps, texts and labels the annotations gave you are yours to wire up again.",
     answer: "Your own screens still read the annotations.",
-    link: {
-      text: "Order 1091 in the demo",
-      href: "https://browser.demo.odata.atscript.dev/orders/1091",
-    },
+    links: [
+      {
+        text: "Order 1091 in the demo",
+        href: "https://browser.demo.odata.atscript.dev/orders/1091",
+      },
+    ],
     art: "valuehelp",
   },
   {
-    title: "Typos found at runtime",
+    title: "No type-safety",
     why: "Without types for the service's data, a misspelled field fails only when the request runs.",
     answer: "Types come from your `$metadata`, so the compiler catches typos.",
-    link: { text: "Type safety", href: "/guide/type-safety" },
+    links: [{ text: "Type safety", href: "/guide/type-safety" }],
     art: "types",
   },
   {
-    title: "Hard to give the app your brand's look",
+    title: "Branding your app",
     why: "Apps built on a fixed design system look like that system, and changing it takes real work.",
     answer: "Use your palette and fonts. Any built-in style can be overridden.",
-    link: { text: "The demo's look", href: "/demo/browser#your-own-look" },
+    links: [{ text: "The demo's look", href: "/demo/browser#your-own-look" }],
     art: "brand",
   },
 ];
@@ -56,7 +62,7 @@ const tablist = ref(null);
 const tabs = [];
 
 function go(index, byUser = true) {
-  active.value = (index + PAINS.length) % PAINS.length;
+  active.value = (index + SLIDES.length) % SLIDES.length;
   if (byUser) auto.value = false;
   nextTick(() => {
     // Keep the active tab visible where the tabs scroll sideways (phones), without moving the page.
@@ -73,7 +79,7 @@ function onKey(event) {
     ArrowRight: active.value + 1,
     ArrowLeft: active.value - 1,
     Home: 0,
-    End: PAINS.length - 1,
+    End: SLIDES.length - 1,
   }[event.key];
   if (target === undefined) return;
   event.preventDefault();
@@ -120,9 +126,9 @@ onBeforeUnmount(() => observer?.disconnect());
         @keydown="onKey"
       >
         <button
-          v-for="(pain, i) in PAINS"
+          v-for="(slide, i) in SLIDES"
           :id="`pain-tab-${i}`"
-          :key="pain.art"
+          :key="slide.art"
           :ref="(el) => (tabs[i] = el)"
           class="pc-tab"
           :class="{ 'is-running': active === i && auto }"
@@ -134,7 +140,7 @@ onBeforeUnmount(() => observer?.disconnect());
           @click="go(i)"
         >
           <span v-if="active === i && auto" class="pc-progress" @animationend="go(i + 1, false)" />
-          {{ pain.title }}
+          {{ slide.title }}
         </button>
       </div>
       <div class="pc-nav">
@@ -154,29 +160,33 @@ onBeforeUnmount(() => observer?.disconnect());
 
     <div class="pc-slides" @pointerdown="onPointerDown" @pointerup="onPointerUp">
       <div
-        v-for="(pain, i) in PAINS"
+        v-for="(slide, i) in SLIDES"
         :id="`pain-panel-${i}`"
-        :key="pain.art"
+        :key="slide.art"
         class="pc-slide"
         :class="{ 'is-active': active === i }"
         role="tabpanel"
         :aria-labelledby="`pain-tab-${i}`"
       >
         <div class="pc-text">
-          <h3 class="pc-title">{{ pain.title }}</h3>
-          <p class="pc-why">{{ pain.why }}</p>
+          <h3 class="pc-title">{{ slide.title }}</h3>
+          <p class="pc-why">{{ slide.why }}</p>
           <p class="pc-label">What we do</p>
           <p class="pc-answer">
-            <template v-for="([text, code], j) in parts(pain.answer)" :key="j"
+            <template v-for="([text, code], j) in parts(slide.answer)" :key="j"
               ><code v-if="code">{{ text }}</code
               ><template v-else>{{ text }}</template></template
             >
           </p>
-          <a class="pc-link" :href="pain.link.href">{{ pain.link.text }}</a>
+          <p class="pc-links">
+            <a v-for="link in slide.links" :key="link.href" class="pc-link" :href="link.href">{{
+              link.text
+            }}</a>
+          </p>
         </div>
         <figure class="pc-visual" aria-hidden="true">
-          <img class="pc-light" :src="`/img/pains/${pain.art}-light.webp`" alt="" loading="lazy" />
-          <img class="pc-dark" :src="`/img/pains/${pain.art}-dark.webp`" alt="" loading="lazy" />
+          <img class="pc-light" :src="`/img/pains/${slide.art}-light.webp`" alt="" loading="lazy" />
+          <img class="pc-dark" :src="`/img/pains/${slide.art}-dark.webp`" alt="" loading="lazy" />
           <figcaption><span>Before</span><span>With Atscript OData</span></figcaption>
         </figure>
       </div>
@@ -232,6 +242,7 @@ onBeforeUnmount(() => observer?.disconnect());
   font-weight: 600;
   line-height: 1.35;
   text-align: left;
+  text-wrap: balance;
   color: var(--od-ink-3);
   cursor: pointer;
   scroll-snap-align: start;
@@ -382,9 +393,14 @@ onBeforeUnmount(() => observer?.disconnect());
   background: var(--od-violet-tint);
   color: var(--od-violet);
 }
+.pc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 16px 0 0;
+}
 .pc-link {
   display: inline-block;
-  margin-top: 16px;
   font-size: 15px;
   font-weight: 600;
   color: var(--od-violet);
