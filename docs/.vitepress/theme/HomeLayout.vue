@@ -626,7 +626,7 @@ odata({
             </ol>
 
             <div class="code-block">
-              <h3 class="code-title">The model is generated. The screen is plain Vue.</h3>
+              <h3 class="code-title">The model is generated. The screen is plain Vue</h3>
               <p class="code-lead">
                 Generated on every build, imported like any module, checked by the compiler.
               </p>
@@ -671,7 +671,7 @@ odata({
         <section class="section section-open" aria-labelledby="open-title">
           <div class="section-inner od-reveal">
             <p class="eyebrow">Open and honest</p>
-            <h2 id="open-title" class="section-title">Open source, and plain about its limits.</h2>
+            <h2 id="open-title" class="section-title">Open source, and plain about its limits</h2>
             <ul class="facts">
               <li class="fact">
                 <h3>MIT-licensed and open source</h3>
@@ -716,7 +716,7 @@ odata({
             <img class="only-dark" src="/img/art-panes-dark.webp" alt="" loading="lazy" />
           </div>
           <div class="section-inner cta-inner od-reveal">
-            <h2 id="cta-title" class="cta-title">Start with your OData service.</h2>
+            <h2 id="cta-title" class="cta-title">Start with your OData service</h2>
             <p class="cta-lead">
               Save its <code>$metadata</code>, generate the models, build the first screen.
             </p>
