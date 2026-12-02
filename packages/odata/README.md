@@ -27,8 +27,8 @@ pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscr
 pnpm add -D unplugin-atscript
 ```
 
-Needs Atscript 0.2.31 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`),
-`@atscript/db` 0.1.209 or newer, `@atscript/ui` 0.1.205 or newer and `@uniqu/core` 0.3.0 or newer.
+Needs Atscript 0.2.32 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`),
+`@atscript/db` 0.1.210 or newer, `@atscript/ui` 0.1.206 or newer and `@uniqu/core` 0.3.0 or newer.
 
 The generated `.as` files use annotations of `@atscript/db` and `@atscript/ui`, so the build needs
 their plugins next to this one; both hosts need them at runtime too. The packages of each host are

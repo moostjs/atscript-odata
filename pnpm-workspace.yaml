@@ -3,23 +3,23 @@ packages:
   - docs
 
 catalog:
-  "@atscript/core": ^0.2.31
-  "@atscript/db": ^0.1.209
-  "@atscript/db-client": ^0.1.209
-  "@atscript/moost-db": ^0.1.209
-  "@atscript/typescript": ^0.2.31
-  "@atscript/ui": ^0.1.205
-  "@atscript/ui-table": ^0.1.205
-  "@moostjs/event-http": ^0.7.13
+  "@atscript/core": ^0.2.32
+  "@atscript/db": ^0.1.210
+  "@atscript/db-client": ^0.1.210
+  "@atscript/moost-db": ^0.1.210
+  "@atscript/typescript": ^0.2.32
+  "@atscript/ui": ^0.1.206
+  "@atscript/ui-table": ^0.1.206
+  "@moostjs/event-http": ^0.7.14
   "@types/node": ^24
   "@uniqu/core": ^0.3.0
   "@uniqu/url": ^0.3.0
-  "@wooksjs/event-core": ^0.8.8
-  "@wooksjs/event-http": ^0.8.8
-  "@wooksjs/http-body": ^0.8.8
-  "moost": ^0.7.13
+  "@wooksjs/event-core": ^0.8.9
+  "@wooksjs/event-http": ^0.8.9
+  "@wooksjs/http-body": ^0.8.9
+  "moost": ^0.7.14
   typescript: ^5
-  unplugin-atscript: ^0.2.31
+  unplugin-atscript: ^0.2.32
   vite: npm:@voidzero-dev/vite-plus-core@0.1.14
   vite-plus: 0.1.14
   vitest: npm:@voidzero-dev/vite-plus-test@0.1.14

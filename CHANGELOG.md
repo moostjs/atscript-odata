@@ -2,7 +2,7 @@
 
 ## 0.0.8 (unreleased)
 
-Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them. OData v2 services change too: many of SAP's carry a static `Common.FieldControl` in their vocabulary annotations, which now applies as well.
+Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them. OData v2 services change too: many of SAP's carry a static `Common.FieldControl` in their vocabulary annotations, which now applies as well. Ecosystem round 24: Atscript 0.2.32, Atscript DB 0.1.210, Atscript UI 0.1.206, Moost 0.7.14 and Wooks 0.8.9.
 
 ### Added
 
@@ -11,10 +11,12 @@ Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.r
 
 ### Changed
 
+- A create form leaves a field the service fills unset, and does not demand it: Atscript UI 0.1.206 makes every `@db.default*` field optional on a create form. That covers the generated `@db.default.store` of a property the service computes (now also a static `ReadOnly`, which may be `Nullable="false"`) and the `@db.default.uuid` of a GUID key it generates.
 - The trailer of a generated `.as` file lists the bounds the types cannot hold, of a `decimal`, a `long`, a date, an enum or a collection's items, or beyond a JS number (`1e400`, `INF`); the other constraints of a collection parameter's items (a maximum length), as a collection property's were; and a parameter's field control other than `Mandatory` or `Optional`. Before, bounds were dropped without a line.
 
 ### Breaking (preview)
 
+- Peer dependencies: Atscript 0.2.32 (`@atscript/typescript`; `@atscript/core`, an optional peer of `@atscript/odata`), Atscript DB 0.1.210 (`@atscript/db`, optional for `@atscript/odata`; `@atscript/db-client` of `@atscript/odata-client`, optional for `@atscript/moost-odata`; `@atscript/moost-db` of `@atscript/moost-odata`), Atscript UI 0.1.206 (`@atscript/ui`, an optional peer of `@atscript/odata` only) and uniqu 0.3.0 (`@uniqu/core`); Moost 0.7.14 and Wooks 0.8.9 for `@atscript/moost-odata`. Build your models with `unplugin-atscript` 0.2.32 and regenerate the generated OData files after the upgrade (`asc -f dts`, or your build).
 - A nullable property or parameter whose field control is `Mandatory` is no longer optional in its type. Code that builds such a row or call without it no longer compiles, and a write or call without it fails validation (`400`) before any request; a text one also refuses `""`. `ODataService.call` refuses a call without such a parameter with `MISSING_PARAMETER`, and the operation verdicts and the drift report count a parameter whose field control becomes `Mandatory` as made required. Regenerate (`asc -f dts`, or your build) and fill the field.
 - A property that is no key with a static `ReadOnly` field control is computed: the engine no longer sends it in a create or an update, and its type drops its `@expect` checks. Before, it was written like any property.
 
@@ -75,6 +77,7 @@ Ecosystem round 22: the calls of both hosts are typed as Atscript DB 0.1.208 typ
 
 ### Changed
 
+- A create form leaves a field the service fills unset, and does not demand it: Atscript UI 0.1.206 makes every `@db.default*` field optional on a create form. That covers the generated `@db.default.store` of a property the service computes (now also a static `ReadOnly`, which may be `Nullable="false"`) and the `@db.default.uuid` of a GUID key it generates.
 - `@atscript/odata-client`: `ODataClientView.own` lists the fields a write through the view drops, taken from `@atscript/db/meta`'s `writableViewReadOnlyFields`. It is empty for a view that is not `@db.view.writable`, which takes no writes. Before, it listed the view's own fields for any view.
 
 ### Known limitations
