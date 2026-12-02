@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.8 (unreleased)
+## 0.0.8 (2026-12-02)
 
 Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them. OData v2 services change too: many of SAP's carry a static `Common.FieldControl` in their vocabulary annotations, which now applies as well. Ecosystem round 24: Atscript 0.2.32, Atscript DB 0.1.210, Atscript UI 0.1.206, Moost 0.7.14 and Wooks 0.8.9.
 
