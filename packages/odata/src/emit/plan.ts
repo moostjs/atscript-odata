@@ -236,14 +236,20 @@ function collectRefArgs(annotations: PlanAnnotation[], into: Set<string>): void 
 /** A scalar property usable in a value help: its design type. */
 type Design = PlanPrimitiveDef["designType"];
 
-/** What the value help of a property writes besides the property itself. */
-interface ValueHelp {
+/** What a code is bound to (value help or foreign key): the type it is picked from, and its field. */
+interface Binding {
+  type: TypeNode;
+  field: string;
+}
+
+/**
+ * What the value help of a property writes besides the property itself; bound to the type it
+ * lists, and the field of it the pick commits.
+ */
+interface ValueHelp extends Binding {
   annotations: PlanAnnotation[];
   /** Its fills: the property each writes, and the list property it is written from. */
   fills: Map<string, string>;
-  /** The table it lists, and the field of it the pick commits. */
-  target: Table;
-  field: string;
 }
 
 /** How atscript-ui shows a code with its text; `undefined` is its default, `textKey`. */
@@ -419,8 +425,6 @@ class Planner {
   private readonly valueHelpTypes: TypeNode[] = [];
   private readonly valueHelpTables = new Map<string, Map<string, Table>>();
   private readonly bound = new Set<Table>();
-  /** The planned properties of each type, by name. */
-  private readonly plannedProps = new Map<TypeNode, Map<string, PlanProp>>();
   /** The dictionary label of each type that has one (`@ui.dict.label`). */
   private readonly dictLabels = new Map<TypeNode, DictLabel>();
   /** The texts of codes through a navigation, labelled once every type is planned. */
@@ -461,7 +465,7 @@ class Planner {
     for (const singleton of Object.values(this.model.singletons)) {
       this.skip("singleton", singleton.name, "singleton", "singletons are not emitted yet", []);
     }
-    this.labelNavigationTexts();
+    this.labelNavigationTexts(interfaces);
 
     this.select(aliases, interfaces);
     const operations = this.planOperations(interfaces);
@@ -656,7 +660,6 @@ class Planner {
       const planned = this.planProp(node, prop);
       if (planned) props.push(planned);
     }
-    this.plannedProps.set(node, new Map(props.map((p) => [p.name, p])));
     const table = node.table && this.tableOf(node, node.table.name);
     if (table) props.push(...this.versionToken(table), ...this.planNavigations(table));
     if (node.valueHelpService !== undefined) {
@@ -967,23 +970,22 @@ class Planner {
 
     const valueHelp = this.planValueHelp(node, prop, element);
     if (valueHelp) annotations.push(...valueHelp.annotations);
+    // The principal's key field the foreign key holds in this property.
+    const ref = fk?.pairs.find((p) => p.prop === prop.name)!.ref;
     // What the code is bound to: its value help, else its foreign key (as atscript-ui takes it).
-    const binding = valueHelp
-      ? { type: valueHelp.target.type, field: valueHelp.field }
-      : fk && { type: fk.principal.type, field: fk.pairs.find((p) => p.prop === prop.name)!.ref };
+    const binding = valueHelp ?? (fk && { type: fk.principal.type, field: ref! });
     const valueLabel = this.planValueLabel(node, prop, element, binding, annotations, valueHelp);
     if (valueLabel) annotations.push(valueLabel);
-    if (this.isKeyText(node, prop)) {
+    const keyText = this.keyTextOf(node, prop);
+    if (keyText) {
       // Shown as the key is shown: its text's arrangement.
-      const key = this.inheritedProp(node, this.keyOf(node)[0]!)!;
-      const label = { field: prop.name, arrangement: arrangementOf(key.text!.arrangement) };
+      const label = { field: prop.name, arrangement: arrangementOf(keyText.arrangement) };
       this.dictLabels.set(node, label);
       annotations.push(annotate("ui.dict.label", label.arrangement));
     }
 
     if (fk) {
-      const ref = fk.pairs.find((p) => p.prop === prop.name)!.ref;
-      type = { kind: "ref", name: fk.principal.name, path: [ref] };
+      type = { kind: "ref", name: fk.principal.name, path: [ref!] };
       annotations.push(annotate("db.rel.FK", fk.alias));
     }
 
@@ -1188,7 +1190,7 @@ class Planner {
         : []),
     ];
     if (select) annotations.push(annotate("ui.type", "select"));
-    return { annotations, fills, target, field };
+    return { annotations, fills, type, field };
   }
 
   /**
@@ -1246,14 +1248,17 @@ class Planner {
   }
 
   /**
-   * Whether `prop` is the text of the only key property of entity type `node` (`Common.Text`,
+   * The text of the only key property of entity type `node`, when `prop` is it (`Common.Text`,
    * `sap:text` naming a string sibling): what a value-help picker lists the type's rows by
    * (`@ui.dict.label`; without it atscript-ui takes the first string property that is not a key).
    * One per type: a composite key has no single text.
    */
-  private isKeyText(node: TypeNode, prop: PropertyModel): boolean {
+  private keyTextOf(node: TypeNode, prop: PropertyModel): PropertyModel["text"] {
     const key = this.keyOf(node);
-    return key.length === 1 && this.textOf(node, key[0]!) === prop.name && this.isStringProp(prop);
+    if (key.length !== 1 || this.textOf(node, key[0]!) !== prop.name || !this.isStringProp(prop)) {
+      return undefined;
+    }
+    return this.inheritedProp(node, key[0]!)!.text;
   }
 
   /**
@@ -1267,7 +1272,7 @@ class Planner {
     node: TypeNode,
     prop: PropertyModel,
     element: Element,
-    binding: { type: TypeNode; field: string } | undefined,
+    binding: Binding | undefined,
     annotations: PlanAnnotation[],
     valueHelp: ValueHelp | undefined,
   ): PlanAnnotation | undefined {
@@ -1311,7 +1316,7 @@ class Planner {
   private planNavigationText(
     node: TypeNode,
     code: string,
-    binding: { type: TypeNode; field: string } | undefined,
+    binding: Binding | undefined,
     annotations: PlanAnnotation[],
     text: NonNullable<PropertyModel["text"]>,
   ): string | undefined {
@@ -1361,13 +1366,15 @@ class Planner {
    * other types too); a binding whose text or arrangement differs from the target's label gets
    * `@ui.valueHelp.label`. In model order: the first text of a type labels it.
    */
-  private labelNavigationTexts(): void {
+  private labelNavigationTexts(interfaces: PlanInterface[]): void {
     for (const text of this.navigationTexts) {
       const { target, field, arrangement } = text;
       const label = [target, ...this.ancestors(target)]
         .map((type) => this.dictLabels.get(type))
         .find(Boolean);
-      const planned = this.plannedProps.get(target)?.get(field);
+      const planned = interfaces
+        .find((i) => i.name === target.name)
+        ?.props.find((p) => p.name === field);
       if (!label && planned && !this.inherits(target)) {
         planned.annotations.push(annotate("ui.dict.label", arrangement));
         this.dictLabels.set(target, { field, arrangement });

@@ -115,24 +115,28 @@ export async function sendRead(
     request.method === "GET" &&
     !(init as BatchSendInit)[BATCH_SLOT] &&
     longReadsBatched.has(transport) &&
-    transport.url(request).length > MAX_GET_URL &&
-    !knownWithoutBatch(transport);
+    !knownWithoutBatch(transport) &&
+    transport.url(request).length > MAX_GET_URL;
   if (!long) return transport.send(request, init);
   let outcome: ODataBatchOutcome;
   try {
     [[outcome]] = (await transport.sendBatch([{ request }], init)) as [[ODataBatchOutcome]];
   } catch (error) {
-    if (!isODataError(error) || error.hint !== "batch-unsupported") throw error;
-    markWithoutBatch(transport);
+    if (!noBatchEndpoint(transport, error)) throw error;
     return transport.send(request, init);
   }
   if (outcome.ok) return outcome.response;
   throw outcome.error;
 }
 
-/** Remembers that the service of `transport` has no `$batch` endpoint. */
-function markWithoutBatch(transport: ODataTransport): void {
-  withoutBatch.set(transport, Date.now());
+/**
+ * Whether `error` says the service of `transport` has no `$batch` endpoint; remembers it when it
+ * does.
+ */
+function noBatchEndpoint(transport: ODataTransport, error: unknown): boolean {
+  const unsupported = isODataError(error) && error.hint === "batch-unsupported";
+  if (unsupported) withoutBatch.set(transport, Date.now());
+  return unsupported;
 }
 
 /**
@@ -333,8 +337,7 @@ export function createBatch(
         });
       } catch (error) {
         // No `$batch` endpoint: what every batch of the service goes by, explicit ones too.
-        const unsupported = isODataError(error) && error.hint === "batch-unsupported";
-        if (unsupported) markWithoutBatch(transport);
+        const unsupported = noBatchEndpoint(transport, error);
         if (auto && unsupported) {
           alone(sent, init);
         } else {
@@ -458,8 +461,7 @@ export async function sendEach<T>(
       settled.every((outcome) => outcome.status === "rejected" && outcome.reason === first.reason);
     if (!whole) return settled;
     const error: unknown = first.reason;
-    if (!isODataError(error) || error.hint !== "batch-unsupported") throw error;
-    markWithoutBatch(service.transport);
+    if (!noBatchEndpoint(service.transport, error)) throw error;
     if (options.resend === false) throw notTogether(error);
   } else if (options.resend === false) {
     // Calls only a `$batch` sends together are never sent one by one, also when another run

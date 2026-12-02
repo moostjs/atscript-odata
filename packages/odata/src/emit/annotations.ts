@@ -45,6 +45,11 @@ const flag = (passedWhenReferred: boolean): AnnotationDef => ({
 
 const OPTIONAL_MESSAGE: AnnotationArgDef = { name: "message", type: "string", optional: true };
 const OPTIONAL_ALIAS: AnnotationArgDef = { name: "alias", type: "string", optional: true };
+const OPTIONAL_ARRANGEMENT: AnnotationArgDef = {
+  name: "arrangement",
+  type: "string",
+  optional: true,
+};
 
 /** The `@odata.*` annotations: protocol facts no existing Atscript annotation holds. */
 export const ODATA_ANNOTATIONS = {
@@ -190,23 +195,17 @@ export const ANNOTATIONS = {
     passedWhenReferred: true,
   },
   "ui.valueLabel": {
-    args: [
-      { name: "field", type: "string" },
-      { name: "arrangement", type: "string", optional: true },
-    ],
+    args: [{ name: "field", type: "string" }, OPTIONAL_ARRANGEMENT],
     shape: "object",
     passedWhenReferred: false,
   },
   "ui.valueHelp.label": {
-    args: [
-      { name: "field", type: "string" },
-      { name: "arrangement", type: "string", optional: true },
-    ],
+    args: [{ name: "field", type: "string" }, OPTIONAL_ARRANGEMENT],
     shape: "object",
     passedWhenReferred: true,
   },
   "ui.dict.label": {
-    args: [{ name: "arrangement", type: "string", optional: true }],
+    args: [OPTIONAL_ARRANGEMENT],
     shape: "value",
     passedWhenReferred: false,
   },
