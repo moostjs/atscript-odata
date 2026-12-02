@@ -2,8 +2,8 @@
 <!--
   SYNTHETIC FIXTURE. Hand-written OData v4 $metadata with field control (Common.FieldControl:
   static by name and by code, and dynamic) and value bounds (Validation.Minimum, Validation.Maximum,
-  Validation.Exclusive) on properties and on the parameters of a bound action. Not taken from any
-  real system; all names are invented.
+  Validation.Exclusive) on properties, on a foreign key and on the parameters of a bound action.
+  Not taken from any real system; all names are invented.
 -->
 <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
     <edmx:Reference Uri="https://example.org/vocabularies/Common.xml">
@@ -18,8 +18,21 @@
     <edmx:DataServices>
         <Schema Namespace="demo.stock.v1" xmlns="http://docs.oasis-open.org/odata/ns/edm">
             <EntityContainer Name="Stock">
-                <EntitySet Name="Items" EntityType="demo.stock.v1.Item" />
+                <EntitySet Name="Items" EntityType="demo.stock.v1.Item">
+                    <NavigationPropertyBinding Path="warehouse" Target="Warehouses" />
+                </EntitySet>
+                <EntitySet Name="Warehouses" EntityType="demo.stock.v1.Warehouse" />
             </EntityContainer>
+            <EnumType Name="Tier">
+                <Member Name="Basic" Value="1" />
+                <Member Name="Premium" Value="2" />
+            </EnumType>
+            <EntityType Name="Warehouse">
+                <Key>
+                    <PropertyRef Name="ID" />
+                </Key>
+                <Property Name="ID" Type="Edm.Int32" Nullable="false" />
+            </EntityType>
             <EntityType Name="Item">
                 <Key>
                     <PropertyRef Name="ID" />
@@ -43,13 +56,30 @@
                 <Property Name="level" Type="Edm.Byte" />
                 <Property Name="since" Type="Edm.Date" />
                 <Property Name="scores" Type="Collection(Edm.Int32)" />
+                <Property Name="stamp" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="delta" Type="Edm.Int32" />
+                <Property Name="tolerance" Type="Edm.Double" />
+                <Property Name="huge" Type="Edm.Double" />
+                <Property Name="grade" Type="Edm.Byte" />
+                <Property Name="amount" Type="Edm.Decimal" Precision="9" Scale="2" />
+                <Property Name="serial" Type="Edm.Int64" />
+                <Property Name="tier" Type="demo.stock.v1.Tier" />
+                <Property Name="warehouse_ID" Type="Edm.Int32" />
+                <NavigationProperty Name="warehouse" Type="demo.stock.v1.Warehouse">
+                    <ReferentialConstraint Property="warehouse_ID" ReferencedProperty="ID" />
+                </NavigationProperty>
             </EntityType>
             <Action Name="restock" IsBound="true">
                 <Parameter Name="in" Type="demo.stock.v1.Item" />
                 <Parameter Name="quantity" Type="Edm.Int32" />
                 <Parameter Name="reason" Type="Edm.String" />
                 <Parameter Name="clerk" Type="Edm.String" />
+                <Parameter Name="codes" Type="Collection(Edm.String)" MaxLength="20" />
             </Action>
+            <Annotations Target="demo.stock.v1.Item/ID">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
             <Annotations Target="demo.stock.v1.Item/title">
                 <Annotation Term="Common.FieldControl"
                     EnumMember="Common.FieldControlType/Mandatory" />
@@ -116,6 +146,47 @@
             </Annotations>
             <Annotations Target="demo.stock.v1.Item/scores">
                 <Annotation Term="Validation.Minimum" Int="1" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/stamp">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/delta">
+                <Annotation Term="Validation.Minimum" Int="-50" />
+                <Annotation Term="Validation.Maximum" Int="50" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/tolerance">
+                <Annotation Term="Validation.Minimum" Float="1e-7" />
+                <Annotation Term="Validation.Maximum" Float="1e+21" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/huge">
+                <Annotation Term="Validation.Minimum" Float="-INF" />
+                <Annotation Term="Validation.Maximum" Float="1e400" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/grade">
+                <Annotation Term="Validation.Minimum" Int="0">
+                    <Annotation Term="Validation.Exclusive" />
+                </Annotation>
+                <Annotation Term="Validation.Maximum" Int="255">
+                    <Annotation Term="Validation.Exclusive" />
+                </Annotation>
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/amount">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/serial">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/tier">
+                <Annotation Term="Validation.Minimum" Int="1" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/warehouse_ID">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+                <Annotation Term="Validation.Minimum" Int="1" />
+                <Annotation Term="Validation.Maximum" Int="9999" />
             </Annotations>
             <Annotations Target="demo.stock.v1.restock(demo.stock.v1.Item)/quantity">
                 <Annotation Term="Common.FieldControl"

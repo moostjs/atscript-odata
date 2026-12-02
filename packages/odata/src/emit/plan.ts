@@ -328,25 +328,26 @@ const BOUND_KEYS = {
 } as const;
 
 /**
- * What the `Validation.Minimum` / `Validation.Maximum` of a primitive value give it:
- * `@expect.min` / `@expect.max` on a number (`@expect.exclusiveMin` / `.exclusiveMax` for an
- * exclusive bound), each with what it says; and the bounds that cannot be annotated. An inclusive
- * bound that is no narrower than the range the primitive checks by itself (`number.int.uint8`, …)
- * is left out: on the property it would replace that range.
+ * What the `Validation.Minimum` / `Validation.Maximum` of a value give it: `@expect.min` /
+ * `@expect.max` on a number (`@expect.exclusiveMin` / `.exclusiveMax` for an exclusive bound),
+ * each with what it says; and the bounds that cannot be annotated, of any other value (an enum or
+ * a structured one has no `scalar`). An inclusive bound that is no narrower than the range the
+ * primitive checks by itself (`number.int.uint8`, …) is left out: on the property it would
+ * replace that range.
  */
 function boundFacts(
-  scalar: NonNullable<Element["scalar"]>,
+  scalar: Element["scalar"],
   bounds: { minimum?: ValueBound; maximum?: ValueBound },
 ): { facts: { name: string; annotation: PlanAnnotation }[]; unapplied: Unapplied[] } {
   const facts: { name: string; annotation: PlanAnnotation }[] = [];
   const unapplied: Unapplied[] = [];
-  const primitive = PLAN_PRIMITIVES[scalar.primitive];
-  const design = primitive.designType;
+  const primitive = scalar && PLAN_PRIMITIVES[scalar.primitive];
+  const design = primitive?.designType;
   for (const side of ["minimum", "maximum"] as const) {
     const bound = bounds[side];
     if (!bound) continue;
     const name = `${bound.exclusive ? "exclusive " : ""}${side} ${bound.value}`;
-    if (design !== "number") {
+    if (!primitive || design !== "number") {
       const why =
         design === "decimal" || design === "long"
           ? `@expect.min and @expect.max check numbers, and a ${design} is text in Atscript`
@@ -841,13 +842,13 @@ class Planner {
     this.pushText(annotations, "meta.description", clean(prop.quickInfo));
     // A static field control (`Common.FieldControl`): `Mandatory` requires the value (the property
     // is not optional, and a text must not be empty), unless the service fills it (computed);
-    // `ReadOnly` makes it read-only; `Hidden` and `Inapplicable` hide it as `UI.Hidden` does.
-    // `Optional` is what a field is anyway. A dynamic one (a path, as every v2
+    // `Hidden` and `Inapplicable` hide it as `UI.Hidden` does. `ReadOnly` made it computed but on
+    // a key (normalize). `Optional` is what a field is anyway. A dynamic one (a path, as every v2
     // `sap:field-control`) is UI state per entity: neither applied nor listed, as the layout
     // annotations.
     const control = prop.fieldControl?.static;
     const required = control === "Mandatory" && !prop.computed;
-    if (prop.computed || control === "ReadOnly") annotations.push(annotate("meta.readonly"));
+    if (prop.computed) annotations.push(annotate("meta.readonly"));
     if (required && single && isText(scalar)) annotations.push(annotate("meta.required"));
     // The service's default (`DefaultValue`) starts a new entity's form. `@meta.default` holds its
     // text as Atscript reads it: a string field's as it is, any other's as JSON (`3`, `true`).
@@ -886,16 +887,16 @@ class Planner {
       else itemFacts.push(name);
     };
 
+    // A value the service computes is its own: no value constraint (`@expect.*`) on it. A form
+    // still validates a read-only field, and a pick may fill it with a longer text than the
+    // service declares (the engine drops it from writes either way). The type stays.
     if (scalar) {
-      // A value the service computes is its own: no value constraint (`@expect.*`) on it. A form
-      // still validates a read-only field, and a pick may fill it with a longer text than the
-      // service declares (the engine drops it from writes either way). The type stays.
       for (const fact of scalarFacts(scalar, !prop.computed)) itemFact(fact.name, fact.annotation);
-      if (!prop.computed) {
-        const bounds = boundFacts(scalar, prop);
-        for (const fact of bounds.facts) itemFact(fact.name, fact.annotation);
-        for (const { what, why } of bounds.unapplied) skip("annotation", what, why);
-      }
+    }
+    if (!prop.computed) {
+      const bounds = boundFacts(scalar, prop);
+      for (const fact of bounds.facts) itemFact(fact.name, fact.annotation);
+      for (const { what, why } of bounds.unapplied) skip("annotation", what, why);
     }
     if (prop.upperCase) {
       if (scalar?.edm === "String") {
@@ -1762,18 +1763,16 @@ class Planner {
     if (control === "Mandatory" && !parameter.collection && isText(element.scalar)) {
       annotations.push(annotate("meta.required"));
     }
-    if (element.scalar) {
-      const bounds = boundFacts(element.scalar, parameter);
-      for (const item of bounds.unapplied) note(item);
-      if (!parameter.collection) {
-        for (const fact of scalarFacts(element.scalar, true)) annotations.push(fact.annotation);
-        for (const fact of bounds.facts) annotations.push(fact.annotation);
-      } else if (bounds.facts.length > 0) {
-        note({
-          what: bounds.facts.map((fact) => fact.name).join(", "),
-          why: "constraints on the items of a collection cannot be annotated on the parameter",
-        });
-      }
+    const bounds = boundFacts(element.scalar, parameter);
+    for (const item of bounds.unapplied) note(item);
+    const facts = [...(element.scalar ? scalarFacts(element.scalar, true) : []), ...bounds.facts];
+    if (!parameter.collection) {
+      for (const fact of facts) annotations.push(fact.annotation);
+    } else if (facts.length > 0) {
+      note({
+        what: facts.map((fact) => fact.name).join(", "),
+        why: "constraints on the items of a collection cannot be annotated on the parameter",
+      });
     }
     return {
       name: parameter.name,

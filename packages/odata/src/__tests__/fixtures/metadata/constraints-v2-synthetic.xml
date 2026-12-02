@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the style of an SAP Gateway OData v2 $metadata document whose
+  vocabulary annotations carry a static field control (Common.FieldControl) and value bounds
+  (Validation.Minimum, Validation.Maximum) on properties and on the parameters of a function
+  import (Container/Import/Parameter targets). Not taken from any real system; all names are
+  invented.
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+    xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+    xmlns:sap="http://www.sap.com/Protocols/SAPData">
+    <edmx:Reference
+        Uri="./IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value"
+        xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common" />
+    </edmx:Reference>
+    <edmx:Reference
+        Uri="./IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_VALIDATION',Version='0001',SAP__Origin='LOCAL')/$value"
+        xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:Include Namespace="Org.OData.Validation.V1" Alias="Validation" />
+    </edmx:Reference>
+    <edmx:DataServices m:DataServiceVersion="2.0">
+        <Schema Namespace="ZDEMO_STOCK_SRV" xml:lang="en" sap:schema-version="1"
+            xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+            <EntityType Name="Item" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="ItemId" />
+                </Key>
+                <Property Name="ItemId" Type="Edm.String" Nullable="false" MaxLength="10" />
+                <Property Name="Title" Type="Edm.String" MaxLength="40" />
+                <Property Name="Quantity" Type="Edm.Int32" />
+                <Property Name="CreatedBy" Type="Edm.String" Nullable="false" MaxLength="12" />
+                <Property Name="Internal" Type="Edm.String" MaxLength="10" />
+            </EntityType>
+            <EntityContainer Name="ZDEMO_STOCK_SRV_Entities" m:IsDefaultEntityContainer="true">
+                <EntitySet Name="ItemSet" EntityType="ZDEMO_STOCK_SRV.Item"
+                    sap:content-version="1" />
+                <FunctionImport Name="Restock" ReturnType="ZDEMO_STOCK_SRV.Item"
+                    EntitySet="ItemSet" m:HttpMethod="POST" sap:action-for="ZDEMO_STOCK_SRV.Item">
+                    <Parameter Name="ItemId" Type="Edm.String" Mode="In" MaxLength="10" />
+                    <Parameter Name="Quantity" Type="Edm.Int32" Mode="In" Nullable="true" />
+                    <Parameter Name="Reason" Type="Edm.String" Mode="In" Nullable="true"
+                        MaxLength="40" />
+                    <Parameter Name="Clerk" Type="Edm.String" Mode="In" Nullable="true" />
+                </FunctionImport>
+            </EntityContainer>
+            <Annotations Target="ZDEMO_STOCK_SRV.Item/ItemId"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.Item/Title"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.Item/Quantity"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Validation.Minimum" Int="0" />
+                <Annotation Term="Validation.Maximum" Int="999" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.Item/CreatedBy"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.Item/Internal"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Hidden" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.ZDEMO_STOCK_SRV_Entities/Restock/Quantity"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+                <Annotation Term="Validation.Minimum" Int="1" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.ZDEMO_STOCK_SRV_Entities/Restock/Reason"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="ZDEMO_STOCK_SRV.ZDEMO_STOCK_SRV_Entities/Restock/Clerk"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

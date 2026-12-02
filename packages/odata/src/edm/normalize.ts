@@ -357,11 +357,14 @@ function assign<T, K extends keyof T>(target: T, key: K, value: T[K] | undefined
  * @param typeArrangement `UI.TextArrangement` of the owning type, the default for its properties.
  * @param entitySets the entity sets of the service, capabilities folded: a value list mapping
  *   takes its search support from its set.
+ * @param isKey the property is a key of its entity type.
  */
+// oxlint-disable-next-line max-params
 export function applyPropertyAnnotations(
   property: PropertyModel,
   typeArrangement: TextArrangement | undefined,
   entitySets: Record<string, EntitySetModel>,
+  isKey: boolean,
 ): void {
   const annotations = property.annotations;
   assign(property, "label", takeString(annotations, TERM.label));
@@ -411,6 +414,9 @@ export function applyPropertyAnnotations(
   if (takeBoolean(annotations, TERM.hidden)) property.hidden = true;
 
   assign(property, "fieldControl", takeFieldControl(annotations));
+  // A static `ReadOnly` is `Core.Computed` to the service (SAP CAP ignores the value on input),
+  // but on a key, which a create still sets.
+  if (property.fieldControl?.static === "ReadOnly" && !isKey) property.computed = true;
   assign(property, "minimum", takeBound(annotations, TERM.minimum));
   assign(property, "maximum", takeBound(annotations, TERM.maximum));
 

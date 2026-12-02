@@ -139,7 +139,10 @@ function readInteger(text: string): number | string {
   return /^[+-]?\d+$/.test(text.trim()) && Number.isSafeInteger(value) ? value : text;
 }
 
-/** A number when it survives the conversion exactly enough; otherwise the text (`INF`, `NaN`, long decimals). */
+/**
+ * A number when it survives the conversion exactly enough; otherwise the text (`INF`, `NaN`, long
+ * decimals, `1e400` beyond a JS number).
+ */
 function readNumber(text: string): number | string {
   const trimmed = text.trim();
   if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed)) return text;
@@ -147,7 +150,8 @@ function readNumber(text: string): number | string {
     .replace(/[eE].*$/, "")
     .replace(/\D/g, "")
     .replace(/^0+/, "");
-  return significantDigits.length > 15 ? text : Number(trimmed);
+  const value = Number(trimmed);
+  return significantDigits.length > 15 || !Number.isFinite(value) ? text : value;
 }
 
 /** `Namespace.Type/Member Namespace.Type/Other` → `Member Other`. */

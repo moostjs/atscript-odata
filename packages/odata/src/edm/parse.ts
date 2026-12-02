@@ -388,9 +388,15 @@ function fold(ctx: ParseContext): void {
     const arrangement = typeTextArrangement(type.annotations);
     // Units stated by `Measures.ISOCurrency` / `Measures.Unit`, whose kind is certain.
     const statedUnits = new Set<PropertyModel>();
+    const key = "key" in type ? type.key : [];
     for (const property of Object.values(type.properties)) {
       const before = property.unit;
-      applyPropertyAnnotations(property, arrangement, model.entitySets);
+      applyPropertyAnnotations(
+        property,
+        arrangement,
+        model.entitySets,
+        key.includes(property.name),
+      );
       if (property.unit && property.unit !== before) statedUnits.add(property);
     }
     settleUnits(type, statedUnits);
