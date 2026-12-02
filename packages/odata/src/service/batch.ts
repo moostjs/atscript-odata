@@ -103,8 +103,9 @@ export function batchLongReads(transport: ODataTransport): void {
  * {@link MAX_GET_URL} goes as a `$batch` of its one request, where the service takes `$batch`:
  * SAP Gateway and the proxies in front of it refuse a longer request line (`414`), as a filter of
  * 100 UUID keys makes one. It resolves and rejects as the GET would. A `$batch` the service has no
- * endpoint for (`404`, `405`, `501`) marks it so, and the GET goes out as it is. A request queued
- * in a batch is the batch's: its URL is in the body anyway.
+ * endpoint for (`404`, `405`, `501`) marks it so, and the GET goes out as it is. A call made with
+ * `batch: false` goes as a GET: the caller opted out. A request queued in a batch is the batch's:
+ * its URL is in the body anyway.
  */
 export async function sendRead(
   transport: ODataTransport,
@@ -113,6 +114,7 @@ export async function sendRead(
 ): Promise<ODataResponse> {
   const long =
     request.method === "GET" &&
+    (init as { batch?: false }).batch !== false &&
     !(init as BatchSendInit)[BATCH_SLOT] &&
     longReadsBatched.has(transport) &&
     !knownWithoutBatch(transport) &&

@@ -4,6 +4,7 @@ import type { ServiceModel } from "../../edm/model";
 import { MAX_GET_URL } from "../../service/batch";
 import type { ReadSpec } from "../../protocol";
 import { createODataService, type ODataServiceOptions } from "../../service";
+import { isODataError } from "../../transport";
 import { server, type Received } from "../batch-server";
 import { gatewayV2, GATEWAY_ROOT, HOST, json, model, text } from "./helpers";
 
@@ -77,6 +78,84 @@ describe("a read whose URL is too long for a GET", () => {
     const declared = gateway();
     await serviceOf(unsupported, declared).read(LOOKUP);
     expect(declared.log).toEqual([expect.stringMatching(/^GET OrderSet\?\$filter=/)]);
+  });
+
+  it("goes as a GET when the call says batch: false, auto-batching or not", async () => {
+    for (const extra of [{}, { batch: { auto: true } }] as const) {
+      const net = gateway();
+      expect(
+        (await serviceOf(gatewayV2(), net, extra).read(LOOKUP, { batch: false })).rows,
+      ).toHaveLength(2);
+      expect(net.log).toEqual([expect.stringMatching(/^GET OrderSet\?\$filter=/)]);
+    }
+  });
+
+  it("counts through a $batch", async () => {
+    const net = gateway();
+    expect(await serviceOf(gatewayV2(), net).count(LOOKUP)).toBe(2);
+    expect(net.log).toEqual(["HEAD ", "POST $batch"]);
+    expect(net.batches).toEqual([[expect.stringMatching(/^GET OrderSet\/\$count\?\$filter=/)]]);
+  });
+
+  it("reads one row through a $batch: its ETag, and a missing row as none", async () => {
+    // A query option every request carries makes every URL long.
+    const query = { "sap-pad": "x".repeat(MAX_GET_URL) };
+    const net = server(V2_ROOT, (request) =>
+      request.resource.startsWith("OrderSet(OrderId='A')")
+        ? json({ d: { OrderId: "A" } }, { headers: { etag: 'W/"7"' } })
+        : json(
+            { error: { code: "NF", message: { lang: "en", value: "Not found" } } },
+            { status: 404 },
+          ),
+    );
+    const service = serviceOf(gatewayV2(), net, { query });
+    const one = await service.readOne({ entitySet: "OrderSet", key: { OrderId: "A" } });
+    expect(one).toMatchObject({ row: { OrderId: "A" }, etag: 'W/"7"' });
+    expect(await service.readOne({ entitySet: "OrderSet", key: { OrderId: "B" } })).toBeUndefined();
+    expect(net.log.map((line) => line.split("?")[0])).toEqual([
+      "HEAD ",
+      "POST $batch",
+      "POST $batch",
+    ]);
+  });
+
+  it("fails with the error the GET gets", async () => {
+    const refuse = () =>
+      json({ error: { code: "ZE/001", message: { lang: "en", value: "Boom" } } }, { status: 400 });
+    const failure = async (extra: Partial<ODataServiceOptions>) => {
+      try {
+        await serviceOf(gatewayV2(), server(V2_ROOT, refuse), extra).read(LOOKUP);
+      } catch (error) {
+        if (!isODataError(error)) throw error;
+        const { name, kind, status, code, message, details, request, hint } = error;
+        return { name, kind, status, code, message, details, request, hint };
+      }
+      throw new Error("Expected a rejection");
+    };
+    const viaBatch = await failure({});
+    expect(viaBatch).toMatchObject({ status: 400, code: "ZE/001", message: "Boom" });
+    expect(viaBatch).toEqual(await failure({ batch: false }));
+  });
+
+  it("fetches the CSRF token again when the service refuses it, as a write does", async () => {
+    const net = gateway();
+    let tokens = 0;
+    const fetch: typeof net.fetch = async (url, init) => {
+      if (init.method === "HEAD") {
+        return new Response(null, { status: 200, headers: { "x-csrf-token": `T${++tokens}` } });
+      }
+      const token = new Headers(init.headers).get("x-csrf-token");
+      if (init.method === "POST" && token === "T1") {
+        return new Response("CSRF token validation failed", {
+          status: 403,
+          headers: { "x-csrf-token": "Required" },
+        });
+      }
+      return net.fetch(url, init);
+    };
+    expect((await serviceOf(gatewayV2(), { fetch }).read(LOOKUP)).rows).toHaveLength(2);
+    expect(tokens).toBe(2);
+    expect(net.log).toEqual(["POST $batch"]);
   });
 
   it("goes as a GET after the service answered a $batch as having no endpoint, and from then on", async () => {
