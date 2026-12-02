@@ -1,31 +1,41 @@
 # From SAP CAP
 
-Moving an app from SAP CAP to Atscript, with a working app after every step: (1) new screens over the unchanged SAP CAP service through Atscript OData; (2) entities moved to Atscript DB one service, or one group of related sets, at a time, behind a Moost server; (3) the SAP CAP runtime removed. Step 1 is this skill; step 2 is mostly the atscript-db skill.
+Moving an SAP CAP app to Atscript in three steps, each a working app. Worked through in the example repo https://github.com/moostjs/atscript-odata-from-cap (a bookshop: Books, `@readonly` Authors, a Genres code list, one rule, one bound action `restock`), one folder per step:
 
-## Quick start (step 1)
+| Step                                | Folder             | Page talks to                      | SAP CAP                  |
+| ----------------------------------- | ------------------ | ---------------------------------- | ------------------------ |
+| 1. Browser app served by SAP CAP    | `1_atscript_spa`   | SAP CAP's OData, browser client    | runs, serves the page    |
+| 2. Moost server in front of SAP CAP | `2_atscript_moost` | `/api/catalog/<Set>` (REST)        | runs, behind the server  |
+| 3. Replace SAP CAP with Atscript DB | `3_atscript_full`  | the same `/api/catalog/<Set>` URLs | gone (SQLite, no `@sap`) |
+
+Steps 1–2 are this skill; step 3's tables, sync and hooks are mostly the atscript-db skill.
+
+## Step 1: browser app served by SAP CAP
 
 ```bash
-npx atscript-odata fetch 'http://localhost:4004/odata/v4/catalog/$metadata' --out src/odata/catalog.xml --language en
+npx atscript-odata fetch http://localhost:4004/odata/v4/catalog --out src/generated/catalog.xml --language en
 ```
 
 ```ts
-// atscript.config.ts: odataPlugin({ services: [{ name: "catalog", metadata: "odata/catalog.xml" }] })
-// src/main.ts (imports as in getting-started.md, plus:)
-import * as catalog from "./odata/catalog.as";
-import { model } from "./odata/catalog.model.gen";
-
+// atscript.config.ts
+plugins: [
+  ts(),
+  dbPlugin(),
+  uiPlugin(),
+  odataPlugin({ services: [{ name: "catalog", metadata: "generated/catalog.xml" }] }),
+];
+// src/api.ts: the only file that knows where the data is
+import "./models/catalog.ui.as"; // annotate blocks before the types are used
 const odata = createODataClientFactory({
   services: [{ baseUrl: "/odata/v4/catalog", model, types: catalog }],
 });
 setDefaultClientFactory(odata);
-odata.connect().then(() => createApp(App).mount("#app"), showStartError);
-// browser client: <AsTableRoot url="/odata/catalog/Books">; Vite proxy "/odata": "http://localhost:4004"
-// Moost server: createODataSpace({ baseUrl, model, types: catalog, init: basicAuth({ user, password }) }),
-//      provideDbSpace(space, "catalog"); @TableController(catalog.Books, "api/catalog/Books") … extends ODataTableController,
-//      await space.connect() before app.init()
+export const connect = () => odata.connect(); // await before mounting
+export const urls = { books: odata.urlOf(catalog.Books), authors: odata.urlOf(catalog.Authors) };
+// vite.config.ts: server.proxy { "/odata": "http://localhost:4004" }; build.outDir "app" (SAP CAP serves ./app at its root)
 ```
 
-Add `--user`/`--password` or `--header "Authorization: …"` when the service needs a login. Full setup: [getting-started.md](getting-started.md).
+Screens take `urls.*` only: `<AsTableRoot :url="urls.books">`, forms from `getMetaEntry(urls.books)`. Bound actions show as row buttons with no page code; typed call `odata.call(ops.Books.restock, { row, params })`. `--user`/`--password` or `--header "Authorization: …"` when the service needs a login. Full setup: [getting-started.md](getting-started.md).
 
 ## What the `.cds` model becomes (generated)
 
@@ -34,68 +44,98 @@ Add `--user`/`--password` or `--header "Authorization: …"` when the service ne
 | entities the service exposes, `key`                    | one `@db.table` interface per entity set, `@meta.id`                                                                                                                                               |
 | `cuid`                                                 | `@db.default.uuid`: a create may leave the key out                                                                                                                                                 |
 | `@title`, `@Common.Label`; `String(n)`, `Decimal(p,s)` | `@meta.label`; `@expect.maxLength`, `@db.column.precision`                                                                                                                                         |
+| `default <value>`                                      | `@meta.default` (the form starts with it; the service fills it)                                                                                                                                    |
 | `@readonly` elements, `@Core.Computed`, `managed`      | `@meta.readonly`, plus `@db.default.store` on scalars                                                                                                                                              |
 | `@mandatory`; `@assert.range` on an integer, `Double`  | required (no `?`), a text also `@meta.required`; `@expect.min`/`.max`                                                                                                                              |
 | `@assert.range` on a `Decimal`, `Int64`                | listed in the trailer (Atscript bounds check numbers only)                                                                                                                                         |
-| `@Common.ValueList`                                    | `@ui.valueHelp` + `.fill` + `.column` ([value-helps.md](value-helps.md))                                                                                                                           |
+| `@Common.ValueList`, `@cds.odata.valuelist`            | `@ui.valueHelp` + `.fill` + `.column` ([value-helps.md](value-helps.md))                                                                                                                           |
+| `ValueListWithFixedValues`                             | also `@ui.type 'select'` (a dropdown)                                                                                                                                                              |
 | `@Common.Text` + `@UI.TextArrangement`                 | `@ui.valueLabel`; a single key's text, or an FK's through its association (`author.name`): `@ui.dict.label` on the target, else `@ui.valueHelp.label` on the FK ([value-helps.md](value-helps.md)) |
 | associations, compositions                             | relations, loaded with `$with` ([relations.md](relations.md))                                                                                                                                      |
 | `@odata.etag`                                          | the version token `__etag` ([writes.md](writes.md))                                                                                                                                                |
+| actions, functions                                     | `<Name>Params` forms (bound: type + op, `BooksRestockParams`) + `ops` handles ([operations.md](operations.md))                                                                                     |
 
-## Rules (step 1)
+## Rules (steps 1–2)
 
-| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                                      |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | An SAP CAP service gets the `standard` dialect by itself ([dialects.md](dialects.md)).                                                                                                                                                                                                                                                                                                                    |
-| 2   | `@UI` annotations (line items, field groups, facets) are not read: lay out screens with `@ui.table.*` / `@ui.form.*` in `annotate` blocks.                                                                                                                                                                                                                                                                |
-| 3   | The other `@assert.*` checks and handlers stay on the server; all checks run on every write; their `400` messages reach the form fields they name ([errors.md](errors.md)).                                                                                                                                                                                                                               |
-| 4   | Draft-enabled entities (`@odata.draft.enabled`) are read-only (active entities only): keep editing them in the existing app ([limitations.md](limitations.md)). Actions and functions: db actions on both hosts — Moost server through generated bases, browser by itself (`client.action`, `odata.call`) ([operations.md](operations.md)); several rows as one `$batch` (grouping as in Fiori Elements). |
-| 5   | Moost server: choose controller URLs you keep. In step 2 the controller behind the URL changes and the screens do not. With the browser client, step 2 changes each screen's URL.                                                                                                                                                                                                                         |
-| 6   | Production, browser client: serve the app on the service's origin (same approuter or reverse proxy).                                                                                                                                                                                                                                                                                                      |
+| #   | Rule                                                                                                                                                                                                                                                                              |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | An SAP CAP service gets the `standard` dialect by itself ([dialects.md](dialects.md)).                                                                                                                                                                                            |
+| 2   | `@UI` annotations (line items, field groups, facets) are not read: lay out screens with `@ui.table.*` / `@ui.form.*` in `annotate` blocks of your own `.as` file, imported once before the types are used (the "applies only in builds including this file" warning is expected). |
+| 3   | SAP CAP's checks and handlers still run on every write; their `400` messages reach the form fields they name ([errors.md](errors.md)).                                                                                                                                            |
+| 4   | Draft-enabled entities (`@odata.draft.enabled`) are read-only (active entities only): keep editing them in the existing app ([limitations.md](limitations.md)).                                                                                                                   |
+| 5   | Browser app in production: same origin as the service. SAP CAP serves the built page from `app/`; use hash routes (no server fallback). Login = the browser's session (each user's own).                                                                                          |
+| 6   | Keep every screen URL in one module (`urls`). Step 2 changes only that module; the Moost server's URLs then survive step 3 unchanged.                                                                                                                                             |
 
-## Step 2: move an entity to Atscript DB
+## Step 2: Moost server in front of SAP CAP
 
-- **Only services the team owns** (SAP CAP or custom); standard SAP S/4HANA / Gateway services stay. No effort or time promises.
-- **What moves together.** Relations between a moved table and a set still on the service are not supported: move related sets together and turn their navigations into FK relations. Re-point `@ui.valueHelp` that names a moved type at the new type (`annotate`). Actions/functions/handlers are rewritten as controller code; rows are copied (no automatic data move).
-- **Model.** Copy the generated interface into your own `.as` file; remove the `@odata.*` lines, `@db.space` (it names the OData service: the copy would bind to that space; drop it for the default space or name your own), `__etag` (use an integer `@db.column.version` field instead) and `@db.default.store`; turn `@db.rel.store` navigations into foreign-key relations; add the defaults and the rest of the `.cds` model's validation. Keep the element names: screens, saved table presets and filters refer to fields by name.
-- **Config.** While some services stay on SAP CAP: `db: { adapter, connection, exclude: ["src/odata/**"] }` in the Atscript config, else `asc db sync` creates tables for the OData types. Preview with `asc db sync --dry-run`.
-- **The database SAP CAP already uses** (PostgreSQL, SQLite): name tables and columns as SAP CAP created them (`my_bookshop_Books`, `author_ID`) with `@db.table` / `@db.column`, check with `--dry-run`, skip destructive steps with `--safe`.
-- **Controller.** Same URL, new base class: `@TableController(db.getTable(Book), "api/catalog/Books") export class BooksController extends AsDbController<typeof Book> {}`. One Moost app serves OData spaces and Atscript DB spaces side by side.
-- **Not OData.** Atscript DB controllers serve Atscript DB's REST protocol. Consumers that need OData (SAP Fiori® elements apps, integrations) keep an OData service.
+- **Space:** `createODataSpace({ baseUrl: process.env.CAP_URL, model, types: catalog, init: basicAuth({ user, password }) })` (or `bearerAuth(token)`, both `@atscript/moost-odata`) + `provideDbSpace(space, "catalog")`; import the `annotate` file first (`/meta` serves the hints).
+- **Controllers module:** `controllers: { writable: ["Books"] }` in the plugin's service → generated `BooksBase` with `restock` as a db action. `@TableController(catalog.Books, "api/catalog/Books") class BooksController extends BooksBase {}`; `@readonly` sets → `ODataReadableController`; every value-help target (Genres) needs a controller too, or its picker is empty ([server.md](server.md), [operations.md](operations.md)).
+- **Startup:** `await space.connect()` (retry while SAP CAP gives no network answer) → `registerControllers` → `app.init()`; `MoostHttp({ router: { disableDuplicatePath: true } })`; `@moostjs/vite` with `prefix: "/api"` runs it inside Vite.
+- **Page:** `src/api.ts` only: drop the OData factory; `urls = { books: "/api/catalog/Books", … }`; `connect` is a no-op. Screens unchanged.
+- **Users and rules:** users sign in at the server (interceptor or guards, Aooth); rules as controller hooks (`onWrite`, `transformFilter`, guards). SAP CAP sees only the technical user. The server validates writes against the generated types before calling SAP CAP.
 
-| `.cds` model / SAP CAP                           | Atscript                                                                                             |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `entity Books { … }`                             | `interface Books` with `@db.table`                                                                   |
-| `cuid`                                           | `@meta.id` + `@db.default.uuid` on `ID: string.uuid`                                                 |
-| `managed` `createdAt` / `modifiedAt`             | `number.timestamp.created` / `number.timestamp.updated`                                              |
-| `managed` `createdBy` / `modifiedBy`             | set in the controller's `onWrite`                                                                    |
-| `String(111)`, `Decimal(9,2)`, `Integer`         | `@expect.maxLength 111`; `decimal` + `@db.column.precision 9, 2`; `number.int`                       |
-| `default 'new'`; `enum { … }`                    | `@db.default 'new'`; a union of literals                                                             |
-| `Association to Authors`                         | `@db.rel.FK` on the foreign key + `@db.rel.to` on the navigation                                     |
-| `Association to many … on … = $self`             | `@db.rel.from`                                                                                       |
-| `Composition of many Items`                      | `@db.rel.from` + `@db.rel.onDelete 'cascade'` on the child's foreign key                             |
-| `@mandatory`; `@assert.range` / `.format`        | no `?`, on a text also `@meta.required`; `@expect.min`/`.max` / `@expect.pattern`                    |
-| `@assert.unique`                                 | `@db.index.unique`                                                                                   |
-| `@readonly` entity                               | serve it with `@ReadableController`                                                                  |
-| `as projection on`, `as select from`             | `@db.view` + `@db.view.for`                                                                          |
-| a projection read and written (the read model)   | `@db.view.writable` on a view that `extends` the table                                               |
-| `virtual` element filled in `after('READ', …)`   | `@db.compute.host` field of the view + the controller's `computeHost` (browser: `odata.computeHost`) |
-| `before('CREATE' \| 'UPDATE')`; `before('READ')` | `onWrite`; `transformFilter`                                                                         |
-| checks inside the transaction                    | `guardWrite`                                                                                         |
-| actions, functions                               | controller actions or custom endpoints                                                               |
-| `@requires`, `@restrict`                         | Aooth `@ArbacResource`, `@ArbacAction` (aoothjs skill)                                               |
-| `cds deploy`                                     | `asc db sync`                                                                                        |
+## Step 3: copy the generated `.as` and make it tables
 
-Step 3 (drop the runtime): every screen reads an Atscript DB endpoint, no consumer needs the OData API, authentication has a new home, `@sap/cds` and the `.cds` files are removed.
+Never write the model from scratch: copy `src/generated/catalog.as` (only the sets that move) into a file of yours, e.g. `src/models/bookshop.as`, and change a few lines (the example marks each with `// was: …`).
+
+| Generated                                                                                | Own table                                                                                                            |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `@db.space '<service>'`                                                                  | remove (default space) or name your own space                                                                        |
+| `managed` times: `@db.default.store` + `string.isoDate`                                  | `number.timestamp.created` / `number.timestamp.updated`, no `@db.default.store`                                      |
+| `createdBy` / `modifiedBy` with `@db.default.store`                                      | drop `@db.default.store`; fill them in `onWrite` once there are users                                                |
+| `__etag: string` with `@db.column.version.token`                                         | `version: number.int` with `@db.column.version`                                                                      |
+| `@meta.default` only                                                                     | add `@db.default <value>`; keep `@meta.default` for the form                                                         |
+| text fields the projection joined in (`author.name as authorName`)                       | a `@db.view.writable` view that `extends` the table with `@db.view.joins`; the controller on the view                |
+| `@db.rel.store` navigation                                                               | FK relation (`@db.rel.FK` + `@db.rel.to`, `@db.rel.from`)                                                            |
+| `@odata.*` lines                                                                         | remove                                                                                                               |
+| keys, labels, lengths, precision, required, ranges, value helps, relations, params types | keep as generated; value helps now name the copied tables. Keep the field names (screens, presets, filters use them) |
+| what the `$metadata` lacks (other `@assert.*`, `@assert.unique`, trailer bounds)         | add by hand: annotations or controller rules                                                                         |
+
+- **Config:** no OData plugin for moved sets; `db: { adapter: "@atscript/db-sqlite", connection }`; `asc db sync` (`--dry-run`, `--safe`) replaces `cds deploy`. While some sets stay on SAP CAP: keep the plugin for them and `exclude: ["src/generated/**"]` in `db`. Server: `provideDbSpace(createAdapter(file))` (no name: default space).
+- **Data:** nothing moves it. Seed SAP CAP's `db/data/*.csv` (`coerceForType` per row) or copy from the running service (OData JSON, follow `@odata.nextLink`, ISO times → epoch ms); insert parents first. Reusing SAP CAP's database (PostgreSQL, SQLite): name tables/columns as SAP CAP did (`my_bookshop_Books`, `author_ID`) with `@db.table` / `@db.column`, check with `--dry-run`.
+- **Controllers:** same paths, `AsDbController` / `AsDbReadableController`; the page does not change. One Moost app can serve OData spaces and Atscript DB spaces side by side.
+- **Related sets move together** (no relation across a moved table and an OData set); re-point value helps naming a moved type (`annotate`).
+- **Not OData.** Atscript DB serves its own REST protocol; consumers that need OData (SAP Fiori® elements apps, integrations) keep an OData service.
+
+| SAP CAP                                          | Atscript                                                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `before('CREATE' \| 'UPDATE')` changing the body | `onWrite(action, data)` (return `HttpError` to refuse); strip client-sent audit fields here                                    |
+| a rule over the stored rows (update merges)      | `checkWrite(ctx)`: after the write, in its transaction; `ctx.count`, throw `ValidatorError([{ path, message }])`               |
+| checks before the write, in the transaction      | `guardWrite(ctx)`                                                                                                              |
+| `before('READ')` restricting rows                | `transformFilter`                                                                                                              |
+| bound action `on('restock')`                     | `@Post("actions/restock") @DbAction(name, { requiredFields })` + `@DbActionRows()` + `@InputForm(<Params type from the copy>)` |
+| `@readonly` entity                               | `@ReadableController` + `AsDbReadableController`                                                                               |
+| `@requires`, `@restrict`                         | Aooth `@ArbacResource`, `@ArbacAction` (aoothjs skill)                                                                         |
+| `cds deploy`                                     | `asc db sync`                                                                                                                  |
+
+Mapping for what you add by hand (full list: https://odata.atscript.dev/from-cap/concepts):
+
+| `.cds` model                                   | Atscript                                                                                             |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `cuid`                                         | `@meta.id` + `@db.default.uuid` on `ID: string.uuid`                                                 |
+| `managed`                                      | `number.timestamp.created` / `.updated`; `createdBy` / `modifiedBy` in `onWrite`                     |
+| `String(111)`, `Decimal(9,2)`, `Integer`       | `@expect.maxLength 111`; `decimal` + `@db.column.precision 9, 2`; `number.int`                       |
+| `default 'new'`; `enum { … }`                  | `@db.default 'new'`; a union of literals                                                             |
+| `Association to Authors`                       | `@db.rel.FK` on the foreign key + `@db.rel.to` on the navigation                                     |
+| `Association to many … on … = $self`           | `@db.rel.from`                                                                                       |
+| `Composition of many Items`                    | `@db.rel.from` + `@db.rel.onDelete 'cascade'` on the child's foreign key                             |
+| `@mandatory`; `@assert.range` / `.format`      | no `?`, on a text also `@meta.required`; `@expect.min`/`.max` / `@expect.pattern`                    |
+| `@assert.unique`                               | `@db.index.unique`                                                                                   |
+| `as projection on`, `as select from`           | `@db.view` + `@db.view.for` (+ `@db.view.joins`)                                                     |
+| a projection read and written (the read model) | `@db.view.writable` on a view that `extends` the table                                               |
+| `virtual` element filled in `after('READ', …)` | `@db.compute.host` field of the view + the controller's `computeHost` (browser: `odata.computeHost`) |
+
+Drop the runtime when the last set moved: every screen reads an Atscript DB endpoint, no consumer needs the OData API, authentication has a new home, `@sap/cds`, `.cds` files and SAP CAP build steps removed.
 
 ## References
 
-| Domain      | File                             | When                                        |
-| ----------- | -------------------------------- | ------------------------------------------- |
-| Screens     | [screens.md](screens.md)         | The step 1 screens                          |
-| Server      | [server.md](server.md)           | Controllers whose URLs survive step 2       |
-| Limitations | [limitations.md](limitations.md) | Drafts, actions, what else stays in SAP CAP |
+| Domain      | File                             | When                                                     |
+| ----------- | -------------------------------- | -------------------------------------------------------- |
+| Screens     | [screens.md](screens.md)         | Building the step 1 screens                              |
+| Server      | [server.md](server.md)           | Step 2: the space, controllers whose URLs survive step 3 |
+| Operations  | [operations.md](operations.md)   | Bound actions on either host; the controllers module     |
+| Limitations | [limitations.md](limitations.md) | Drafts, relations across services, what stays in SAP CAP |
 
 ## See also
 
-- https://odata.atscript.dev/from-cap/ (concept table, worked example) · Atscript DB tables, sync, controllers: https://db.atscript.dev (atscript-db skill)
+- https://odata.atscript.dev/from-cap/ (overview, three step pages, concept map) · example repo: https://github.com/moostjs/atscript-odata-from-cap · Atscript DB tables, sync, controllers: https://db.atscript.dev (atscript-db skill)

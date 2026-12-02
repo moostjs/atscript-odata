@@ -166,11 +166,11 @@ Each reference lists the rest of its domain's imports.
 | Errors                | [errors.md](references/errors.md)                                                                                                          | Catching failures, messages by field on forms, server status codes                                                                                                                                        |
 | Dialects              | [dialects.md](references/dialects.md)                                                                                                      | `sap` vs `standard`, case-insensitive filters, `sap-client`, vendor quirks                                                                                                                                |
 | Limitations           | [limitations.md](references/limitations.md)                                                                                                | Before promising drafts, operations on several rows, atomic writes / `$batch` limits, v2 analytics, transactions; host differences                                                                        |
-| From SAP CAP          | [from-sap-cap.md](references/from-sap-cap.md)                                                                                              | The service is SAP CAP; moving an SAP CAP app's screens or entities to Atscript                                                                                                                           |
+| From SAP CAP          | [from-sap-cap.md](references/from-sap-cap.md)                                                                                              | The service is SAP CAP; moving an SAP CAP app's screens, server or entities to Atscript; turning generated `.as` types into tables of your own                                                            |
 
 ## See also
 
-- Docs: https://odata.atscript.dev (guide, API reference at /api/, moving from SAP CAP at /from-cap/)
+- Docs: https://odata.atscript.dev (guide, API reference at /api/, moving from SAP CAP at /from-cap/, with its example repo https://github.com/moostjs/atscript-odata-from-cap)
 - npm: https://www.npmjs.com/package/@atscript/odata
 - Working examples, one repo per host (walkthroughs at https://odata.atscript.dev/demo/):
   - Browser client: https://github.com/moostjs/atscript-odata-demo-browser (`src/odata.ts` the client factory and `odata.computeHost`; `src/generated/` tool output; `src/model/` `annotate` blocks and the `CoffeeRow` view)
