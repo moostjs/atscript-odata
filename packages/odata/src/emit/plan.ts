@@ -4,7 +4,6 @@ import type {
   EdmPrimitive,
   EntitySetModel,
   EntityTypeModel,
-  FieldControl,
   NavigationModel,
   OperationModel,
   ParameterModel,
@@ -320,10 +319,13 @@ function scalarFacts(
 }
 
 /** Something of the service model a declaration does not express, and why. */
-interface Unapplied {
-  what: string;
-  why: string;
-}
+type Unapplied = Pick<SkippedItem, "what" | "why">;
+
+/** The `@expect` key of an inclusive and of an exclusive bound, by side. */
+const BOUND_KEYS = {
+  minimum: ["expect.min", "expect.exclusiveMin"],
+  maximum: ["expect.max", "expect.exclusiveMax"],
+} as const;
 
 /**
  * What the `Validation.Minimum` / `Validation.Maximum` of a primitive value give it:
@@ -357,41 +359,12 @@ function boundFacts(
       continue;
     }
     const min = side === "minimum";
-    const key = bound.exclusive
-      ? min
-        ? "expect.exclusiveMin"
-        : "expect.exclusiveMax"
-      : min
-        ? "expect.min"
-        : "expect.max";
+    const key = BOUND_KEYS[side][bound.exclusive ? 1 : 0];
     const own = primitive.annotations.find((a) => a.key === key)?.args[0]?.value;
     if (typeof own === "number" && (min ? bound.value <= own : bound.value >= own)) continue;
     facts.push({ name, annotation: annotate(key, bound.value) });
   }
   return { facts, unapplied };
-}
-
-/**
- * What the static field control (`Common.FieldControl`) of a property or parameter makes of it:
- * `Mandatory` requires the value, `ReadOnly` makes a property read-only, `Hidden` and
- * `Inapplicable` hide it as `UI.Hidden` does. A parameter takes `Mandatory` only; any other value
- * on one is unapplied, with why. `Optional` is what a field is anyway. A dynamic field control (a
- * path, as every v2 `sap:field-control`) is UI state per entity: neither applied nor listed, as
- * the layout annotations. A computed property is not required: the service fills it.
- */
-function fieldControlOf(
-  element: { fieldControl?: FieldControl; computed?: boolean },
-  parameter: boolean,
-): { required?: true; readonly?: true; hidden?: true; unapplied?: Unapplied } {
-  const value = element.fieldControl?.static;
-  if (value === undefined || value === "Optional") return {};
-  if (value === "Mandatory") return element.computed ? {} : { required: true };
-  if (parameter) {
-    return {
-      unapplied: { what: `field control ${value}`, why: "only Mandatory applies to a parameter" },
-    };
-  }
-  return value === "ReadOnly" ? { readonly: true } : { hidden: true };
 }
 
 class Planner {
@@ -866,10 +839,16 @@ class Planner {
     const label = clean(prop.label) || clean(prop.heading);
     this.pushText(annotations, "meta.label", label);
     this.pushText(annotations, "meta.description", clean(prop.quickInfo));
-    const control = fieldControlOf(prop, false);
-    if (prop.computed || control.readonly) annotations.push(annotate("meta.readonly"));
-    // A mandatory value is required: the property is not optional, and a text must not be empty.
-    if (control.required && single && isText(scalar)) annotations.push(annotate("meta.required"));
+    // A static field control (`Common.FieldControl`): `Mandatory` requires the value (the property
+    // is not optional, and a text must not be empty), unless the service fills it (computed);
+    // `ReadOnly` makes it read-only; `Hidden` and `Inapplicable` hide it as `UI.Hidden` does.
+    // `Optional` is what a field is anyway. A dynamic one (a path, as every v2
+    // `sap:field-control`) is UI state per entity: neither applied nor listed, as the layout
+    // annotations.
+    const control = prop.fieldControl?.static;
+    const required = control === "Mandatory" && !prop.computed;
+    if (prop.computed || control === "ReadOnly") annotations.push(annotate("meta.readonly"));
+    if (required && single && isText(scalar)) annotations.push(annotate("meta.required"));
     // The service's default (`DefaultValue`) starts a new entity's form. `@meta.default` holds its
     // text as Atscript reads it: a string field's as it is, any other's as JSON (`3`, `true`).
     // A v2 `DateTime` default is no epoch millisecond count, and a structured value or a
@@ -946,7 +925,7 @@ class Planner {
         );
       }
     }
-    if (prop.hidden || control.hidden) {
+    if (prop.hidden || control === "Hidden" || control === "Inapplicable") {
       annotations.push(annotate("ui.table.exclude"), annotate("ui.form.hidden"));
     }
 
@@ -964,7 +943,7 @@ class Planner {
 
     return {
       name: prop.name,
-      optional: prop.nullable && !isKey && !control.required,
+      optional: prop.nullable && !isKey && !required,
       type: single ? type : { kind: "array", of: type },
       annotations,
     };
@@ -1774,9 +1753,13 @@ class Planner {
       unapplied.push({ parameter: parameter.name, what, why });
     const annotations: PlanAnnotation[] = [];
     this.pushText(annotations, "meta.label", clean(parameter.label));
-    const control = fieldControlOf(parameter, true);
-    if (control.unapplied) note(control.unapplied);
-    if (control.required && !parameter.collection && isText(element.scalar)) {
+    // Of a static field control, only `Mandatory` applies to a parameter.
+    const control = parameter.fieldControl?.static;
+    const required = control === "Mandatory";
+    if (control && control !== "Mandatory" && control !== "Optional") {
+      note({ what: `field control ${control}`, why: "only Mandatory applies to a parameter" });
+    }
+    if (required && !parameter.collection && isText(element.scalar)) {
       annotations.push(annotate("meta.required"));
     }
     if (element.scalar) {
@@ -1794,7 +1777,7 @@ class Planner {
     }
     return {
       name: parameter.name,
-      optional: isOptionalParameter(parameter) && !control.required,
+      optional: isOptionalParameter(parameter) && !required,
       type: parameter.collection ? { kind: "array", of: element.type } : element.type,
       annotations,
     };

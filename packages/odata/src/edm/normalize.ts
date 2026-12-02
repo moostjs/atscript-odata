@@ -439,17 +439,19 @@ export function applyPropertyAnnotations(
 
 /** Removes and returns `Common.FieldControl`: a static value (by name or code) or a path. */
 function takeFieldControl(annotations: AnnotationMap): FieldControl | undefined {
-  const value = own(annotations, TERM.fieldControl);
-  let control: FieldControl | undefined;
-  if (typeof value === "string" && FIELD_CONTROLS.has(value)) {
-    control = { static: value as FieldControl["static"] };
-  } else {
-    const coded = typeof value === "number" ? own(FIELD_CONTROL_CODES, String(value)) : undefined;
-    const path = pathOf(value);
-    control = coded ? { static: coded } : path === undefined ? undefined : { path };
-  }
+  const control = readFieldControl(own(annotations, TERM.fieldControl));
   if (control) delete annotations[TERM.fieldControl];
   return control;
+}
+
+function readFieldControl(value: AnnotationValue | undefined): FieldControl | undefined {
+  if (typeof value === "string" && FIELD_CONTROLS.has(value)) {
+    return { static: value as FieldControl["static"] };
+  }
+  const coded = typeof value === "number" ? own(FIELD_CONTROL_CODES, String(value)) : undefined;
+  if (coded) return { static: coded };
+  const path = pathOf(value);
+  return path === undefined ? undefined : { path };
 }
 
 /**
