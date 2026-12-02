@@ -6,12 +6,12 @@ Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.r
 
 ### Added
 
-- The generator applies a static `Common.FieldControl`. `Mandatory` (SAP CAP's `@mandatory`; also the code `7`) makes a property or an operation parameter required: no `?`, and a text field also gets `@meta.required`, which refuses an empty or blank text. A boolean or a number is only made non-optional (on a boolean, `@meta.required` would demand `true`). `ReadOnly` (`1`) makes a property `@meta.readonly`. A computed property takes neither: the service fills it.
+- The generator applies a static `Common.FieldControl`. `Mandatory` (SAP CAP's `@mandatory`; also the code `7`) makes a property or an operation parameter required: no `?`, and a text field also gets `@meta.required`, which refuses an empty or blank text. A boolean or a number is only made non-optional (on a boolean, `@meta.required` would demand `true`). `ReadOnly` (`1`) makes a property `@meta.readonly`; `Hidden` and `Inapplicable` hide it as `UI.Hidden` does (`@ui.table.exclude`, `@ui.form.hidden`). A computed property is never made required: the service fills it. A dynamic field control (a path, as every OData v2 `sap:field-control` is) is UI state per entity: it is not applied, and not listed in the trailer.
 - `Validation.Minimum` and `Validation.Maximum` (SAP CAP's `@assert.range`) become `@expect.min` and `@expect.max` on a number property or parameter, and `@expect.exclusiveMin` / `@expect.exclusiveMax` with `Validation.Exclusive`. A bound no narrower than the range an integer type checks already (`Edm.Byte`: 0 to 255) is left out. In the service model a property or parameter holds them as `minimum` and `maximum` (`ValueBound`), and a parameter its `fieldControl`. Drop the `annotate` lines you wrote for these by hand.
 
 ### Changed
 
-- The trailer of a generated `.as` file lists the field control and bounds the types cannot hold: a dynamic field control (a path, as every OData v2 `sap:field-control` is), a static value other than `Mandatory` and `ReadOnly` (on a parameter, other than `Mandatory`), and a bound of a `decimal`, a `long`, a date or a collection's items. Before, they were listed nowhere. An OData v2 service with `sap:field-control` gets a line per such property.
+- The trailer of a generated `.as` file lists the bounds the types cannot hold, of a `decimal`, a `long`, a date or a collection's items, and a parameter's field control other than `Mandatory`. Before, bounds were dropped without a line.
 
 ### Breaking (preview)
 
