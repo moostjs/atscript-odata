@@ -191,6 +191,18 @@ describe("operationVerdicts", () => {
     expect(judge(SALES_V4, structured).refused).toEqual([
       "CountOpenParams: incompatible (parameter since Edm.Date → Collection(Edm.Date))",
     ]);
+    // A nullable parameter whose field control becomes `Mandatory` is made required.
+    const mandatory = v4With(
+      '<Annotations Target="self.purge(self.Order)">',
+      '<Annotations Target="self.release(self.Order)/note"><Annotation Term="com.sap.vocabularies.Common.v1.FieldControl" EnumMember="com.sap.vocabularies.Common.v1.FieldControlType/Mandatory"/></Annotations>\n      <Annotations Target="self.purge(self.Order)">',
+    );
+    const made = judge(SALES_V4, mandatory);
+    expect(made.refused).toEqual([
+      "OrderReleaseParams: incompatible (parameter note made required)",
+    ]);
+    expect(made.drift.incompatible).toEqual([
+      "demo.sales.release(demo.sales.Order): parameter note made required",
+    ]);
   });
 
   it("is incompatible when the live plan gives its type to another operation", () => {

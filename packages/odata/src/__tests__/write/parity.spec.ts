@@ -156,6 +156,15 @@ describe("parity with notsapodata: calls", () => {
       code: "MISSING_PARAMETER",
       path: "TaskId",
     });
+    // A nullable parameter whose field control is `Mandatory` is required too.
+    const model = structuredClone(taskService());
+    model.operations
+      .find((op) => op.localName === "CompleteTask")!
+      .parameters.find((p) => p.name === "Comment")!.fieldControl = { static: "Mandatory" };
+    const mandatory = sapService(model, `${HOST}/task-service-v4`, net);
+    await expect(mandatory.call("CompleteTask", { TaskId: TASK, Rating: 5 })).rejects.toMatchObject(
+      { name: "ODataWriteError", code: "MISSING_PARAMETER", path: "Comment" },
+    );
     expect(net.calls).toEqual([]);
   });
 

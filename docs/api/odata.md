@@ -2248,7 +2248,7 @@ Plan and read the call of a v2 function import or a v4 function or action (`ODat
 
 - A v2 function import is called at the service root under every dialect. With `bound`, the key of the entity fills the parameters of the same names the call does not give.
 - A parameter name the operation does not declare: on v2 it is sent after the declared ones, untyped (a number or a boolean bare, a string quoted, `null`); any other value is refused with `INVALID_VALUE`, and a name starting with `$` or `sap-` (a query option of the service) with `UNKNOWN_PARAMETER`. On v4 it is refused with `UNKNOWN_PARAMETER`.
-- A parameter that is neither nullable nor optional (`ParameterModel.optional`, from `Core.OptionalParameter`) is required: leaving it out is refused with `MISSING_PARAMETER`.
+- A parameter that is neither nullable nor optional (`ParameterModel.optional`, from `Core.OptionalParameter`), or whose field control is `Mandatory`, is required: leaving it out is refused with `MISSING_PARAMETER`.
 - `readOperationResponse` throws [`ODataPayloadError`](#odatapayloaderror) for an answer that does not fit the declared result: an entity or a collection of entities that is none, and on v4 a primitive value or a collection without its `{ "value": … }` envelope (control information alone is no value). A v4 null result, `@odata.null: true` (`@null` in 4.01) as services built on ODataLib send it, is `null` (an entity result none). The Moost server answers it `502` `STORE_FAILED`, the browser client a `TransportError`, as any payload that is no OData.
 
 ### Codecs

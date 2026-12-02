@@ -15,7 +15,7 @@ Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.r
 
 ### Breaking (preview)
 
-- A nullable property or parameter whose field control is `Mandatory` is no longer optional in its type. Code that builds such a row or call without it no longer compiles, and a write or call without it fails validation (`400`) before any request; a text one also refuses `""`. Regenerate (`asc -f dts`, or your build) and fill the field.
+- A nullable property or parameter whose field control is `Mandatory` is no longer optional in its type. Code that builds such a row or call without it no longer compiles, and a write or call without it fails validation (`400`) before any request; a text one also refuses `""`. `ODataService.call` refuses a call without such a parameter with `MISSING_PARAMETER`, and the operation verdicts and the drift report count a parameter whose field control becomes `Mandatory` as made required. Regenerate (`asc -f dts`, or your build) and fill the field.
 
 ## 0.0.7 (2026-12-01)
 

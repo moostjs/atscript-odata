@@ -67,9 +67,15 @@ export function callableParameters(operation: OperationModel): ParameterModel[] 
   return operation.parameters.filter((parameter) => parameter.mode !== "Out");
 }
 
-/** Whether a call may leave the parameter out: it is nullable, or `Core.OptionalParameter`. */
+/**
+ * Whether a call may leave the parameter out: it is nullable, or `Core.OptionalParameter`, and
+ * its field control is not `Mandatory`.
+ */
 export function isOptionalParameter(parameter: ParameterModel): boolean {
-  return parameter.nullable || parameter.optional === true;
+  return (
+    (parameter.nullable || parameter.optional === true) &&
+    parameter.fieldControl?.static !== "Mandatory"
+  );
 }
 
 /** The structural property `name` of an entity or complex type, its own or inherited. */

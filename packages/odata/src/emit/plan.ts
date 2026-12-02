@@ -1753,13 +1753,13 @@ class Planner {
       unapplied.push({ parameter: parameter.name, what, why });
     const annotations: PlanAnnotation[] = [];
     this.pushText(annotations, "meta.label", clean(parameter.label));
-    // Of a static field control, only `Mandatory` applies to a parameter.
+    // Of a static field control, only `Mandatory` applies to a parameter: it is required
+    // (`isOptionalParameter`), and a text one must not be empty.
     const control = parameter.fieldControl?.static;
-    const required = control === "Mandatory";
     if (control && control !== "Mandatory" && control !== "Optional") {
       note({ what: `field control ${control}`, why: "only Mandatory applies to a parameter" });
     }
-    if (required && !parameter.collection && isText(element.scalar)) {
+    if (control === "Mandatory" && !parameter.collection && isText(element.scalar)) {
       annotations.push(annotate("meta.required"));
     }
     if (element.scalar) {
@@ -1777,7 +1777,7 @@ class Planner {
     }
     return {
       name: parameter.name,
-      optional: isOptionalParameter(parameter) && !required,
+      optional: isOptionalParameter(parameter),
       type: parameter.collection ? { kind: "array", of: element.type } : element.type,
       annotations,
     };
