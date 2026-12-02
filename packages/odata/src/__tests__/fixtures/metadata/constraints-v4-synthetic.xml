@@ -35,6 +35,8 @@
                 <Property Name="comment" Type="Edm.String" />
                 <Property Name="commentControl" Type="Edm.Byte" />
                 <Property Name="legacy" Type="Edm.String" />
+                <Property Name="internal" Type="Edm.String" />
+                <Property Name="remark" Type="Edm.String" />
                 <Property Name="stock" Type="Edm.Int32" />
                 <Property Name="ratio" Type="Edm.Double" />
                 <Property Name="price" Type="Edm.Decimal" Precision="9" Scale="2" />
@@ -81,6 +83,13 @@
             <Annotations Target="demo.stock.v1.Item/legacy">
                 <Annotation Term="Common.FieldControl"
                     EnumMember="Common.FieldControlType/Inapplicable" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/internal">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Hidden" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/remark">
+                <Annotation Term="Common.FieldControl" Int="3" />
             </Annotations>
             <Annotations Target="demo.stock.v1.Item/stock">
                 <Annotation Term="Validation.Minimum" Int="0" />

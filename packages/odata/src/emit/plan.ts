@@ -372,36 +372,26 @@ function boundFacts(
 }
 
 /**
- * What the field control (`Common.FieldControl`, `sap:field-control`) of a property or parameter
- * makes of it: `Mandatory` requires the value, `ReadOnly` makes a property read-only. Unapplied,
- * with why: a dynamic one (a path), any other static value, and `ReadOnly` on a parameter. A
- * computed property takes none, as it takes no value constraint of its facets: the service fills
- * it, and it stays read-only.
+ * What the static field control (`Common.FieldControl`) of a property or parameter makes of it:
+ * `Mandatory` requires the value, `ReadOnly` makes a property read-only, `Hidden` and
+ * `Inapplicable` hide it as `UI.Hidden` does. A parameter takes `Mandatory` only; any other value
+ * on one is unapplied, with why. `Optional` is what a field is anyway. A dynamic field control (a
+ * path, as every v2 `sap:field-control`) is UI state per entity: neither applied nor listed, as
+ * the layout annotations. A computed property is not required: the service fills it.
  */
 function fieldControlOf(
   element: { fieldControl?: FieldControl; computed?: boolean },
   parameter: boolean,
-): { required?: true; readonly?: true; unapplied?: Unapplied } {
-  const control = element.fieldControl;
-  if (!control || element.computed) return {};
-  if (control.static === undefined) {
+): { required?: true; readonly?: true; hidden?: true; unapplied?: Unapplied } {
+  const value = element.fieldControl?.static;
+  if (value === undefined || value === "Optional") return {};
+  if (value === "Mandatory") return element.computed ? {} : { required: true };
+  if (parameter) {
     return {
-      unapplied: {
-        what: `dynamic field control ${control.path ?? ""}`.trim(),
-        why: "the value of that property decides it per entity; the types state static facts only",
-      },
+      unapplied: { what: `field control ${value}`, why: "only Mandatory applies to a parameter" },
     };
   }
-  if (control.static === "Mandatory") return { required: true };
-  if (control.static === "ReadOnly" && !parameter) return { readonly: true };
-  return {
-    unapplied: {
-      what: `field control ${control.static}`,
-      why: parameter
-        ? "only Mandatory applies to a parameter"
-        : "only Mandatory and ReadOnly are applied",
-    },
-  };
+  return value === "ReadOnly" ? { readonly: true } : { hidden: true };
 }
 
 class Planner {
@@ -877,7 +867,6 @@ class Planner {
     this.pushText(annotations, "meta.label", label);
     this.pushText(annotations, "meta.description", clean(prop.quickInfo));
     const control = fieldControlOf(prop, false);
-    if (control.unapplied) skip("annotation", control.unapplied.what, control.unapplied.why);
     if (prop.computed || control.readonly) annotations.push(annotate("meta.readonly"));
     // A mandatory value is required: the property is not optional, and a text must not be empty.
     if (control.required && single && isText(scalar)) annotations.push(annotate("meta.required"));
@@ -957,7 +946,7 @@ class Planner {
         );
       }
     }
-    if (prop.hidden) {
+    if (prop.hidden || control.hidden) {
       annotations.push(annotate("ui.table.exclude"), annotate("ui.form.hidden"));
     }
 

@@ -38,6 +38,8 @@ describe("field control and value bounds in the service model", () => {
     expect(property("note").fieldControl).toEqual({ static: "ReadOnly" });
     expect(property("origin").fieldControl).toEqual({ static: "ReadOnly" });
     expect(property("legacy").fieldControl).toEqual({ static: "Inapplicable" });
+    expect(property("internal").fieldControl).toEqual({ static: "Hidden" });
+    expect(property("remark").fieldControl).toEqual({ static: "Optional" });
     expect(property("comment").fieldControl).toEqual({ path: "commentControl" });
   });
 
@@ -83,6 +85,18 @@ describe("field control and value bounds in the generated types", () => {
     expect(item("origin")).toEqual(["@meta.readonly", "origin?"]);
   });
 
+  it("hides a Hidden or Inapplicable property as UI.Hidden does", () => {
+    const hidden = ["@ui.table.exclude", "@ui.form.hidden"];
+    expect(item("internal")).toEqual([...hidden, "internal?"]);
+    expect(item("legacy")).toEqual([...hidden, "legacy?"]);
+  });
+
+  it("leaves a property as it is for Optional and for a dynamic field control", () => {
+    expect(item("remark")).toEqual(["remark?"]);
+    // UI state per entity, like the layout annotations: not in the trailer either (below).
+    expect(item("comment")).toEqual(["comment?"]);
+  });
+
   it("leaves a computed property as the service computes it", () => {
     expect(item("summary")).toEqual(["@meta.readonly", "@db.default.store", "summary?"]);
   });
@@ -98,8 +112,6 @@ describe("field control and value bounds in the generated types", () => {
     expect(item("price")).toEqual(["@db.column.precision 9, 2", "price?"]);
     expect(item("since")).toEqual(["since?"]);
     expect(item("scores")).toEqual(["scores?"]);
-    expect(item("comment")).toEqual(["comment?"]);
-    expect(item("legacy")).toEqual(["legacy?"]);
   });
 
   it("applies Mandatory and the bounds to an operation's parameters", () => {
@@ -114,18 +126,6 @@ describe("field control and value bounds in the generated types", () => {
   it("lists in the trailer what the types leave out", () => {
     const where = (path: string) => `${ITEM}/${path}`;
     expect(plan.skipped).toEqual([
-      {
-        kind: "annotation",
-        where: where("comment"),
-        what: "dynamic field control commentControl",
-        why: "the value of that property decides it per entity; the types state static facts only",
-      },
-      {
-        kind: "annotation",
-        where: where("legacy"),
-        what: "field control Inapplicable",
-        why: "only Mandatory and ReadOnly are applied",
-      },
       {
         kind: "annotation",
         where: where("price"),
