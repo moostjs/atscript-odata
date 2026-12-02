@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import type { NavigationModel, ServiceModel } from "../../edm/model";
+import { mergeValueHelps } from "../../edm/value-help";
 import { planService } from "../../emit/plan";
 import { printAs } from "../../emit/print-as";
 import type { PlanProp, ServicePlan } from "../../emit/types";
-import { parseFixture } from "../edm/helpers";
+import { parseFixture, valueHelpFixture } from "../edm/helpers";
+import { entity, entitySet, nav, prop, q, service, valueList } from "./builders";
 import { compileAs, removeTempDirs, type Compiled, type Loaded } from "./compile";
 
 afterAll(removeTempDirs);
@@ -139,5 +142,193 @@ describe("texts through a navigation, SAP Gateway style (v2 sap:text)", () => {
     expect(metadataOf(types, "Product", "CategoryId").get("ui.valueHelp.label")).toEqual({
       field: "Description",
     });
+  });
+});
+
+/** A code whose text is `path`. */
+const code = (path: string) => ({ text: { path } });
+const inOut = (local: string, listed: string) =>
+  ({ kind: "InOut", localProperty: local, valueListProperty: listed }) as const;
+/** The trailer's lines of texts, where and why. */
+const textSkips = (plan: ServicePlan) =>
+  plan.skipped.filter((s) => s.what.startsWith("text ")).map((s) => [s.where, s.why]);
+
+describe("texts through a navigation: the cases around", () => {
+  it("puts no @ui.valueHelp.label on a code that is a key of its type: it would reach every foreign key to it", async () => {
+    const planWith = (partnerText: string) =>
+      planService(
+        service({
+          version: "v4",
+          entityTypes: [
+            entity(
+              "Partner",
+              ["ID"],
+              [prop("ID", "Int32", code(partnerText)), prop("fullName"), prop("name")],
+            ),
+            entity("Supplier", ["ID"], [prop("ID", "Int32", code("partner/name")), prop("name")], {
+              navs: [
+                nav("partner", "Partner", { dependent: "local", constraints: [["ID", "ID"]] }),
+              ],
+            }),
+            entity("Item", ["ID"], [prop("ID", "Int32"), prop("supplier_ID", "Int32")], {
+              navs: [
+                nav("supplier", "Supplier", {
+                  dependent: "local",
+                  constraints: [["supplier_ID", "ID"]],
+                }),
+              ],
+            }),
+          ],
+          sets: [
+            entitySet("Partners", "Partner"),
+            entitySet("Suppliers", "Supplier"),
+            entitySet("Items", "Item"),
+          ],
+        }),
+        { service: "svc" },
+      );
+    // The partner is labelled by another field: the text needs a label of the code's own.
+    const plan = planWith("fullName");
+    expect(textsOf(plan)("Supplier", "ID")).toEqual([]);
+    expect(textSkips(plan)).toEqual([
+      [
+        q("Supplier/ID"),
+        "the code is a key of its type, and @ui.valueHelp.label on it would reach every foreign key that references it",
+      ],
+    ]);
+    const compiled = await compileAs({ "model.as": printAs(plan) });
+    expect(compiled.diagnostics).toEqual([]);
+    const types = await compiled.load("model.as");
+    expect(metadataOf(types, "Item", "supplier_ID").has("ui.valueHelp.label")).toBe(false);
+
+    // The partner's own label is the text: expressed, nothing on the code.
+    const labelled = planWith("name");
+    expect(textsOf(labelled)("Partner", "name")).toEqual(["@ui.dict.label"]);
+    expect(textsOf(labelled)("Supplier", "ID")).toEqual([]);
+    expect(textSkips(labelled)).toEqual([]);
+  });
+
+  it("labels the code, not the type, for a target in an OData inheritance", async () => {
+    const plan = planService(
+      service({
+        entityTypes: [
+          entity("Kind", ["ID"], [prop("ID", "Int32"), prop("name")]),
+          entity("Special", [], [prop("level", "Int32")], { baseType: "Kind" }),
+          entity(
+            "Thing",
+            ["ID"],
+            [
+              prop("ID", "Int32"),
+              prop("special", "Int32", {
+                ...code("toSpecial/name"),
+                valueLists: [valueList("Specials", [inOut("special", "ID")])],
+              }),
+            ],
+            { navs: [nav("toSpecial", "Special")] },
+          ),
+        ],
+        sets: [
+          entitySet("Kinds", "Kind"),
+          entitySet("Specials", "Special"),
+          entitySet("Things", "Thing"),
+        ],
+      }),
+      { service: "svc" },
+    );
+    const of = textsOf(plan);
+    expect(of("Thing", "special")).toEqual(["@ui.valueHelp.label 'name'"]);
+    expect(of("Kind", "name")).toEqual([]);
+    expect(textSkips(plan)).toEqual([]);
+    expect((await compileAs({ "model.as": printAs(plan) })).diagnostics).toEqual([]);
+  });
+
+  it("takes the entity set a navigation leads to, for a type served by two", async () => {
+    const plan = planService(
+      service({
+        version: "v4",
+        entityTypes: [
+          entity("Supplier", ["ID"], [prop("ID", "Int32"), prop("name"), prop("shortName")]),
+          entity(
+            "Item",
+            ["ID"],
+            [
+              prop("ID", "Int32"),
+              prop("supplier_ID", "Int32", code("supplier/shortName")),
+              prop("vendor", "Int32", {
+                ...code("vendorNav/name"),
+                valueLists: [valueList("OldSuppliers", [inOut("vendor", "ID")])],
+              }),
+            ],
+            {
+              navs: [
+                nav("supplier", "Supplier", {
+                  dependent: "local",
+                  constraints: [["supplier_ID", "ID"]],
+                }),
+                nav("vendorNav", "Supplier"),
+              ],
+            },
+          ),
+        ],
+        sets: [
+          entitySet("Suppliers", "Supplier"),
+          entitySet("OldSuppliers", "Supplier"),
+          entitySet(
+            "Items",
+            "Item",
+            {},
+            {
+              navigationBindings: { supplier: "Suppliers", vendorNav: "Suppliers" },
+            },
+          ),
+        ],
+      }),
+      { service: "svc" },
+    );
+    const of = textsOf(plan);
+    // The type's label, which both sets' interfaces extend.
+    expect(of("Supplier", "shortName")).toEqual(["@ui.dict.label"]);
+    expect(of("Item", "supplier_ID")).toEqual([]);
+    // A value help over the other set lists other rows.
+    expect(of("Item", "vendor")).toEqual([]);
+    expect(textSkips(plan)).toEqual([
+      [
+        q("Item/vendor"),
+        "the code is bound to OldSuppliers, not to Suppliers, the entity set of vendorNav",
+      ],
+    ]);
+    expect((await compileAs({ "model.as": printAs(plan) })).diagnostics).toEqual([]);
+  });
+
+  it("leaves the text of a code bound to a value-help service in the trailer", () => {
+    const { model, documents } = valueHelpFixture();
+    const merged: ServiceModel = mergeValueHelps(model, documents);
+    const order = Object.values(merged.entityTypes).find((t) => t.localName === "OrderType")!;
+    const ns = order.name.slice(0, -".OrderType".length);
+    const customer = entity("CustomerType", ["Customer"], [prop("Customer"), prop("Name")], {
+      namespace: ns,
+    });
+    merged.entityTypes[customer.name] = customer;
+    merged.entitySets.Customers = entitySet("Customers", customer.name);
+    const toCustomer: NavigationModel = {
+      ...nav("_Customer", "CustomerType", {
+        dependent: "local",
+        constraints: [["CustomerId", "Customer"]],
+      }),
+      target: customer.name,
+    };
+    order.navigations._Customer = toCustomer;
+    order.properties.CustomerId!.text = { path: "_Customer/Name" };
+
+    const plan = planService(merged, { service: "orders" });
+    expect(textsOf(plan)("OrderType", "CustomerId")).toEqual([]);
+    expect(textSkips(plan)).toEqual([
+      [
+        order.name.replace("OrderType", "OrderType/CustomerId"),
+        expect.stringMatching(
+          /^the code is bound to \S+, not to \S+\.CustomerType, the target of _Customer$/,
+        ),
+      ],
+    ]);
   });
 });

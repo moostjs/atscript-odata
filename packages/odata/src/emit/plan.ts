@@ -236,8 +236,12 @@ function collectRefArgs(annotations: PlanAnnotation[], into: Set<string>): void 
 /** A scalar property usable in a value help: its design type. */
 type Design = PlanPrimitiveDef["designType"];
 
-/** What a code is bound to (value help or foreign key): the type it is picked from, and its field. */
+/**
+ * What a code is bound to (value help or foreign key): the entity set it is picked from, its type,
+ * and its field.
+ */
 interface Binding {
+  table: Table;
   type: TypeNode;
   field: string;
 }
@@ -279,6 +283,11 @@ interface NavigationText extends DictLabel {
   /** The annotations of the code. */
   annotations: PlanAnnotation[];
   target: TypeNode;
+  /**
+   * Set when the code is a key of its type: it takes no `@ui.valueHelp.label`, which passes to
+   * every foreign key that references it. The type, the code and the text, for the trailer.
+   */
+  key?: { node: TypeNode; code: string; path: string };
 }
 
 function arrangementOf(arrangement: TextArrangement | undefined): Arrangement {
@@ -973,7 +982,8 @@ class Planner {
     // The principal's key field the foreign key holds in this property.
     const ref = fk?.pairs.find((p) => p.prop === prop.name)!.ref;
     // What the code is bound to: its value help, else its foreign key (as atscript-ui takes it).
-    const binding = valueHelp ?? (fk && { type: fk.principal.type, field: ref! });
+    const binding =
+      valueHelp ?? (fk && { table: fk.principal, type: fk.principal.type, field: ref! });
     const valueLabel = this.planValueLabel(node, prop, element, binding, annotations, valueHelp);
     if (valueLabel) annotations.push(valueLabel);
     const keyText = this.keyTextOf(node, prop);
@@ -1190,7 +1200,7 @@ class Planner {
         : []),
     ];
     if (select) annotations.push(annotate("ui.type", "select"));
-    return { annotations, fills, type, field };
+    return { annotations, fills, table: target, type, field };
   }
 
   /**
@@ -1332,6 +1342,11 @@ class Planner {
     if (binding.type !== target) {
       return `the code is bound to ${binding.type.model.name}, not to ${nav.target}, the target of ${nav.name}`;
     }
+    // Another entity set of the type than the one the navigation leads to lists other rows.
+    const navTable = this.navigationTable(node, nav, target);
+    if (navTable && navTable !== binding.table) {
+      return `the code is bound to ${binding.table.set.name}, not to ${navTable.set.name}, the entity set of ${nav.name}`;
+    }
     const key = this.keyOf(target);
     if (key.length !== 1 || key[0] !== binding.field) {
       return `the code is not the single key of ${nav.target}, by which atscript-ui reads the text`;
@@ -1347,8 +1362,23 @@ class Planner {
       target,
       field: field!,
       arrangement: arrangementOf(text.arrangement),
+      ...(this.keyOf(node).includes(code) && { key: { node, code, path: text.path } }),
     });
     return undefined;
+  }
+
+  /**
+   * The entity set navigation `nav` of `node` leads to (`NavigationPropertyBinding`, a v2
+   * association set, else the only set of the target type), when every table of `node` agrees on
+   * it; `undefined` when it is not known.
+   */
+  private navigationTable(
+    node: TypeNode,
+    nav: NavigationModel,
+    target: TypeNode,
+  ): Table | undefined {
+    const tables = this.tablesOf(node).map((table) => this.navigationTarget(table, nav, target));
+    return tables.every((table) => table === tables[0]) ? tables[0] : undefined;
   }
 
   /** The navigation `name` of an entity type, declared by the type itself or an ancestor. */
@@ -1381,6 +1411,17 @@ class Planner {
         continue;
       }
       if (label?.field === field && label.arrangement === arrangement) continue;
+      if (text.key) {
+        const { node, code, path } = text.key;
+        this.skip(
+          "annotation",
+          `${node.model.name}/${code}`,
+          `text ${path}`,
+          "the code is a key of its type, and @ui.valueHelp.label on it would reach every foreign key that references it",
+          [node.name],
+        );
+        continue;
+      }
       // Without an arrangement the binding takes the dictionary's: name the default when it differs.
       const own = arrangement ?? (label?.arrangement ? "textKey" : undefined);
       text.annotations.push(annotate("ui.valueHelp.label", field, own));
