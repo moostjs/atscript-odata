@@ -4,23 +4,23 @@ outline: deep
 
 # 3. Replace SAP CAP with Atscript DB
 
-The same page at the same URLs as [step 2](./moost-server), with no SAP® CAP behind them. The books, authors and genres become tables of your own in SQLite, through [Atscript DB](https://db.atscript.dev), and Moost controllers serve them. SAP CAP's rule and action are controller code now, and no `@sap/*` package is left.
+The same page at the same URLs as [step 2](./moost-server), with no SAP® CAP behind them. The books, authors and genres become tables of your own in SQLite, through [Atscript DB](https://db.atscript.dev), served by Moost controllers. SAP CAP's rule and action become controller code, and no `@sap/*` package is left.
 
 ```text:no-line-numbers
  step 2:  browser ──► /api/catalog/Books ──► ODataTableController ──► SAP CAP ──► database
  step 3:  browser ──► /api/catalog/Books ──► AsDbController ───────────────────► SQLite
 ```
 
-The code is [`3_atscript_full`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/3_atscript_full) in the [example repo](/from-cap/#the-example-repo).
+The code: [`3_atscript_full`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/3_atscript_full).
 
 ## What moves together {#what-moves-together}
 
-The example moves its three sets at once. In a bigger app you can move a group of related sets at a time, and leave the rest on SAP CAP behind the step 2 server. A few things decide what goes together:
+The example moves all three sets at once. In a bigger app you can move a group at a time, and leave the rest on SAP CAP behind the step 2 server:
 
-- **Related sets move together.** A relation between a table on Atscript DB and an entity set still on SAP CAP is not supported: a relation stays within one service (see [Limitations](/guide/limitations#by-design)). Move a set with the sets it relates to.
-- **Pickers follow the type.** A value help names the type it picks from. When that type moves, point the value helps that name it at your new type, in `annotate` blocks; a Moost server gives every type it serves its URL, both ways (see [Your own models next to OData sets](/guide/value-helps#your-own-models-next-to-odata-sets)).
-- **Operations are rewritten.** The service's handlers, actions and functions become controller code ([Moving SAP CAP's handlers and actions](#move-the-logic)).
-- **You copy the data.** Nothing moves the rows for you ([Moving the data](#the-data)).
+- **Related sets move together.** A relation can't cross from Atscript DB to an entity set still on SAP CAP ([Limitations](/guide/limitations#by-design)).
+- **Pickers follow the type.** When a value help's type moves, point the value helps that name it at your new type, in `annotate` blocks ([Your own models next to OData sets](/guide/value-helps#your-own-models-next-to-odata-sets)).
+- **Operations are rewritten** as controller code ([below](#move-the-logic)).
+- **You copy the data** ([below](#the-data)).
 
 ## Running the Atscript DB app {#run-it}
 
@@ -29,24 +29,18 @@ cd 3_atscript_full
 pnpm db:sync   # creates the tables in ./bookshop.db (asc db sync)
 pnpm seed      # loads db/data/*.csv, SAP CAP's seed data
 pnpm dev       # Vite on :5173, running the page and the Moost server
-```
-
-Open `http://localhost:5173`. `DB_FILE` moves the database file. To run the build:
-
-```bash
-pnpm build     # the page into dist/client, the server into dist/server
-pnpm start     # the Moost server on :3000 (PORT)
+pnpm build && pnpm start   # the built server on :3000
 ```
 
 ## Turning the generated types into tables of your own {#the-model}
 
-You don't write the model from scratch: step 2 already has it. [`2_atscript_moost/src/generated/catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.as) holds every entity set with its keys, labels, lengths, decimal precision, required fields, ranges, value helps, relations and the action's parameters, all read from SAP CAP's `$metadata`. Copy it, then change a few lines.
+You don't write the model from scratch. Step 2's generated [`catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.as) already has the keys, labels, lengths, precision, required fields, ranges, value helps, relations and the action's parameters. Copy it and change a few lines:
 
 ```bash
 cp 2_atscript_moost/src/generated/catalog.as 3_atscript_full/src/models/bookshop.as
 ```
 
-In your own app, that's a copy from `src/generated/` to a model folder of yours. In [`src/models/bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`). Of the copy's 106 lines of code, 19 went and 19 came. The groups follow, and the whole diff is in [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables).
+In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): 19 lines went and 19 came, out of 106. The groups follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
 
 ### Dropping the OData service's space {#drop-the-space}
 
@@ -54,10 +48,9 @@ In your own app, that's a copy from `src/generated/` to a model folder of yours.
  @db.table 'Books'
 -@db.space 'catalog'
 +// was: @db.space 'catalog'
- @meta.label 'Book'
 ```
 
-The same on Authors and Genres. `@db.space 'catalog'` named the OData service of step 2. Without it, the tables join Atscript DB's default space. To keep several databases apart, name a [space](https://db.atscript.dev/sync/model-manifest#multi-database-apps-db-space) of your own.
+The same on Authors and Genres. `@db.space 'catalog'` named step 2's OData service; without it, the tables join Atscript DB's default space.
 
 ### Audit fields that Atscript DB fills {#audit-fields}
 
@@ -72,20 +65,9 @@ The same on Authors and Genres. `@db.space 'catalog'` named the OData service of
 -    @db.default.store
 +    // was: @db.default.store (SAP CAP put the user here)
      createdBy?: string
-
-     @meta.readonly
--    @db.default.store
--    modifiedAt?: string.isoDate
-+    // was: @db.default.store
-+    modifiedAt?: number.timestamp.updated // was: string.isoDate
-
-     @meta.readonly
--    @db.default.store
-+    // was: @db.default.store (SAP CAP put the user here)
-     modifiedBy?: string
 ```
 
-`@db.default.store` means "the service fills it": SAP CAP's `managed` aspect filled all four. Now Atscript DB sets the two times by their types, as epoch milliseconds, and the books' controller drops all four from a request ([SAP CAP's `managed` aspect in `onWrite`](#managed-in-onwrite)). Nothing fills `createdBy` and `modifiedBy` here, because nobody signs in.
+The same for `modifiedAt` (`number.timestamp.updated`) and `modifiedBy`. `@db.default.store` meant "the service fills it". Now Atscript DB sets the times by their types, and nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)).
 
 ### An integer version instead of SAP CAP's ETag {#the-version}
 
@@ -97,47 +79,39 @@ The same on Authors and Genres. `@db.space 'catalog'` named the OData service of
 +    version: number.int // was: __etag: string
 ```
 
-SAP CAP's ETag was a token it issued. Atscript DB counts the writes in an integer, and the form still refuses to save over someone else's change ([Atscript DB versioning](https://db.atscript.dev/api/versioning)).
+Atscript DB counts the writes, and the form still refuses to save over someone else's change ([versioning](https://db.atscript.dev/api/versioning)).
 
 ### Defaults that the database fills {#defaults}
 
 ```diff
      @meta.default '0'
 +    @db.default 0 // was: nothing (the service filled its DefaultValue)
-     @expect.min 0
 ```
 
-```diff
-     @meta.default 'EUR'
-+    @db.default 'EUR' // was: nothing (the service filled its DefaultValue)
-     @expect.maxLength 3
-```
-
-SAP CAP filled its defaults; now the database does ([defaults](https://db.atscript.dev/api/defaults)). `@meta.default` stays, so the form still starts with them.
+And `@db.default 'EUR'` on `currency`. `@meta.default` stays, so the form still starts with it ([defaults](https://db.atscript.dev/api/defaults)).
 
 ### UI hints that can now live in the model {#ui-hints-in-the-model}
 
 ```diff
-     @expect.maxLength 111
 +    @ui.table.width '24ch' // was: nothing (a UI hint, here now that the model is ours: "Arthur Conan Doyle" in full)
      name: string
 ```
 
-The same for the genre's name. Steps 1 and 2 keep their UI hints in `catalog.ui.as`, because the generated file is overwritten. The model is yours now, so they can sit in it. This one is optional.
+Optional. The generated file was overwritten on every build, so steps 1 and 2 kept such hints in `catalog.ui.as`. The model is yours now.
 
 ### What stays as generated in the copy {#what-stays}
 
-Everything else: the keys, labels, lengths and precision, the required fields and ranges from `@mandatory` and `@assert.range`, the relations, and `BooksRestockParams`, the action's form. The value helps stay too. They name `Authors` and `Genres`, which are now the tables of this file.
-
-Keep the field names of your `.cds` model, as the copy does. The screens, saved table presets and filters refer to fields by name, so the same names keep them working.
+Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. Keep the field names too: screens, saved table presets and filters refer to them.
 
 ### What else your own copy may need {#more-to-change}
 
-The bookshop's copy needed nothing more. Yours may:
+::: details Changes the bookshop didn't need
 
-- **`@db.rel.store` navigations**, which have no foreign key in the `$metadata`: turn them into foreign-key relations (`@db.rel.FK` and `@db.rel.to`, `@db.rel.from` on the other side; see [Atscript DB relations](https://db.atscript.dev/relations/)).
+- **`@db.rel.store` navigations** have no foreign key in the `$metadata`: turn them into foreign-key relations ([relations](https://db.atscript.dev/relations/)).
 - **`@odata.*` lines**, such as `@odata.valueHelpService`: remove them. Only the OData hosts read them.
-- **What the `$metadata` doesn't carry**: the other `@assert.*` checks, `@assert.unique`, and the bounds listed in the [trailer](/guide/generating-models#the-trailer-what-the-types-cannot-express). Add each as an annotation where Atscript has one, or as a rule in the controller. The [concept map](./concepts) pairs them.
+- **What the `$metadata` doesn't carry**: other `@assert.*` checks, `@assert.unique`, the bounds in the [trailer](/guide/generating-models#the-trailer-what-the-types-cannot-express). Add them as annotations or controller rules; the [concept map](./concepts) pairs them.
+- **Another database or several:** name a [space](https://db.atscript.dev/sync/model-manifest#multi-database-apps-db-space) of your own instead of the default one.
+  :::
 
 ## The author's and genre's names, through the view `BookRow` {#the-names}
 
@@ -220,90 +194,52 @@ annotate Books {
 
 ## Creating the SQLite tables with `asc db sync` {#choose-the-database}
 
-[`atscript.config.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/atscript.config.ts) has no OData plugin any more: the models are yours. `db` says where `asc db sync` creates the tables:
+[`atscript.config.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/atscript.config.ts) has no OData plugin now. `db` says where the tables go:
 
 ```ts
-export default defineConfig({
-  rootDir: "src",
-  plugins: [ts(), dbPlugin(), uiPlugin()],
-  db: { adapter: "@atscript/db-sqlite", connection: () => process.env.DB_FILE ?? "./bookshop.db" },
-});
+db: { adapter: "@atscript/db-sqlite", connection: () => process.env.DB_FILE ?? "./bookshop.db" },
 ```
 
-`pnpm db:sync` runs `asc db sync`. It creates the tables from the models, and on later runs applies what changed: `--dry-run` shows the plan first, and `--safe` skips destructive steps. In your deployment it takes the place of `cds deploy` ([schema sync](https://db.atscript.dev/sync/)).
-
-The server opens the same file in [`src/server/db.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/db.ts):
+`pnpm db:sync` runs `asc db sync`, which creates the tables and later applies what changed (`--dry-run` to preview, `--safe` to skip destructive steps). It takes the place of `cds deploy` ([schema sync](https://db.atscript.dev/sync/)). The server opens the same file in [`src/server/db.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/db.ts):
 
 ```ts
-import "../models/catalog.ui.as"; // the app's annotate blocks, before the types are used: /meta serves them to the page
-import { createAdapter } from "@atscript/db-sqlite";
-import { provideDbSpace } from "@atscript/moost-db";
-
 export const db = createAdapter(process.env.DB_FILE ?? "./bookshop.db");
 provideDbSpace(db); // the controllers find their tables here: the types name no @db.space now
 ```
 
-SQLite keeps the example small. PostgreSQL, MySQL and MongoDB work the same way, with another `adapter` and `connection` ([Atscript DB setup](https://db.atscript.dev/guide/setup)).
+PostgreSQL, MySQL and MongoDB work the same way, with another `adapter` ([setup](https://db.atscript.dev/guide/setup)).
 
-**Some sets still on SAP CAP?** Keep the OData plugin for them, and keep their generated files out of sync with `exclude`:
+::: details Some sets still on SAP CAP
+Keep the OData plugin for them, and keep their generated files out of sync:
 
 ```ts
-db: {
-  adapter: "@atscript/db-postgres",
-  connection: process.env.DATABASE_URL!,
-  exclude: ["src/generated/**"], // the generated OData types are no tables of this database
-},
+db: { adapter: "@atscript/db-postgres", connection: process.env.DATABASE_URL!, exclude: ["src/generated/**"] },
 ```
 
-One Moost app can serve both kinds side by side: an OData space with OData controllers for the sets still on SAP CAP, and an Atscript DB space for the moved ones.
+One Moost app then serves both: OData controllers for the sets on SAP CAP, Atscript DB controllers for the moved ones.
+:::
 
 ## Moving the data {#the-data}
 
-Nothing moves the rows for you. The example has two ways to fill the tables, both run on empty tables:
+Nothing moves the rows for you. The example fills empty tables in one of two ways:
 
-- **SAP CAP's seed data.** `pnpm seed` runs [`scripts/seed.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/scripts/seed.ts). It loads `db/data/*.csv` as they were, which is what `cds deploy` did with them. The CSV holds text only, so `coerceForType` parses each row by its type:
+- **`pnpm seed`** loads SAP CAP's `db/data/*.csv`, as `cds deploy` did ([`scripts/seed.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/scripts/seed.ts)). Parents go first:
 
   ```ts
-  function csv(entity: string, type: TAtscriptAnnotatedType): unknown[] {
-    const [header, ...lines] = readFileSync(`db/data/my.bookshop-${entity}.csv`, "utf8")
-      .trim()
-      .split(/\r?\n/);
-    const names = header!.split(";");
-    return lines.map((line) => {
-      const row = Object.fromEntries(line.split(";").map((value, i) => [names[i], value]));
-      return coerceForType(type, row);
-    });
-  }
-
-  // The code lists and the authors first: the books point at them
   await db.getTable(Genres).insertMany(csv("Genres", Genres) as Genres[]);
   await db.getTable(Authors).insertMany(csv("Authors", Authors) as Authors[]);
   await db.getTable(Books).insertMany(csv("Books", Books) as Books[]);
   ```
 
-- **The rows of a running SAP CAP service.** `pnpm copy-from-cap` runs [`scripts/copy-from-cap.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/scripts/copy-from-cap.ts). It reads each entity set of step 2's SAP CAP as OData JSON, page after page, and inserts what the tables keep (`CAP_URL` points it elsewhere). SAP CAP keeps the times as ISO text, the tables as epoch milliseconds:
-
-  ```ts
-  const times = (book: Record<string, unknown>) => ({
-    createdAt: Date.parse(String(book.createdAt)),
-    modifiedAt: Date.parse(String(book.modifiedAt)),
-  });
-  await db
-    .getTable(Books)
-    .insertMany(books.map((book) => ({ ...book, ...times(book) })) as Books[]);
-  ```
-
-  It's a one-off copy for this example's three tables, not a migration tool. For a real app, write the same with your database's tools or a script like this one.
-
-[`scripts/run.mjs`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/scripts/run.mjs) runs both with their `.as` imports compiled.
+- **`pnpm copy-from-cap`** copies the rows of a running SAP CAP service, step 2's by default, as OData JSON ([`scripts/copy-from-cap.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/scripts/copy-from-cap.ts)). It's a one-off copy for this example, not a migration tool.
 
 ### Using the database SAP CAP already uses {#existing-database}
 
-With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and columns as SAP CAP created them, with `@db.table` and `@db.column`, and check with `asc db sync --dry-run` that the plan changes nothing you don't want changed; `--safe` skips destructive steps. SAP CAP's default names are the qualified entity name with dots as underscores (`my_bookshop_Books`), and `<association>_<key>` for the foreign key of a managed association (`author_ID`). Compare them with what your database holds.
+With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and columns as SAP CAP did with `@db.table` and `@db.column`: the qualified entity name with underscores (`my_bookshop_Books`), and `<association>_<key>` for a foreign key (`author_ID`). Then check with `asc db sync --dry-run` that the plan changes nothing you don't want changed.
 
 ## The controllers at the same URLs {#serve-it-with-moost}
 
-[`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/controllers.ts) has one controller per table, at the paths of step 2:
+[`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/controllers.ts) has one controller per table, at step 2's paths:
 
 ```ts
 /** Books: read through the view BookRow (each book with its author's and genre's names), written to the table. */
@@ -315,26 +251,10 @@ export class BooksController extends AsDbController<typeof BookRow> {
 /** Authors: read-only, as SAP CAP's @readonly made them. */
 @ReadableController(Authors, "api/catalog/Authors")
 export class AuthorsController extends AsDbReadableController<typeof Authors> {}
-
-/** Genres: the genre picker's list. A value help appears only where its target has a URL. */
-@ReadableController(Genres, "api/catalog/Genres")
-export class GenresController extends AsDbReadableController<typeof Genres> {}
+// … Genres the same way: the genre picker's list
 ```
 
-[`src/server/main.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/main.ts) has no SAP CAP to wait for any more:
-
-```ts
-import "./db"; // the SQLite tables, where the controllers find them
-import { AuthorsController, BooksController, GenresController } from "./controllers";
-
-const app = new Moost();
-app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen();
-// …
-app.registerControllers(BooksController, AuthorsController, GenresController);
-await app.init();
-```
-
-The page is step 2's, file for file: `index.html`, `src/api.ts`, the screens and the components. It reads the same URLs, and the server's `/meta` now describes Atscript DB tables. See [Moost DB controllers](https://db.atscript.dev/http/).
+[`src/server/main.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/main.ts) has no SAP CAP to wait for. The page is step 2's, file for file, and the server's `/meta` now describes Atscript DB tables ([Moost DB controllers](https://db.atscript.dev/http/)).
 
 ## Moving SAP CAP's handlers and actions into the controllers {#move-the-logic}
 
@@ -369,11 +289,11 @@ protected override async checkWrite(ctx: TDbWriteCheckContext) {
 
 :::
 
-`checkWrite` runs inside the write's transaction, after the write. It reads the books as stored, so an update that sends the title alone is checked too, with no merging by hand. A refusal rolls the write back. The `ValidatorError` names the field, and the form shows the message under the title, as before. See [`checkWrite`](https://db.atscript.dev/http/customization#checkwrite).
+`checkWrite` runs after the write, inside its transaction, on the books as stored: an update that sends the title alone is checked too. A refusal rolls back, and the form shows the message under the title ([`checkWrite`](https://db.atscript.dev/http/customization#checkwrite)).
 
 ### SAP CAP's `managed` aspect in `onWrite` {#managed-in-onwrite}
 
-SAP CAP ignored the audit fields a client sent. The books' controller does the same in `onWrite`, which sees every write body first:
+SAP CAP ignored audit fields a client sent; `onWrite` drops them too:
 
 ```ts
 protected override onWrite(_action: TDbWriteAction, data: unknown) {
@@ -382,11 +302,11 @@ protected override onWrite(_action: TDbWriteAction, data: unknown) {
 }
 ```
 
-With users, this is also where `createdBy` and `modifiedBy` get filled. See [`onWrite`](https://db.atscript.dev/http/customization#onwrite).
+With users, fill `createdBy` and `modifiedBy` here ([`onWrite`](https://db.atscript.dev/http/customization#onwrite)).
 
 ### Restock as a db action of your own {#restock}
 
-SAP CAP's bound action becomes a db action of the books' controller. Its form is `BooksRestockParams`, the parameters type that came with the copy:
+The bound action becomes a db action, with `BooksRestockParams` from the copy as its form:
 
 ```ts
 @Post("actions/restock")
@@ -405,7 +325,7 @@ async restock(
 }
 ```
 
-`@DbActionRows()` hands it each selected book with the fields in `requiredFields` (a deleted book as `undefined`). Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock past 9999, after checking every book and before changing any. Atscript UI reads the action from the books' `/meta`, so the page shows the same Restock button and form. See [Atscript DB actions](https://db.atscript.dev/http/actions).
+Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock past 9999, checking every book before changing any. The page shows the same Restock button ([actions](https://db.atscript.dev/http/actions)).
 
 ### Where the other SAP CAP handlers go {#other-handlers}
 
@@ -415,25 +335,23 @@ async restock(
 | a rule over the stored rows                   | `checkWrite(ctx)`: after the write, inside its transaction                   |
 | checks before the write, in the transaction   | `guardWrite(ctx)`                                                            |
 | `before('READ', …)` restricting rows          | `transformFilter(filter)`                                                    |
-| `@assert.*`, `@mandatory`                     | annotations in the model: `@expect.*`, `@meta.required`                      |
 | actions and functions                         | db actions (`@DbAction`) or endpoints of your own                            |
+| `@requires`, `@restrict`                      | [Aooth](https://aooth.moost.org): `@ArbacResource`, `@ArbacAction`           |
 
-`@requires` and `@restrict` become [Aooth](https://aooth.moost.org) roles with `@ArbacResource` and `@ArbacAction` on the controllers. [Moost DB customization](https://db.atscript.dev/http/customization) lists every hook.
+[Moost DB customization](https://db.atscript.dev/http/customization) lists every hook.
 
 ## Dropping the SAP CAP runtime {#drop-the-sap-cap-runtime}
 
-The example's step 3 has no `db/schema.cds`, no `srv/` and no `src/generated/`, and its [`package.json`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/package.json) lists no `@sap/*` package. Only `db/data/*.csv` stays, for the seed. In your app, when the last set has moved:
+Step 3 has no `.cds` files, no `srv/`, no `src/generated/`, and no `@sap/*` package; only `db/data/*.csv` stays, for the seed. In your app, when the last set has moved:
 
-- [ ] Every screen reads an Atscript DB endpoint; the OData plugin config and the generated files of retired services are gone.
-- [ ] No other consumer needs the OData API. Atscript DB serves its own REST protocol, not OData: an integration with SAP S/4HANA® or an SAP Fiori® elements app that reads the service needs an OData service of its own.
-- [ ] Authentication has a new home: your identity provider, with [Aooth](https://aooth.moost.org) or the Moost authentication of your choice, in place of the SAP CAP setup. The example has no users: `createdBy` and `modifiedBy` stay empty.
-- [ ] The data lives in the database Atscript DB syncs, and the deployment pipeline runs `asc db sync` instead of `cds deploy`.
-- [ ] `@sap/cds` and its plugins, the `.cds` files and the SAP CAP build steps are removed.
-
-The app is then an Atscript and Moost app on Node.js, with open-source dependencies, on the host and database you choose.
+- [ ] Every screen reads an Atscript DB endpoint, and the OData plugin config and generated files are gone.
+- [ ] Nothing else needs the OData API. Atscript DB serves its own REST protocol, so an SAP Fiori® elements app or an SAP S/4HANA® integration that reads the service needs an OData service of its own.
+- [ ] Sign-in has a new home, with [Aooth](https://aooth.moost.org) or the Moost auth of your choice. The example has none, so `createdBy` and `modifiedBy` stay empty.
+- [ ] Deployment runs `asc db sync` instead of `cds deploy`.
+- [ ] `@sap/cds`, its plugins, the `.cds` files and the SAP CAP build steps are removed.
 
 ## See also
 
-- [Concept Map: SAP CAP to Atscript](./concepts): what you write in SAP CAP, and its Atscript counterpart.
-- [Atscript DB](https://db.atscript.dev): tables, relations, views, sync.
-- [Moost DB controllers](https://db.atscript.dev/http/): the REST endpoints and their hooks.
+- [Concept Map: SAP CAP to Atscript](./concepts)
+- [Atscript DB](https://db.atscript.dev): tables, relations, views, sync
+- [Moost DB controllers](https://db.atscript.dev/http/): the REST endpoints and their hooks
