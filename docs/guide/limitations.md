@@ -67,6 +67,7 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 - **Not emitted**: singletons, media streams, `Edm.Stream`, geography and geometry, `Edm.Untyped`; navigations without exactly one target entity set. Each is listed in the trailer of the `.as` file.
 - **Layout annotations are not read**: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (except their `UI.DataFieldForAction` records, for an operation's label and grouping). They are not listed in the trailer: your screens decide the layout. See [The trailer](./generating-models#the-trailer-what-the-types-cannot-express).
 - **Only a static field control applies**: `Mandatory` makes a property or parameter required, `ReadOnly` a property read-only, `Hidden` and `Inapplicable` hide it. A dynamic field control (every OData v2 `sap:field-control`) is UI state per entity: it is left to your screens and the service, and not listed in the trailer.
+- **`Mandatory` is an input rule**: forms require the field, but a read may still return an empty value from older rows; the type doesn't cover that.
 - **Bounds only on numbers**: `Validation.Minimum` and `Validation.Maximum` become `@expect.min` and `@expect.max` on a number. A bound of a `decimal`, a `long` or a date is listed in the trailer, and the rest of the `Validation` vocabulary (patterns, allowed values) is neither applied nor listed.
 - **Presets only**: a service uses the `sap` or the `standard` dialect as a whole, no single switches.
 
