@@ -39,7 +39,9 @@ export interface TODataPluginOptions {
  * Atscript plugin for OData.
  *
  * - Declares the `@odata.*` annotations the generated models use.
- * - Lists the `.as` files it generates in the config's `generated`.
+ * - Lists the `.as` files it generates in the config's `generated`. Use one `odataPlugin` per
+ *   config and list every service in it: Atscript reads the config of the first instance only
+ *   (a second one warns at the start of a build).
  * - Generates, per configured service, one `.as` file from its saved `$metadata` document and
  *   beside it a TypeScript module holding the service model the runtime layers work from.
  *
@@ -69,7 +71,8 @@ export interface TODataPluginOptions {
  */
 export const odataPlugin: (options?: TODataPluginOptions) => TAtscriptPlugin = (options = {}) => {
   const cache: TODataGenerationCache = new Map();
-  return {
+  let warned = false;
+  const plugin: TAtscriptPlugin = {
     name: "odata",
     config() {
       return {
@@ -84,12 +87,22 @@ export const odataPlugin: (options?: TODataPluginOptions) => TAtscriptPlugin = (
     // the files and the cache as the previous one left them. Runs of other processes are kept
     // apart by the atomic writes.
     buildStart(config) {
+      // Atscript runs the `config` hook of the first plugin of a name only: the `generated` of a
+      // second instance is lost.
+      const instances = config.plugins?.filter((p) => p.name === "odata") ?? [];
+      if (!warned && instances.length > 1 && instances[1] === plugin) {
+        warned = true;
+        console.warn(
+          `@atscript/odata: the Atscript config has ${instances.length} odataPlugin() instances. Atscript reads the config of the first one only, so the .as files of the others are not listed in "generated", and their uses of a type you enrich in an annotate block warn. List every service in one odataPlugin().`,
+        );
+      }
       generateODataModels(
         { root: options.root ?? config.rootDir, services: options.services },
         cache,
       );
     },
   };
+  return plugin;
 };
 
 export default odataPlugin;

@@ -164,16 +164,28 @@ function asFileOf(service: TODataPluginService): string {
 }
 
 /**
+ * A path as a glob that matches it literally: Atscript reads `generated` with minimatch. A
+ * backslash escapes where paths take `/` only; on Windows, where `\` separates, a character class
+ * (a brace pair with a comma inside then still expands).
+ */
+function literalGlob(file: string): string {
+  return path.sep === "\\"
+    ? file.replace(/[?*()[\]{}]/g, "[$&]")
+    : file.replace(/[?*()[\]{}\\]/g, "\\$&");
+}
+
+/**
  * The `.as` files generation writes, for the Atscript config's `generated`: absolute with a
  * `root`, else as the services give them (a relative path is taken from the Atscript `rootDir`,
- * as there). Never throws: a broken service fails the build later, in generation.
+ * as there), each escaped to match itself only. Never throws: a broken service fails the build
+ * later, in generation.
  */
 export function generatedAsFiles(options: TODataGenerateOptions): string[] {
   const { root, services = [] } = options;
   return services
     .filter((service) => service.output || service.metadata)
     .map((service) =>
-      root === undefined ? asFileOf(service) : path.resolve(root, asFileOf(service)),
+      literalGlob(root === undefined ? asFileOf(service) : path.resolve(root, asFileOf(service))),
     );
 }
 

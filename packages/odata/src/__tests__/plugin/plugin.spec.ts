@@ -99,6 +99,35 @@ describe("odataPlugin", () => {
     ).toEqual(["x.as"]);
   });
 
+  it("escapes glob characters in the paths it lists, so each matches its file only", () => {
+    const services = [{ name: "s", metadata: "odata/[draft] {a,b} (x)*?.xml" }];
+    expect(configOf(odataPlugin({ services }))!.generated).toEqual([
+      path.sep === "\\"
+        ? "odata/[[]draft[]] [{]a,b[}] [(]x[)][*][?].as"
+        : "odata/\\[draft\\] \\{a,b\\} \\(x\\)\\*\\?.as",
+    ]);
+  });
+
+  it("warns once, at the start of a build, of a second instance: its generated files go unlisted", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const rootDir = tempDir();
+      const first = odataPlugin();
+      const second = odataPlugin();
+      const config = { rootDir, plugins: [first, second] };
+      for (let build = 0; build < 2; build++) {
+        void first.buildStart!(config);
+        void second.buildStart!(config);
+      }
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain("List every service in one odataPlugin()");
+      void first.buildStart!({ rootDir, plugins: [first] });
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("does nothing when it is created or asked for its config: the editor never generates", () => {
     const root = project({ "sap/shop.xml": "shop" });
     const plugin = odataPlugin({ root, services: [{ name: "shop", metadata: "sap/shop.xml" }] });
@@ -180,6 +209,17 @@ describe("odataPlugin", () => {
     const sales = await compiled.load("sales.as");
     await compiled.load("labels.as");
     expect(propOf(sales.Customer, "Name").metadata.get("meta.label" as never)).toBe("Client name");
+
+    // Also in a folder whose name is a glob: `generated` lists the file as it is.
+    const odd = project({
+      "gen[1]/sales.xml": "showcase",
+      "labels.as": labels.replace("./sales", "./gen[1]/sales"),
+    });
+    const listed = await compileDir(
+      odd,
+      odataPlugin({ services: [{ name: "sales", metadata: "gen[1]/sales.xml" }] }),
+    );
+    expect(listed.diagnostics).toEqual([]);
 
     // A file of the app using `Customer` without importing the block's file still warns (and
     // the generated file is listed as an absolute path now, taken from `root`).
