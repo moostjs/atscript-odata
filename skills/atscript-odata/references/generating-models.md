@@ -130,13 +130,14 @@ A browser registration without `model`/`types` (`{ name, baseUrl, entitySets, la
 
 ## Rules
 
-| #   | Rule                                                                                                                                                                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Build fails on: missing/unreadable metadata, unreadable value-help manifest, unknown name in `entitySets`. A missing value-help document does not fail (trailer line).                           |
-| 2   | The editor never generates; it reads what the last build left.                                                                                                                                   |
-| 3   | A relative `rootDir` resolves against the config file's folder (a missing one is that folder) in `asc`, the bundler and the editor alike; the plugin's `root` is for metadata outside `rootDir`. |
-| 4   | Use `entitySets` in browser apps; a whole service's model module can be large.                                                                                                                   |
-| 5   | Generated files, model module, commit policy: [invariants.md](invariants.md) #2–#4, #13.                                                                                                         |
+| #   | Rule                                                                                                                                                                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Build fails on: missing/unreadable metadata, unreadable value-help manifest, unknown name in `entitySets`. A missing value-help document does not fail (trailer line).                                                                         |
+| 2   | The editor never generates; it reads what the last build left.                                                                                                                                                                                 |
+| 3   | A relative `rootDir` resolves against the config file's folder (a missing one is that folder) in `asc`, the bundler and the editor alike; the plugin's `root` is for metadata outside `rootDir`.                                               |
+| 4   | Use `entitySets` in browser apps; a whole service's model module can be large.                                                                                                                                                                 |
+| 5   | Generated files, model module, commit policy: [invariants.md](invariants.md) #2–#4, #13.                                                                                                                                                       |
+| 6   | One `odataPlugin()` per config, every service in it: Atscript runs only the first instance's `config` hook, so a second instance's `.as` files miss `generated` (their uses of an enriched type warn). A second instance warns at build start. |
 
 ## References
 

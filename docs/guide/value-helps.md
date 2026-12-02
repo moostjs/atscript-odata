@@ -93,7 +93,7 @@ The Status filter on [Orders](https://browser.demo.odata.atscript.dev/orders) in
 
 ### Texts through a navigation
 
-SAP CAP writes the text of a foreign key through its association (`author_ID @Common.Text: author.name`, `Path="author/name"` in the `$metadata`), and SAP Gateway services often through a navigation (`sap:text="to_Supplier/SupplierName"`). Such a text belongs to the row the code names: its dictionary row. When the code is bound to the navigation's target by its single key, through a foreign key or a value help, the text becomes the target's dictionary label:
+SAP CAP writes the text of a foreign key through its association (`author_ID @Common.Text: author.name`, `Path="author/name"` in the `$metadata`), and SAP Gateway services often through a navigation (`sap:text="to_Supplier/SupplierName"`). Such a text belongs to the row the code names: its dictionary row. When the code is bound to the navigation's target by its single key, through its value help or else its foreign key (the binding Atscript UI takes), and over the entity set the navigation leads to, the text becomes the target's dictionary label:
 
 ```atscript
 @db.table 'Categories'
@@ -117,13 +117,13 @@ export interface Item {
 - **The target's label is another field**, or the same field with another arrangement: the code gets `@ui.valueHelp.label '<field>'`, with the arrangement where it differs from the dictionary's (`'textKey'` for the default).
 - **`TextSeparate`**: nothing, as for a text next to the code.
 
-Listed in the trailer instead: a text two navigations away (`to_Supplier/to_Plant/Name`), one through a to-many navigation, one of a code bound to another type than the navigation's target (a value help over a `…VH` set next to a navigation to the master data), of a code that is not the target's single key, or of a code bound to nothing.
+Listed in the trailer instead: a text two navigations away (`to_Supplier/to_Plant/Name`), one through a to-many navigation, one of a code bound to another type than the navigation's target (a value help over a `…VH` set next to a navigation to the master data) or to another entity set of it, of a code that is not the target's single key, of a code bound to nothing, and one that needs `@ui.valueHelp.label` on a code that is a key of its own type, which would pass to every foreign key that references the key.
 
 ## Dictionary labels
 
 An entity type whose single key has a text (`Common.Text`, `sap:text`) in a string property of the same type gets `@ui.dict.label` on that text, with the key's arrangement: `TextLast` → `'keyText'`, `TextOnly` → `'text'`, else the default `textKey`. Since Atscript UI 0.1.207 every code bound to the set, by a foreign key or a value help, shows with it: in table cells, array chips, the export, filter chips and read-only fields, as `Brisk Hammer (17)`. The pickers list the rows by it too: `Brisk Hammer`, not the first string property (`SKU-0001`). A code's own `@ui.valueLabel` (a text its row holds) still wins where the row is at hand. See Atscript UI's [A code with its text](https://ui.atscript.dev/forms/references#a-code-with-its-text-ui-dict-label).
 
-A composite key, or a key without such a text, gets no label but one a [navigation text](#texts-through-a-navigation) gives: its codes show alone, and the pickers fall back to the first string property that is not a key. No `@ui.dict.descr` is generated.
+A single key without such a text gets a label only from a [navigation text](#texts-through-a-navigation) that names the type; a composite key gets none. Without one, the codes show alone, and the pickers fall back to the first string property that is not a key. No `@ui.dict.descr` is generated.
 
 Atscript UI reads the texts of a page's codes with one read per dictionary: the codes `$in`, under the binding's filter, with the key and the label, and no `$limit`. Both hosts answer it in full: they read up to 1,000 rows of a query without `$limit`, following the service's paging. A read whose URL would be longer than 4,096 characters, as 100 UUID codes make on v2 and v4, goes out as a `$batch` of its one request (see [Batching](./browser-client#batching)).
 

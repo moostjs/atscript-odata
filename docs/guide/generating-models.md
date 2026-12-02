@@ -72,6 +72,8 @@ export default defineConfig({
 
 The generated types use annotations of `@atscript/db` and `@atscript/ui`: keep `dbPlugin()` and `uiPlugin()` in the list.
 
+Use one `odataPlugin()` per config and list every service in it: Atscript reads the config of the first instance of a plugin only, so the `.as` files of a second one are not listed in `generated` (see [Enrich the generated types](#enrich-the-generated-types)). A second instance warns at the start of a build.
+
 ### Service options
 
 | Option        | Default                             | Meaning                                                                                                                                                                                                                               |
