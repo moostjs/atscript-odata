@@ -42,6 +42,8 @@ The generator reads what SAP CAP writes into the `$metadata`:
 | `cuid` keys                               | `@db.default.uuid`: a create may leave the key out                         |
 | `@title`, `@Common.Label`                 | `@meta.label`                                                              |
 | `String(n)`, `Decimal(p,s)`               | `@expect.maxLength`, `@db.column.precision`                                |
+| `@mandatory`                              | a required field (no `?`); a text also `@meta.required`                    |
+| `@assert.range` on a number               | `@expect.min`, `@expect.max`                                               |
 | `@readonly` elements, `@Core.Computed`    | `@meta.readonly`, with `@db.default.store` on a scalar                     |
 | `managed` (`createdAt`, `createdBy`, …)   | read-only fields the service fills (`@meta.readonly`, `@db.default.store`) |
 | `@Common.ValueList`                       | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps)) |
@@ -49,7 +51,7 @@ The generator reads what SAP CAP writes into the `$metadata`:
 | associations and compositions             | relations, loaded with `$with` ([Relations](/guide/relations))             |
 | `@odata.etag`                             | the version token `__etag` ([Writes](/guide/writes#version-tokens))        |
 
-What stays on the server: the `@assert.*` checks and your handlers. They still run on every write; when they refuse one, the service's `400` messages reach the fields of the form they name (see [Errors](/guide/errors#messages-by-field)).
+What stays on the server alone: the other `@assert.*` checks and your handlers. All checks still run on every write; when they refuse one, the service's `400` messages reach the fields of the form they name (see [Errors](/guide/errors#messages-by-field)).
 
 The `@UI` annotations of Fiori elements (line items, field groups, facets) are not read: lay out the Atscript UI screens with `@ui.table.*` and `@ui.form.*` in `annotate` blocks of your own (see [Enrich the generated types](/guide/generating-models#enrich-the-generated-types)).
 

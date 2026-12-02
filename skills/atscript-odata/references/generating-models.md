@@ -83,6 +83,9 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 | label (`sap:label`, `Common.Label`, else `Display.DisplayName`) / heading / quick info | `@meta.label` (the heading when no label), `@meta.description`                         |
 | `MaxLength`                                                                            | `@expect.maxLength`                                                                    |
 | computed property                                                                      | `@meta.readonly`; scalars also `@db.default.store` (not required on create)            |
+| field control `Mandatory` (`Common.FieldControl`; SAP CAP `@mandatory`)                | required (no `?`); a text also `@meta.required` (not empty)                            |
+| field control `ReadOnly`                                                               | `@meta.readonly`                                                                       |
+| `Validation.Minimum` / `.Maximum` of a number (SAP CAP `@assert.range`)                | `@expect.min` / `.max` (exclusive: `@expect.exclusiveMin` / `.exclusiveMax`)           |
 | `Core.ComputedDefaultValue` GUID (SAP CAP `cuid`)                                      | `@db.default.uuid`                                                                     |
 | `DefaultValue`                                                                         | `@meta.default` (a new entity's form starts at it; not on a v2 `DateTime`)             |
 | upper case only                                                                        | `@normalize.uppercase`                                                                 |
@@ -94,13 +97,13 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 | value list, fixed values                                                               | `@ui.valueHelp` + `.fill` + `.column`; `@ui.type 'select'`                             |
 | navigation                                                                             | `@db.rel.FK` + `@db.rel.to`/`.from`, or `@db.rel.store` ([relations.md](relations.md)) |
 
-Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write and filter it as text); `Decimal` → `decimal`, a **string** in rows; v2 `DateTime` → `number.timestamp` (epoch ms, no zone) or `string.date` with a date-only format; `DateTimeOffset` → `string.isoDate`; `Time`/`TimeOfDay` → `string` (`HH:MM:SS`); `Binary` → base64 `string`; nullable → optional `?`. `Stream`, geo types and `Untyped` are left out.
+Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write and filter it as text); `Decimal` → `decimal`, a **string** in rows; v2 `DateTime` → `number.timestamp` (epoch ms, no zone) or `string.date` with a date-only format; `DateTimeOffset` → `string.isoDate`; `Time`/`TimeOfDay` → `string` (`HH:MM:SS`); `Binary` → base64 `string`; nullable → optional `?` (unless field control `Mandatory`). `Stream`, geo types and `Untyped` are left out.
 
 ## The trailer
 
-The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts, operations left out. Read it after the first generation and after every metadata change.
+The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts, operations left out, dynamic field control (every v2 `sap:field-control`) and static values other than `Mandatory` / `ReadOnly` (parameters: other than `Mandatory`), bounds of a `decimal`, `long`, date or collection item. A computed property takes no field control and no bounds (not listed). Read it after the first generation and after every metadata change.
 
-Not read and not listed: the layout annotations `UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup` (only their `UI.DataFieldForAction` records: an operation's label and grouping); `Common.FieldControl` / `sap:field-control` is kept in the model module but never applied. Layout = your screens (`@ui.*` annotate blocks, your Vue code).
+Not read and not listed: the layout annotations `UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup` (only their `UI.DataFieldForAction` records: an operation's label and grouping), and the rest of the `Validation` vocabulary. Layout = your screens (`@ui.*` annotate blocks, your Vue code).
 
 ## Enrich the generated types
 

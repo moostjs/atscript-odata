@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.8 (unreleased)
+
+Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them.
+
+### Added
+
+- The generator applies a static `Common.FieldControl`. `Mandatory` (SAP CAP's `@mandatory`; also the code `7`) makes a property or an operation parameter required: no `?`, and a text field also gets `@meta.required`, which refuses an empty or blank text. A boolean or a number is only made non-optional (on a boolean, `@meta.required` would demand `true`). `ReadOnly` (`1`) makes a property `@meta.readonly`. A computed property takes neither: the service fills it.
+- `Validation.Minimum` and `Validation.Maximum` (SAP CAP's `@assert.range`) become `@expect.min` and `@expect.max` on a number property or parameter, and `@expect.exclusiveMin` / `@expect.exclusiveMax` with `Validation.Exclusive`. A bound no narrower than the range an integer type checks already (`Edm.Byte`: 0 to 255) is left out. In the service model a property or parameter holds them as `minimum` and `maximum` (`ValueBound`), and a parameter its `fieldControl`. Drop the `annotate` lines you wrote for these by hand.
+
+### Changed
+
+- The trailer of a generated `.as` file lists the field control and bounds the types cannot hold: a dynamic field control (a path, as every OData v2 `sap:field-control` is), a static value other than `Mandatory` and `ReadOnly` (on a parameter, other than `Mandatory`), and a bound of a `decimal`, a `long`, a date or a collection's items. Before, they were listed nowhere. An OData v2 service with `sap:field-control` gets a line per such property.
+
+### Breaking (preview)
+
+- A nullable property or parameter whose field control is `Mandatory` is no longer optional in its type. Code that builds such a row or call without it no longer compiles, and a write or call without it fails validation (`400`) before any request; a text one also refuses `""`. Regenerate (`asc -f dts`, or your build) and fill the field.
+
 ## 0.0.7 (2026-12-01)
 
 Ecosystem round 23: exact numbers, the `long` type and read-only fields in `/meta`, as Atscript DB 0.1.209 has them on both hosts, and the business forms of Atscript UI 0.1.205.

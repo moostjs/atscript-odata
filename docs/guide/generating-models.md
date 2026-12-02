@@ -132,6 +132,9 @@ Complex types become named interfaces, enumerations unions of string literals. T
 | label (`sap:label`, `Common.Label`, else `Display.DisplayName`), heading, quick info of a property | `@meta.label` (the heading when there is no label), `@meta.description`                            |
 | `MaxLength`                                                                                        | `@expect.maxLength`                                                                                |
 | computed property                                                                                  | `@meta.readonly`; a scalar also `@db.default.store` (the service fills it, so a create need not)   |
+| field control `Mandatory` (`Common.FieldControl`, SAP CAP's `@mandatory`)                          | a required property, without `?`; a text also `@meta.required`, which refuses an empty one         |
+| field control `ReadOnly`                                                                           | `@meta.readonly`                                                                                   |
+| `Validation.Minimum`, `Validation.Maximum` of a number (SAP CAP's `@assert.range`)                 | `@expect.min`, `@expect.max` (exclusive: `@expect.exclusiveMin`, `.exclusiveMax`)                  |
 | a GUID the service fills in when left out (`Core.ComputedDefaultValue`)                            | `@db.default.uuid`                                                                                 |
 | default value (`DefaultValue`)                                                                     | `@meta.default`: a new entity's form starts at it (not for a v2 `DateTime`)                        |
 | upper case only                                                                                    | `@normalize.uppercase`                                                                             |
@@ -169,7 +172,7 @@ An entity type served by several entity sets is emitted once as a plain interfac
 | enumeration                                 | a union of the member names                     | a flags enumeration becomes `string`                 |
 | complex type                                | a named interface                               |                                                      |
 | `Collection(T)`                             | `T[]`                                           |                                                      |
-| nullable                                    | an optional property (`?`)                      |                                                      |
+| nullable                                    | an optional property (`?`)                      | unless its field control is `Mandatory`              |
 | `Stream`, geography and geometry, `Untyped` | left out                                        | listed in the trailer                                |
 
 The codecs convert between the wire form of each OData version and these values, both ways: your code sees the same row whether the service speaks v2 or v4.
@@ -201,7 +204,7 @@ export interface ReleaseOrderParams {
 }
 ```
 
-- **Plain interfaces**: the operation's label, and its parameters as entity properties are written (labels, lengths, precision, `?` for a nullable or optional parameter). An operation called on rows leaves out the parameters the row's key fills.
+- **Plain interfaces**: the operation's label, and its parameters as entity properties are written (labels, lengths, precision, bounds, `?` for a nullable or optional parameter unless its field control is `Mandatory`). An operation called on rows leaves out the parameters the row's key fills.
 - **The facts stay in the model module**: whether a row can take the operation (`available`), how several rows are grouped (`grouping`). The hosts take them from there.
 - **The model module exports `ops`**, a typed handle per operation: unbound ones by import name (`ops.GetPrice`), bound ones under their entity set by local name (`ops.OrderSet.ReleaseOrder`). A handle names the operation and its form, and carries the parameter, result and row types.
 - **Never generated**: draft lifecycle operations, and one the service marks never available. `operations.exclude` leaves out more.
@@ -213,10 +216,11 @@ A Moost server serves them through the [controllers module](./operations), which
 The `.as` file ends with a comment block that lists what the service declares about its data and operations and the types do not express, one line each, with the reason:
 
 ```atscript
-// Not expressed in these types (9):
+// Not expressed in these types (10):
 // - demo.shop.types.v1.Permission: enumeration members (a flags enumeration combines members in one value, which a union of literals cannot hold; emitted as string)
 // - demo.shop.types.v1.PostalAddress/position: property (Edm.Geography has no Atscript type)
 // - demo.shop.v1.Order/items: navigation (target demo.shop.v1.OrderItem has no entity set; @db.rel.* needs a @db.table interface on both ends)
+// - demo.shop.v1.Order/status: dynamic field control statusFc (the value of that property decides it per entity; the types state static facts only)
 // - demo.shop.v1.Order/status: value list (its values are in another service (../lookup/))
 // - demo.shop.v1.Order/customer_id: text customer/name (the text is not a text property next to this one)
 // - demo.shop.v1.Order/payload: property (Edm.Untyped has no Atscript type)
@@ -233,8 +237,10 @@ What you typically find there:
 - **Singletons and media streams**, which are not emitted yet.
 - **Operations left out**: one whose types fall outside the selected entity sets, one the engine cannot call (a structured OData v2 parameter, a structured v4 function parameter, overloads bound alike), an availability path no row can be checked by.
 - **Texts the generator cannot place**: a text through a navigation path, or on a code whose value help does not fill it.
+- **Field control the types cannot hold**: a dynamic one, which another property decides per entity (every OData v2 `sap:field-control` is one), and a static value other than `Mandatory` and `ReadOnly` (on a parameter, other than `Mandatory`). A computed property takes no field control and no bounds: the service fills it.
+- **Bounds Atscript does not check**: `@expect.min` and `@expect.max` check numbers, so a bound of a `decimal`, a `long` or a date is listed, and so is one of a collection's items.
 
-The layout annotations are not read, so they are not listed either: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (only their `UI.DataFieldForAction` records are read, for an operation's label and grouping), and `Common.FieldControl` (`sap:field-control`), which the model module keeps but neither the types nor Atscript UI apply. Your screens decide the layout.
+The layout annotations are not read, so they are not listed either: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (only their `UI.DataFieldForAction` records are read, for an operation's label and grouping). Your screens decide the layout.
 
 Read the trailer after the first generation and after every metadata change. Each line is either something you can live with, or a hint for an `annotate` block of your own. A service without `language` gets one more line, a note that the hosts read the live `$metadata` in whatever language the service picks.
 

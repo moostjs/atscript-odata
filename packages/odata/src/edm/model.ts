@@ -383,8 +383,8 @@ export interface FieldControl {
 
 /**
  * A bound of the values a property or parameter takes (`Validation.Minimum`,
- * `Validation.Maximum`): a number, or the text of one no JS number holds exactly and of a bound
- * that is no number (a date). `exclusive`: the bound itself is not allowed (`Validation.Exclusive`).
+ * `Validation.Maximum`): a number, or text (a date, a number no JS number holds exactly).
+ * `exclusive`: the bound itself is not allowed (`Validation.Exclusive`).
  */
 export interface ValueBound {
   value: number | string;

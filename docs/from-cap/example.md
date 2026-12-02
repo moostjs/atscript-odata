@@ -115,7 +115,7 @@ The screen is the one of the [Quick Start](/guide/quick-start#_4-the-screen), gi
 </template>
 ```
 
-It lists the books with their labels, filters and sorts them, and creates a book with a form. The form validates the title's length, does not demand the `ID` (SAP CAP generates it for a `cuid` key), and offers a picker over the authors, because the association is a relation whose target has a controller. SAP CAP still checks `@mandatory`, `@assert.range` and the handler: when it refuses a book, its message lands on the field it names.
+It lists the books with their labels, filters and sorts them, and creates a book with a form. The form demands the title and checks its length and the range of `stock`, as `@mandatory` and `@assert.range` come through the `$metadata`. It does not demand the `ID` (SAP CAP generates it for a `cuid` key), and offers a picker over the authors, because the association is a relation whose target has a controller. SAP CAP still runs its checks and the handler: when it refuses a book, its message lands on the field it names.
 
 ## Step 2: the Atscript model
 
@@ -245,7 +245,7 @@ await app.init();
 </template>
 ```
 
-Unchanged. The URL is the same, and `/meta` now describes the Atscript DB table. The form gains what the new model says: the required title and the range of `stock` are checked before any request, and the `version` field lets an edit form detect a concurrent change. The handler's rule answers `400` with its message.
+Unchanged. The URL is the same, and `/meta` now describes the Atscript DB table. The form checks the title and the range of `stock` as before, now from the model's own annotations, and the `version` field lets an edit form detect a concurrent change. The handler's rule answers `400` with its message.
 
 ## Step 3: drop SAP CAP {#step-3}
 

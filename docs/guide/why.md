@@ -51,7 +51,7 @@ After a rewrite, SAP's [smart controls](https://github.com/SAP-docs/sapui5/blob/
 
 **What we do instead.** Lay out your screens in Vue from day one, so growing requirements never force a rewrite. Tables, forms and pickers still read value helps, texts and labels from the annotations ([full list](./generating-models#what-is-generated)). Try it in the [live demo](https://browser.demo.odata.atscript.dev/orders/1091): on an order, pick a café, and its city fills in from the service's value list.
 
-**What we don't do.** We don't read the layout annotations (`UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup`, except their action records), and we don't apply `Common.FieldControl`. Your screens decide the layout.
+**What we don't do.** We don't read the layout annotations (`UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup`, except their action records), and we don't apply a dynamic `Common.FieldControl`. Your screens decide the layout.
 
 ### Type safety
 
