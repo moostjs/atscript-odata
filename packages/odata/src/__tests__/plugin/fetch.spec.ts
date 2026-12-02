@@ -258,6 +258,49 @@ describe("fetchODataMetadata", () => {
     expect(listed(path.join(root, "orders.value-helps"))).toHaveLength(6);
   });
 
+  it("fills ${NAME} and ${NAME:-default} in the URL from the environment, in any shell", async () => {
+    const root = tempDir();
+    const out = path.join(root, "orders.xml");
+    // As a package script passes it where the shell expands nothing (Windows cmd, quotes).
+    const url = ROOT.replace("https://sap.example.com", "${ODATA_HOST}").replace(
+      /0001$/,
+      "${ODATA_VERSION:-0001}",
+    );
+    const quiet = { log: () => {}, error: () => {} };
+
+    const net = service();
+    const env = { ODATA_HOST: "https://sap.example.com" };
+    expect(
+      await runODataCli(["fetch", url, "--out", out], { env, fetch: net.fetch, ...quiet }),
+    ).toBe(1);
+    expect(net.calls[0]!.url).toBe(`${ROOT}/$metadata`);
+    expect(existsSync(out)).toBe(true);
+
+    // A variable that is set wins over the default, as in a shell.
+    const other = service(1);
+    await runODataCli(["fetch", url, "--out", out], {
+      env: { ...env, ODATA_VERSION: "0002" },
+      fetch: other.fetch,
+      ...quiet,
+    });
+    expect(other.calls.map((call) => call.url)).toEqual([
+      `${BASE}/srvd/sap/zdemo_vh_orders/0002/$metadata`,
+    ]);
+
+    // One that is not set and has no default is a usage error: nothing is called.
+    const errors: string[] = [];
+    const none = service(0);
+    const code = await runODataCli(["fetch", url, "--out", out], {
+      env: {},
+      fetch: none.fetch,
+      log: () => {},
+      error: (line) => errors.push(line),
+    });
+    expect(code).toBe(2);
+    expect(errors).toEqual(["The URL names ${ODATA_HOST}, which is not set"]);
+    expect(none.calls).toEqual([]);
+  });
+
   it("reads every document in --language and writes the language to the manifest", async () => {
     const root = tempDir();
     const net = service();

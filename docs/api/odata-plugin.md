@@ -21,6 +21,8 @@ Saves the `$metadata` of a service, every value-help document it references (ODa
 atscript-odata fetch <$metadata URL> --out <file> [options]
 ```
 
+The URL may name environment variables: `${NAME}`, or `${NAME:-default}` for a variable that is not set or empty. The command fills them in itself, so a package script reads the same in every shell, Windows `cmd` included: `atscript-odata fetch http://localhost:${PORT:-4004}/odata/v4/catalog --out src/odata/catalog.xml`.
+
 | Flag                     | Meaning                                                                                                                                                                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--out <file>`           | Where to save the `$metadata`, for example `src/odata/sales.xml`. Required.                                                                                                                                                         |
@@ -31,11 +33,11 @@ atscript-odata fetch <$metadata URL> --out <file> [options]
 | `--language <code>`      | Reads every document in this language (`sap-language` and `Accept-Language`), for example `EN`, and writes it to the manifest, where the plugin takes it as the service's `language`. Without it the command says so in its output. |
 | `--help`                 | Prints the usage text.                                                                                                                                                                                                              |
 
-| Exit code | Meaning                                                                                                   |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| `0`       | Everything was saved.                                                                                     |
-| `1`       | Something could not be read: the `$metadata` (nothing written) or a value-help document (the rest saved). |
-| `2`       | Usage error: missing `--out`, malformed `--header` / `--query`, a user without a password.                |
+| Exit code | Meaning                                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | Everything was saved.                                                                                                                                |
+| `1`       | Something could not be read: the `$metadata` (nothing written) or a value-help document (the rest saved).                                            |
+| `2`       | Usage error: missing `--out`, malformed `--header` / `--query`, a user without a password, a variable of the URL that is not set and has no default. |
 
 ```bash
 ODATA_USER=me ODATA_PASSWORD=secret npx atscript-odata fetch \

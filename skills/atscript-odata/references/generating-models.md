@@ -47,6 +47,7 @@ export default defineConfig({
 | `--header "Name: value"` | Repeatable; an `Authorization` header wins over basic auth (bearer tokens go here) |
 | `--query name=value`     | Repeatable; for every call (`sap-client=100`)                                      |
 
+- The URL may hold `${NAME}` / `${NAME:-default}`, filled in from the environment by the command itself (any shell, Windows `cmd` too): `atscript-odata fetch http://localhost:${PORT:-4004}/odata/v4/catalog --out src/odata/catalog.xml`. Unset without a default: usage error.
 - Also saves, for OData v4 `Common.ValueListReferences` (RAP), the first referenced document per property into `<out>.value-helps/` plus the manifest `<out>.value-helps.json`; the plugin reads the manifest by itself.
 - Re-run to refresh: unchanged files are not rewritten; documents of vanished references are removed.
 - Exit `0` all saved, `1` something unreadable (rest saved), `2` usage error.

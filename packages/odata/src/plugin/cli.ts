@@ -9,6 +9,9 @@ const USAGE = `Usage: atscript-odata fetch <$metadata URL> --out <file> [options
 Saves the $metadata of an OData service, every value-help document it references
 (OData v4 Common.ValueListReferences) and a manifest the OData plugin reads.
 
+The URL may name environment variables, \${NAME} or \${NAME:-default}, filled in
+by the command in any shell: http://localhost:\${PORT:-4004}/odata/v4/catalog
+
 Options:
   --out <file>            where to save the $metadata, e.g. src/odata/sales.xml
   --user <name>           basic authentication user (default: $ODATA_USER), unless a
@@ -27,6 +30,22 @@ export interface TODataCliIO {
   fetch?: ODataFetch;
   log?: (line: string) => void;
   error?: (line: string) => void;
+}
+
+/**
+ * The URL with `${NAME}` and `${NAME:-default}` filled in from `env`, as a POSIX shell does, so a
+ * package script reads the same in every shell (Windows `cmd` expands neither). A variable that
+ * is not set or empty takes the default; without one it is an error.
+ */
+function expandUrl(url: string, env: Record<string, string | undefined>): string {
+  return url.replace(
+    /\$\{([A-Za-z_]\w*)(?::-([^}]*))?\}/g,
+    (_, name: string, fallback?: string) => {
+      const value = env[name] || fallback;
+      if (value === undefined) throw new Error(`The URL names \${${name}}, which is not set`);
+      return value;
+    },
+  );
 }
 
 function pairs(values: string[] | undefined, separator: string, what: string): [string, string][] {
@@ -71,15 +90,17 @@ export async function runODataCli(args: string[], io: TODataCliIO = {}): Promise
     log(USAGE);
     return 0;
   }
-  const [command, url, ...rest] = positionals;
-  if (command !== "fetch" || !url || rest.length > 0 || !values.out) {
+  const [command, given, ...rest] = positionals;
+  if (command !== "fetch" || !given || rest.length > 0 || !values.out) {
     error(USAGE);
     return 2;
   }
 
+  let url: string;
   let headers: Record<string, string>;
   let query: [string, string][];
   try {
+    url = expandUrl(given, env);
     headers = Object.fromEntries(pairs(values.header, ":", "The header"));
     query = pairs(values.query, "=", "The query option");
   } catch (caught) {

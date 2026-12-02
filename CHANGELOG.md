@@ -2,7 +2,11 @@
 
 ## 0.0.9 (unreleased)
 
-Atscript 0.2.33: an app that enriches the generated types in its own `annotate` blocks no longer gets a warning for each use of them inside the generated files.
+Atscript 0.2.33: an app that enriches the generated types in its own `annotate` blocks no longer gets a warning for each use of them inside the generated files. `atscript-odata fetch` takes environment variables in its URL.
+
+### Added
+
+- `atscript-odata fetch` fills in `${NAME}` and `${NAME:-default}` in its URL from the environment, in any shell (Windows `cmd` too), so a package script can follow the port of a local service: `atscript-odata fetch http://localhost:${PORT:-4004}/odata/v4/catalog --out src/odata/catalog.xml`. A variable that is not set and has no default is a usage error (exit `2`).
 
 ### Changed
 
