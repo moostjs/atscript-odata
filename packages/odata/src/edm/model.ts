@@ -274,7 +274,8 @@ export interface PropertyModel extends TypedElement {
 
   /**
    * The property is server-maintained and never written by a client (`Core.Computed`,
-   * `sap:creatable="false"` with `sap:updatable="false"`).
+   * `sap:creatable="false"` with `sap:updatable="false"`, a static `Common.FieldControl`
+   * `ReadOnly` on a property that is no key).
    */
   computed: boolean;
   /**

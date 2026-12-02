@@ -43,7 +43,8 @@ The generator reads what SAP CAP writes into the `$metadata`:
 | `@title`, `@Common.Label`                 | `@meta.label`                                                              |
 | `String(n)`, `Decimal(p,s)`               | `@expect.maxLength`, `@db.column.precision`                                |
 | `@mandatory`                              | a required field (no `?`); a text also `@meta.required`                    |
-| `@assert.range` on a number               | `@expect.min`, `@expect.max`                                               |
+| `@assert.range` on an integer or `Double` | `@expect.min`, `@expect.max`                                               |
+| `@assert.range` on a `Decimal` or `Int64` | listed in the trailer: Atscript checks the bounds of numbers only          |
 | `@readonly` elements, `@Core.Computed`    | `@meta.readonly`, with `@db.default.store` on a scalar                     |
 | `managed` (`createdAt`, `createdBy`, …)   | read-only fields the service fills (`@meta.readonly`, `@db.default.store`) |
 | `@Common.ValueList`                       | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps)) |

@@ -2,20 +2,21 @@
 
 ## 0.0.8 (unreleased)
 
-Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them.
+Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them. OData v2 services change too: many of SAP's carry a static `Common.FieldControl` in their vocabulary annotations, which now applies as well.
 
 ### Added
 
-- The generator applies a static `Common.FieldControl`. `Mandatory` (SAP CAP's `@mandatory`; also the code `7`) makes a property or an operation parameter required: no `?`, and a text field also gets `@meta.required`, which refuses an empty or blank text. A boolean or a number is only made non-optional (on a boolean, `@meta.required` would demand `true`). `ReadOnly` (`1`) makes a property `@meta.readonly`; `Hidden` and `Inapplicable` hide it as `UI.Hidden` does (`@ui.table.exclude`, `@ui.form.hidden`). A computed property is never made required: the service fills it. A dynamic field control (a path, as every OData v2 `sap:field-control` is) is UI state per entity: it is not applied, and not listed in the trailer.
+- The generator applies a static `Common.FieldControl`. `Mandatory` (SAP CAP's `@mandatory`; also the code `7`) makes a property or an operation parameter required: no `?`, and a text field also gets `@meta.required`, which refuses an empty or blank text. A boolean or a number is only made non-optional (on a boolean, `@meta.required` would demand `true`). `ReadOnly` (`1`) makes a property that is no key computed, as SAP CAP takes it (it ignores the value on input): `@meta.readonly`, on a scalar `@db.default.store`, no `@expect` checks, never required, and the engine leaves it out of writes; a key stays writable; `Hidden` and `Inapplicable` hide it as `UI.Hidden` does (`@ui.table.exclude`, `@ui.form.hidden`). A computed property is never made required: the service fills it. A dynamic field control (a path, as every OData v2 `sap:field-control` is) is UI state per entity: it is not applied, and not listed in the trailer.
 - `Validation.Minimum` and `Validation.Maximum` (SAP CAP's `@assert.range`) become `@expect.min` and `@expect.max` on a number property or parameter, and `@expect.exclusiveMin` / `@expect.exclusiveMax` with `Validation.Exclusive`. A bound no narrower than the range an integer type checks already (`Edm.Byte`: 0 to 255) is left out. In the service model a property or parameter holds them as `minimum` and `maximum` (`ValueBound`), and a parameter its `fieldControl`. Drop the `annotate` lines you wrote for these by hand.
 
 ### Changed
 
-- The trailer of a generated `.as` file lists the bounds the types cannot hold, of a `decimal`, a `long`, a date or a collection's items, and a parameter's field control other than `Mandatory`. Before, bounds were dropped without a line.
+- The trailer of a generated `.as` file lists the bounds the types cannot hold, of a `decimal`, a `long`, a date, an enum or a collection's items, or beyond a JS number (`1e400`, `INF`); the other constraints of a collection parameter's items (a maximum length), as a collection property's were; and a parameter's field control other than `Mandatory` or `Optional`. Before, bounds were dropped without a line.
 
 ### Breaking (preview)
 
 - A nullable property or parameter whose field control is `Mandatory` is no longer optional in its type. Code that builds such a row or call without it no longer compiles, and a write or call without it fails validation (`400`) before any request; a text one also refuses `""`. `ODataService.call` refuses a call without such a parameter with `MISSING_PARAMETER`, and the operation verdicts and the drift report count a parameter whose field control becomes `Mandatory` as made required. Regenerate (`asc -f dts`, or your build) and fill the field.
+- A property that is no key with a static `ReadOnly` field control is computed: the engine no longer sends it in a create or an update, and its type drops its `@expect` checks. Before, it was written like any property.
 
 ## 0.0.7 (2026-12-01)
 

@@ -35,7 +35,8 @@ Add `--user`/`--password` or `--header "Authorization: …"` when the service ne
 | `cuid`                                                 | `@db.default.uuid`: a create may leave the key out                       |
 | `@title`, `@Common.Label`; `String(n)`, `Decimal(p,s)` | `@meta.label`; `@expect.maxLength`, `@db.column.precision`               |
 | `@readonly` elements, `@Core.Computed`, `managed`      | `@meta.readonly`, plus `@db.default.store` on scalars                    |
-| `@mandatory`; `@assert.range` on a number              | required (no `?`), a text also `@meta.required`; `@expect.min`/`.max`    |
+| `@mandatory`; `@assert.range` on an integer, `Double`  | required (no `?`), a text also `@meta.required`; `@expect.min`/`.max`    |
+| `@assert.range` on a `Decimal`, `Int64`                | listed in the trailer (Atscript bounds check numbers only)               |
 | `@Common.ValueList`                                    | `@ui.valueHelp` + `.fill` + `.column` ([value-helps.md](value-helps.md)) |
 | `@Common.Text` + `@UI.TextArrangement`                 | `@ui.valueLabel`; on a single key's text also `@ui.dict.label`           |
 | associations, compositions                             | relations, loaded with `$with` ([relations.md](relations.md))            |

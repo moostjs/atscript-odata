@@ -84,7 +84,7 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 | `MaxLength`                                                                            | `@expect.maxLength`                                                                    |
 | computed property                                                                      | `@meta.readonly`; scalars also `@db.default.store` (not required on create)            |
 | field control `Mandatory` (`Common.FieldControl`; SAP CAP `@mandatory`)                | required (no `?`); a text also `@meta.required` (not empty)                            |
-| field control `ReadOnly`                                                               | `@meta.readonly`                                                                       |
+| field control `ReadOnly` on a non-key                                                  | computed (as SAP CAP); a key stays writable                                            |
 | `Validation.Minimum` / `.Maximum` of a number (SAP CAP `@assert.range`)                | `@expect.min` / `.max` (exclusive: `@expect.exclusiveMin` / `.exclusiveMax`)           |
 | `Core.ComputedDefaultValue` GUID (SAP CAP `cuid`)                                      | `@db.default.uuid`                                                                     |
 | `DefaultValue`                                                                         | `@meta.default` (a new entity's form starts at it; not on a v2 `DateTime`)             |
@@ -101,7 +101,7 @@ Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write an
 
 ## The trailer
 
-The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts, operations left out, bounds of a `decimal`, `long`, date or collection item, a parameter's field control other than `Mandatory`. A computed property takes no bounds and is never required (not listed). Read it after the first generation and after every metadata change.
+The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts, operations left out, bounds of a `decimal`, `long`, date or enum or beyond a JS number (`1e400`, `INF`), a collection item's constraints, a parameter's field control other than `Mandatory` or `Optional`. A computed property takes no bounds and is never required (not listed). Read it after the first generation and after every metadata change.
 
 Not read and not listed: the layout annotations `UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup` (only their `UI.DataFieldForAction` records: an operation's label and grouping), a dynamic field control (a path; every v2 `sap:field-control`: UI state per entity), and the rest of the `Validation` vocabulary. Layout = your screens (`@ui.*` annotate blocks, your Vue code).
 

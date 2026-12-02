@@ -133,7 +133,7 @@ Complex types become named interfaces, enumerations unions of string literals. T
 | `MaxLength`                                                                                        | `@expect.maxLength`                                                                                |
 | computed property                                                                                  | `@meta.readonly`; a scalar also `@db.default.store` (the service fills it, so a create need not)   |
 | field control `Mandatory` (`Common.FieldControl`, SAP CAP's `@mandatory`)                          | a required property, without `?`; a text also `@meta.required`, which refuses an empty one         |
-| field control `ReadOnly`                                                                           | `@meta.readonly`                                                                                   |
+| field control `ReadOnly` on a property that is no key                                              | as a computed property (SAP CAP ignores the value on input); a key stays writable                  |
 | `Validation.Minimum`, `Validation.Maximum` of a number (SAP CAP's `@assert.range`)                 | `@expect.min`, `@expect.max` (exclusive: `@expect.exclusiveMin`, `.exclusiveMax`)                  |
 | a GUID the service fills in when left out (`Core.ComputedDefaultValue`)                            | `@db.default.uuid`                                                                                 |
 | default value (`DefaultValue`)                                                                     | `@meta.default`: a new entity's form starts at it (not for a v2 `DateTime`)                        |
@@ -236,8 +236,8 @@ What you typically find there:
 - **Singletons and media streams**, which are not emitted yet.
 - **Operations left out**: one whose types fall outside the selected entity sets, one the engine cannot call (a structured OData v2 parameter, a structured v4 function parameter, overloads bound alike), an availability path no row can be checked by.
 - **Texts the generator cannot place**: a text through a navigation path, or on a code whose value help does not fill it.
-- **Bounds Atscript does not check**: `@expect.min` and `@expect.max` check numbers, so a bound of a `decimal`, a `long` or a date is listed, and so is one of a collection's items. A computed property takes no bounds and is never required: the service fills it.
-- **A parameter's field control other than `Mandatory`**, which an operation's form does not take.
+- **Bounds Atscript does not check**: `@expect.min` and `@expect.max` check numbers, so a bound of a `decimal`, a `long`, a date or an enum is listed, and so is one no JS number holds (`1e400`, `INF`). The constraints of a collection's items (bounds, a maximum length) are listed too. A computed property takes no bounds and is never required: the service fills it.
+- **A parameter's field control other than `Mandatory` or `Optional`**, which an operation's form does not take.
 
 The layout annotations are not read, so they are not listed either: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (only their `UI.DataFieldForAction` records are read, for an operation's label and grouping). Neither is a dynamic field control (a path; every OData v2 `sap:field-control` is one), which another property decides per entity. Your screens decide the layout.
 
