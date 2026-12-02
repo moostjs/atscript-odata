@@ -167,6 +167,7 @@ const [page, customers, currencies] = await Promise.all([
 
 - **Each call answers what it would alone**: its rows, `null` for a missing entity, its own `ClientError`. A read is a part of its own and each write a changeset of its own, so a write that fails rolls back no other call.
 - **A pass with one call** goes out alone, as a plain request. So does everything a call sends after its first answer: a paging link, the `/$count` of a read answered without its count, the read of a row after a `412`.
+- **A read whose URL is longer than 4,096 characters** goes out as a `$batch` of its one request, alone or not, paging links too: SAP Gateway and the proxies in front of it refuse long request lines (SAP documents 8,000 characters for an OData V4 URL), and a filter of 100 UUID keys (the codes whose texts Atscript UI looks up for a page) is about 7,500. It answers as the GET would. Not with the opt-outs below: such a read then goes as a GET.
 - **One `$batch` per service root, session and headers.** On SAP Gateway a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.
 - **A write validates its payload first**, and reads it before writing where it carries no `__etag` (see [Writes](./writes#version-tokens)): it joins the pass in which it is ready.
 - The `$batch` request is a write: the first one of a session fetches the CSRF token, which is then reused for three minutes.

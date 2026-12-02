@@ -38,7 +38,7 @@ npx skills add moostjs/atscript         # sibling: .as syntax, annotate, asc, un
 | Deploy into an SAP system | Browser client packages; `bspApp()` of `@atscript/odata-client/vite` in `vite.config.ts` ([deploy-bsp.md](references/deploy-bsp.md))                                                                                                     |
 | Moost server              | `pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata @atscript/moost-db @atscript/db @atscript/core @atscript/typescript @uniqu/core moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body` |
 
-The browser side of a Moost server is a plain Atscript DB client (`@atscript/db-client` + Atscript UI): no OData package. Node 22.12+ for builds and the server. Minimum versions (peer dependencies): atscript 0.2.33 (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), atscript-db 0.1.210 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), atscript-ui 0.1.206, uniqu 0.3.0 (`@uniqu/core`), moost 0.7.14, wooks 0.8.9. Packages are a 0.0.x preview: APIs may change between releases.
+The browser side of a Moost server is a plain Atscript DB client (`@atscript/db-client` + Atscript UI): no OData package. Node 22.12+ for builds and the server. Minimum versions (peer dependencies): atscript 0.2.33 (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), atscript-db 0.1.211 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), atscript-ui 0.1.207, uniqu 0.3.0 (`@uniqu/core`), moost 0.7.14, wooks 0.8.9. Packages are a 0.0.x preview: APIs may change between releases.
 
 ## Packages
 

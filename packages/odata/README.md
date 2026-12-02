@@ -28,7 +28,7 @@ pnpm add -D unplugin-atscript
 ```
 
 Needs Atscript 0.2.33 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`),
-`@atscript/db` 0.1.210 or newer, `@atscript/ui` 0.1.206 or newer and `@uniqu/core` 0.3.0 or newer.
+`@atscript/db` 0.1.211 or newer, `@atscript/ui` 0.1.207 or newer and `@uniqu/core` 0.3.0 or newer.
 
 The generated `.as` files use annotations of `@atscript/db` and `@atscript/ui`, so the build needs
 their plugins next to this one; both hosts need them at runtime too. The packages of each host are
@@ -142,9 +142,9 @@ Left out, and listed at the end of the `.as` file:
 - a parameter whose local property is not a single primitive property next to the bound one (a
   path such as `to_Header/Country`), or of another type than the list property, and a constant
   that does not read as a value of the list property's type;
-- `@ui.valueLabel` with a text that is not a string property next to the code (a path through a
-  navigation), and on a code with a value help or a foreign key whose pick does not fill the
-  text: the text would go stale after a pick.
+- `@ui.valueLabel` with a text that is not a string property next to the code, and on a code
+  with a value help or a foreign key whose pick does not fill the text: the text would go stale
+  after a pick.
 - a dropdown where the rest of the key is pinned only by a host field or told apart only by
   columns (a dropdown commits a value, not a row, and shows no columns): the field keeps the
   search picker.
@@ -152,8 +152,14 @@ Left out, and listed at the end of the `.as` file:
 `TextSeparate` asks for no text next to the code, so the code gets no `@ui.valueLabel`.
 
 The text of an entity type's single key property, when it is a string property of the same type,
-gets `@ui.dict.label` whatever its arrangement: a value-help picker over the entity set lists its
-rows by that text, not by the first string property.
+gets `@ui.dict.label` with the key's arrangement: every code bound to the entity set (a foreign
+key, a value help) shows with that text (Atscript UI 0.1.207), and a picker lists the rows by it.
+
+A code's text through its to-one navigation (SAP CAP's `author_ID @Common.Text: author.name`, v2
+`sap:text="to_Author/Name"`) is the text of its dictionary row, when the code is bound to the
+navigation's target by its single key: the target's field gets `@ui.dict.label` when the target
+has none, else the code gets `@ui.valueHelp.label '<field>'`. A text two navigations away, through
+a to-many navigation, or of a row that is not the code's dictionary is listed in the trailer.
 
 ### Value helps in value-help services (OData v4, SAP RAP)
 

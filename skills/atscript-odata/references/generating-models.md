@@ -78,31 +78,31 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 - **Operations**: each gets `<Name>Params` (a plain interface: label + parameters; rows ops leave out the key-filled params; v4 bound: `<EntityType><LocalName>Params`); `model.gen.ts` exports `ops` handles (`ops.GetPrice`, `ops.OrderSet.ReleaseOrder`); drafts and never-available ones are not generated. With `controllers`: [operations.md](operations.md).
 - A service without `language` gets a trailer note: the hosts read the live `$metadata` in whatever language the service picks.
 
-| `$metadata`                                                                            | Generated                                                                              |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| key property                                                                           | `@meta.id`                                                                             |
-| label (`sap:label`, `Common.Label`, else `Display.DisplayName`) / heading / quick info | `@meta.label` (the heading when no label), `@meta.description`                         |
-| `MaxLength`                                                                            | `@expect.maxLength`                                                                    |
-| computed property                                                                      | `@meta.readonly`; scalars also `@db.default.store` (not required on create)            |
-| field control `Mandatory` (`Common.FieldControl`; SAP CAP `@mandatory`)                | required (no `?`); a text also `@meta.required` (not empty)                            |
-| field control `ReadOnly` on a non-key                                                  | computed (as SAP CAP); a key stays writable                                            |
-| `Validation.Minimum` / `.Maximum` of a number (SAP CAP `@assert.range`)                | `@expect.min` / `.max` (exclusive: `@expect.exclusiveMin` / `.exclusiveMax`)           |
-| `Core.ComputedDefaultValue` GUID (SAP CAP `cuid`)                                      | `@db.default.uuid`                                                                     |
-| `DefaultValue`                                                                         | `@meta.default` (a new entity's form starts at it; not on a v2 `DateTime`)             |
-| upper case only                                                                        | `@normalize.uppercase`                                                                 |
-| hidden (also field control `Hidden` / `Inapplicable`)                                  | `@ui.table.exclude` + `@ui.form.hidden`                                                |
-| amount + currency, quantity + unit                                                     | `@db.amount.currency.ref`, `@db.unit.ref`                                              |
-| decimal precision/scale                                                                | `@db.column.precision`                                                                 |
-| optimistic concurrency                                                                 | `__etag: string` with `@db.column.version` + `@db.column.version.token`                |
-| text of a code / of the single key                                                     | `@ui.valueLabel` / `@ui.dict.label` ([value-helps.md](value-helps.md))                 |
-| value list, fixed values                                                               | `@ui.valueHelp` + `.fill` + `.column`; `@ui.type 'select'`                             |
-| navigation                                                                             | `@db.rel.FK` + `@db.rel.to`/`.from`, or `@db.rel.store` ([relations.md](relations.md)) |
+| `$metadata`                                                                            | Generated                                                                                                          |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| key property                                                                           | `@meta.id`                                                                                                         |
+| label (`sap:label`, `Common.Label`, else `Display.DisplayName`) / heading / quick info | `@meta.label` (the heading when no label), `@meta.description`                                                     |
+| `MaxLength`                                                                            | `@expect.maxLength`                                                                                                |
+| computed property                                                                      | `@meta.readonly`; scalars also `@db.default.store` (not required on create)                                        |
+| field control `Mandatory` (`Common.FieldControl`; SAP CAP `@mandatory`)                | required (no `?`); a text also `@meta.required` (not empty)                                                        |
+| field control `ReadOnly` on a non-key                                                  | computed (as SAP CAP); a key stays writable                                                                        |
+| `Validation.Minimum` / `.Maximum` of a number (SAP CAP `@assert.range`)                | `@expect.min` / `.max` (exclusive: `@expect.exclusiveMin` / `.exclusiveMax`)                                       |
+| `Core.ComputedDefaultValue` GUID (SAP CAP `cuid`)                                      | `@db.default.uuid`                                                                                                 |
+| `DefaultValue`                                                                         | `@meta.default` (a new entity's form starts at it; not on a v2 `DateTime`)                                         |
+| upper case only                                                                        | `@normalize.uppercase`                                                                                             |
+| hidden (also field control `Hidden` / `Inapplicable`)                                  | `@ui.table.exclude` + `@ui.form.hidden`                                                                            |
+| amount + currency, quantity + unit                                                     | `@db.amount.currency.ref`, `@db.unit.ref`                                                                          |
+| decimal precision/scale                                                                | `@db.column.precision`                                                                                             |
+| optimistic concurrency                                                                 | `__etag: string` with `@db.column.version` + `@db.column.version.token`                                            |
+| text of a code / through its navigation / of the single key                            | `@ui.valueLabel` / `@ui.dict.label` or `@ui.valueHelp.label` / `@ui.dict.label` ([value-helps.md](value-helps.md)) |
+| value list, fixed values                                                               | `@ui.valueHelp` + `.fill` + `.column`; `@ui.type 'select'`                                                         |
+| navigation                                                                             | `@db.rel.FK` + `@db.rel.to`/`.from`, or `@db.rel.store` ([relations.md](relations.md))                             |
 
 Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write and filter it as text); `Decimal` → `decimal`, a **string** in rows; v2 `DateTime` → `number.timestamp` (epoch ms, no zone) or `string.date` with a date-only format; `DateTimeOffset` → `string.isoDate`; `Time`/`TimeOfDay` → `string` (`HH:MM:SS`); `Binary` → base64 `string`; nullable → optional `?` (unless field control `Mandatory`). `Stream`, geo types and `Untyped` are left out.
 
 ## The trailer
 
-The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts, operations left out, bounds of a `decimal`, `long`, date or enum or beyond a JS number (`1e400`, `INF`), a collection item's constraints, a parameter's field control other than `Mandatory` or `Optional`. A computed property takes no bounds and is never required (not listed). Read it after the first generation and after every metadata change.
+The `.as` file ends with `// Not expressed in these types (N):`, one line per thing the service declares about its data and operations that the types cannot hold: unbound value lists, properties without an Atscript type, navigations without exactly one target table, singletons, media streams, unplaceable texts (two navigations away, to-many, not the code's dictionary, a text next to a code whose value help does not fill it), operations left out, bounds of a `decimal`, `long`, date or enum or beyond a JS number (`1e400`, `INF`), a collection item's constraints, a parameter's field control other than `Mandatory` or `Optional`. A computed property takes no bounds and is never required (not listed). Read it after the first generation and after every metadata change.
 
 Not read and not listed: the layout annotations `UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup` (only their `UI.DataFieldForAction` records: an operation's label and grouping), a dynamic field control (a path; every v2 `sap:field-control`: UI state per entity), and the rest of the `Validation` vocabulary. Layout = your screens (`@ui.*` annotate blocks, your Vue code).
 
@@ -122,7 +122,7 @@ annotate Order {
 }
 ```
 
-Import `./odata/sales-ui.as` once at startup (browser and server entry) before the first table/form/space. The plugin lists its generated `.as` files in Atscript's `generated` config (atscript 0.2.33+), so a use of `Order` inside them (another generated type referencing it) does not trigger "applies only in builds including this file"; an own `.as` file using `Order` without importing the block's file (directly or not) still does. For one screen only, `export annotate Order as OrderForm { … }` makes a copy. Annotation vocabularies: `@meta.*` / `@expect.*` (atscript skill), `@ui.*` (atscript-ui skill); adding or changing a value help: [value-helps.md](value-helps.md#add-or-change-one-annotate). Validation added here is checked before any request (form, browser preflight, server table); the service still validates on its own.
+Import `./odata/sales-ui.as` once at startup (browser and server entry) before the first table/form/space. The plugin lists its generated `.as` files in Atscript's `generated` config (atscript 0.2.33+, https://atscript.dev/packages/typescript/configuration#generated), so a use of `Order` inside them (another generated type referencing it) does not trigger "applies only in builds including this file"; an own `.as` file using `Order` without importing the block's file (directly or not) still does. For one screen only, `export annotate Order as OrderForm { … }` makes a copy. Annotation vocabularies: `@meta.*` / `@expect.*` (atscript skill), `@ui.*` (atscript-ui skill); adding or changing a value help: [value-helps.md](value-helps.md#add-or-change-one-annotate). Validation added here is checked before any request (form, browser preflight, server table); the service still validates on its own.
 
 ## Without a build step
 

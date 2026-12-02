@@ -29,18 +29,18 @@ Add `--user`/`--password` or `--header "Authorization: …"` when the service ne
 
 ## What the `.cds` model becomes (generated)
 
-| In the `.cds` model                                    | In the generated `.as`                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------ |
-| entities the service exposes, `key`                    | one `@db.table` interface per entity set, `@meta.id`                     |
-| `cuid`                                                 | `@db.default.uuid`: a create may leave the key out                       |
-| `@title`, `@Common.Label`; `String(n)`, `Decimal(p,s)` | `@meta.label`; `@expect.maxLength`, `@db.column.precision`               |
-| `@readonly` elements, `@Core.Computed`, `managed`      | `@meta.readonly`, plus `@db.default.store` on scalars                    |
-| `@mandatory`; `@assert.range` on an integer, `Double`  | required (no `?`), a text also `@meta.required`; `@expect.min`/`.max`    |
-| `@assert.range` on a `Decimal`, `Int64`                | listed in the trailer (Atscript bounds check numbers only)               |
-| `@Common.ValueList`                                    | `@ui.valueHelp` + `.fill` + `.column` ([value-helps.md](value-helps.md)) |
-| `@Common.Text` + `@UI.TextArrangement`                 | `@ui.valueLabel`; on a single key's text also `@ui.dict.label`           |
-| associations, compositions                             | relations, loaded with `$with` ([relations.md](relations.md))            |
-| `@odata.etag`                                          | the version token `__etag` ([writes.md](writes.md))                      |
+| In the `.cds` model                                    | In the generated `.as`                                                                                                                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| entities the service exposes, `key`                    | one `@db.table` interface per entity set, `@meta.id`                                                                                                                                               |
+| `cuid`                                                 | `@db.default.uuid`: a create may leave the key out                                                                                                                                                 |
+| `@title`, `@Common.Label`; `String(n)`, `Decimal(p,s)` | `@meta.label`; `@expect.maxLength`, `@db.column.precision`                                                                                                                                         |
+| `@readonly` elements, `@Core.Computed`, `managed`      | `@meta.readonly`, plus `@db.default.store` on scalars                                                                                                                                              |
+| `@mandatory`; `@assert.range` on an integer, `Double`  | required (no `?`), a text also `@meta.required`; `@expect.min`/`.max`                                                                                                                              |
+| `@assert.range` on a `Decimal`, `Int64`                | listed in the trailer (Atscript bounds check numbers only)                                                                                                                                         |
+| `@Common.ValueList`                                    | `@ui.valueHelp` + `.fill` + `.column` ([value-helps.md](value-helps.md))                                                                                                                           |
+| `@Common.Text` + `@UI.TextArrangement`                 | `@ui.valueLabel`; a single key's text, or an FK's through its association (`author.name`): `@ui.dict.label` on the target, else `@ui.valueHelp.label` on the FK ([value-helps.md](value-helps.md)) |
+| associations, compositions                             | relations, loaded with `$with` ([relations.md](relations.md))                                                                                                                                      |
+| `@odata.etag`                                          | the version token `__etag` ([writes.md](writes.md))                                                                                                                                                |
 
 ## Rules (step 1)
 

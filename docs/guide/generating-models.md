@@ -125,28 +125,29 @@ export interface Order {
 
 Complex types become named interfaces, enumerations unions of string literals. The facts the service declares map onto annotations Atscript DB and Atscript UI already read:
 
-| In the `$metadata`                                                                                 | In the generated type                                                                              |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| entity set                                                                                         | an exported interface with `@db.table` (the entity set) and `@db.space` (the service name)         |
-| label of the type                                                                                  | `@meta.label`                                                                                      |
-| key property                                                                                       | `@meta.id`                                                                                         |
-| label (`sap:label`, `Common.Label`, else `Display.DisplayName`), heading, quick info of a property | `@meta.label` (the heading when there is no label), `@meta.description`                            |
-| `MaxLength`                                                                                        | `@expect.maxLength`                                                                                |
-| computed property                                                                                  | `@meta.readonly`; a scalar also `@db.default.store` (the service fills it, so a create need not)   |
-| field control `Mandatory` (`Common.FieldControl`, SAP CAP's `@mandatory`)                          | a required property, without `?`; a text also `@meta.required`, which refuses an empty one         |
-| field control `ReadOnly` on a property that is no key                                              | as a computed property (SAP CAP ignores the value on input); a key stays writable                  |
-| `Validation.Minimum`, `Validation.Maximum` of a number (SAP CAP's `@assert.range`)                 | `@expect.min`, `@expect.max` (exclusive: `@expect.exclusiveMin`, `.exclusiveMax`)                  |
-| a GUID the service fills in when left out (`Core.ComputedDefaultValue`)                            | `@db.default.uuid`                                                                                 |
-| default value (`DefaultValue`)                                                                     | `@meta.default`: a new entity's form starts at it (not for a v2 `DateTime`)                        |
-| upper case only                                                                                    | `@normalize.uppercase`                                                                             |
-| hidden (also field control `Hidden` or `Inapplicable`)                                             | `@ui.table.exclude` and `@ui.form.hidden`                                                          |
-| amount with its currency, quantity with its unit                                                   | `@db.amount.currency.ref`, `@db.unit.ref`                                                          |
-| precision and scale of a decimal                                                                   | `@db.column.precision`                                                                             |
-| optimistic concurrency of the entity set                                                           | a field `__etag: string` with `@db.column.version` and `@db.column.version.token`                  |
-| text of a code (`Common.Text`, `sap:text`) with its arrangement                                    | `@ui.valueLabel` (see [Value Helps](./value-helps#texts-next-to-codes))                            |
-| text of the single key                                                                             | `@ui.dict.label` on the text (see [Value Helps](./value-helps#picker-rows))                        |
-| value list, fixed values                                                                           | `@ui.valueHelp` with `.fill` and `.column`; `@ui.type 'select'` (see [Value Helps](./value-helps)) |
-| navigation                                                                                         | `@db.rel.FK` with `@db.rel.to` / `.from`, or `@db.rel.store` (see [Relations](./relations))        |
+| In the `$metadata`                                                                                 | In the generated type                                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| entity set                                                                                         | an exported interface with `@db.table` (the entity set) and `@db.space` (the service name)                                                |
+| label of the type                                                                                  | `@meta.label`                                                                                                                             |
+| key property                                                                                       | `@meta.id`                                                                                                                                |
+| label (`sap:label`, `Common.Label`, else `Display.DisplayName`), heading, quick info of a property | `@meta.label` (the heading when there is no label), `@meta.description`                                                                   |
+| `MaxLength`                                                                                        | `@expect.maxLength`                                                                                                                       |
+| computed property                                                                                  | `@meta.readonly`; a scalar also `@db.default.store` (the service fills it, so a create need not)                                          |
+| field control `Mandatory` (`Common.FieldControl`, SAP CAP's `@mandatory`)                          | a required property, without `?`; a text also `@meta.required`, which refuses an empty one                                                |
+| field control `ReadOnly` on a property that is no key                                              | as a computed property (SAP CAP ignores the value on input); a key stays writable                                                         |
+| `Validation.Minimum`, `Validation.Maximum` of a number (SAP CAP's `@assert.range`)                 | `@expect.min`, `@expect.max` (exclusive: `@expect.exclusiveMin`, `.exclusiveMax`)                                                         |
+| a GUID the service fills in when left out (`Core.ComputedDefaultValue`)                            | `@db.default.uuid`                                                                                                                        |
+| default value (`DefaultValue`)                                                                     | `@meta.default`: a new entity's form starts at it (not for a v2 `DateTime`)                                                               |
+| upper case only                                                                                    | `@normalize.uppercase`                                                                                                                    |
+| hidden (also field control `Hidden` or `Inapplicable`)                                             | `@ui.table.exclude` and `@ui.form.hidden`                                                                                                 |
+| amount with its currency, quantity with its unit                                                   | `@db.amount.currency.ref`, `@db.unit.ref`                                                                                                 |
+| precision and scale of a decimal                                                                   | `@db.column.precision`                                                                                                                    |
+| optimistic concurrency of the entity set                                                           | a field `__etag: string` with `@db.column.version` and `@db.column.version.token`                                                         |
+| text of a code (`Common.Text`, `sap:text`) with its arrangement                                    | `@ui.valueLabel` (see [Value Helps](./value-helps#texts-next-to-codes))                                                                   |
+| text of a code through its navigation to the type it is bound to (`author/name`, `to_Author/Name`) | `@ui.dict.label` on that type's field, or `@ui.valueHelp.label` on the code (see [Value Helps](./value-helps#texts-through-a-navigation)) |
+| text of the single key, with its arrangement                                                       | `@ui.dict.label` on the text (see [Value Helps](./value-helps#dictionary-labels))                                                         |
+| value list, fixed values                                                                           | `@ui.valueHelp` with `.fill` and `.column`; `@ui.type 'select'` (see [Value Helps](./value-helps))                                        |
+| navigation                                                                                         | `@db.rel.FK` with `@db.rel.to` / `.from`, or `@db.rel.store` (see [Relations](./relations))                                               |
 
 What the hosts need beyond the types (which fields can be sorted and filtered, which writes a set allows, whether it can count, search or aggregate) stays in the model module and reaches `/meta` from there.
 
@@ -222,7 +223,7 @@ The `.as` file ends with a comment block that lists what the service declares ab
 // - demo.shop.types.v1.PostalAddress/position: property (Edm.Geography has no Atscript type)
 // - demo.shop.v1.Order/items: navigation (target demo.shop.v1.OrderItem has no entity set; @db.rel.* needs a @db.table interface on both ends)
 // - demo.shop.v1.Order/status: value list (its values are in another service (../lookup/))
-// - demo.shop.v1.Order/customer_id: text customer/name (the text is not a text property next to this one)
+// - demo.shop.v1.Order/customer_id: text customer/name (the code has no foreign key or value help to read the text through)
 // - demo.shop.v1.Order/payload: property (Edm.Untyped has no Atscript type)
 // - demo.shop.v1.OrderItem/order: navigation (demo.shop.v1.OrderItem has no entity set; @db.rel.* needs a @db.table interface on both ends)
 // - demo.shop.v1.Customer: media stream (media entities are emitted as plain entities; the stream is not exposed yet)
@@ -236,7 +237,7 @@ What you typically find there:
 - **Navigations without exactly one target table**: to a type no entity set serves (a contained one, for example).
 - **Singletons and media streams**, which are not emitted yet.
 - **Operations left out**: one whose types fall outside the selected entity sets, one the engine cannot call (a structured OData v2 parameter, a structured v4 function parameter, overloads bound alike), an availability path no row can be checked by.
-- **Texts the generator cannot place**: a text through a navigation path, or on a code whose value help does not fill it.
+- **Texts the generator cannot place**: a text two navigations away or through a to-many navigation, the text of a row that is not the code's dictionary (see [Texts through a navigation](./value-helps#texts-through-a-navigation)), a text next to a code whose value help does not fill it.
 - **Bounds Atscript does not check**: `@expect.min` and `@expect.max` check numbers, so a bound of a `decimal`, a `long`, a date or an enum is listed, and so is one no JS number holds (`1e400`, `INF`). The constraints of a collection's items (bounds, a maximum length) are listed too. A computed property takes no bounds and is never required: the service fills it.
 - **A parameter's field control other than `Mandatory` or `Optional`**, which an operation's form does not take.
 
@@ -272,7 +273,7 @@ annotate Order {
 
 A block like this changes `Order` itself, for every host, and it stays on the live type at runtime (see [Live Metadata](./live-metadata#your-annotate-blocks)). Import the file with your blocks once at startup, before the first table, form or space is created (`import "./odata/sales-ui.as"` in `main.ts`, and in the server's entry).
 
-The generated file cannot import yours, so the plugin lists it in Atscript's `generated` config (Atscript 0.2.33). The generated file's own uses of `Order`, such as another generated type that references it, then don't trigger the warning that the block "applies only in builds including this file". A `.as` file of yours that uses `Order` without importing the file with your blocks, directly or not, still gets it.
+The generated file cannot import yours, so the plugin lists it in Atscript's [`generated` config](https://atscript.dev/packages/typescript/configuration#generated) (Atscript 0.2.33). The generated file's own uses of `Order`, such as another generated type that references it, then don't trigger the warning that the block "applies only in builds including this file". A `.as` file of yours that uses `Order` without importing the file with your blocks, directly or not, still gets it.
 
 For a type used by one screen only, a copy keeps the generated one as it is:
 
@@ -285,7 +286,7 @@ export annotate Order as OrderForm {
 
 A copy that annotates properties, like this one, goes into the `copies` of the host's registration or space, so it follows the live `Order`.
 
-Annotation syntax and the rules of blocks are in [Atscript's documentation](https://atscript.dev/packages/typescript/ad-hoc-annotations).
+Annotation syntax and the rules of blocks are in [Atscript's documentation](https://atscript.dev/packages/typescript/ad-hoc-annotations), and blocks over generated types in [Enriching generated types](https://atscript.dev/packages/typescript/ad-hoc-annotations#enriching-generated-types).
 
 ::: tip See it live
 The column widths, form grid and custom cells of [Coffees](https://browser.demo.odata.atscript.dev/coffees) in the browser app are `annotate` blocks. Code: [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as).

@@ -33,17 +33,18 @@ These are Atscript UI's own value-help annotations, not an OData extension: a mo
 
 The generator reads `Common.ValueList` (v4, and the v2 `Annotations` blocks inside the `$metadata`) and the v2 `sap:value-list` attribute. A property with several lists gets the unqualified one, else the first.
 
-| In the value list                                                          | In the generated type                                                                            |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `CollectionPath`, and the `Out` / `InOut` parameter of the property itself | `@ui.valueHelp <EntitySet type>, '<ValueListProperty>'`                                          |
-| `In` / `InOut` of another property                                         | a condition `<ValueListProperty> = <Host>.<LocalDataProperty>` in the binding's filter           |
-| `Constant`                                                                 | a condition `<ValueListProperty> = <literal>` in the binding's filter                            |
-| `Out` / `InOut` of another property                                        | `@ui.valueHelp.fill '<LocalDataProperty>', '<ValueListProperty>'`                                |
-| the text of the picked field, when the list returns it                     | `@ui.valueHelp.fill '<the property's text>', '<that text>'`                                      |
-| the properties the list names (not `Constant`)                             | `@ui.valueHelp.column '<ValueListProperty>'`, in order; none when it names only the bound one    |
-| `ValueListWithFixedValues`, `sap:value-list="fixed-values"`                | `@ui.type 'select'`                                                                              |
-| `Common.Text`, `sap:text`, with `UI.TextArrangement`                       | `@ui.valueLabel '<text property>'` (see [Texts next to codes](#texts-next-to-codes))             |
-| the text of the list entity set's single key                               | `@ui.dict.label` on that text: the picker lists its rows by it (see [Picker rows](#picker-rows)) |
+| In the value list                                                               | In the generated type                                                                                                    |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `CollectionPath`, and the `Out` / `InOut` parameter of the property itself      | `@ui.valueHelp <EntitySet type>, '<ValueListProperty>'`                                                                  |
+| `In` / `InOut` of another property                                              | a condition `<ValueListProperty> = <Host>.<LocalDataProperty>` in the binding's filter                                   |
+| `Constant`                                                                      | a condition `<ValueListProperty> = <literal>` in the binding's filter                                                    |
+| `Out` / `InOut` of another property                                             | `@ui.valueHelp.fill '<LocalDataProperty>', '<ValueListProperty>'`                                                        |
+| the text of the picked field, when the list returns it                          | `@ui.valueHelp.fill '<the property's text>', '<that text>'`                                                              |
+| the properties the list names (not `Constant`)                                  | `@ui.valueHelp.column '<ValueListProperty>'`, in order; none when it names only the bound one                            |
+| `ValueListWithFixedValues`, `sap:value-list="fixed-values"`                     | `@ui.type 'select'`                                                                                                      |
+| `Common.Text`, `sap:text`, with `UI.TextArrangement`                            | `@ui.valueLabel '<text property>'` (see [Texts next to codes](#texts-next-to-codes))                                     |
+| the same, through the code's navigation to the list's type (`to_Customer/Name`) | `@ui.dict.label` on that field, or `@ui.valueHelp.label` (see [Texts through a navigation](#texts-through-a-navigation)) |
+| the text of the list entity set's single key                                    | `@ui.dict.label` on that text, with the key's arrangement (see [Dictionary labels](#dictionary-labels))                  |
 
 The list's entity set must be part of the generated model: a list over a set you left out with `entitySets` binds nothing. The binding names the set's interface (`Customer`); the host resolves it to a URL.
 
@@ -84,15 +85,47 @@ A list flagged as fixed values becomes `@ui.type 'select'`: a dropdown in forms 
 | `TextOnly`            | `@ui.valueLabel 'CustomerName', 'text'`    | text        |
 | `TextSeparate`        | nothing                                    | the code    |
 
-On a code with a value help, `@ui.valueLabel` is written only when a pick fills the text: otherwise the text would go stale after a pick. A text reached through a navigation (`to_Customer/Name`) is not placed and is listed in the trailer.
+On a code with a value help, `@ui.valueLabel` is written only when a pick fills the text: otherwise the text would go stale after a pick. A code bound to a set whose key has a text still shows that text, as its [dictionary label](#dictionary-labels).
 
 ::: tip See it live
 The Status filter on [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser app is a checklist of the service's statuses, each with its text. Code: [`src/generated/roastery.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/generated/roastery.as).
 :::
 
-## Picker rows
+### Texts through a navigation
 
-A picker lists the rows of its entity set by the field marked `@ui.dict.label`. When the entity type has a single key property whose text (`Common.Text`, `sap:text`) is a string property of the same type, that property gets `@ui.dict.label`, whatever its arrangement: a picker over `Products` lists `Brisk Hammer`, not the first string property (`SKU-0001`). A composite key, or a key without such a text, leaves the label to Atscript UI's fallback, the first string property that is not a key. No `@ui.dict.descr` is generated.
+SAP CAP writes the text of a foreign key through its association (`author_ID @Common.Text: author.name`, `Path="author/name"` in the `$metadata`), and SAP Gateway services often through a navigation (`sap:text="to_Supplier/SupplierName"`). Such a text belongs to the row the code names: its dictionary row. When the code is bound to the navigation's target by its single key, through a foreign key or a value help, the text becomes the target's dictionary label:
+
+```atscript
+@db.table 'Categories'
+export interface Category {
+    @meta.id
+    ID: number.int.int32
+
+    @ui.dict.label
+    name?: string
+}
+
+@db.table 'Items'
+export interface Item {
+    // …
+    @db.rel.FK
+    category_ID?: Category.ID // shows `Laptops (2)`
+}
+```
+
+- **The target has no `@ui.dict.label` yet**: its field gets one, with the arrangement (`TextLast` → `'keyText'`, `TextOnly` → `'text'`). The first text that names a type labels it, in the order of the `$metadata`.
+- **The target's label is another field**, or the same field with another arrangement: the code gets `@ui.valueHelp.label '<field>'`, with the arrangement where it differs from the dictionary's (`'textKey'` for the default).
+- **`TextSeparate`**: nothing, as for a text next to the code.
+
+Listed in the trailer instead: a text two navigations away (`to_Supplier/to_Plant/Name`), one through a to-many navigation, one of a code bound to another type than the navigation's target (a value help over a `…VH` set next to a navigation to the master data), of a code that is not the target's single key, or of a code bound to nothing.
+
+## Dictionary labels
+
+An entity type whose single key has a text (`Common.Text`, `sap:text`) in a string property of the same type gets `@ui.dict.label` on that text, with the key's arrangement: `TextLast` → `'keyText'`, `TextOnly` → `'text'`, else the default `textKey`. Since Atscript UI 0.1.207 every code bound to the set, by a foreign key or a value help, shows with it: in table cells, array chips, the export, filter chips and read-only fields, as `Brisk Hammer (17)`. The pickers list the rows by it too: `Brisk Hammer`, not the first string property (`SKU-0001`). A code's own `@ui.valueLabel` (a text its row holds) still wins where the row is at hand. See Atscript UI's [A code with its text](https://ui.atscript.dev/forms/references#a-code-with-its-text-ui-dict-label).
+
+A composite key, or a key without such a text, gets no label but one a [navigation text](#texts-through-a-navigation) gives: its codes show alone, and the pickers fall back to the first string property that is not a key. No `@ui.dict.descr` is generated.
+
+Atscript UI reads the texts of a page's codes with one read per dictionary: the codes `$in`, under the binding's filter, with the key and the label, and no `$limit`. Both hosts answer it in full: they read up to 1,000 rows of a query without `$limit`, following the service's paging. A read whose URL would be longer than 4,096 characters, as 100 UUID codes make on v2 and v4, goes out as a `$batch` of its one request (see [Batching](./browser-client#batching)).
 
 ## What is not bound
 
@@ -208,6 +241,7 @@ The picker needs its target's URL, from the host that serves the target:
 - Hand the generated model module to the host — don't parse the `$metadata` alone when the service uses value-help services.
 - Keep the value-help folder and manifest next to the metadata file, and commit them — don't rename the saved documents by hand.
 - Check the trailer for value lists that were not bound — don't assume the second list of a property is used.
+- Let the read role of a value help's set read its key and label field — don't expect texts for codes the user cannot look up.
 - Add a missing value help with an `annotate` block — don't edit the generated file.
 
 ## See also

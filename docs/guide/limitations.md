@@ -31,6 +31,7 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 - **Dependent requests are never in one batch**: a write's pre-read goes out before it, a paging link or a read after a `412` after it.
 - **A call aborted after its batch went out** stops waiting, but its part still runs.
 - **The browser's network tab** shows `$batch` requests; `batch: false` sends a call alone. See [Batching](./browser-client#batching).
+- **A read too long for a GET** (over 4,096 characters) goes as a `$batch`; to a service without one (`batch: false`, `Capabilities.BatchSupported` false, no endpoint) it goes as a GET, which a service may refuse with `414`.
 
 **Reads**
 

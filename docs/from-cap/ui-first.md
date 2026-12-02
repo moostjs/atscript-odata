@@ -35,22 +35,22 @@ Every build now writes `src/odata/catalog.as` and `src/odata/catalog.model.gen.t
 
 The generator reads what SAP CAP writes into the `$metadata`:
 
-| In your `.cds` model                      | In the generated `.as`                                                     |
-| ----------------------------------------- | -------------------------------------------------------------------------- |
-| entities exposed by the service           | one interface per entity set, with `@db.table`                             |
-| `key` elements                            | `@meta.id`                                                                 |
-| `cuid` keys                               | `@db.default.uuid`: a create may leave the key out                         |
-| `@title`, `@Common.Label`                 | `@meta.label`                                                              |
-| `String(n)`, `Decimal(p,s)`               | `@expect.maxLength`, `@db.column.precision`                                |
-| `@mandatory`                              | a required field (no `?`); a text also `@meta.required`                    |
-| `@assert.range` on an integer or `Double` | `@expect.min`, `@expect.max`                                               |
-| `@assert.range` on a `Decimal` or `Int64` | listed in the trailer: Atscript checks the bounds of numbers only          |
-| `@readonly` elements, `@Core.Computed`    | `@meta.readonly`, with `@db.default.store` on a scalar                     |
-| `managed` (`createdAt`, `createdBy`, …)   | read-only fields the service fills (`@meta.readonly`, `@db.default.store`) |
-| `@Common.ValueList`                       | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps)) |
-| `@Common.Text` with `@UI.TextArrangement` | `@ui.valueLabel`; on the text of a single key also `@ui.dict.label`        |
-| associations and compositions             | relations, loaded with `$with` ([Relations](/guide/relations))             |
-| `@odata.etag`                             | the version token `__etag` ([Writes](/guide/writes#version-tokens))        |
+| In your `.cds` model                      | In the generated `.as`                                                                                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| entities exposed by the service           | one interface per entity set, with `@db.table`                                                                                                                                                        |
+| `key` elements                            | `@meta.id`                                                                                                                                                                                            |
+| `cuid` keys                               | `@db.default.uuid`: a create may leave the key out                                                                                                                                                    |
+| `@title`, `@Common.Label`                 | `@meta.label`                                                                                                                                                                                         |
+| `String(n)`, `Decimal(p,s)`               | `@expect.maxLength`, `@db.column.precision`                                                                                                                                                           |
+| `@mandatory`                              | a required field (no `?`); a text also `@meta.required`                                                                                                                                               |
+| `@assert.range` on an integer or `Double` | `@expect.min`, `@expect.max`                                                                                                                                                                          |
+| `@assert.range` on a `Decimal` or `Int64` | listed in the trailer: Atscript checks the bounds of numbers only                                                                                                                                     |
+| `@readonly` elements, `@Core.Computed`    | `@meta.readonly`, with `@db.default.store` on a scalar                                                                                                                                                |
+| `managed` (`createdAt`, `createdBy`, …)   | read-only fields the service fills (`@meta.readonly`, `@db.default.store`)                                                                                                                            |
+| `@Common.ValueList`                       | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps))                                                                                                                            |
+| `@Common.Text` with `@UI.TextArrangement` | `@ui.valueLabel`; the text of a single key, or a foreign key's through its association (`author.name`): `@ui.dict.label` on the target ([Value Helps](/guide/value-helps#texts-through-a-navigation)) |
+| associations and compositions             | relations, loaded with `$with` ([Relations](/guide/relations))                                                                                                                                        |
+| `@odata.etag`                             | the version token `__etag` ([Writes](/guide/writes#version-tokens))                                                                                                                                   |
 
 What stays on the server alone: the other `@assert.*` checks and your handlers. All checks still run on every write; when they refuse one, the service's `400` messages reach the fields of the form they name (see [Errors](/guide/errors#messages-by-field)).
 
