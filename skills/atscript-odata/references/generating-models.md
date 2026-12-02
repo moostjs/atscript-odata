@@ -121,7 +121,7 @@ annotate Order {
 }
 ```
 
-Import `./odata/sales-ui.as` once at startup (browser and server entry) before the first table/form/space. The compiler warns "applies only in builds including this file": expected. For one screen only, `export annotate Order as OrderForm { … }` makes a copy without the warning. Annotation vocabularies: `@meta.*` / `@expect.*` (atscript skill), `@ui.*` (atscript-ui skill); adding or changing a value help: [value-helps.md](value-helps.md#add-or-change-one-annotate). Validation added here is checked before any request (form, browser preflight, server table); the service still validates on its own.
+Import `./odata/sales-ui.as` once at startup (browser and server entry) before the first table/form/space. The plugin lists its generated `.as` files in Atscript's `generated` config (atscript 0.2.33+), so a use of `Order` inside them (another generated type referencing it) does not trigger "applies only in builds including this file"; an own `.as` file using `Order` without importing the block's file (directly or not) still does. For one screen only, `export annotate Order as OrderForm { … }` makes a copy. Annotation vocabularies: `@meta.*` / `@expect.*` (atscript skill), `@ui.*` (atscript-ui skill); adding or changing a value help: [value-helps.md](value-helps.md#add-or-change-one-annotate). Validation added here is checked before any request (form, browser preflight, server table); the service still validates on its own.
 
 ## Without a build step
 

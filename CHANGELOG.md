@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.9 (unreleased)
+
+Atscript 0.2.33: an app that enriches the generated types in its own `annotate` blocks no longer gets a warning for each use of them inside the generated files.
+
+### Changed
+
+- `odataPlugin` lists the `.as` file of each service in the Atscript config's `generated` (new in Atscript 0.2.33). A generated file cannot import yours, so its own uses of a type you enrich in an `annotate` block (another generated type that references it, as `Authors.books: Books[]` uses `Books`) no longer warn that the block "applies only in builds including this file". A `.as` file of yours that uses the type without importing the file with your blocks still warns. Import that file once at startup, as before.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript 0.2.33 (`@atscript/typescript`; `@atscript/core`, an optional peer of `@atscript/odata`). Build your models with `unplugin-atscript` 0.2.33.
+
 ## 0.0.8 (2026-12-02)
 
 Two constraints SAP CAP writes into its `$metadata`, `@mandatory` and `@assert.range`, reach the generated types: a form checks them before it sends, and a model copied into Atscript DB tables keeps them. OData v2 services change too: many of SAP's carry a static `Common.FieldControl` in their vocabulary annotations, which now applies as well. Ecosystem round 24: Atscript 0.2.32, Atscript DB 0.1.210, Atscript UI 0.1.206, Moost 0.7.14 and Wooks 0.8.9.

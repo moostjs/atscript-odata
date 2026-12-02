@@ -158,6 +158,25 @@ interface ResolvedService {
 /** Remembers, per output file, the metadata it was last generated from. */
 export type TODataGenerationCache = Map<string, { stamp: string; result: TODataGenerationResult }>;
 
+/** The `.as` file of a service as its options give it: relative to the root, or absolute. */
+function asFileOf(service: TODataPluginService): string {
+  return service.output ?? service.metadata.replace(/\.[^./\\]*$/, "").concat(".as");
+}
+
+/**
+ * The `.as` files generation writes, for the Atscript config's `generated`: absolute with a
+ * `root`, else as the services give them (a relative path is taken from the Atscript `rootDir`,
+ * as there). Never throws: a broken service fails the build later, in generation.
+ */
+export function generatedAsFiles(options: TODataGenerateOptions): string[] {
+  const { root, services = [] } = options;
+  return services
+    .filter((service) => service.output || service.metadata)
+    .map((service) =>
+      root === undefined ? asFileOf(service) : path.resolve(root, asFileOf(service)),
+    );
+}
+
 function resolveServices(options: TODataGenerateOptions): ResolvedService[] {
   const { root, services = [] } = options;
   if (root !== undefined && !path.isAbsolute(root)) {
@@ -188,10 +207,7 @@ function resolveServices(options: TODataGenerateOptions): ResolvedService[] {
       throw new Error(`@atscript/odata: service "${service.name}" needs a "metadata" path`);
     }
     const metadata = resolve(service.metadata, service);
-    const output = resolve(
-      service.output ?? service.metadata.replace(/\.[^./\\]*$/, "").concat(".as"),
-      service,
-    );
+    const output = resolve(asFileOf(service), service);
     if (!output.endsWith(".as")) {
       throw new Error(
         `@atscript/odata: the output of service "${service.name}" must be a .as file, got "${output}"`,

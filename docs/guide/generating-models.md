@@ -269,7 +269,11 @@ annotate Order {
 }
 ```
 
-A block like this changes `Order` itself, for every host, and it stays on the live type at runtime (see [Live Metadata](./live-metadata#your-annotate-blocks)). Because the generated file cannot import yours, the compiler warns that the block "applies only in builds including this file". Import the file with your blocks once at startup, before the first table, form or space is created (`import "./odata/sales-ui.as"` in `main.ts`, and in the server's entry). For a type used by one screen only, a copy keeps the generated one as it is and does not warn:
+A block like this changes `Order` itself, for every host, and it stays on the live type at runtime (see [Live Metadata](./live-metadata#your-annotate-blocks)). Import the file with your blocks once at startup, before the first table, form or space is created (`import "./odata/sales-ui.as"` in `main.ts`, and in the server's entry).
+
+The generated file cannot import yours, so the plugin lists it in Atscript's `generated` config (Atscript 0.2.33). The generated file's own uses of `Order`, such as another generated type that references it, then don't trigger the warning that the block "applies only in builds including this file". A `.as` file of yours that uses `Order` without importing the file with your blocks, directly or not, still gets it.
+
+For a type used by one screen only, a copy keeps the generated one as it is:
 
 ```atscript
 export annotate Order as OrderForm {

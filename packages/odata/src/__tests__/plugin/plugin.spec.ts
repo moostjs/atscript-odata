@@ -72,6 +72,33 @@ describe("odataPlugin", () => {
     expect(parser).not.toHaveBeenCalled();
   });
 
+  it("lists the .as files it generates in the config's generated, as the services give them", () => {
+    expect(configOf(odataPlugin())!.generated).toEqual([]);
+    const services: TODataPluginOptions["services"] = [
+      { name: "sales", metadata: "odata/sales.xml" },
+      { name: "shop", metadata: "odata/shop.edmx", output: "gen/shop.as", model: false },
+      { name: "hr", metadata: "/abs/hr.xml", output: "/abs/out/hr.as" },
+    ];
+    // Relative to the Atscript rootDir, as `generated` takes them; absolute stays absolute.
+    expect(configOf(odataPlugin({ services }))!.generated).toEqual([
+      "odata/sales.as",
+      "gen/shop.as",
+      "/abs/out/hr.as",
+    ]);
+    // With `root`, taken from it: absolute.
+    const root = path.resolve("/work/app");
+    expect(configOf(odataPlugin({ root, services }))!.generated).toEqual([
+      path.join(root, "odata/sales.as"),
+      path.join(root, "gen/shop.as"),
+      path.resolve("/abs/out/hr.as"),
+    ]);
+    // Only the .as files: neither the metadata nor the TypeScript modules.
+    expect(
+      configOf(odataPlugin({ services: [{ name: "x", metadata: "x.xml", controllers: true }] }))!
+        .generated,
+    ).toEqual(["x.as"]);
+  });
+
   it("does nothing when it is created or asked for its config: the editor never generates", () => {
     const root = project({ "sap/shop.xml": "shop" });
     const plugin = odataPlugin({ root, services: [{ name: "shop", metadata: "sap/shop.xml" }] });
@@ -133,31 +160,42 @@ describe("odataPlugin", () => {
     );
   });
 
-  it("lets a mutating annotate block enrich a generated type, with Atscript's reachability warning", async () => {
-    const root = project({
-      "sales.xml": "showcase",
-      "labels.as": [
-        "import { Customer } from './sales'",
-        "",
-        "annotate Customer {",
-        "    @meta.label 'Client name'",
-        "    Name",
-        "}",
-        "",
-      ].join("\n"),
-    });
-    const plugin = odataPlugin({ root, services: [{ name: "sales", metadata: "sales.xml" }] });
+  it("lets a mutating annotate block enrich a generated type: the generated file's uses do not warn", async () => {
+    // `SalesOrder` of the generated `sales.as` references `Customer`, which the app enriches.
+    const labels = [
+      "import { Customer } from './sales'",
+      "",
+      "annotate Customer {",
+      "    @meta.label 'Client name'",
+      "    Name",
+      "}",
+      "",
+    ].join("\n");
+    const root = project({ "sales.xml": "showcase", "labels.as": labels });
+    const plugin = odataPlugin({ services: [{ name: "sales", metadata: "sales.xml" }] });
     const compiled = await compileDir(root, plugin);
-    // The generated file cannot import the developer's file, so Atscript points out that the
-    // block applies only where that file is loaded.
-    expect(compiled.diagnostics).toEqual([
-      'W: labels.as:3: "Customer" (declared in ./sales.as) is used by ./sales.as without importing this file ' +
-        "(directly or not): this annotate applies only in builds including this file — import it from " +
-        './sales.as or from the files using "Customer"',
-    ]);
+    expect(read(root, "sales.as")).toMatch(/export interface SalesOrder \{[^}]*: Customer\b/);
+    // The generated file cannot import the developer's file: its uses of `Customer` do not count.
+    expect(compiled.diagnostics).toEqual([]);
     const sales = await compiled.load("sales.as");
     await compiled.load("labels.as");
     expect(propOf(sales.Customer, "Name").metadata.get("meta.label" as never)).toBe("Client name");
+
+    // A file of the app using `Customer` without importing the block's file still warns (and
+    // the generated file is listed as an absolute path now, taken from `root`).
+    writeFileSync(
+      path.join(root, "basket.as"),
+      "import { Customer } from './sales'\n\nexport interface Basket {\n    customer: Customer\n}\n",
+    );
+    const again = await compileDir(
+      root,
+      odataPlugin({ root, services: [{ name: "sales", metadata: "sales.xml" }] }),
+    );
+    expect(again.diagnostics).toEqual([
+      'W: labels.as:3: "Customer" (declared in ./sales.as) is used by ./basket.as without importing this file ' +
+        "(directly or not): this annotate applies only in builds including this file — import it from " +
+        'the files using "Customer"',
+    ]);
   });
 
   it("writes the file only when its content changes", () => {

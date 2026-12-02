@@ -32,7 +32,7 @@ server in between. It is a `ClientLike` of `@atscript/db-client` (every public m
 pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
 ```
 
-Needs `@atscript/db` and `@atscript/db-client` 0.1.209 or newer, `@atscript/typescript` 0.2.31 or
+Needs `@atscript/db` and `@atscript/db-client` 0.1.210 or newer, `@atscript/typescript` 0.2.33 or
 newer and `@uniqu/core` 0.3.0 or newer.
 
 The models come from the generator of `@atscript/odata`, and the screens from Atscript UI: see

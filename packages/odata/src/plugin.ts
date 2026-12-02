@@ -3,6 +3,7 @@ import type { TAtscriptPlugin } from "@atscript/core";
 import { odataAnnotations } from "./plugin/annotations";
 import {
   generateODataModels,
+  generatedAsFiles,
   type TODataGenerationCache,
   type TODataPluginService,
 } from "./plugin/generate";
@@ -38,6 +39,7 @@ export interface TODataPluginOptions {
  * Atscript plugin for OData.
  *
  * - Declares the `@odata.*` annotations the generated models use.
+ * - Lists the `.as` files it generates in the config's `generated`.
  * - Generates, per configured service, one `.as` file from its saved `$metadata` document and
  *   beside it a TypeScript module holding the service model the runtime layers work from.
  *
@@ -70,7 +72,13 @@ export const odataPlugin: (options?: TODataPluginOptions) => TAtscriptPlugin = (
   return {
     name: "odata",
     config() {
-      return { annotations: odataAnnotations() };
+      return {
+        annotations: odataAnnotations(),
+        // The generated `.as` files cannot import the app's files: their own uses of a type the
+        // app enriches in an `annotate` block do not count for Atscript's warning that a file
+        // uses the type without importing the block.
+        generated: generatedAsFiles(options),
+      };
     },
     // Synchronous on purpose: two runs of one process cannot interleave, so a run always sees
     // the files and the cache as the previous one left them. Runs of other processes are kept
