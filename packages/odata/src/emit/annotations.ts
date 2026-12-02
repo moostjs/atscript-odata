@@ -197,7 +197,19 @@ export const ANNOTATIONS = {
     shape: "object",
     passedWhenReferred: false,
   },
-  "ui.dict.label": flag(false),
+  "ui.valueHelp.label": {
+    args: [
+      { name: "field", type: "string" },
+      { name: "arrangement", type: "string", optional: true },
+    ],
+    shape: "object",
+    passedWhenReferred: true,
+  },
+  "ui.dict.label": {
+    args: [{ name: "arrangement", type: "string", optional: true }],
+    shape: "value",
+    passedWhenReferred: false,
+  },
   "ui.type": { args: [{ name: "type", type: "string" }], shape: "value", passedWhenReferred: true },
   "ui.literalLabel": {
     args: [

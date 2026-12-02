@@ -241,16 +241,43 @@ interface ValueHelp {
   annotations: PlanAnnotation[];
   /** Its fills: the property each writes, and the list property it is written from. */
   fills: Map<string, string>;
+  /** The table it lists, and the field of it the pick commits. */
+  target: Table;
+  field: string;
 }
 
+/** How atscript-ui shows a code with its text; `undefined` is its default, `textKey`. */
+type Arrangement = "keyText" | "text" | undefined;
+
 /**
- * `UI.TextArrangement` → the arrangement of `@ui.valueLabel`. `TextFirst` is its default
- * (`textKey`), left out; `TextSeparate` gets no `@ui.valueLabel`.
+ * `UI.TextArrangement` → the arrangement of `@ui.valueLabel`, `@ui.dict.label` and
+ * `@ui.valueHelp.label`. `TextFirst` is their default (`textKey`), left out; `TextSeparate` gets
+ * no `@ui.valueLabel`.
  */
-const ARRANGEMENTS: Partial<Record<TextArrangement, "keyText" | "text">> = {
+const ARRANGEMENTS: Partial<Record<TextArrangement, Arrangement>> = {
   TextLast: "keyText",
   TextOnly: "text",
 };
+
+/** The field a dictionary's codes show their text from (`@ui.dict.label`), and how. */
+interface DictLabel {
+  field: string;
+  arrangement: Arrangement;
+}
+
+/**
+ * The text of a code through its to-one navigation, bound to the navigation's target: the
+ * target's `field`, as its dictionary label or as the binding's (`@ui.valueHelp.label`).
+ */
+interface NavigationText extends DictLabel {
+  /** The annotations of the code. */
+  annotations: PlanAnnotation[];
+  target: TypeNode;
+}
+
+function arrangementOf(arrangement: TextArrangement | undefined): Arrangement {
+  return arrangement && ARRANGEMENTS[arrangement];
+}
 
 /**
  * The literal a `ValueListParameterConstant` filters by, typed like the list property: text as
@@ -392,6 +419,12 @@ class Planner {
   private readonly valueHelpTypes: TypeNode[] = [];
   private readonly valueHelpTables = new Map<string, Map<string, Table>>();
   private readonly bound = new Set<Table>();
+  /** The planned properties of each type, by name. */
+  private readonly plannedProps = new Map<TypeNode, Map<string, PlanProp>>();
+  /** The dictionary label of each type that has one (`@ui.dict.label`). */
+  private readonly dictLabels = new Map<TypeNode, DictLabel>();
+  /** The texts of codes through a navigation, labelled once every type is planned. */
+  private readonly navigationTexts: NavigationText[] = [];
   private readonly recorded: Recorded[] = [];
   /** Every declaration planned, by name, and those the selection emits. */
   private readonly declarations = new Map<string, PlanAlias | PlanInterface>();
@@ -428,6 +461,7 @@ class Planner {
     for (const singleton of Object.values(this.model.singletons)) {
       this.skip("singleton", singleton.name, "singleton", "singletons are not emitted yet", []);
     }
+    this.labelNavigationTexts();
 
     this.select(aliases, interfaces);
     const operations = this.planOperations(interfaces);
@@ -622,6 +656,7 @@ class Planner {
       const planned = this.planProp(node, prop);
       if (planned) props.push(planned);
     }
+    this.plannedProps.set(node, new Map(props.map((p) => [p.name, p])));
     const table = node.table && this.tableOf(node, node.table.name);
     if (table) props.push(...this.versionToken(table), ...this.planNavigations(table));
     if (node.valueHelpService !== undefined) {
@@ -932,9 +967,19 @@ class Planner {
 
     const valueHelp = this.planValueHelp(node, prop, element);
     if (valueHelp) annotations.push(...valueHelp.annotations);
-    const valueLabel = this.planValueLabel(node, prop, element, valueHelp, fk !== undefined);
+    // What the code is bound to: its value help, else its foreign key (as atscript-ui takes it).
+    const binding = valueHelp
+      ? { type: valueHelp.target.type, field: valueHelp.field }
+      : fk && { type: fk.principal.type, field: fk.pairs.find((p) => p.prop === prop.name)!.ref };
+    const valueLabel = this.planValueLabel(node, prop, element, binding, annotations, valueHelp);
     if (valueLabel) annotations.push(valueLabel);
-    if (this.isKeyText(node, prop)) annotations.push(annotate("ui.dict.label"));
+    if (this.isKeyText(node, prop)) {
+      // Shown as the key is shown: its text's arrangement.
+      const key = this.inheritedProp(node, this.keyOf(node)[0]!)!;
+      const label = { field: prop.name, arrangement: arrangementOf(key.text!.arrangement) };
+      this.dictLabels.set(node, label);
+      annotations.push(annotate("ui.dict.label", label.arrangement));
+    }
 
     if (fk) {
       const ref = fk.pairs.find((p) => p.prop === prop.name)!.ref;
@@ -1134,7 +1179,7 @@ class Planner {
     }
 
     this.bound.add(target);
-    const annotations = [
+    const annotations: PlanAnnotation[] = [
       annotate("ui.valueHelp", target.name, field, conditions.length > 0 ? conditions : undefined),
       ...[...fills].map(([local, listed]) => annotate("ui.valueHelp.fill", local, listed)),
       // A list of the committed field alone is the dialog's default view.
@@ -1143,7 +1188,7 @@ class Planner {
         : []),
     ];
     if (select) annotations.push(annotate("ui.type", "select"));
-    return { annotations, fills };
+    return { annotations, fills, target, field };
   }
 
   /**
@@ -1215,14 +1260,16 @@ class Planner {
    * `@ui.valueLabel` from the text property of a code (`Common.Text`, `sap:text`): a string
    * sibling, shown with the code as `UI.TextArrangement` says (`TextSeparate`: not at all). A
    * code with a value help or a foreign key gets it only when its value help fills the text, so a
-   * pick never leaves a stale text next to the new code.
+   * pick never leaves a stale text next to the new code. A text through a navigation is the
+   * dictionary's (`planNavigationText`).
    */
   private planValueLabel(
     node: TypeNode,
     prop: PropertyModel,
     element: Element,
+    binding: { type: TypeNode; field: string } | undefined,
+    annotations: PlanAnnotation[],
     valueHelp: ValueHelp | undefined,
-    foreignKey: boolean,
   ): PlanAnnotation | undefined {
     const text = prop.text;
     if (!text) return undefined;
@@ -1235,18 +1282,102 @@ class Planner {
       skip("only a single primitive value is shown with its text");
       return undefined;
     }
+    if (text.path.includes("/")) {
+      const problem = this.planNavigationText(node, prop.name, binding, annotations, text);
+      if (problem) skip(problem);
+      return undefined;
+    }
     const sibling = isIdentifier(text.path) ? this.inheritedProp(node, text.path) : undefined;
     if (text.path === prop.name || !this.isStringProp(sibling)) {
       skip("the text is not a text property next to this one");
       return undefined;
     }
-    if ((valueHelp || foreignKey) && !valueHelp?.fills.has(text.path)) {
+    if (binding && !valueHelp?.fills.has(text.path)) {
       skip(
         "a pick of the value help does not fill the text, which would then go stale (the value list does not return it)",
       );
       return undefined;
     }
-    return annotate("ui.valueLabel", text.path, text.arrangement && ARRANGEMENTS[text.arrangement]);
+    return annotate("ui.valueLabel", text.path, arrangementOf(text.arrangement));
+  }
+
+  /**
+   * A code's text through its to-one navigation (SAP CAP's `author_ID @Common.Text: author.name`,
+   * v2 `sap:text="to_Author/Name"`): the text of the row the navigation leads to. When the code
+   * is bound (foreign key or value help) to that type by its single key, the row is the code's
+   * dictionary row, and the text its dictionary label: recorded for
+   * {@link labelNavigationTexts}. Else why it is not shown.
+   */
+  private planNavigationText(
+    node: TypeNode,
+    code: string,
+    binding: { type: TypeNode; field: string } | undefined,
+    annotations: PlanAnnotation[],
+    text: NonNullable<PropertyModel["text"]>,
+  ): string | undefined {
+    const [name, field, ...rest] = text.path.split("/");
+    const nav = this.navigationOf(node, name!);
+    if (!nav) return "the text is not a text property next to this one";
+    if (rest.length > 0) {
+      return "the text is read through more than one navigation; only the text of the code's own dictionary row is shown";
+    }
+    if (nav.collection) return `${nav.name} is a to-many navigation`;
+    const target = this.types.get(nav.target);
+    if (!binding) return "the code has no foreign key or value help to read the text through";
+    if (binding.type !== target) {
+      return `the code is bound to ${binding.type.model.name}, not to ${nav.target}, the target of ${nav.name}`;
+    }
+    const key = this.keyOf(target);
+    if (key.length !== 1 || key[0] !== binding.field) {
+      return `the code is not the single key of ${nav.target}, by which atscript-ui reads the text`;
+    }
+    if (nav.constraints.length > 0 && !nav.constraints.some((c) => c.property === code)) {
+      return `the referential constraint of ${nav.name} does not name this property`;
+    }
+    if (!isIdentifier(field!) || !this.isStringProp(this.inheritedProp(target, field!))) {
+      return `"${field}" is not a text property of ${nav.target}`;
+    }
+    this.navigationTexts.push({
+      annotations,
+      target,
+      field: field!,
+      arrangement: arrangementOf(text.arrangement),
+    });
+    return undefined;
+  }
+
+  /** The navigation `name` of an entity type, declared by the type itself or an ancestor. */
+  private navigationOf(node: TypeNode, name: string): NavigationModel | undefined {
+    for (const type of [node, ...this.ancestors(node)]) {
+      if (Object.hasOwn(type.model.navigations, name)) return type.model.navigations[name];
+    }
+    return undefined;
+  }
+
+  /**
+   * Labels the texts of codes through a navigation, once every type's own dictionary label is
+   * known (that of its key's text): the target type's text field becomes its `@ui.dict.label`
+   * when it has none (and takes no part in OData inheritance, where the label would apply to
+   * other types too); a binding whose text or arrangement differs from the target's label gets
+   * `@ui.valueHelp.label`. In model order: the first text of a type labels it.
+   */
+  private labelNavigationTexts(): void {
+    for (const text of this.navigationTexts) {
+      const { target, field, arrangement } = text;
+      const label = [target, ...this.ancestors(target)]
+        .map((type) => this.dictLabels.get(type))
+        .find(Boolean);
+      const planned = this.plannedProps.get(target)?.get(field);
+      if (!label && planned && !this.inherits(target)) {
+        planned.annotations.push(annotate("ui.dict.label", arrangement));
+        this.dictLabels.set(target, { field, arrangement });
+        continue;
+      }
+      if (label?.field === field && label.arrangement === arrangement) continue;
+      // Without an arrangement the binding takes the dictionary's: name the default when it differs.
+      const own = arrangement ?? (label?.arrangement ? "textKey" : undefined);
+      text.annotations.push(annotate("ui.valueHelp.label", field, own));
+    }
   }
 
   // -------------------------------------------------------------------------------------------

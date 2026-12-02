@@ -1954,6 +1954,95 @@ describe("planService: texts of codes", () => {
       dictLabels(keyed(["ID"], {}, [prop("Code", "String", { text: { path: "name" } })])),
     ).toEqual([]);
     expect(dictLabels(keyed(["ID", "sku"], { text: { path: "name" } }))).toEqual([]);
+    // Codes bound to the type show as the key shows: its text's arrangement.
+    const label = (arrangement: TextArrangement) =>
+      written(
+        member(keyed(["ID"], { text: { path: "name", arrangement } }), "Product", "name")
+          .annotations,
+      );
+    expect(label("TextOnly")).toContain("ui.dict.label(text)");
+    expect(label("TextLast")).toContain("ui.dict.label(keyText)");
+    expect(label("TextFirst")).toContain("ui.dict.label");
+    expect(label("TextSeparate")).toContain("ui.dict.label");
+  });
+
+  it("shows a code's text through its to-one navigation as its dictionary's label", () => {
+    const planWith = (code: Partial<PropertyModel>, extra: { kindKeyText?: boolean } = {}) =>
+      planOf({
+        entityTypes: [
+          entity(
+            "Thing",
+            ["ID"],
+            [prop("ID", "Int32"), prop("kind_ID", "Int32", code), prop("other_ID", "Int32")],
+            {
+              navs: [
+                nav("kind", "Kind", { dependent: "local", constraints: [["kind_ID", "ID"]] }),
+                nav("other", "Other", { dependent: "local", constraints: [["other_ID", "ID"]] }),
+                nav("tags", "Kind", { collection: true }),
+              ],
+            },
+          ),
+          entity(
+            "Kind",
+            ["ID"],
+            [
+              prop("ID", "Int32", extra.kindKeyText ? { text: { path: "code" } } : {}),
+              prop("code"),
+              prop("name"),
+              prop("rank", "Int32"),
+            ],
+          ),
+          entity("Other", ["ID"], [prop("ID", "Int32"), prop("name")]),
+        ],
+        sets: [
+          entitySet(
+            "Things",
+            "Thing",
+            {},
+            { navigationBindings: { kind: "Kinds", tags: "Kinds" } },
+          ),
+          entitySet("Kinds", "Kind"),
+          entitySet("Others", "Other"),
+        ],
+      });
+    const kindName = (plan: ServicePlan) => written(member(plan, "Kind", "name").annotations);
+    const code = (plan: ServicePlan) => written(member(plan, "Thing", "kind_ID").annotations);
+
+    // The foreign key's dictionary has no label: its text field becomes it.
+    const plan = planWith({ text: { path: "kind/name", arrangement: "TextOnly" } });
+    expect(kindName(plan)).toEqual(["ui.dict.label(text)"]);
+    expect(code(plan)).toEqual(["db.rel.FK"]);
+    expect(skippedAt(plan, q("Thing/kind_ID"))).toEqual([]);
+    // It has one already (the text of its key): the binding names its own.
+    const labelled = planWith({ text: { path: "kind/name" } }, { kindKeyText: true });
+    expect(kindName(labelled)).toEqual([]);
+    expect(written(member(labelled, "Kind", "code").annotations)).toEqual(["ui.dict.label"]);
+    expect(code(labelled)).toEqual(["db.rel.FK", "ui.valueHelp.label(name)"]);
+
+    // Left out, and why: not to the code's dictionary, a to-many navigation, a field that is no
+    // text, a code bound to nothing.
+    const why = (text: string, extra: Partial<PropertyModel> = {}) =>
+      planWith({ text: { path: text }, ...extra })
+        .skipped.filter((s) => s.where === q("Thing/kind_ID"))
+        .map((s) => s.why);
+    expect(why("other/name")).toEqual([
+      `the code is bound to ${q("Kind")}, not to ${q("Other")}, the target of other`,
+    ]);
+    expect(why("tags/name")).toEqual(["tags is a to-many navigation"]);
+    expect(why("kind/rank")).toEqual([`"rank" is not a text property of ${q("Kind")}`]);
+    expect(why("nothing/name")).toEqual(["the text is not a text property next to this one"]);
+    const text = { path: "kind/name" };
+    expect(
+      planOf({
+        entityTypes: [
+          entity("Thing", ["ID"], [prop("ID", "Int32"), prop("kindCode", "Int32", { text })], {
+            navs: [nav("kind", "Kind")],
+          }),
+          entity("Kind", ["ID"], [prop("ID", "Int32"), prop("name")]),
+        ],
+        sets: [entitySet("Things", "Thing"), entitySet("Kinds", "Kind")],
+      }).skipped.map((s) => s.why),
+    ).toEqual(["the code has no foreign key or value help to read the text through"]);
   });
 });
 

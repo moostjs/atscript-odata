@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written OData v4 $metadata in the style SAP CAP writes for managed
+  associations: the text of a foreign key read through its to-one navigation
+  (`category_ID @Common.Text: category.name`), with and without UI.TextArrangement, next to a key
+  with a text of its own, a text of the same row and a text two navigations away. Not taken from
+  any real system; all names are invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://example.org/vocabularies/Common.xml">
+        <edmx:Include Alias="Common" Namespace="com.sap.vocabularies.Common.v1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/UI.xml">
+        <edmx:Include Alias="UI" Namespace="com.sap.vocabularies.UI.v1" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="demo.catalog.v1" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityContainer Name="Catalog">
+                <EntitySet Name="Items" EntityType="demo.catalog.v1.Item">
+                    <NavigationPropertyBinding Path="category" Target="Categories" />
+                    <NavigationPropertyBinding Path="region" Target="Regions" />
+                    <NavigationPropertyBinding Path="supplier" Target="Suppliers" />
+                    <NavigationPropertyBinding Path="maker" Target="Suppliers" />
+                    <NavigationPropertyBinding Path="origin" Target="Suppliers" />
+                </EntitySet>
+                <EntitySet Name="Categories" EntityType="demo.catalog.v1.Category" />
+                <EntitySet Name="Regions" EntityType="demo.catalog.v1.Region" />
+                <EntitySet Name="Suppliers" EntityType="demo.catalog.v1.Supplier">
+                    <NavigationPropertyBinding Path="region" Target="Regions" />
+                </EntitySet>
+            </EntityContainer>
+            <EntityType Name="Category">
+                <Key>
+                    <PropertyRef Name="ID" />
+                </Key>
+                <Property Name="ID" Type="Edm.Int32" Nullable="false" />
+                <Property Name="name" Type="Edm.String" MaxLength="40" />
+            </EntityType>
+            <EntityType Name="Region">
+                <Key>
+                    <PropertyRef Name="code" />
+                </Key>
+                <Property Name="code" Type="Edm.String" Nullable="false" MaxLength="3" />
+                <Property Name="name" Type="Edm.String" MaxLength="40" />
+            </EntityType>
+            <EntityType Name="Supplier">
+                <Key>
+                    <PropertyRef Name="ID" />
+                </Key>
+                <Property Name="ID" Type="Edm.Guid" Nullable="false" />
+                <Property Name="name" Type="Edm.String" MaxLength="80" />
+                <Property Name="shortName" Type="Edm.String" MaxLength="20" />
+                <Property Name="region_code" Type="Edm.String" MaxLength="3" />
+                <NavigationProperty Name="region" Type="demo.catalog.v1.Region">
+                    <ReferentialConstraint Property="region_code" ReferencedProperty="code" />
+                </NavigationProperty>
+            </EntityType>
+            <EntityType Name="Item">
+                <Key>
+                    <PropertyRef Name="ID" />
+                </Key>
+                <Property Name="ID" Type="Edm.Guid" Nullable="false" />
+                <Property Name="title" Type="Edm.String" MaxLength="80" />
+                <Property Name="category_ID" Type="Edm.Int32" />
+                <Property Name="region_code" Type="Edm.String" MaxLength="3" />
+                <Property Name="supplier_ID" Type="Edm.Guid" />
+                <Property Name="maker_ID" Type="Edm.Guid" />
+                <Property Name="origin_ID" Type="Edm.Guid" />
+                <Property Name="unit" Type="Edm.String" MaxLength="3" />
+                <Property Name="unitText" Type="Edm.String" MaxLength="30" />
+                <NavigationProperty Name="category" Type="demo.catalog.v1.Category">
+                    <ReferentialConstraint Property="category_ID" ReferencedProperty="ID" />
+                </NavigationProperty>
+                <NavigationProperty Name="region" Type="demo.catalog.v1.Region">
+                    <ReferentialConstraint Property="region_code" ReferencedProperty="code" />
+                </NavigationProperty>
+                <NavigationProperty Name="supplier" Type="demo.catalog.v1.Supplier">
+                    <ReferentialConstraint Property="supplier_ID" ReferencedProperty="ID" />
+                </NavigationProperty>
+                <NavigationProperty Name="maker" Type="demo.catalog.v1.Supplier">
+                    <ReferentialConstraint Property="maker_ID" ReferencedProperty="ID" />
+                </NavigationProperty>
+                <NavigationProperty Name="origin" Type="demo.catalog.v1.Supplier">
+                    <ReferentialConstraint Property="origin_ID" ReferencedProperty="ID" />
+                </NavigationProperty>
+            </EntityType>
+            <!-- The supplier's key has a text of its own, shown alone. -->
+            <Annotations Target="demo.catalog.v1.Supplier/ID">
+                <Annotation Term="Common.Text" Path="name">
+                    <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextOnly" />
+                </Annotation>
+            </Annotations>
+            <!-- The category's name: the category has no label yet. -->
+            <Annotations Target="demo.catalog.v1.Item/category_ID">
+                <Annotation Term="Common.Text" Path="category/name" />
+            </Annotations>
+            <!-- With an arrangement: the code first. -->
+            <Annotations Target="demo.catalog.v1.Item/region_code">
+                <Annotation Term="Common.Text" Path="region/name">
+                    <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextLast" />
+                </Annotation>
+            </Annotations>
+            <!-- Another field than the supplier's label. -->
+            <Annotations Target="demo.catalog.v1.Item/supplier_ID">
+                <Annotation Term="Common.Text" Path="supplier/shortName" />
+            </Annotations>
+            <!-- The supplier's label as the supplier shows it. -->
+            <Annotations Target="demo.catalog.v1.Item/maker_ID">
+                <Annotation Term="Common.Text" Path="maker/name">
+                    <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextOnly" />
+                </Annotation>
+            </Annotations>
+            <!-- Two navigations away: the region of the supplier. -->
+            <Annotations Target="demo.catalog.v1.Item/origin_ID">
+                <Annotation Term="Common.Text" Path="origin/region/name" />
+            </Annotations>
+            <!-- A text of the same row. -->
+            <Annotations Target="demo.catalog.v1.Item/unit">
+                <Annotation Term="Common.Text" Path="unitText" />
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

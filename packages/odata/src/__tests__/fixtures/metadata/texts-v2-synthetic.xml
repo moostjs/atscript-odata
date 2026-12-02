@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the style of an SAP Gateway OData v2 $metadata document: codes
+  bound by value lists, whose sap:text reads the text through a navigation (`to_Category/Name`)
+  and has no referential constraint, as Gateway writes associations; next to a key with a text of
+  its own, a text of the same row, a text two navigations away and a navigation text of a code
+  with no value list. Not taken from any real system; all names are invented.
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+    xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+    xmlns:sap="http://www.sap.com/Protocols/SAPData">
+    <edmx:Reference
+        Uri="./IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value"
+        xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common" />
+    </edmx:Reference>
+    <edmx:Reference
+        Uri="./IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_UI',Version='0001',SAP__Origin='LOCAL')/$value"
+        xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:Include Namespace="com.sap.vocabularies.UI.v1" Alias="UI" />
+    </edmx:Reference>
+    <edmx:DataServices m:DataServiceVersion="2.0">
+        <Schema Namespace="ZDEMO_PRODUCTS_SRV" xml:lang="en" sap:schema-version="1"
+            xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+            <EntityType Name="Product" sap:label="Product" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="ProductId" />
+                </Key>
+                <Property Name="ProductId" Type="Edm.String" Nullable="false" MaxLength="10"
+                    sap:label="Product" />
+                <Property Name="CategoryId" Type="Edm.String" MaxLength="4" sap:label="Category"
+                    sap:text="to_Category/Description" sap:value-list="standard" />
+                <Property Name="SupplierId" Type="Edm.Guid" sap:label="Supplier"
+                    sap:text="to_Supplier/SupplierName" sap:value-list="standard" />
+                <Property Name="PlantId" Type="Edm.String" MaxLength="4" sap:label="Plant"
+                    sap:text="to_Supplier/to_Plant/PlantName" sap:value-list="standard" />
+                <Property Name="Vendor" Type="Edm.String" MaxLength="10" sap:label="Vendor"
+                    sap:text="to_Supplier/SupplierName" />
+                <Property Name="UnitCode" Type="Edm.String" MaxLength="3" sap:label="Unit"
+                    sap:text="UnitText" />
+                <Property Name="UnitText" Type="Edm.String" MaxLength="30" sap:label="Unit Text" />
+                <NavigationProperty Name="to_Category"
+                    Relationship="ZDEMO_PRODUCTS_SRV.Product_Category"
+                    FromRole="FromRole_Product_Category" ToRole="ToRole_Product_Category" />
+                <NavigationProperty Name="to_Supplier"
+                    Relationship="ZDEMO_PRODUCTS_SRV.Product_Supplier"
+                    FromRole="FromRole_Product_Supplier" ToRole="ToRole_Product_Supplier" />
+            </EntityType>
+            <EntityType Name="Category" sap:label="Category" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="CategoryId" />
+                </Key>
+                <Property Name="CategoryId" Type="Edm.String" Nullable="false" MaxLength="4"
+                    sap:label="Category" sap:text="CategoryName" />
+                <Property Name="CategoryName" Type="Edm.String" MaxLength="20" sap:label="Name" />
+                <Property Name="Description" Type="Edm.String" MaxLength="60"
+                    sap:label="Description" />
+            </EntityType>
+            <EntityType Name="Supplier" sap:label="Supplier" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="SupplierId" />
+                </Key>
+                <Property Name="SupplierId" Type="Edm.Guid" Nullable="false"
+                    sap:label="Supplier" />
+                <Property Name="SupplierName" Type="Edm.String" MaxLength="80" sap:label="Name" />
+                <Property Name="PlantId" Type="Edm.String" MaxLength="4" sap:label="Plant" />
+                <NavigationProperty Name="to_Plant" Relationship="ZDEMO_PRODUCTS_SRV.Supplier_Plant"
+                    FromRole="FromRole_Supplier_Plant" ToRole="ToRole_Supplier_Plant" />
+            </EntityType>
+            <EntityType Name="Plant" sap:label="Plant" sap:content-version="1">
+                <Key>
+                    <PropertyRef Name="PlantId" />
+                </Key>
+                <Property Name="PlantId" Type="Edm.String" Nullable="false" MaxLength="4"
+                    sap:label="Plant" />
+                <Property Name="PlantName" Type="Edm.String" MaxLength="30" sap:label="Name" />
+            </EntityType>
+            <Association Name="Product_Category" sap:content-version="1">
+                <End Type="ZDEMO_PRODUCTS_SRV.Product" Multiplicity="*"
+                    Role="FromRole_Product_Category" />
+                <End Type="ZDEMO_PRODUCTS_SRV.Category" Multiplicity="0..1"
+                    Role="ToRole_Product_Category" />
+            </Association>
+            <Association Name="Product_Supplier" sap:content-version="1">
+                <End Type="ZDEMO_PRODUCTS_SRV.Product" Multiplicity="*"
+                    Role="FromRole_Product_Supplier" />
+                <End Type="ZDEMO_PRODUCTS_SRV.Supplier" Multiplicity="0..1"
+                    Role="ToRole_Product_Supplier" />
+            </Association>
+            <Association Name="Supplier_Plant" sap:content-version="1">
+                <End Type="ZDEMO_PRODUCTS_SRV.Supplier" Multiplicity="*"
+                    Role="FromRole_Supplier_Plant" />
+                <End Type="ZDEMO_PRODUCTS_SRV.Plant" Multiplicity="0..1"
+                    Role="ToRole_Supplier_Plant" />
+            </Association>
+            <EntityContainer Name="ZDEMO_PRODUCTS_SRV_Entities" m:IsDefaultEntityContainer="true"
+                sap:supported-formats="atom json xlsx">
+                <EntitySet Name="ProductSet" EntityType="ZDEMO_PRODUCTS_SRV.Product"
+                    sap:content-version="1" />
+                <EntitySet Name="CategorySet" EntityType="ZDEMO_PRODUCTS_SRV.Category"
+                    sap:creatable="false" sap:updatable="false" sap:deletable="false"
+                    sap:content-version="1" />
+                <EntitySet Name="SupplierSet" EntityType="ZDEMO_PRODUCTS_SRV.Supplier"
+                    sap:creatable="false" sap:updatable="false" sap:deletable="false"
+                    sap:content-version="1" />
+                <EntitySet Name="PlantSet" EntityType="ZDEMO_PRODUCTS_SRV.Plant"
+                    sap:creatable="false" sap:updatable="false" sap:deletable="false"
+                    sap:content-version="1" />
+                <AssociationSet Name="Product_CategorySet"
+                    Association="ZDEMO_PRODUCTS_SRV.Product_Category" sap:content-version="1">
+                    <End EntitySet="ProductSet" Role="FromRole_Product_Category" />
+                    <End EntitySet="CategorySet" Role="ToRole_Product_Category" />
+                </AssociationSet>
+                <AssociationSet Name="Product_SupplierSet"
+                    Association="ZDEMO_PRODUCTS_SRV.Product_Supplier" sap:content-version="1">
+                    <End EntitySet="ProductSet" Role="FromRole_Product_Supplier" />
+                    <End EntitySet="SupplierSet" Role="ToRole_Product_Supplier" />
+                </AssociationSet>
+                <AssociationSet Name="Supplier_PlantSet"
+                    Association="ZDEMO_PRODUCTS_SRV.Supplier_Plant" sap:content-version="1">
+                    <End EntitySet="SupplierSet" Role="FromRole_Supplier_Plant" />
+                    <End EntitySet="PlantSet" Role="ToRole_Supplier_Plant" />
+                </AssociationSet>
+            </EntityContainer>
+            <Annotations Target="ZDEMO_PRODUCTS_SRV.Product/CategoryId"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.ValueList">
+                    <Record>
+                        <PropertyValue Property="CollectionPath" String="CategorySet" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="Common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="CategoryId" />
+                                    <PropertyValue Property="ValueListProperty"
+                                        String="CategoryId" />
+                                </Record>
+                                <Record Type="Common.ValueListParameterDisplayOnly">
+                                    <PropertyValue Property="ValueListProperty"
+                                        String="Description" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="ZDEMO_PRODUCTS_SRV.Product/SupplierId"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextOnly" />
+                <Annotation Term="Common.ValueList">
+                    <Record>
+                        <PropertyValue Property="CollectionPath" String="SupplierSet" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="Common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="SupplierId" />
+                                    <PropertyValue Property="ValueListProperty"
+                                        String="SupplierId" />
+                                </Record>
+                                <Record Type="Common.ValueListParameterDisplayOnly">
+                                    <PropertyValue Property="ValueListProperty"
+                                        String="SupplierName" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+            </Annotations>
+            <Annotations Target="ZDEMO_PRODUCTS_SRV.Product/PlantId"
+                xmlns="http://docs.oasis-open.org/odata/ns/edm">
+                <Annotation Term="Common.ValueList">
+                    <Record>
+                        <PropertyValue Property="CollectionPath" String="PlantSet" />
+                        <PropertyValue Property="Parameters">
+                            <Collection>
+                                <Record Type="Common.ValueListParameterInOut">
+                                    <PropertyValue Property="LocalDataProperty"
+                                        PropertyPath="PlantId" />
+                                    <PropertyValue Property="ValueListProperty" String="PlantId" />
+                                </Record>
+                            </Collection>
+                        </PropertyValue>
+                    </Record>
+                </Annotation>
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

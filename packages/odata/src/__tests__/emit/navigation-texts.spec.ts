@@ -1,0 +1,143 @@
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+
+import { planService } from "../../emit/plan";
+import { printAs } from "../../emit/print-as";
+import type { PlanProp, ServicePlan } from "../../emit/types";
+import { parseFixture } from "../edm/helpers";
+import { compileAs, removeTempDirs, type Compiled, type Loaded } from "./compile";
+
+afterAll(removeTempDirs);
+
+/** The text annotations of a property as the `.as` file writes them. */
+function texts(p: PlanProp): string[] {
+  return p.annotations
+    .filter((a) => /^ui\.(dict\.label|valueHelp\.label|valueLabel)$/.test(a.key))
+    .map((a) => [`@${a.key}`, ...a.args.map((arg) => `'${arg.value as string}'`)].join(" "));
+}
+
+function textsOf(plan: ServicePlan) {
+  return (type: string, name: string) =>
+    texts(plan.interfaces.find((i) => i.name === type)!.props.find((p) => p.name === name)!);
+}
+
+/** The metadata of a compiled property. */
+function metadataOf(types: Loaded, type: string, name: string): Map<string, unknown> {
+  const props = (types[type]!.type as unknown as { props: Map<string, { metadata: unknown }> })
+    .props;
+  return props.get(name)!.metadata as Map<string, unknown>;
+}
+
+describe("texts through a navigation, SAP CAP style (v4)", () => {
+  const plan = planService(parseFixture("texts-v4-synthetic.xml").model, { service: "catalog" });
+  const of = textsOf(plan);
+
+  it("labels a dictionary that has no label yet with the text its code reads", () => {
+    // `category_ID @Common.Text: category.name`
+    expect(of("Category", "name")).toEqual(["@ui.dict.label"]);
+    expect(of("Item", "category_ID")).toEqual([]);
+  });
+
+  it("takes UI.TextArrangement as the arrangement", () => {
+    expect(of("Region", "name")).toEqual(["@ui.dict.label 'keyText'"]);
+    expect(of("Item", "region_code")).toEqual([]);
+  });
+
+  it("labels the binding when the dictionary is labelled by another field", () => {
+    // The key's own text labels Supplier, shown alone (TextOnly).
+    expect(of("Supplier", "name")).toEqual(["@ui.dict.label 'text'"]);
+    expect(of("Supplier", "shortName")).toEqual([]);
+    // Another field: named with the default arrangement, which differs from the dictionary's.
+    expect(of("Item", "supplier_ID")).toEqual(["@ui.valueHelp.label 'shortName' 'textKey'"]);
+    // The dictionary's own label, as it shows it: nothing to add.
+    expect(of("Item", "maker_ID")).toEqual([]);
+  });
+
+  it("keeps a text of the same row as @ui.valueLabel", () => {
+    expect(of("Item", "unit")).toEqual(["@ui.valueLabel 'unitText'"]);
+  });
+
+  it("lists a text two navigations away in the trailer, and only that", () => {
+    expect(plan.skipped).toEqual([
+      {
+        kind: "annotation",
+        where: "demo.catalog.v1.Item/origin_ID",
+        what: "text origin/region/name",
+        why: "the text is read through more than one navigation; only the text of the code's own dictionary row is shown",
+      },
+    ]);
+    expect(of("Item", "origin_ID")).toEqual([]);
+  });
+
+  describe("compiled by Atscript", () => {
+    let compiled: Compiled;
+    let types: Loaded;
+    beforeAll(async () => {
+      compiled = await compileAs({ "model.as": printAs(plan) });
+      types = await compiled.load("model.as");
+    });
+
+    it("compiles without diagnostics", () => {
+      expect(compiled.diagnostics).toEqual([]);
+    });
+
+    it("holds the labels as Atscript UI reads them", () => {
+      expect(metadataOf(types, "Category", "name").get("ui.dict.label")).toBe(true);
+      expect(metadataOf(types, "Region", "name").get("ui.dict.label")).toBe("keyText");
+      expect(metadataOf(types, "Supplier", "name").get("ui.dict.label")).toBe("text");
+      expect(metadataOf(types, "Item", "supplier_ID").get("ui.valueHelp.label")).toEqual({
+        field: "shortName",
+        arrangement: "textKey",
+      });
+      expect(metadataOf(types, "Item", "maker_ID").has("ui.valueHelp.label")).toBe(false);
+    });
+  });
+});
+
+describe("texts through a navigation, SAP Gateway style (v2 sap:text)", () => {
+  const plan = planService(parseFixture("texts-v2-synthetic.xml").model, { service: "products" });
+  const of = textsOf(plan);
+
+  it("labels a dictionary a value list binds, with no referential constraint", () => {
+    // `SupplierId sap:text="to_Supplier/SupplierName"`, TextOnly.
+    expect(of("Supplier", "SupplierName")).toEqual(["@ui.dict.label 'text'"]);
+    expect(of("Product", "SupplierId")).toEqual([]);
+  });
+
+  it("labels the binding when the dictionary is labelled by its key's text", () => {
+    expect(of("Category", "CategoryName")).toEqual(["@ui.dict.label"]);
+    expect(of("Category", "Description")).toEqual([]);
+    expect(of("Product", "CategoryId")).toEqual(["@ui.valueHelp.label 'Description'"]);
+  });
+
+  it("keeps a text of the same row as @ui.valueLabel", () => {
+    expect(of("Product", "UnitCode")).toEqual(["@ui.valueLabel 'UnitText'"]);
+  });
+
+  it("lists a text two navigations away, and that of a code bound to nothing, in the trailer", () => {
+    expect(of("Plant", "PlantName")).toEqual([]);
+    expect(of("Product", "Vendor")).toEqual([]);
+    expect(plan.skipped.filter((s) => s.what.startsWith("text "))).toEqual([
+      {
+        kind: "annotation",
+        where: "ZDEMO_PRODUCTS_SRV.Product/PlantId",
+        what: "text to_Supplier/to_Plant/PlantName",
+        why: "the text is read through more than one navigation; only the text of the code's own dictionary row is shown",
+      },
+      {
+        kind: "annotation",
+        where: "ZDEMO_PRODUCTS_SRV.Product/Vendor",
+        what: "text to_Supplier/SupplierName",
+        why: "the code has no foreign key or value help to read the text through",
+      },
+    ]);
+  });
+
+  it("compiles without diagnostics", async () => {
+    const compiled = await compileAs({ "model.as": printAs(plan) });
+    expect(compiled.diagnostics).toEqual([]);
+    const types = await compiled.load("model.as");
+    expect(metadataOf(types, "Product", "CategoryId").get("ui.valueHelp.label")).toEqual({
+      field: "Description",
+    });
+  });
+});

@@ -16,6 +16,7 @@ const FIXTURE_VENDORS: Record<string, "sap" | undefined> = {
   // Gateway v2: declares the SAP data namespace.
   "gateway-v2-synthetic.xml": "sap",
   "constraints-v2-synthetic.xml": "sap",
+  "texts-v2-synthetic.xml": "sap",
   // CAP served as v2: declares the SAP data namespace too, but signs itself as CAP.
   "cap-v2.xml": undefined,
   // CAP: SAP vocabularies under the plain `Common` / `Core` aliases.
@@ -24,6 +25,7 @@ const FIXTURE_VENDORS: Record<string, "sap" | undefined> = {
   "drafts-v4-synthetic.xml": undefined,
   "apply-v4-synthetic.xml": undefined,
   "constraints-v4-synthetic.xml": undefined,
+  "texts-v4-synthetic.xml": undefined,
   // Neither.
   "northwind-v2.xml": undefined,
   "northwind-v4.xml": undefined,
