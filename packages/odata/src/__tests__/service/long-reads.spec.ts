@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { ServiceModel } from "../../edm/model";
+import { MAX_GET_URL } from "../../service/batch";
+import type { ReadSpec } from "../../protocol";
+import { createODataService, type ODataServiceOptions } from "../../service";
+import { server, type Received } from "../batch-server";
+import { gatewayV2, GATEWAY_ROOT, HOST, json, model, text } from "./helpers";
+
+const V2_ROOT = `${HOST}${GATEWAY_ROOT}`;
+const V4_ROOT = "https://services.odata.org/TripPinRESTierService";
+
+/** The codes of 150 orders: a filter of them makes a URL longer than {@link MAX_GET_URL}. */
+const CODES = Array.from({ length: 150 }, (_, i) => `ORD${String(i).padStart(7, "0")}`);
+
+/** What atscript-ui asks for the texts of a page's codes: the scope and the codes, key and text. */
+const LOOKUP: ReadSpec = {
+  entitySet: "OrderSet",
+  filter: { $and: [{ Country: "DE" }, { OrderId: { $in: CODES } }] },
+  select: ["OrderId", "CustomerName"],
+};
+
+/** A Gateway service answering every order read with the first two codes. */
+function gateway(options: { batch?: false } = {}) {
+  const net = server(
+    V2_ROOT,
+    (request: Received) => {
+      if (request.resource.startsWith("OrderSet/$count")) return text("2");
+      if (request.resource.startsWith("OrderSet")) {
+        return json({ d: { results: CODES.slice(0, 2).map((OrderId) => ({ OrderId })) } });
+      }
+      return json({ error: { code: "UNSCRIPTED", message: request.resource } }, { status: 599 });
+    },
+    options,
+  );
+  return net;
+}
+
+const serviceOf = (
+  serviceModel: ServiceModel,
+  net: { fetch: ODataServiceOptions["fetch"] },
+  extra: Partial<ODataServiceOptions> = {},
+) => createODataService({ model: serviceModel, baseUrl: V2_ROOT, fetch: net.fetch, ...extra });
+
+describe("a read whose URL is too long for a GET", () => {
+  it("goes as a $batch of its one request, the URL in the body, and reads as the GET would", async () => {
+    const net = gateway();
+    const service = serviceOf(gatewayV2(), net);
+    expect(service.url(LOOKUP).length).toBeGreaterThan(MAX_GET_URL);
+
+    const result = await service.read(LOOKUP);
+    expect(result.rows).toEqual([{ OrderId: CODES[0] }, { OrderId: CODES[1] }]);
+    // A CSRF token for the POST, then the $batch.
+    expect(net.log).toEqual(["HEAD ", "POST $batch"]);
+    const [[part]] = net.batches as [[string]];
+    expect(part).toBe(
+      `GET OrderSet?$filter=(Country eq 'DE' and (${CODES.map((c) => `OrderId eq '${c}'`).join(" or ")}))&$select=OrderId,CustomerName`,
+    );
+  });
+
+  it("goes as a GET when it fits, and on a service without $batch", async () => {
+    const short = gateway();
+    await serviceOf(gatewayV2(), short).read({
+      ...LOOKUP,
+      filter: { OrderId: { $in: CODES.slice(0, 5) } },
+    });
+    expect(short.log).toEqual([expect.stringMatching(/^GET OrderSet\?\$filter=/)]);
+
+    // Created with `batch: false`.
+    const off = gateway();
+    await serviceOf(gatewayV2(), off, { batch: false }).read(LOOKUP);
+    expect(off.log).toEqual([expect.stringMatching(/^GET OrderSet\?\$filter=/)]);
+
+    // Its model says so.
+    const unsupported = structuredClone(gatewayV2());
+    unsupported.annotations["@Org.OData.Capabilities.V1.BatchSupported"] = false;
+    const declared = gateway();
+    await serviceOf(unsupported, declared).read(LOOKUP);
+    expect(declared.log).toEqual([expect.stringMatching(/^GET OrderSet\?\$filter=/)]);
+  });
+
+  it("goes as a GET after the service answered a $batch as having no endpoint, and from then on", async () => {
+    const net = gateway({ batch: false });
+    const service = serviceOf(gatewayV2(), net);
+    expect((await service.read(LOOKUP)).rows).toHaveLength(2);
+    expect(await service.count(LOOKUP)).toBe(2);
+    expect(net.log.map((line) => line.slice(0, 18))).toEqual([
+      "HEAD ",
+      "POST $batch",
+      "GET OrderSet?$filt",
+      "GET OrderSet/$coun",
+    ]);
+  });
+
+  it("goes as a $batch when auto-batching sends it alone", async () => {
+    const net = gateway();
+    const service = serviceOf(gatewayV2(), net, { batch: { auto: true } });
+    expect((await service.read(LOOKUP)).rows).toHaveLength(2);
+    expect(net.log).toEqual(["HEAD ", "POST $batch"]);
+  });
+
+  it("v4: the same", async () => {
+    const people = CODES.map((code) => `user-${code}`);
+    const net = server(V4_ROOT, () => json({ value: [{ UserName: people[0] }] }));
+    const service = createODataService({
+      model: model("TripPinRESTierService.xml"),
+      baseUrl: V4_ROOT,
+      fetch: net.fetch,
+    });
+    const spec: ReadSpec = { entitySet: "People", filter: { UserName: { $in: people } } };
+    expect(service.url(spec).length).toBeGreaterThan(MAX_GET_URL);
+    expect((await service.read(spec)).rows).toEqual([{ UserName: people[0] }]);
+    expect(net.log).toEqual(["HEAD ", "POST $batch"]);
+  });
+});

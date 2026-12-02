@@ -4,6 +4,7 @@ import type { ODataRequest, ODataResponse } from "../protocol";
 import {
   isODataError,
   type ODataBatchItem,
+  type ODataBatchOutcome,
   type ODataSendInit,
   type ODataTransport,
 } from "../transport";
@@ -76,6 +77,57 @@ export function turnBatchOff(transport: ODataTransport): void {
 /** @internal Whether `service` was created with `batch: false`. */
 export function batchTurnedOff(service: ODataService): boolean {
   return turnedOff.has(service.transport);
+}
+
+/**
+ * The longest URL a read goes out with as a GET; a longer one goes as a `$batch` of its one
+ * request ({@link sendRead}), where the URL travels in the body. SAP documents 8,000 characters for
+ * an OData V4 URL, and web servers and proxies commonly stop at a request line of 8 KB: half that
+ * leaves room for what a proxy adds (a path prefix, `sap-client`).
+ */
+export const MAX_GET_URL = 4096;
+
+/** The transports of the services that take `$batch`: their long reads go as one ({@link sendRead}). */
+const longReadsBatched = new WeakSet<ODataTransport>();
+
+/**
+ * @internal The service of `transport` takes `$batch` (its model does not say otherwise, its
+ * options do not turn it off): a read whose URL is longer than {@link MAX_GET_URL} goes as one.
+ */
+export function batchLongReads(transport: ODataTransport): void {
+  longReadsBatched.add(transport);
+}
+
+/**
+ * Sends a request alone, as `transport.send` does, but a GET whose URL is longer than
+ * {@link MAX_GET_URL} goes as a `$batch` of its one request, where the service takes `$batch`:
+ * SAP Gateway and the proxies in front of it refuse a longer request line (`414`), as a filter of
+ * 100 UUID keys makes one. It resolves and rejects as the GET would. A `$batch` the service has no
+ * endpoint for (`404`, `405`, `501`) marks it so, and the GET goes out as it is. A request queued
+ * in a batch is the batch's: its URL is in the body anyway.
+ */
+export async function sendRead(
+  transport: ODataTransport,
+  request: ODataRequest,
+  init: ODataSendInit = {},
+): Promise<ODataResponse> {
+  const long =
+    request.method === "GET" &&
+    !(init as BatchSendInit)[BATCH_SLOT] &&
+    longReadsBatched.has(transport) &&
+    transport.url(request).length > MAX_GET_URL &&
+    !knownWithoutBatch(transport);
+  if (!long) return transport.send(request, init);
+  let outcome: ODataBatchOutcome;
+  try {
+    [[outcome]] = (await transport.sendBatch([{ request }], init)) as [[ODataBatchOutcome]];
+  } catch (error) {
+    if (!isODataError(error) || error.hint !== "batch-unsupported") throw error;
+    markWithoutBatch(transport);
+    return transport.send(request, init);
+  }
+  if (outcome.ok) return outcome.response;
+  throw outcome.error;
 }
 
 /** Remembers that the service of `transport` has no `$batch` endpoint. */
@@ -199,7 +251,10 @@ export function createBatch(
     let queued = false;
     const slot: BatchSlot = (request, sent) => {
       if (queued) {
-        return transport.send(request, { ...sendInit, signal: sent.signal ?? sendInit?.signal });
+        return sendRead(transport, request, {
+          ...sendInit,
+          signal: sent.signal ?? sendInit?.signal,
+        });
       }
       queued = true;
       return enqueue(request, group, sent.signal);
@@ -295,7 +350,7 @@ export function createBatch(
     for (const group of groups) {
       for (const entry of group.entries) {
         const own = entry.signal ? { ...init, signal: entry.signal } : init;
-        transport.send(entry.request, own).then(
+        sendRead(transport, entry.request, own).then(
           (response) => entry.resolve(response),
           (error: unknown) => entry.reject(error),
         );

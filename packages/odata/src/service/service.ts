@@ -49,7 +49,14 @@ import {
   writeFailureOf,
 } from "../write";
 import { own } from "../edm/names";
-import { autoBatched, batchSupported, createBatch, turnBatchOff } from "./batch";
+import {
+  autoBatched,
+  batchLongReads,
+  batchSupported,
+  createBatch,
+  sendRead,
+  turnBatchOff,
+} from "./batch";
 import { ODataServiceError } from "./errors";
 import { pagingLinkPath } from "./paging";
 import {
@@ -220,7 +227,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   ): Promise<DecodedEntity | undefined> {
     let response: ODataResponse;
     try {
-      response = await transport.send(request, init);
+      response = await sendRead(transport, request, init);
     } catch (error) {
       // A missing entity; not a `$batch` the service has no endpoint for (`writeFailureOf`).
       if (isODataError(error) && error.status === 404 && writeFailureOf(error) === "not-found") {
@@ -310,7 +317,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     let count: number | undefined;
     let request = first;
     for (let page = 1; ; page++) {
-      const response = await transport.send(request, send);
+      const response = await sendRead(transport, request, send);
       const payload = readCollection(response.body, context);
       if (page === 1) count = payload.count;
       const ignored = page === 1 && top !== undefined && !!skip && payload.items.length > top;
@@ -412,7 +419,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
       if (matchesNothing(error)) return 0;
       throw error;
     }
-    const response = await transport.send(request, send);
+    const response = await sendRead(transport, request, send);
     return readCount(response.body, context);
   }
 
@@ -508,6 +515,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
 
   const engine = { read, readOne, count, aggregate, create, update, replace, remove, call };
   if (options.batch === false) turnBatchOff(transport);
+  else if (batchSupported(model)) batchLongReads(transport);
   const auto = options.batch !== false && options.batch?.auto === true && batchSupported(model);
   return {
     model,
