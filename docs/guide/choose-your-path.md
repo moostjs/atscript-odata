@@ -94,14 +94,14 @@ For a service your team owns, you can move its data and logic to [Atscript DB](h
 **The honest scope**
 
 - **Only for services your team owns:** an SAP CAP app or a custom service. Standard SAP S/4HANA® and SAP Gateway services stay where they are.
-- **One group of related collections at a time.** A relation between a moved set and one still on the service isn't supported, so related sets move together ([What moves together](/from-cap/move-services#what-moves-together)).
+- **One group of related collections at a time.** A relation between a moved set and one still on the service isn't supported, so related sets move together ([What moves together](/from-cap/atscript-db#what-moves-together)).
 - **You copy the data, and rewrite the actions and handlers** as controller code of your own.
 - **REST, not OData.** Anything else that reads the OData service, such as an SAP Fiori® elements app or an integration, still needs it.
 - **No drafts.**
 
-[Migrating from SAP CAP](/from-cap/) has the steps and a worked example. It is written for SAP CAP apps; a custom service of yours moves the same way, without the SAP CAP parts. Why teams look at it: [SAP CAP's licence](/from-cap/#the-license), quoted from SAP's own page.
+[Migrating from SAP CAP](/from-cap/) has the steps, around an example repo you can run. It is written for SAP CAP apps; a custom service of yours moves the same way, without the SAP CAP parts. Why teams look at it: [SAP CAP's licence](/from-cap/#the-license), quoted from SAP's own page.
 
-**Start here:** [Migrating from SAP CAP](/from-cap/) · [Move the Services](/from-cap/move-services) · [Worked Example](/from-cap/example)
+**Start here:** [Migrating from SAP CAP](/from-cap/) · [Replace SAP CAP with Atscript DB](/from-cap/atscript-db) · [The example repo](/from-cap/#the-example-repo)
 
 ## Switching to another path {#switching-later}
 
@@ -123,13 +123,13 @@ See [Type Safety on a Moost page](./type-safety#on-a-moost-page) and [From a Moo
 ### Switching from a Moost server to the open stack
 
 - **The same URLs.** For each group you move, the controller behind the URL changes from an OData one (`ODataTableController`) to an Atscript DB one (`AsDbController`). The screens don't notice.
-- **Your own model.** Copy each generated interface into a file of yours and drop its OData parts.
+- **Your own model.** Copy the generated types of the sets you move into a `.as` file of yours, and change a few lines: they become tables of your own.
 - **Your own logic.** Operations become controller actions; the service's handlers become controller hooks.
 - **Your own data.** You copy the rows into the new database.
 
-[Move the Services](/from-cap/move-services) walks through each of these.
+[Replace SAP CAP with Atscript DB](/from-cap/atscript-db) walks through each of these.
 
-From the browser app you can go straight to the open stack as well: the browser client's `fallback` gives every URL that isn't OData a plain Atscript DB client, so a Moost server can serve the moved sets next to the page. Those screens then get the new URLs ([Choose URLs you will keep](/from-cap/ui-first#build-the-screens)).
+From the browser app you can go straight to the open stack as well: the browser client's `fallback` gives every URL that isn't OData a plain Atscript DB client, so a Moost server can serve the moved sets next to the page. Those screens then get the new URLs ([Keep the URLs in one file](/from-cap/browser-app#build-the-screens)).
 
 ## See both paths in the live demo {#see-it-live}
 

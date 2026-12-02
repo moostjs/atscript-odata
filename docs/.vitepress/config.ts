@@ -244,11 +244,11 @@ const fromCapSidebar = [
     ],
   },
   {
-    text: "The Path",
+    text: "The Three Steps",
     items: [
-      { text: "1. The UI First", link: "/from-cap/ui-first" },
-      { text: "2. Move the Services", link: "/from-cap/move-services" },
-      { text: "Worked Example", link: "/from-cap/example" },
+      { text: "1. A browser app served by SAP CAP", link: "/from-cap/browser-app" },
+      { text: "2. A Moost server in front of SAP CAP", link: "/from-cap/moost-server" },
+      { text: "3. Replace SAP CAP with Atscript DB", link: "/from-cap/atscript-db" },
     ],
   },
 ];

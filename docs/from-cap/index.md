@@ -4,54 +4,50 @@ outline: deep
 
 # Migrating from SAP CAP
 
-The SAP® Cloud Application Programming Model (SAP CAP) and Atscript are separate tools that both work model-first: one model defines and glues the database, the service and the UI. Atscript is MIT open source end to end and runs on PostgreSQL, MySQL, SQLite or MongoDB, on any Node.js host. This guide shows how to move an SAP CAP application there one step at a time, with a working application after every step.
+The SAP® Cloud Application Programming Model (SAP CAP) and Atscript both work model-first: one model drives the database, the service and the screens. This guide moves an SAP CAP app to Atscript in three steps, with a working app after each one, and it follows [an example repo](#the-example-repo) you can clone and run. If you're on this page, you probably have your own reasons. Ours are in [Why Atscript OData](/guide/why), next to [when SAP's own tools fit better](/guide/why#when-sap-tools-fit-better).
 
-## Why teams look at Atscript {#why-teams-look-at-it}
-
-### SAP CAP's license {#the-license}
+## SAP CAP's license {#the-license}
 
 Since SAP CAP v9 (released May 2025), the SAP CAP components that are not published under an open-source license ship under the **SAP Developer License 3.2 CAP**. SAP's [license page for SAP CAP](https://cap.cloud.sap/docs/resources/cap-license) states that productive use is allowed for applications "operated on BTP or any other platform licensed from SAP", and that in other setups "CAP shall only be used for testing purposes and/or non-productive use". The page adds that the change is not retroactive.
 
-The page also notes what did not change: "Many CAP components and CAP plugins are already open source (mostly with Apache License 2.0)", and productive use on SAP platforms comes with official SAP support. If you run on BTP or another SAP-licensed platform, the license may suit you well. If you want to run on infrastructure of your own choice without an SAP platform license, it is a reason to plan a path.
+The page also notes what did not change: "Many CAP components and CAP plugins are already open source (mostly with Apache License 2.0)", and productive use on SAP platforms comes with official SAP support. If you run on BTP or another SAP-licensed platform, the license may suit you well.
 
 ::: warning Not legal advice
 The quotes above are from SAP's page at the time of writing. Read the license for your own setup, and ask your legal team where it matters.
 :::
 
-### Reasons besides the license {#other-reasons}
+## The three migration steps {#the-path}
 
-One language for the model and the code, the database you choose, and Vue screens you can restyle: [Why Atscript OData](/guide/why) has the rest.
+1. **[A browser app served by SAP CAP](./browser-app).** Generate Atscript types from the service's `$metadata`, and build the screens with Atscript UI. The page talks OData to SAP CAP, which also serves it. Nothing on the server changes.
+2. **[A Moost server in front of SAP CAP](./moost-server).** The page talks to a Moost server of yours, and the server calls SAP CAP as one technical user. Your own users and rules go there. On the page, one file changes.
+3. **[Replace SAP CAP with Atscript DB](./atscript-db).** Copy the generated `.as` file and change a few lines: it becomes tables of your own. Serve them at the same URLs, move the data and the handlers, and drop SAP CAP.
 
-Fair to say what SAP CAP and SAP Fiori® elements do well: SAP CAP is a mature framework with deep integration into SAP platforms, services and tooling, and Fiori elements renders complete, consistent SAP-style applications (list reports, object pages, draft handling) from annotations, with SAP's design system and accessibility work behind it. Atscript UI is a component library: it gives you forms, tables and value helps from the model, and you compose the screens. Choose by what you need.
+Each step leaves a working app, and you can stop after any of them. A service of your own without SAP CAP moves the same way, minus the SAP CAP parts ([Path 3: move to the open stack](/guide/choose-your-path#path-3)).
 
-## One model, every layer
+## Cloning and running the example repo {#the-example-repo}
 
-In both, the data is described once, with annotations, and every layer reads that description. Each tool does it in its own language, with its own building blocks:
+[atscript-odata-from-cap](https://github.com/moostjs/atscript-odata-from-cap) is a small SAP CAP bookshop: books, authors, a code list of genres, one rule and one action. Each step is a folder, and each folder runs on its own. The page is the same in all three: a table of books with filters and sorting, a form with a genre dropdown, an author picker and the server's messages at the fields, a Restock button on each book, and a list of authors.
 
-| Layer         | SAP CAP                                      | Atscript                                                                                             |
-| ------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Model         | `.cds` entities, types, aspects, annotations | `.as` interfaces, types, annotations ([Atscript](https://atscript.dev))                              |
-| Database      | `cds deploy`, CQL (`SELECT.from(…)`)         | `asc db sync`, the table API of [Atscript DB](https://db.atscript.dev)                               |
-| Service       | `service … { entity … }`, OData              | Moost controllers per table, Atscript DB's REST protocol ([Moost DB](https://db.atscript.dev/http/)) |
-| Logic         | `srv.before` / `on` / `after` handlers       | controller hooks: `onWrite`, `transformFilter`, `guardWrite`, …                                      |
-| Authorization | `@requires`, `@restrict`                     | [Aooth](https://aooth.moost.org): roles, `@ArbacResource`, `@ArbacAction`                            |
-| UI            | Fiori elements from `@UI` annotations        | [Atscript UI](https://ui.atscript.dev) from `@ui` and `@meta` annotations                            |
+| Folder                                                                                              | The page talks to                          | SAP CAP                   |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------- |
+| [`1_atscript_spa`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/1_atscript_spa)     | SAP CAP's OData service, from the browser  | runs, and serves the page |
+| [`2_atscript_moost`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/2_atscript_moost) | a Moost server, which calls SAP CAP        | runs, behind the server   |
+| [`3_atscript_full`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/3_atscript_full)   | the same Moost server URLs, on Atscript DB | gone                      |
 
-The [concept map](./concepts) pairs the details, annotation by annotation.
+You need Node.js 22.12 or newer and pnpm 10:
 
-## The migration path, step by step {#the-path}
+```bash
+git clone https://github.com/moostjs/atscript-odata-from-cap
+cd atscript-odata-from-cap
+pnpm install    # once, at the root: it installs all three steps
+cd 1_atscript_spa
+pnpm dev
+```
 
-Each step leaves a working application, and each can be the last one.
+Then open the URL Vite prints. Each step's page says how to run its folder. SAP CAP listens on 4004 (`PORT` moves it), Vite on 5173 (`DEV_PORT`).
 
-1. **[The UI first](./ui-first).** Keep the SAP CAP service as it is. Generate Atscript models from its `$metadata` with Atscript OData, and build the new screens with Atscript UI, in the browser or behind a Moost server.
-2. **[Move the services](./move-services).** Model the entities in `.as` files with Atscript DB, and serve them with Moost controllers on PostgreSQL, MySQL, SQLite or MongoDB, a service, or a group of related sets, at a time. The screens keep their components: they read an Atscript DB endpoint the way they read OData.
-3. **Drop the SAP CAP runtime.** When the last service has moved, remove the SAP CAP dependencies. The stack is MIT open source and runs on any Node.js host with the database you choose. The checklist is at the end of [Move the services](./move-services#drop-the-sap-cap-runtime).
+The repo's code is MIT licensed. Steps 1 and 2 use `@sap/cds` for local development, under SAP's own license; step 3 has no SAP dependency ([the repo's README](https://github.com/moostjs/atscript-odata-from-cap#license)).
 
-The [worked example](./example) takes a small bookshop through all three.
+## Looking up an SAP CAP concept in Atscript {#the-concept-map}
 
-## What each page covers
-
-- [Concept Map: SAP CAP to Atscript](./concepts): entities, keys, aspects, associations, annotations, services, handlers and deployment, side by side.
-- [1. The UI First](./ui-first): Atscript UI over the SAP CAP service, through OData.
-- [2. Move the Services](./move-services): from an SAP CAP service to Atscript DB and Moost, and then without SAP CAP.
-- [Worked Example](./example): an entity of a `.cds` model, its Atscript model, the controller and the screen.
+[Concept Map: SAP CAP to Atscript](./concepts) pairs what you write in SAP CAP (entities, aspects, associations, annotations, handlers, `cds deploy`) with its Atscript counterpart, row by row. Keep it open for step 3.

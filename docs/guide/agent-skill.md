@@ -33,7 +33,7 @@ The skill follows the pages of this guide, one reference per topic, and the agen
 - the two hosts: the browser client and the Moost server, credentials and sessions, and what the compiler checks on each;
 - screens: tables and create or edit forms over an entity set's URL, mixed with tables of your own;
 - value helps, relations, writes and version tokens, aggregation, errors, dialects and limitations;
-- moving an application from SAP CAP, as in [Migrating from SAP CAP](/from-cap/).
+- moving an application from SAP CAP in three steps, down to turning the generated types into tables of your own, as in [Migrating from SAP CAP](/from-cap/).
 
 ## See also
 

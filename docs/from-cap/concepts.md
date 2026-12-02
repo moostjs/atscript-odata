@@ -4,7 +4,7 @@ outline: deep
 
 # Concept Map: SAP CAP to Atscript
 
-This page maps what you write in the SAP® Cloud Application Programming Model (SAP CAP) to the Atscript way of doing the same thing, with links to where each Atscript side is documented. The two are separate tools with their own building blocks: each row pairs things that do the same job. The [worked example](./example) shows them together in one model.
+This page maps what you write in the SAP® Cloud Application Programming Model (SAP CAP) to the Atscript way of doing the same thing, with links to where each Atscript side is documented. The two are separate tools with their own building blocks: each row pairs things that do the same job. In the [example repo](/from-cap/#the-example-repo), [step 3](./atscript-db#the-model) shows them together in one model, made from the types generated in step 1.
 
 ## SAP CAP concepts and their Atscript counterparts {#the-table}
 
@@ -38,7 +38,7 @@ This page maps what you write in the SAP® Cloud Application Programming Model (
 | `@Common.Text`, `@UI.TextArrangement`                       | `@ui.valueLabel`; the text of a single key, or a foreign key's through its association (`author.name`): `@ui.dict.label` on the target |
 | `@UI.LineItem`, `@UI.FieldGroup`                            | `@ui.table.*`, `@ui.form.*`                                                                                                            |
 | `service CatalogService { … }`                              | Moost controllers: `@TableController`, `@ReadableController`                                                                           |
-| `srv.before(…)`, `srv.on(…)`                                | controller hooks: `onWrite`, `transformFilter`, `guardWrite`                                                                           |
+| `srv.before(…)`, `srv.on(…)`                                | controller hooks: `onWrite`, `transformFilter`, `guardWrite`, `checkWrite`                                                             |
 | `@restrict`, `@requires`                                    | Aooth: `@ArbacResource`, `@ArbacAction`                                                                                                |
 | `cds deploy`                                                | `asc db sync`                                                                                                                          |
 | `SELECT.from(Books).where(…)` (CQL)                         | `table.findMany({ filter, controls })`                                                                                                 |
@@ -111,8 +111,8 @@ An SAP CAP service exposes entities over OData. In Atscript each table gets a Mo
 | `before('CREATE' \| 'UPDATE', …)`              | `onWrite(action, data)`: change or reject the body                                 |
 | `before('READ', …)` adding a where             | `transformFilter(filter)`: scope the rows                                          |
 | `after('READ', …)` filling a `virtual` element | `computeHost(rows, ctx)` on a view that declares the field with `@db.compute.host` |
-| validation inside the transaction              | `guardWrite(ctx)`                                                                  |
-| `on('someAction', …)`                          | a controller action or a custom endpoint                                           |
+| validation inside the transaction              | `guardWrite(ctx)` before the write, `checkWrite(ctx)` after it                     |
+| `on('someAction', …)`                          | a db action (`@DbAction`) on the controller, or an endpoint of your own            |
 
 See [Moost DB customization](https://db.atscript.dev/http/customization) and [actions](https://db.atscript.dev/http/actions).
 
