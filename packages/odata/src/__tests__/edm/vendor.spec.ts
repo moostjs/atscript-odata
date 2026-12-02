@@ -22,6 +22,7 @@ const FIXTURE_VENDORS: Record<string, "sap" | undefined> = {
   "v4-features-synthetic.xml": undefined,
   "drafts-v4-synthetic.xml": undefined,
   "apply-v4-synthetic.xml": undefined,
+  "constraints-v4-synthetic.xml": undefined,
   // Neither.
   "northwind-v2.xml": undefined,
   "northwind-v4.xml": undefined,

@@ -85,6 +85,7 @@ export const ANNOTATIONS = {
     passedWhenReferred: true,
   },
   "meta.readonly": flag(false),
+  "meta.required": { args: [OPTIONAL_MESSAGE], shape: "object", passedWhenReferred: false },
   "meta.default": {
     args: [{ name: "value", type: "string" }],
     shape: "value",
@@ -114,6 +115,16 @@ export const ANNOTATIONS = {
   },
   "expect.max": {
     args: [{ name: "maxValue", type: "number" }, OPTIONAL_MESSAGE],
+    shape: "object",
+    passedWhenReferred: true,
+  },
+  "expect.exclusiveMin": {
+    args: [{ name: "exclusiveMinValue", type: "number" }, OPTIONAL_MESSAGE],
+    shape: "object",
+    passedWhenReferred: true,
+  },
+  "expect.exclusiveMax": {
+    args: [{ name: "exclusiveMaxValue", type: "number" }, OPTIONAL_MESSAGE],
     shape: "object",
     passedWhenReferred: true,
   },

@@ -4,6 +4,7 @@ import type {
   EdmPrimitive,
   EntitySetModel,
   EntityTypeModel,
+  FieldControl,
   NavigationModel,
   OperationModel,
   ParameterModel,
@@ -12,6 +13,7 @@ import type {
   TextArrangement,
   TypedElement,
   TypeFacets,
+  ValueBound,
   ValueListModel,
   ValueListParameter,
 } from "../edm/model";
@@ -144,6 +146,8 @@ interface Candidate {
   /** A bound operation's type and the tables it is called on. */
   bound?: { node: TypeNode; tables: Table[] };
   params: PlanProp[];
+  /** What the parameters declare and their properties do not express, by parameter name. */
+  unapplied: (Unapplied & { parameter: string })[];
   result?: PlanType | null;
   /** Declarations the result names, which join the selection. */
   resultRefs: string[];
@@ -201,6 +205,11 @@ function ownProp(node: TypeNode, name: string): PropertyModel | undefined {
 
 function clean(text: string | undefined): string {
   return text === undefined ? "" : printableText(text);
+}
+
+/** A primitive value that is text in Atscript: what `@meta.required` refuses empty. */
+function isText(scalar: Element["scalar"]): boolean {
+  return scalar !== undefined && PLAN_PRIMITIVES[scalar.primitive].designType === "string";
 }
 
 function listName(list: ValueListModel): string {
@@ -308,6 +317,91 @@ function scalarFacts(
     () => annotate("db.column.precision", facets.precision, scale as number),
   );
   return facts;
+}
+
+/** Something of the service model a declaration does not express, and why. */
+interface Unapplied {
+  what: string;
+  why: string;
+}
+
+/**
+ * What the `Validation.Minimum` / `Validation.Maximum` of a primitive value give it:
+ * `@expect.min` / `@expect.max` on a number (`@expect.exclusiveMin` / `.exclusiveMax` for an
+ * exclusive bound), each with what it says; and the bounds that cannot be annotated. An inclusive
+ * bound that is no narrower than the range the primitive checks by itself (`number.int.uint8`, …)
+ * is left out: on the property it would replace that range.
+ */
+function boundFacts(
+  scalar: NonNullable<Element["scalar"]>,
+  bounds: { minimum?: ValueBound; maximum?: ValueBound },
+): { facts: { name: string; annotation: PlanAnnotation }[]; unapplied: Unapplied[] } {
+  const facts: { name: string; annotation: PlanAnnotation }[] = [];
+  const unapplied: Unapplied[] = [];
+  const primitive = PLAN_PRIMITIVES[scalar.primitive];
+  const design = primitive.designType;
+  for (const side of ["minimum", "maximum"] as const) {
+    const bound = bounds[side];
+    if (!bound) continue;
+    const name = `${bound.exclusive ? "exclusive " : ""}${side} ${bound.value}`;
+    if (design !== "number") {
+      const why =
+        design === "decimal" || design === "long"
+          ? `@expect.min and @expect.max check numbers, and a ${design} is text in Atscript`
+          : "@expect.min and @expect.max check numbers only";
+      unapplied.push({ what: name, why });
+      continue;
+    }
+    if (typeof bound.value !== "number") {
+      unapplied.push({ what: name, why: "the bound is not a JS number" });
+      continue;
+    }
+    const min = side === "minimum";
+    const key = bound.exclusive
+      ? min
+        ? "expect.exclusiveMin"
+        : "expect.exclusiveMax"
+      : min
+        ? "expect.min"
+        : "expect.max";
+    const own = primitive.annotations.find((a) => a.key === key)?.args[0]?.value;
+    if (typeof own === "number" && (min ? bound.value <= own : bound.value >= own)) continue;
+    facts.push({ name, annotation: annotate(key, bound.value) });
+  }
+  return { facts, unapplied };
+}
+
+/**
+ * What the field control (`Common.FieldControl`, `sap:field-control`) of a property or parameter
+ * makes of it: `Mandatory` requires the value, `ReadOnly` makes a property read-only. Unapplied,
+ * with why: a dynamic one (a path), any other static value, and `ReadOnly` on a parameter. A
+ * computed property takes none, as it takes no value constraint of its facets: the service fills
+ * it, and it stays read-only.
+ */
+function fieldControlOf(
+  element: { fieldControl?: FieldControl; computed?: boolean },
+  parameter: boolean,
+): { required?: true; readonly?: true; unapplied?: Unapplied } {
+  const control = element.fieldControl;
+  if (!control || element.computed) return {};
+  if (control.static === undefined) {
+    return {
+      unapplied: {
+        what: `dynamic field control ${control.path ?? ""}`.trim(),
+        why: "the value of that property decides it per entity; the types state static facts only",
+      },
+    };
+  }
+  if (control.static === "Mandatory") return { required: true };
+  if (control.static === "ReadOnly" && !parameter) return { readonly: true };
+  return {
+    unapplied: {
+      what: `field control ${control.static}`,
+      why: parameter
+        ? "only Mandatory applies to a parameter"
+        : "only Mandatory and ReadOnly are applied",
+    },
+  };
 }
 
 class Planner {
@@ -782,7 +876,11 @@ class Planner {
     const label = clean(prop.label) || clean(prop.heading);
     this.pushText(annotations, "meta.label", label);
     this.pushText(annotations, "meta.description", clean(prop.quickInfo));
-    if (prop.computed) annotations.push(annotate("meta.readonly"));
+    const control = fieldControlOf(prop, false);
+    if (control.unapplied) skip("annotation", control.unapplied.what, control.unapplied.why);
+    if (prop.computed || control.readonly) annotations.push(annotate("meta.readonly"));
+    // A mandatory value is required: the property is not optional, and a text must not be empty.
+    if (control.required && single && isText(scalar)) annotations.push(annotate("meta.required"));
     // The service's default (`DefaultValue`) starts a new entity's form. `@meta.default` holds its
     // text as Atscript reads it: a string field's as it is, any other's as JSON (`3`, `true`).
     // A v2 `DateTime` default is no epoch millisecond count, and a structured value or a
@@ -825,6 +923,11 @@ class Planner {
       // still validates a read-only field, and a pick may fill it with a longer text than the
       // service declares (the engine drops it from writes either way). The type stays.
       for (const fact of scalarFacts(scalar, !prop.computed)) itemFact(fact.name, fact.annotation);
+      if (!prop.computed) {
+        const bounds = boundFacts(scalar, prop);
+        for (const fact of bounds.facts) itemFact(fact.name, fact.annotation);
+        for (const { what, why } of bounds.unapplied) skip("annotation", what, why);
+      }
     }
     if (prop.upperCase) {
       if (scalar?.edm === "String") {
@@ -872,7 +975,7 @@ class Planner {
 
     return {
       name: prop.name,
-      optional: prop.nullable && !isKey,
+      optional: prop.nullable && !isKey && !control.required,
       type: single ? type : { kind: "array", of: type },
       annotations,
     };
@@ -1621,8 +1724,9 @@ class Planner {
     }
 
     const params: PlanProp[] = [];
+    const unapplied: Candidate["unapplied"] = [];
     for (const parameter of callableParameters(op)) {
-      const planned = this.planParameter(parameter, op);
+      const planned = this.planParameter(parameter, op, unapplied);
       if (typeof planned === "string") return skip(`parameter ${parameter.name}: ${planned}`);
       params.push(planned);
     }
@@ -1655,11 +1759,18 @@ class Planner {
       }
       result = item && returned.collection ? { kind: "array", of: item } : item;
     }
-    return { op, name, label, binding, bound, params, result, resultRefs };
+    return { op, name, label, binding, bound, params, unapplied, result, resultRefs };
   }
 
-  /** A parameter as a property of the operation's interface, or why the call cannot take it. */
-  private planParameter(parameter: ParameterModel, op: OperationModel): PlanProp | string {
+  /**
+   * A parameter as a property of the operation's interface, or why the call cannot take it.
+   * What the parameter declares and the property does not express is added to `unapplied`.
+   */
+  private planParameter(
+    parameter: ParameterModel,
+    op: OperationModel,
+    unapplied: Candidate["unapplied"],
+  ): PlanProp | string {
     const v2 = this.model.version === "v2";
     if (parameter.type.kind === "entity") return "an entity parameter is not supported";
     const element = this.element(parameter);
@@ -1670,14 +1781,31 @@ class Planner {
     if (op.kind === "function" && (parameter.collection || element.complex)) {
       return "an OData v4 function takes primitive parameters in the URL only";
     }
+    const note = ({ what, why }: Unapplied) =>
+      unapplied.push({ parameter: parameter.name, what, why });
     const annotations: PlanAnnotation[] = [];
     this.pushText(annotations, "meta.label", clean(parameter.label));
-    if (element.scalar && !parameter.collection) {
-      for (const fact of scalarFacts(element.scalar, true)) annotations.push(fact.annotation);
+    const control = fieldControlOf(parameter, true);
+    if (control.unapplied) note(control.unapplied);
+    if (control.required && !parameter.collection && isText(element.scalar)) {
+      annotations.push(annotate("meta.required"));
+    }
+    if (element.scalar) {
+      const bounds = boundFacts(element.scalar, parameter);
+      for (const item of bounds.unapplied) note(item);
+      if (!parameter.collection) {
+        for (const fact of scalarFacts(element.scalar, true)) annotations.push(fact.annotation);
+        for (const fact of bounds.facts) annotations.push(fact.annotation);
+      } else if (bounds.facts.length > 0) {
+        note({
+          what: bounds.facts.map((fact) => fact.name).join(", "),
+          why: "constraints on the items of a collection cannot be annotated on the parameter",
+        });
+      }
     }
     return {
       name: parameter.name,
-      optional: isOptionalParameter(parameter),
+      optional: isOptionalParameter(parameter) && !control.required,
       type: parameter.collection ? { kind: "array", of: element.type } : element.type,
       annotations,
     };
@@ -1719,6 +1847,10 @@ class Planner {
     }
     const annotations: PlanAnnotation[] = [];
     this.pushText(annotations, "meta.label", clean(op.label));
+    for (const { parameter, what, why } of c.unapplied) {
+      if (keyParameters?.includes(parameter)) continue;
+      this.skip("annotation", `${c.label}/${parameter}`, what, why, [type]);
+    }
 
     const props = keyParameters
       ? c.params.filter((p) => !keyParameters!.includes(p.name))

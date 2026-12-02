@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written OData v4 $metadata with field control (Common.FieldControl:
+  static by name and by code, and dynamic) and value bounds (Validation.Minimum, Validation.Maximum,
+  Validation.Exclusive) on properties and on the parameters of a bound action. Not taken from any
+  real system; all names are invented.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://example.org/vocabularies/Common.xml">
+        <edmx:Include Alias="Common" Namespace="com.sap.vocabularies.Common.v1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Core.V1.xml">
+        <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1" />
+    </edmx:Reference>
+    <edmx:Reference Uri="https://example.org/vocabularies/Org.OData.Validation.V1.xml">
+        <edmx:Include Alias="Validation" Namespace="Org.OData.Validation.V1" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="demo.stock.v1" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityContainer Name="Stock">
+                <EntitySet Name="Items" EntityType="demo.stock.v1.Item" />
+            </EntityContainer>
+            <EntityType Name="Item">
+                <Key>
+                    <PropertyRef Name="ID" />
+                </Key>
+                <Property Name="ID" Type="Edm.Guid" Nullable="false" />
+                <Property Name="title" Type="Edm.String" MaxLength="40" />
+                <Property Name="code" Type="Edm.String" MaxLength="10" />
+                <Property Name="rank" Type="Edm.Int32" />
+                <Property Name="active" Type="Edm.Boolean" />
+                <Property Name="note" Type="Edm.String" />
+                <Property Name="origin" Type="Edm.String" />
+                <Property Name="summary" Type="Edm.String" />
+                <Property Name="comment" Type="Edm.String" />
+                <Property Name="commentControl" Type="Edm.Byte" />
+                <Property Name="legacy" Type="Edm.String" />
+                <Property Name="stock" Type="Edm.Int32" />
+                <Property Name="ratio" Type="Edm.Double" />
+                <Property Name="price" Type="Edm.Decimal" Precision="9" Scale="2" />
+                <Property Name="level" Type="Edm.Byte" />
+                <Property Name="since" Type="Edm.Date" />
+                <Property Name="scores" Type="Collection(Edm.Int32)" />
+            </EntityType>
+            <Action Name="restock" IsBound="true">
+                <Parameter Name="in" Type="demo.stock.v1.Item" />
+                <Parameter Name="quantity" Type="Edm.Int32" />
+                <Parameter Name="reason" Type="Edm.String" />
+                <Parameter Name="clerk" Type="Edm.String" />
+            </Action>
+            <Annotations Target="demo.stock.v1.Item/title">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/code">
+                <Annotation Term="Common.FieldControl" Int="7" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/rank">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/active">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/note">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/origin">
+                <Annotation Term="Common.FieldControl" Int="1" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/summary">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+                <Annotation Term="Core.Computed" Bool="true" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/comment">
+                <Annotation Term="Common.FieldControl" Path="commentControl" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/legacy">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Inapplicable" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/stock">
+                <Annotation Term="Validation.Minimum" Int="0" />
+                <Annotation Term="Validation.Maximum" Int="9999" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/ratio">
+                <Annotation Term="Validation.Minimum" Decimal="0">
+                    <Annotation Term="Validation.Exclusive" />
+                </Annotation>
+                <Annotation Term="Validation.Maximum" Decimal="1.5">
+                    <Annotation Term="Validation.Exclusive" Bool="true" />
+                </Annotation>
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/price">
+                <Annotation Term="Validation.Minimum" Decimal="0" />
+                <Annotation Term="Validation.Maximum" Decimal="1000" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/level">
+                <Annotation Term="Validation.Minimum" Int="0" />
+                <Annotation Term="Validation.Maximum" Int="300" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/since">
+                <Annotation Term="Validation.Minimum" Date="2000-01-01" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.Item/scores">
+                <Annotation Term="Validation.Minimum" Int="1" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.restock(demo.stock.v1.Item)/quantity">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+                <Annotation Term="Validation.Minimum" Int="1" />
+                <Annotation Term="Validation.Maximum" Int="999">
+                    <Annotation Term="Validation.Exclusive" Bool="false" />
+                </Annotation>
+            </Annotations>
+            <Annotations Target="demo.stock.v1.restock(demo.stock.v1.Item)/reason">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/Mandatory" />
+            </Annotations>
+            <Annotations Target="demo.stock.v1.restock(demo.stock.v1.Item)/clerk">
+                <Annotation Term="Common.FieldControl"
+                    EnumMember="Common.FieldControlType/ReadOnly" />
+            </Annotations>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

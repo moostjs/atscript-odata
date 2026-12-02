@@ -305,6 +305,10 @@ export interface PropertyModel extends TypedElement {
   dateOnly?: boolean;
   /** `sap:field-control` / `Common.FieldControl`. */
   fieldControl?: FieldControl;
+  /** `Validation.Minimum`, with `Validation.Exclusive`. */
+  minimum?: ValueBound;
+  /** `Validation.Maximum`, with `Validation.Exclusive`. */
+  maximum?: ValueBound;
   /** `sap:visible="false"` / `UI.Hidden`. */
   hidden?: boolean;
   /** v2 `ConcurrencyMode="Fixed"`: the property takes part in the ETag. */
@@ -375,6 +379,16 @@ export type FilterRestriction = "single-value" | "multi-value" | "interval";
 export interface FieldControl {
   static?: "Mandatory" | "Optional" | "ReadOnly" | "Inapplicable" | "Hidden";
   path?: string;
+}
+
+/**
+ * A bound of the values a property or parameter takes (`Validation.Minimum`,
+ * `Validation.Maximum`): a number, or the text of one no JS number holds exactly and of a bound
+ * that is no number (a date). `exclusive`: the bound itself is not allowed (`Validation.Exclusive`).
+ */
+export interface ValueBound {
+  value: number | string;
+  exclusive?: true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -582,6 +596,12 @@ export interface ParameterModel extends TypedElement {
   optional?: true;
   /** `sap:display-format="Date"` on a v2 `Edm.DateTime`: a calendar date with no time part. */
   dateOnly?: boolean;
+  /** `Common.FieldControl`. */
+  fieldControl?: FieldControl;
+  /** `Validation.Minimum`, with `Validation.Exclusive`. */
+  minimum?: ValueBound;
+  /** `Validation.Maximum`, with `Validation.Exclusive`. */
+  maximum?: ValueBound;
   annotations: AnnotationMap;
 }
 

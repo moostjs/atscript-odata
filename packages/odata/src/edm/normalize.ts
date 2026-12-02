@@ -11,14 +11,25 @@ import type {
   PropertyModel,
   PropertySemantics,
   TextArrangement,
+  ValueBound,
   ValueListModel,
   ValueListParameter,
 } from "./model";
 import { VOCABULARY, localNameOf, own, put } from "./names";
 import type { ODataVersion } from "./version";
 
-const { Common, Core, Capabilities, Measures, Aggregation, Analytics, Communication, Display, UI } =
-  VOCABULARY;
+const {
+  Common,
+  Core,
+  Capabilities,
+  Measures,
+  Aggregation,
+  Analytics,
+  Communication,
+  Display,
+  UI,
+  Validation,
+} = VOCABULARY;
 
 const TERM = {
   label: `@${Common}.Label`,
@@ -49,6 +60,9 @@ const TERM = {
   applySupportedDefaults: `@${Aggregation}.ApplySupportedDefaults`,
   operationAvailable: `@${Core}.OperationAvailable`,
   optionalParameter: `@${Core}.OptionalParameter`,
+  minimum: `@${Validation}.Minimum`,
+  maximum: `@${Validation}.Maximum`,
+  exclusive: `@${Validation}.Exclusive`,
 } as const;
 
 const VALUE_LIST = `${Common}.ValueList`;
@@ -396,11 +410,9 @@ export function applyPropertyAnnotations(
   if (takeBoolean(annotations, TERM.digitSequence)) property.digitSequence = true;
   if (takeBoolean(annotations, TERM.hidden)) property.hidden = true;
 
-  const fieldControl = readFieldControl(own(annotations, TERM.fieldControl));
-  if (fieldControl) {
-    property.fieldControl = fieldControl;
-    delete annotations[TERM.fieldControl];
-  }
+  assign(property, "fieldControl", takeFieldControl(annotations));
+  assign(property, "minimum", takeBound(annotations, TERM.minimum));
+  assign(property, "maximum", takeBound(annotations, TERM.maximum));
 
   if (takeBoolean(annotations, TERM.dimension)) property.aggregationRole = "dimension";
   if (takeBoolean(annotations, TERM.measure)) property.aggregationRole = "measure";
@@ -425,14 +437,33 @@ export function applyPropertyAnnotations(
   }
 }
 
-function readFieldControl(value: AnnotationValue | undefined): FieldControl | undefined {
+/** Removes and returns `Common.FieldControl`: a static value (by name or code) or a path. */
+function takeFieldControl(annotations: AnnotationMap): FieldControl | undefined {
+  const value = own(annotations, TERM.fieldControl);
+  let control: FieldControl | undefined;
   if (typeof value === "string" && FIELD_CONTROLS.has(value)) {
-    return { static: value as FieldControl["static"] };
+    control = { static: value as FieldControl["static"] };
+  } else {
+    const coded = typeof value === "number" ? own(FIELD_CONTROL_CODES, String(value)) : undefined;
+    const path = pathOf(value);
+    control = coded ? { static: coded } : path === undefined ? undefined : { path };
   }
-  const coded = typeof value === "number" ? own(FIELD_CONTROL_CODES, String(value)) : undefined;
-  if (coded) return { static: coded };
-  const path = pathOf(value);
-  return path === undefined ? undefined : { path };
+  if (control) delete annotations[TERM.fieldControl];
+  return control;
+}
+
+/**
+ * Removes and returns `Validation.Minimum` or `Validation.Maximum` (`key`) with the
+ * `Validation.Exclusive` it carries. A bound that is no constant (a path, an expression) is left
+ * in place.
+ */
+function takeBound(annotations: AnnotationMap, key: string): ValueBound | undefined {
+  const value = own(annotations, key);
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  delete annotations[key];
+  const bound: ValueBound = { value };
+  if (takeBoolean(annotations, key + TERM.exclusive)) bound.exclusive = true;
+  return bound;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -598,6 +629,9 @@ export function applyOperationAnnotations(
 
   for (const parameter of operation.parameters) {
     assign(parameter, "label", takeLabel(parameter.annotations));
+    assign(parameter, "fieldControl", takeFieldControl(parameter.annotations));
+    assign(parameter, "minimum", takeBound(parameter.annotations, TERM.minimum));
+    assign(parameter, "maximum", takeBound(parameter.annotations, TERM.maximum));
     const optional = own(parameter.annotations, TERM.optionalParameter);
     if (!isStated(optional)) continue;
     parameter.optional = true;
