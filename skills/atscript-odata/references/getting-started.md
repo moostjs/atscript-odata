@@ -61,7 +61,7 @@ From a service URL to working screens. Steps 1–3 and 5–6 are the same for bo
 | Your own Atscript DB tables next to the entity sets         | yes (`fallback`, your server) | yes, one server      |
 | Service host, credentials and texts hidden from the browser | no                            | yes                  |
 
-A technical user is architecture, not an SAP licence saving: never present it as one.
+A technical user is architecture, not an SAP license saving: never present it as one.
 
 ### Switching
 
