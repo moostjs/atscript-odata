@@ -450,8 +450,9 @@ describe("planService: property facts", () => {
     const of = (name: string) => written(member(plan, "Thing", name).annotations);
     expect(of("Upper")).toEqual(["normalize.uppercase"]);
     expect(of("Hidden")).toEqual(["ui.table.exclude", "ui.form.hidden"]);
+    // A case flag on a value that is no text says nothing about it: dropped, not listed.
     expect(of("NotText")).toEqual([]);
-    expect(skippedAt(plan, `${q("Thing")}/NotText`)).toEqual(["annotation: upper case"]);
+    expect(skippedAt(plan, `${q("Thing")}/NotText`)).toEqual([]);
   });
 
   it("links amounts to currencies and quantities to units", () => {

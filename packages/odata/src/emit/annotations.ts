@@ -222,6 +222,11 @@ export const ANNOTATIONS = {
   },
   "ui.table.exclude": flag(false),
   "ui.form.hidden": flag(false),
+  "ui.form.type": {
+    args: [{ name: "type", type: "string" }],
+    shape: "value",
+    passedWhenReferred: true,
+  },
   ...ODATA_ANNOTATIONS,
 } satisfies Record<string, AnnotationDef>;
 

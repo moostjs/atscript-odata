@@ -271,6 +271,8 @@ export interface PropertyModel extends TypedElement {
   heading?: string;
   /** `sap:quickinfo` / `Common.QuickInfo`. */
   quickInfo?: string;
+  /** `Core.Description` (SAP CAP's doc comments). */
+  description?: string;
 
   /**
    * The property is server-maintained and never written by a client (`Core.Computed`,
@@ -302,6 +304,8 @@ export interface PropertyModel extends TypedElement {
   upperCase?: boolean;
   /** `sap:display-format="NonNegative"` / `Common.IsDigitSequence`: numeric text (NUMC). */
   digitSequence?: boolean;
+  /** `UI.MultiLineText`: a text shown on several lines. */
+  multiLineText?: boolean;
   /** `sap:display-format="Date"` on a v2 `Edm.DateTime`: a calendar date with no time part. */
   dateOnly?: boolean;
   /** `sap:field-control` / `Common.FieldControl`. */

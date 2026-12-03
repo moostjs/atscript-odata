@@ -36,6 +36,7 @@ const TERM = {
   displayName: `@${Display}.DisplayName`,
   heading: `@${Common}.Heading`,
   quickInfo: `@${Common}.QuickInfo`,
+  description: `@${Core}.Description`,
   computed: `@${Core}.Computed`,
   computedDefault: `@${Core}.ComputedDefaultValue`,
   immutable: `@${Core}.Immutable`,
@@ -45,6 +46,7 @@ const TERM = {
   textArrangement: `@${UI}.TextArrangement`,
   upperCase: `@${Common}.IsUpperCase`,
   digitSequence: `@${Common}.IsDigitSequence`,
+  multiLineText: `@${UI}.MultiLineText`,
   fieldControl: `@${Common}.FieldControl`,
   hidden: `@${UI}.Hidden`,
   dimension: `@${Analytics}.Dimension`,
@@ -374,6 +376,7 @@ export function applyPropertyAnnotations(
   }
   assign(property, "heading", takeString(annotations, TERM.heading));
   assign(property, "quickInfo", takeString(annotations, TERM.quickInfo));
+  assign(property, "description", takeString(annotations, TERM.description));
 
   if (takeBoolean(annotations, TERM.computed)) property.computed = true;
   if (takeBoolean(annotations, TERM.computedDefault)) property.computedDefault = true;
@@ -411,6 +414,7 @@ export function applyPropertyAnnotations(
 
   if (takeBoolean(annotations, TERM.upperCase)) property.upperCase = true;
   if (takeBoolean(annotations, TERM.digitSequence)) property.digitSequence = true;
+  if (takeBoolean(annotations, TERM.multiLineText)) property.multiLineText = true;
   if (takeBoolean(annotations, TERM.hidden)) property.hidden = true;
 
   assign(property, "fieldControl", takeFieldControl(annotations));

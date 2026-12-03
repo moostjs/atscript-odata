@@ -161,6 +161,9 @@ export const VERSION_TOKEN = "__etag";
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 
+/** Numeric text (NUMC): digits, or empty, which services send for an unfilled one. */
+const DIGITS_PATTERN = "^\\d*$";
+
 function timePattern(fraction: number): string {
   const digits = Math.min(Math.max(Math.trunc(fraction), 0), 12);
   return `^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d${digits > 0 ? `(?:\\.\\d{1,${digits}})?` : ""}$`;
@@ -886,7 +889,9 @@ class Planner {
     // The heading stands in for a missing label.
     const label = clean(prop.label) || clean(prop.heading);
     this.pushText(annotations, "meta.label", label);
-    this.pushText(annotations, "meta.description", clean(prop.quickInfo));
+    // SAP's quick info first, else a `Core.Description` (SAP CAP's doc comments).
+    const description = clean(prop.quickInfo) || clean(prop.description);
+    this.pushText(annotations, "meta.description", description);
     // A static field control (`Common.FieldControl`): `Mandatory` requires the value (the property
     // is not optional, and a text must not be empty), unless the service fills it (computed);
     // `Hidden` and `Inapplicable` hide it as `UI.Hidden` does. `ReadOnly` made it computed but on
@@ -944,13 +949,14 @@ class Planner {
       const bounds = boundFacts(scalar, prop);
       for (const fact of bounds.facts) itemFact(fact.name, fact.annotation);
       for (const { what, why } of bounds.unapplied) skip("annotation", what, why);
-    }
-    if (prop.upperCase) {
-      if (scalar?.edm === "String") {
-        itemFact("upper case", annotate("normalize.uppercase"));
-      } else {
-        skip("annotation", "upper case", "only a text property can be normalized to upper case");
+      if (prop.digitSequence && scalar?.edm === "String") {
+        itemFact("digits only", annotate("expect.pattern", DIGITS_PATTERN, "", "Digits only."));
       }
+    }
+    // Upper case on a value that is no text says nothing about it (SAP writes the flag onto every
+    // field of a domain without lower case, Booleans too): dropped.
+    if (prop.upperCase && scalar?.edm === "String") {
+      itemFact("upper case", annotate("normalize.uppercase"));
     }
     if (itemFacts.length > 0) {
       skip(
@@ -975,6 +981,10 @@ class Planner {
     }
     if (prop.hidden || control === "Hidden" || control === "Inapplicable") {
       annotations.push(annotate("ui.table.exclude"), annotate("ui.form.hidden"));
+    }
+    // The form's input only: a table keeps its text column, sized by the maximum length.
+    if (prop.multiLineText && single && scalar?.edm === "String") {
+      annotations.push(annotate("ui.form.type", "textarea"));
     }
 
     const valueHelp = this.planValueHelp(node, prop, element);

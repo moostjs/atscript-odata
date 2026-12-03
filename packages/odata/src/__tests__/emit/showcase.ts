@@ -157,6 +157,11 @@ export function showcase(): ServiceModel {
           prop("Status", enumRef("Status")),
           prop("Permissions", enumRef("Permissions")),
           prop("Internal", "String", { hidden: true }),
+          prop("Note", "String", {
+            maxLength: 255,
+            multiLineText: true,
+            description: "Free text of the order",
+          }),
           prop("Reason", "String", {
             updateOnly: true,
             text: { path: "ReasonText", arrangement: "TextLast" },
