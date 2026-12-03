@@ -249,7 +249,8 @@ The [browser demo](/demo/browser#a-column-the-page-adds) adds Sold to its Coffee
 
 ```atscript
 // src/model/coffee-row.as
-import { Coffee } from './roastery.ui' // the generated Coffee, with the app's hints (export annotate)
+// Coffee comes from roastery.ui.as, which exports it with the app's hints, so they apply before CoffeeRow is used.
+import { Coffee } from './roastery.ui'
 
 @db.view 'CoffeeRows'
 @db.view.for Coffee

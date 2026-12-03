@@ -72,10 +72,23 @@ What the service does not say, the app adds in [`src/model/roastery.ui.as`](http
 
 ```atscript
 export annotate Coffee {
-    @ui.table.component 'coffee'
+    @ui.form.hidden
+    @ui.table.type 'text'
     @ui.table.selectWith 'origin_code'
     @ui.table.selectWith 'process_code'
     @ui.table.selectWith 'roastLevel'
+    @ui.table.width '28ch'
+    @ui.table.fill
+    ID
+    // …
+}
+```
+
+The cell goes on the ID of `CoffeeRow`, the Coffees list's type, in [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/coffee-row.as): an annotation on `Coffee.ID` carries over to every field that references `Coffee.ID`, such as an order item's `coffee_ID`.
+
+```atscript
+annotate CoffeeRow {
+    @ui.table.component 'coffee'
     ID
 }
 ```

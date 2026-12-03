@@ -136,7 +136,8 @@ A column the service lacks = a `@db.compute.host` field of a thin view; the fact
 
 ```atscript
 // src/model/coffee-row.as
-import { Coffee } from './roastery.ui' // generated Coffee + the app's hints (export annotate)
+// Coffee comes from roastery.ui.as, which exports it with the app's hints, so they apply before CoffeeRow is used.
+import { Coffee } from './roastery.ui'
 
 @db.view 'CoffeeRows'
 @db.view.for Coffee
