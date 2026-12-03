@@ -14,7 +14,7 @@ const V4_ROOT = "https://services.odata.org/TripPinRESTierService";
 /** The codes of 150 orders: a filter of them makes a URL longer than {@link MAX_GET_URL}. */
 const CODES = Array.from({ length: 150 }, (_, i) => `ORD${String(i).padStart(7, "0")}`);
 
-/** What atscript-ui asks for the texts of a page's codes: the scope and the codes, key and text. */
+/** A lookup of codes' texts, as atscript-ui writes one: the scope and the codes, key and text. */
 const LOOKUP: ReadSpec = {
   entitySet: "OrderSet",
   filter: { $and: [{ Country: "DE" }, { OrderId: { $in: CODES } }] },

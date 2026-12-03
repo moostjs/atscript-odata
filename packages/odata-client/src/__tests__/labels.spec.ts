@@ -10,16 +10,18 @@ const V4_ROOT = "/odata/v4/catalog";
 const V2_ROOT = "/sap/opu/odata/sap/ZDEMO_PRODUCTS_SRV";
 
 const uuid = (i: number): string => `6f1c2a52-0e4b-4f43-9d0c-${String(i).padStart(12, "0")}`;
-/** The codes of one page of a table, as many as atscript-ui asks for in one lookup. */
-const CODES = Array.from({ length: 100 }, (_, i) => uuid(i));
+/** As many codes as atscript-ui asks for in one lookup (since 0.1.208). */
+const CODES = Array.from({ length: 50 }, (_, i) => uuid(i));
+/** Twice as many: a filter of them is too long for a GET. */
+const MANY = Array.from({ length: 100 }, (_, i) => uuid(i));
 
 /**
- * The read atscript-ui's dictionary labels send for a page's codes: the binding's scope and the
- * codes, the key and the label field, and no `$limit`.
+ * The read atscript-ui's dictionary labels send for a page's codes (0.1.208): the binding's scope
+ * AND the codes, the key and the label field, and `$limit` twice the codes.
  */
 const lookup = (key: string, label: string, scope: Record<string, unknown>, codes: string[]) => ({
   filter: { $and: [scope, { [key]: { $in: codes } }] },
-  controls: { $select: [key, label] },
+  controls: { $select: [key, label], $limit: codes.length * 2 },
 });
 
 /** A client over a service as the browser client factory makes it: auto-batching on. */
@@ -85,9 +87,8 @@ describe("the lookup of Atscript UI's dictionary labels", () => {
     const { client, net } = suppliersV4(paging(100, v4Page));
     const rows = await client.query(lookup("ID", "name", { region_code: "EU" }, CODES.slice(0, 3)));
     expect(rows).toEqual(CODES.slice(0, 3).map((ID) => ({ ID, name: `Supplier ${ID}` })));
-    // The client reads at most 1000 rows of a query without `$limit`, as a Moost server does.
     expect(net.log).toEqual([
-      `GET Suppliers?$top=1000&$filter=(region_code eq 'EU' and (ID eq ${CODES[0]} or ID eq ${CODES[1]} or ID eq ${CODES[2]}))&$select=ID,name`,
+      `GET Suppliers?$top=6&$filter=(region_code eq 'EU' and (ID eq ${CODES[0]} or ID eq ${CODES[1]} or ID eq ${CODES[2]}))&$select=ID,name`,
     ]);
   });
 
@@ -96,48 +97,71 @@ describe("the lookup of Atscript UI's dictionary labels", () => {
     const read = lookup("SupplierId", "SupplierName", { PlantId: "P100" }, CODES.slice(0, 2));
     expect(await client.query(read)).toHaveLength(2);
     expect(net.log).toEqual([
-      `GET SupplierSet?$top=1000&$filter=(PlantId eq 'P100' and (SupplierId eq guid'${CODES[0]}' or SupplierId eq guid'${CODES[1]}'))&$select=SupplierId,SupplierName`,
+      `GET SupplierSet?$top=4&$filter=(PlantId eq 'P100' and (SupplierId eq guid'${CODES[0]}' or SupplierId eq guid'${CODES[1]}'))&$select=SupplierId,SupplierName`,
+    ]);
+  });
+
+  it("sends a lookup of 50 UUID codes, $top=100, as one GET: short enough on v2 and v4", async () => {
+    const v4 = suppliersV4(paging(100, v4Page));
+    const v4Read = lookup("ID", "name", { region_code: "EU" }, CODES);
+    expect(v4Read.controls.$limit).toBe(100);
+    const v4Url = v4.service.url({ entitySet: "Suppliers", ...specOf(v4Read) });
+    expect(v4Url.length).toBeLessThan(MAX_GET_URL);
+    expect(await v4.client.query(v4Read)).toHaveLength(50);
+    expect(v4.net.log).toEqual([
+      `GET Suppliers?$top=100&$filter=(region_code eq 'EU' and (${CODES.map((c) => `ID eq ${c}`).join(" or ")}))&$select=ID,name`,
+    ]);
+
+    const v2 = suppliersV2(paging(100, v2Page));
+    const v2Read = lookup("SupplierId", "SupplierName", { PlantId: "P100" }, CODES);
+    const v2Url = v2.service.url({ entitySet: "SupplierSet", ...specOf(v2Read) });
+    expect(v2Url.length).toBeGreaterThan(v4Url.length);
+    expect(v2Url.length).toBeLessThan(MAX_GET_URL);
+    expect(await v2.client.query(v2Read)).toHaveLength(50);
+    expect(v2.net.log).toEqual([
+      expect.stringMatching(
+        /^GET SupplierSet\?\$top=100&\$filter=\(PlantId eq 'P100' and \(SupplierId eq guid'[^)]*\)\)&\$select=SupplierId,SupplierName$/,
+      ),
     ]);
   });
 
   it("sends 100 UUID codes, too long for a GET, as a $batch of the one read", async () => {
     const v4 = suppliersV4(paging(100, v4Page));
-    const v4Read = lookup("ID", "name", { region_code: "EU" }, CODES);
-    const v4Url = v4.service.url({ entitySet: "Suppliers", ...specOf(v4Read), top: 1000 });
+    const v4Read = lookup("ID", "name", { region_code: "EU" }, MANY);
+    const v4Url = v4.service.url({ entitySet: "Suppliers", ...specOf(v4Read) });
     expect(v4Url.length).toBeGreaterThan(MAX_GET_URL);
     expect(await v4.client.query(v4Read)).toHaveLength(100);
     expect(v4.net.log).toEqual(["HEAD ", "POST $batch"]);
 
     const v2 = suppliersV2(paging(100, v2Page));
-    const v2Read = lookup("SupplierId", "SupplierName", { PlantId: "P100" }, CODES);
-    const v2Url = v2.service.url({ entitySet: "SupplierSet", ...specOf(v2Read), top: 1000 });
+    const v2Read = lookup("SupplierId", "SupplierName", { PlantId: "P100" }, MANY);
+    const v2Url = v2.service.url({ entitySet: "SupplierSet", ...specOf(v2Read) });
     expect(v2Url.length).toBeGreaterThan(v4Url.length);
     expect(await v2.client.query(v2Read)).toHaveLength(100);
     expect(v2.net.log).toEqual(["HEAD ", "POST $batch"]);
     expect(v2.net.batches[0]).toEqual([
-      expect.stringMatching(/^GET SupplierSet\?\$top=1000&\$filter=\(PlantId eq 'P100' and /),
+      expect.stringMatching(/^GET SupplierSet\?\$top=200&\$filter=\(PlantId eq 'P100' and /),
     ]);
   });
 
   it("v2: follows __next until every row of the codes is read, each long page as a $batch", async () => {
     const { client, net } = suppliersV2(paging(40, v2Page));
-    const read = lookup("SupplierId", "SupplierName", { PlantId: "P100" }, CODES);
+    const read = lookup("SupplierId", "SupplierName", { PlantId: "P100" }, MANY);
     const rows = await client.query(read);
-    expect(rows.map((row) => (row as { SupplierId: string }).SupplierId)).toEqual(CODES);
+    expect(rows.map((row) => (row as { SupplierId: string }).SupplierId)).toEqual(MANY);
     // Gateway's __next repeats the filter: too long for a GET as well.
     expect(net.log).toEqual(["HEAD ", "POST $batch", "POST $batch", "POST $batch"]);
   });
 
   it("v4: follows @odata.nextLink until every row of the codes is read", async () => {
     const { client, net } = suppliersV4(paging(30, v4Page));
-    const codes = CODES.slice(0, 50);
-    const rows = await client.query(lookup("ID", "name", { region_code: "EU" }, codes));
-    expect(rows.map((row) => (row as { ID: string }).ID)).toEqual(codes);
+    const rows = await client.query(lookup("ID", "name", { region_code: "EU" }, CODES));
+    expect(rows.map((row) => (row as { ID: string }).ID)).toEqual(CODES);
     expect(net.log.map((line) => line.split("?")[0])).toEqual(["GET Suppliers", "GET Suppliers"]);
   });
 });
 
 /** The engine's read spec of a lookup. */
 function specOf(read: ReturnType<typeof lookup>) {
-  return { filter: read.filter, select: read.controls.$select };
+  return { filter: read.filter, select: read.controls.$select, top: read.controls.$limit };
 }

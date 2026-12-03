@@ -92,6 +92,69 @@ describe("atscript-ui filter conditions", () => {
   });
 });
 
+/**
+ * How atscript-ui ANDs filters (`mergeFilters`, 0.1.208): one flattened `$and`. A table's
+ * `forceFilters`, the user's filter, a picker's search and the text lookup's codes all go through it.
+ */
+describe("atscript-ui merged filters", () => {
+  const v2 = filterer(northwindV2(), SAP_V2, "Products");
+  const v4 = filterer(northwindV4(), SAP_V4, "Products");
+
+  it("a flattened $and keeps repeated clauses on one field (status=a&status=b)", () => {
+    for (const products of [v2, v4]) {
+      expect(
+        products({
+          $and: [
+            { CategoryID: { $ne: 3 } },
+            { CategoryID: { $ne: 5 } },
+            { UnitPrice: { $gte: 10 } },
+            { UnitPrice: { $gte: 20 } },
+          ],
+        }),
+      ).toBe("(CategoryID ne 3 and CategoryID ne 5 and UnitPrice ge 10 and UnitPrice ge 20)");
+    }
+  });
+
+  it("a node with fields next to a nested $and keeps the fields, flattened or not", () => {
+    for (const products of [v2, v4]) {
+      // `forceFilters` alone: mergeFilters hands it over as it is.
+      expect(products({ CategoryID: 1, $and: [{ Discontinued: false }] })).toBe(
+        "(CategoryID eq 1 and Discontinued eq false)",
+      );
+      expect(
+        products({ CategoryID: 1, $and: [{ Discontinued: false }, { UnitsInStock: { $gt: 0 } }] }),
+      ).toBe("(CategoryID eq 1 and (Discontinued eq false and UnitsInStock gt 0))");
+      // AND-ed with a user filter: the nested clauses spread, the fields one clause after them.
+      expect(
+        products({
+          $and: [{ Discontinued: false }, { CategoryID: 1 }, { ProductName: { $ne: "Chai" } }],
+        }),
+      ).toBe("(Discontinued eq false and CategoryID eq 1 and ProductName ne 'Chai')");
+    }
+  });
+
+  it("a repeat wrapped in $not: { $not } (before 0.1.208, still in saved presets) is that clause", () => {
+    for (const products of [v2, v4]) {
+      expect(
+        products({
+          $and: [{ CategoryID: { $ne: 3 } }, { $not: { $not: { CategoryID: { $ne: 5 } } } }],
+        }),
+      ).toBe("(CategoryID ne 3 and not (not (CategoryID ne 5)))");
+    }
+  });
+
+  it("a plain AND, as fields of one node or as $and", () => {
+    for (const products of [v2, v4]) {
+      expect(products({ CategoryID: 1, Discontinued: false })).toBe(
+        "(CategoryID eq 1 and Discontinued eq false)",
+      );
+      expect(products({ $and: [{ CategoryID: 1 }, { Discontinued: false }] })).toBe(
+        "(CategoryID eq 1 and Discontinued eq false)",
+      );
+    }
+  });
+});
+
 describe("atscript-ui temporal conditions", () => {
   const DAY = Date.UTC(2024, 0, 31);
   const NEXT = Date.UTC(2024, 1, 1);

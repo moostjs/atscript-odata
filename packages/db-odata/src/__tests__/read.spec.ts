@@ -289,6 +289,22 @@ describe("filters", () => {
       { $or: [{ ShipCountry: "France", EmployeeID: 5 }, { $not: { OrderID: { $lt: 1 } } }] },
       "((ShipCountry eq 'France' and EmployeeID eq 5) or not (OrderID lt 1))",
     ],
+    // the AND-ed filters of atscript-ui 0.1.208 (mergeFilters)
+    [
+      "repeated clauses on one field (EmployeeID!=3&EmployeeID!=5)",
+      { $and: [{ EmployeeID: { $ne: 3 } }, { EmployeeID: { $ne: 5 } }] },
+      "(EmployeeID ne 3 and EmployeeID ne 5)",
+    ],
+    [
+      "fields next to a nested $and",
+      { ShipCountry: "France", $and: [{ EmployeeID: 5 }, { OrderID: { $gt: 1 } }] },
+      "(ShipCountry eq 'France' and (EmployeeID eq 5 and OrderID gt 1))",
+    ],
+    [
+      "a repeat in $not: { $not } (a preset saved before 0.1.208)",
+      { $and: [{ EmployeeID: { $ne: 3 } }, { $not: { $not: { EmployeeID: { $ne: 5 } } } }] },
+      "(EmployeeID ne 3 and not (not (EmployeeID ne 5)))",
+    ],
     [
       "a timestamp",
       { OrderDate: { $gte: 836438400000 } },
