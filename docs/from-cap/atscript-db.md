@@ -34,13 +34,13 @@ pnpm build && pnpm start   # the built server on :3000
 
 ## Turning the generated types into tables of your own {#the-model}
 
-You don't write the model from scratch. Step 2's generated [`catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.as) already has the keys, labels, lengths, precision, required fields, ranges, value helps, relations and the action's parameters. Copy it and change a few lines:
+You don't write the model from scratch. Step 2's generated [`catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.as) already has the keys, labels, lengths, precision, required fields, ranges, dictionary labels, descriptions, value helps, relations and the action's parameters. Copy it and change a few lines:
 
 ```bash
 cp 2_atscript_moost/src/generated/catalog.as 3_atscript_full/src/models/bookshop.as
 ```
 
-In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): of the copy's 100 lines of code, 12 went and 15 came, in six groups. They follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
+In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): of the copy's 104 lines of code, 12 went and 15 came, in six groups. They follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
 
 ### Dropping the OData service's space {#drop-the-space}
 
@@ -92,6 +92,7 @@ And `@db.default 'EUR'` on `currency`. `@meta.default` stays, so the form still 
 
 ```diff
      @expect.maxLength 111
+     @ui.dict.label
 +    @db.index.fulltext // was: nothing (SAP CAP answered OData's $search; the search box searches this index now)
 +    @ui.table.width '28ch' // was: nothing (a UI hint)
      title: string
@@ -111,7 +112,7 @@ Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file t
 
 ### What stays as generated in the copy {#what-stays}
 
-Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The dictionary labels stay too (`@ui.dict.label` on the names, from SAP CAP's `author.name` and `genre.name`), so the page still shows names for the codes. Keep the field names: screens, saved table presets and filters refer to them.
+Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The descriptions of `createdBy` and `modifiedBy` stay (`@meta.description "User's unique ID"`, from SAP CAP's `User` type). So do the dictionary labels (`@ui.dict.label`): on the names, from SAP CAP's `author.name` and `genre.name`, so the page still shows names for the codes; and on `title`, from `ID @Common.Text: title`, so the Restock dialog still names a book by its title, then its key. Keep the field names: screens, saved table presets and filters refer to them.
 
 ### What else your own copy may need {#more-to-change}
 
@@ -257,7 +258,7 @@ async restock(
 }
 ```
 
-Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock past 9999, checking every book before changing any. The page shows the same Restock button ([actions](https://db.atscript.dev/http/actions)).
+Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock past 9999, checking every book before changing any. The page shows the same Restock button, and its dialog names the book by its title: `Emma (b7e2d4a0-…)` ([actions](https://db.atscript.dev/http/actions)).
 
 ### Where the other SAP CAP handlers go {#other-handlers}
 

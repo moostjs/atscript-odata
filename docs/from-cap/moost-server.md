@@ -66,7 +66,7 @@ export class AuthorsController extends ODataReadableController<typeof catalog.Au
 export class GenresController extends ODataReadableController<typeof catalog.Genres> {}
 ```
 
-The page shows the same Restock button as in step 1, now read from the books' `/meta`, and reads the authors' and genres' names from the other two URLs, one query per dictionary and page. [`src/server/main.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/main.ts) reads SAP CAP's `$metadata` (`space.connect()`, retried while SAP CAP starts), then registers the controllers and calls `app.init()`. See [The controllers module](/guide/operations#the-controllers-module) and [Connecting](/guide/server#connecting).
+The page shows the same Restock button as in step 1, now read from the books' `/meta`. Its dialog still names the book by its title, then its key (`Emma (b7e2d4a0-…)`). The page reads the authors' and genres' names from the other two URLs, one query per dictionary and page. [`src/server/main.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/main.ts) reads SAP CAP's `$metadata` (`space.connect()`, retried while SAP CAP starts), then registers the controllers and calls `app.init()`. See [The controllers module](/guide/operations#the-controllers-module) and [Connecting](/guide/server#connecting).
 
 ## Calling SAP CAP as one technical user {#the-technical-user}
 

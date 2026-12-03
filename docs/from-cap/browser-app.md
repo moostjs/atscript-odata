@@ -64,6 +64,7 @@ export interface Books {
     @meta.label 'Title'
     @meta.required
     @expect.maxLength 111
+    @ui.dict.label
     title: string
 
     @meta.label 'Stock'
@@ -87,14 +88,18 @@ export interface Books {
 
 So the form shows the labels, starts with the defaults, asks for the title and the price (`@mandatory`), checks the stock's range, and offers an author picker and a genre dropdown (`ValueListWithFixedValues`). `cuid` lets a new book leave out its `ID`, and `@odata.etag` refuses a save over someone else's change.
 
-The names of the author and the genre come from SAP CAP's usual texts, read through the association:
+The names of the author and the genre come from SAP CAP's usual texts, read through the association. The book's own key has a text too, its title:
 
 ```cds
+ID         @title: 'ID'     @Common.Text: title;
+// …
 author     @title: 'Author' @Common: { Text: author.name, TextArrangement: #TextOnly };
 genre      @title: 'Genre'  @Common: { Text: genre.name, TextArrangement: #TextOnly, ValueListWithFixedValues };
 ```
 
 The generator makes `name` the dictionary label of `Authors` and `Genres` (`@ui.dict.label 'text'`), so Atscript UI shows a name wherever a code shows: in the table, the filter chips and the form. It reads the names of the codes on the screen with one lookup per dictionary and page. See [Texts through a navigation](/guide/value-helps#texts-through-a-navigation).
+
+The book's text, `ID @Common.Text: title`, makes `title` the dictionary label of `Books` (`@ui.dict.label` on `title`, and `@ui.valueLabel 'title'` on `ID`). So an action names the books it runs on by their titles: the Restock dialog shows the title, then the book's key, `Persuasion (b7e2d4a0-5c1f-4e8b-8a10-000000000003)`. See [Dictionary labels](/guide/value-helps#dictionary-labels).
 
 ::: details Everything the generator reads from an SAP CAP service
 | In your `.cds` model | In the generated `.as` |
@@ -103,12 +108,15 @@ The generator makes `name` the dictionary label of `Authors` and `Genres` (`@ui.
 | `key` elements | `@meta.id` |
 | `cuid` keys | `@db.default.uuid`: a create may leave the key out |
 | `@title`, `@Common.Label` | `@meta.label` |
+| `@description`, doc comments | `@meta.description`, unless there is a quick info (`@Common.QuickInfo`) |
 | `String(n)`, `Decimal(p,s)` | `@expect.maxLength`, `@db.column.precision` |
 | `@mandatory` | a required field (no `?`); a text also `@meta.required` |
 | `@assert.range` on an integer or `Double` | `@expect.min`, `@expect.max` |
 | `@assert.range` on a `Decimal` or `Int64` | listed in the trailer: Atscript checks the bounds of numbers only |
+| `@Common.IsDigitSequence` | `@expect.pattern '^\d*$'` on a text: digits only, or empty |
+| `@UI.MultiLineText` | `@ui.form.type 'textarea'`: a multi-line input in the form |
 | `@readonly` elements, `@Core.Computed` | `@meta.readonly`, with `@db.default.store` on a scalar |
-| `managed` (`createdAt`, `createdBy`, …) | read-only fields the service fills (`@meta.readonly`, `@db.default.store`) |
+| `managed` (`createdAt`, `createdBy`, …) | read-only fields the service fills (`@meta.readonly`, `@db.default.store`); `createdBy` and `modifiedBy` also get `@meta.description "User's unique ID"`, from SAP CAP's `User` type |
 | `@Common.ValueList` | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps)) |
 | `@Common.Text` with `@UI.TextArrangement` | `@ui.valueLabel`; the text of a single key, or a foreign key's through its association (`author.name`): `@ui.dict.label` on the target ([Value Helps](/guide/value-helps#texts-through-a-navigation)) |
 | associations and compositions | relations, loaded with `$with` ([Relations](/guide/relations)) |
@@ -197,7 +205,7 @@ SAP CAP declares a bound action in [`srv/cat-service.cds`](https://github.com/mo
 action restock(quantity : Integer @title: 'Quantity' @mandatory @assert.range: [1, 999]) returns Books;
 ```
 
-The page has no code for it. The browser client reads the action from the live `$metadata`, and Atscript UI shows a Restock button on each row, with a form built from the generated `BooksRestockParams`. In your own code, the generated handle types the call:
+The page has no code for it. The browser client reads the action from the live `$metadata`, and Atscript UI shows a Restock button on each row, with a form built from the generated `BooksRestockParams`. The dialog names the book by its title, `Emma (b7e2d4a0-…)`, since `title` is the dictionary label of `Books`. In your own code, the generated handle types the call:
 
 ```ts
 odata.call(ops.Books.restock, { row, params: { quantity: 5 } });

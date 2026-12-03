@@ -24,6 +24,7 @@ This page maps what you write in the SAP® Cloud Application Programming Model (
 | `Association to many Books on books.author = $self`         | `@db.rel.from` on the navigation                                                                                                       |
 | `Composition of many Items`                                 | `@db.rel.from`, with `@db.rel.onDelete 'cascade'` on the child's foreign key                                                           |
 | `@title`, `@Common.Label`                                   | `@meta.label`                                                                                                                          |
+| `@description`, doc comments                                | `@meta.description`                                                                                                                    |
 | `@mandatory`                                                | a field without `?`; on a text also `@meta.required`                                                                                   |
 | `@assert.range`                                             | `@expect.min` / `@expect.max`                                                                                                          |
 | `@assert.format`                                            | `@expect.pattern`                                                                                                                      |

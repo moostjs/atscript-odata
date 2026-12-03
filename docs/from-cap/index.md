@@ -70,7 +70,7 @@ export const urls = {
 **What you get:**
 
 - Tables, forms and pickers built from your SAP CAP model: labels from `@title`, required fields from `@mandatory`, ranges from `@assert.range`, pickers from the value lists, names next to codes from `@Common.Text` ([What the generated types carry](./browser-app#what-the-generated-types-carry)).
-- A Restock button on each book, read from the bound action in the `$metadata`, with a form for its quantity. The page has no code for it.
+- A Restock button on each book, read from the bound action in the `$metadata`, with a form for its quantity. The page has no code for it. Its dialog names the book by its title, then its key, `Persuasion (b7e2d4a0-5c1f-4e8b-8a10-000000000003)`, from SAP CAP's `ID @Common.Text: title`.
 - Each user's own login: the browser's session goes with every call, and SAP CAP authorizes each user as before.
 - SAP CAP's checks and handlers still run on every save. The form shows their messages under the fields they name.
 
@@ -124,7 +124,7 @@ You don't write the model from scratch. The `.as` file generated in steps 1 and 
 
 **What you do:**
 
-1. Copy the generated `catalog.as` into a file of yours, `src/models/bookshop.as`, and change a few lines to make it tables of your own. In the example, 12 of the copy's 100 lines of code went and 15 came, each marked `// was: …`:
+1. Copy the generated `catalog.as` into a file of yours, `src/models/bookshop.as`, and change a few lines to make it tables of your own. In the example, 12 of the copy's 104 lines of code went and 15 came, each marked `// was: …`:
    - no `@db.space` naming the OData service;
    - audit times that Atscript DB fills;
    - a version number in place of the ETag;
@@ -168,7 +168,7 @@ You don't have to move everything at once. Move one group of related sets, and l
 - **The types.** Steps 1 and 2 use the same generated file. Step 3 uses a copy of it, with the changes above.
 - **The URLs, from step 2 on.** `src/api.ts` changes once, between steps 1 and 2.
 - **The messages at the fields.** Until step 3 they come from SAP CAP's checks and handlers. In step 3 your controller sends the same message to the same field.
-- **The Restock button and its form.** The page reads them from the backend's metadata in every step: `$metadata` in step 1, `/meta` after.
+- **The Restock button and its form.** The page reads them from the backend's metadata in every step: `$metadata` in step 1, `/meta` after. Its dialog names the book by its title in every step too.
 
 ## Cloning and running the example repo {#the-example-repo}
 
