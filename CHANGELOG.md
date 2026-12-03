@@ -2,13 +2,13 @@
 
 ## 0.0.10 (unreleased)
 
-More of what a service says about a field reaches the generated types: a numeric text takes digits only, a long text gets a multi-line input in forms, and SAP CAP's doc comments become field descriptions. The trailer loses a line that said nothing: upper case on a value that is no text.
+More of what a service says about a field reaches the generated types: a numeric text takes digits only, a long text gets a multi-line input in forms, and SAP CAP's `@description` and doc comments become field descriptions. The trailer loses a line that said nothing: upper case on a value that is no text.
 
 ### Added
 
 - A digit sequence (v2 `sap:display-format="NonNegative"`, v4 `Common.IsDigitSequence`: SAP's numeric text) gets `@expect.pattern '^\d*$'` with the message `Digits only.`, on a text property the service does not compute, a key too. `""`, which services send for an unfilled one, passes. On a collection, the trailer lists it with the items' other constraints. Operation parameters get none. See [The `.as` file](https://odata.atscript.dev/guide/generating-models#the-as-file).
-- `UI.MultiLineText` on a text property becomes `@ui.form.type 'textarea'`: a form shows a multi-line input, a table keeps its text column.
-- `Core.Description` on a property (SAP CAP writes its doc comments so) becomes `@meta.description` where the property has no quick info (`Common.QuickInfo`, `sap:quickinfo`), which wins. The service model holds the two as `description` and `multiLineText`.
+- `UI.MultiLineText` on a text property becomes `@ui.form.type 'textarea'`: a form shows a multi-line input, a table keeps its text column. A code with a value help or a foreign key keeps its picker.
+- `Core.Description` on a property (SAP CAP writes its `@description` and doc comments so) becomes `@meta.description` where the property has no quick info (`Common.QuickInfo`, `sap:quickinfo`), which wins. The service model holds the two as `description` and `multiLineText`.
 
 ### Changed
 

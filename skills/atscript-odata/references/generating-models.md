@@ -82,7 +82,7 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | key property                                                                           | `@meta.id`                                                                                                         |
 | label (`sap:label`, `Common.Label`, else `Display.DisplayName`) / heading / quick info | `@meta.label` (the heading when no label), `@meta.description`                                                     |
-| `Core.Description` (SAP CAP doc comments)                                              | `@meta.description` when no quick info                                                                             |
+| `Core.Description` (SAP CAP `@description`, doc comments)                              | `@meta.description` when no quick info                                                                             |
 | `MaxLength`                                                                            | `@expect.maxLength`                                                                                                |
 | computed property                                                                      | `@meta.readonly`; scalars also `@db.default.store` (not required on create)                                        |
 | field control `Mandatory` (`Common.FieldControl`; SAP CAP `@mandatory`)                | required (no `?`); a text also `@meta.required` (not empty)                                                        |
@@ -93,7 +93,7 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 | upper case only                                                                        | `@normalize.uppercase` on a text; dropped on any other value (not in the trailer)                                  |
 | digit sequence (`sap:display-format="NonNegative"`, `Common.IsDigitSequence`)          | `@expect.pattern '^\d*$'` (message `Digits only.`) on a non-computed text; `""` passes (services send it)          |
 | hidden (also field control `Hidden` / `Inapplicable`)                                  | `@ui.table.exclude` + `@ui.form.hidden`                                                                            |
-| `UI.MultiLineText`                                                                     | `@ui.form.type 'textarea'` (form only; the table column stays)                                                     |
+| `UI.MultiLineText`                                                                     | `@ui.form.type 'textarea'` (form only; the table column stays; not on a code with a value help or FK)              |
 | amount + currency, quantity + unit                                                     | `@db.amount.currency.ref`, `@db.unit.ref`                                                                          |
 | decimal precision/scale                                                                | `@db.column.precision`                                                                                             |
 | optimistic concurrency                                                                 | `__etag: string` with `@db.column.version` + `@db.column.version.token`                                            |
