@@ -1,6 +1,6 @@
 {
   "name": "@atscript/odata",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "OData v2/v4 core for Atscript: $metadata to Atscript types, query translation, OData transport.",
   "keywords": [
     "atscript",
