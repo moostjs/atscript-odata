@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.9 (unreleased)
+## 0.0.9 (2026-12-03)
 
 A code bound to a dictionary shows its text: Atscript UI 0.1.207 shows every foreign key and value-help code with the `@ui.dict.label` of its dictionary, in table cells, chips, the export, filter chips and read-only fields, and the generator now writes that label from what SAP services declare, also a text read through a navigation (SAP CAP's `author_ID @Common.Text: author.name`). A read too long for a GET, as the lookup of those texts can be, goes as a `$batch`. Atscript 0.2.33: an app that enriches the generated types in its own `annotate` blocks no longer gets a warning for each use of them inside the generated files. `atscript-odata fetch` takes environment variables in its URL. Ecosystem round 25: Atscript 0.2.33, Atscript DB 0.1.211 and Atscript UI 0.1.207; Moost 0.7.14, Wooks 0.8.9 and uniqu 0.3.0 stay.
 
