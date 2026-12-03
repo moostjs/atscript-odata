@@ -8,7 +8,7 @@ outline: deep
 
 We like model-driven UIs: describe the data once, add annotations, and the screens follow. SAP Fiori® elements and the SAP® Cloud Application Programming Model (SAP CAP) are built on that idea, and it's a good one.
 
-What kept hurting was everything after: a field or screen that has to work differently, our own layout, types for the data, calling the service from code, and, for SAP CAP apps, the runtime's licence. Atscript OData keeps the model and turns the screens into plain code you can change.
+What kept hurting was everything after: a field or screen that has to work differently, our own layout, types for the data, calling the service from code, and, for SAP CAP apps, the runtime's license. Atscript OData keeps the model and turns the screens into plain code you can change.
 
 ## What Atscript OData is {#what-it-is}
 
@@ -83,16 +83,16 @@ Start small, and go further when you need to:
 
 [Choose Your Path](./choose-your-path) compares them.
 
-## Licences: ours and SAP CAP's {#the-licences-plainly}
+## Licenses: ours and SAP CAP's {#the-licences-plainly}
 
 - **Ours:** MIT, every package: Atscript, Atscript DB, Atscript UI, Moost, vunor and the OData packages ([GitHub](https://github.com/moostjs/atscript-odata)).
-- **SAP CAP's:** since v9 (May 2025), its components that aren't open source ship under the SAP Developer License 3.2 CAP. SAP presents it as clearer rules: productive use is allowed and supported on BTP or another platform licensed from SAP; elsewhere, it's for testing ([SAP's licence page](https://cap.cloud.sap/docs/resources/cap-license), [more](/from-cap/#the-license)). For some developers, that was a reason to leave:
+- **SAP CAP's:** since v9 (May 2025), its components that aren't open source ship under the SAP Developer License 3.2 CAP. SAP presents it as clearer rules: productive use is allowed and supported on BTP or another platform licensed from SAP; elsewhere, it's for testing ([SAP's license page](https://cap.cloud.sap/docs/resources/cap-license), [more](/from-cap/#the-license)). For some developers, that was a reason to leave:
 
   > "I lost interest on cap due to the last license changes" ([a comment on GitHub, 2025](https://github.com/cap-js/cds-dbs/issues/400#issuecomment-3480072411))
 
-- **Your SAP system's:** nothing changes for your SAP S/4HANA® or SAP® Gateway licensing. One technical user is an architecture choice, not a licence saving, and SAP's checks and change logs see that user.
+- **Your SAP system's:** nothing changes for your SAP S/4HANA® or SAP® Gateway licensing. One technical user is an architecture choice, not a license saving, and SAP's checks and change logs see that user.
 
-This is not legal advice. Read the licences for your own setup.
+This is not legal advice. Read the licenses for your own setup.
 
 ## When SAP's own tools fit better {#when-sap-tools-fit-better}
 

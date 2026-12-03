@@ -77,7 +77,7 @@ const PATHS = [
     name: "Open stack",
     pros: [
       "Data in PostgreSQL, MySQL, SQLite or MongoDB",
-      "Runs anywhere, outside SAP CAP's licence terms",
+      "Runs anywhere, outside SAP CAP's license terms",
       "One group of sets at a time",
       "Your screens come along",
     ],

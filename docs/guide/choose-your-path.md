@@ -66,7 +66,7 @@ There are three ways to use Atscript OData. Start with the first, and go further
 - **No OData in the page.** It talks REST to your server.
 
 ::: warning Your SAP licensing still applies
-A technical user is a choice of architecture, not a way to save SAP user licences. It doesn't change who needs an SAP licence: check your SAP contract.
+A technical user is a choice of architecture, not a way to save SAP user licenses. It doesn't change who needs an SAP license: check your SAP contract.
 :::
 
 **What it needs**
@@ -99,7 +99,7 @@ For a service your team owns, you can move its data and logic to [Atscript DB](h
 - **REST, not OData.** Anything else that reads the OData service, such as an SAP Fiori® elements app or an integration, still needs it.
 - **No drafts.**
 
-[Migrating from SAP CAP](/from-cap/) has the steps, around an example repo you can run. It is written for SAP CAP apps; a custom service of yours moves the same way, without the SAP CAP parts. Why teams look at it: [SAP CAP's licence](/from-cap/#the-license), quoted from SAP's own page.
+[Migrating from SAP CAP](/from-cap/) has the steps, around an example repo you can run. It is written for SAP CAP apps; a custom service of yours moves the same way, without the SAP CAP parts. Why teams look at it: [SAP CAP's license](/from-cap/#the-license), quoted from SAP's own page.
 
 **Start here:** [Migrating from SAP CAP](/from-cap/) · [Replace SAP CAP with Atscript DB](/from-cap/atscript-db) · [The example repo](/from-cap/#the-example-repo)
 
