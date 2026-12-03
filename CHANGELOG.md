@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.10 (unreleased)
+## 0.0.10 (2026-12-03)
 
 More of what a service says about a field reaches the generated types: a numeric text takes digits only, a long text gets a multi-line input in forms, and SAP CAP's `@description` and doc comments become field descriptions. The trailer loses a line that said nothing: upper case on a value that is no text.
 
