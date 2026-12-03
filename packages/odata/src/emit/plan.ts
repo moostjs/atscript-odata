@@ -981,10 +981,6 @@ class Planner {
     if (prop.hidden || control === "Hidden" || control === "Inapplicable") {
       annotations.push(annotate("ui.table.exclude"), annotate("ui.form.hidden"));
     }
-    // The form's input only: a table keeps its text column, sized by the maximum length.
-    if (prop.multiLineText && single && isString) {
-      annotations.push(annotate("ui.form.type", "textarea"));
-    }
 
     const valueHelp = this.planValueHelp(node, prop, element);
     if (valueHelp) annotations.push(...valueHelp.annotations);
@@ -993,6 +989,11 @@ class Planner {
     // What the code is bound to: its value help, else its foreign key (as atscript-ui takes it).
     const binding =
       valueHelp ?? (fk && { table: fk.principal, type: fk.principal.type, field: ref! });
+    // The form's input only: a table keeps its text column, sized by the maximum length. A bound
+    // code keeps its picker or dropdown, which the form type would replace.
+    if (prop.multiLineText && single && isString && !binding) {
+      annotations.push(annotate("ui.form.type", "textarea"));
+    }
     const valueLabel = this.planValueLabel(node, prop, element, binding, annotations, valueHelp);
     if (valueLabel) annotations.push(valueLabel);
     const keyText = this.keyTextOf(node, prop);

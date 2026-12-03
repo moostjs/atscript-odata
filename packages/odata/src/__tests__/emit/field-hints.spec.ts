@@ -1,6 +1,8 @@
+import { createFormDef } from "@atscript/ui";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { parseMetadata } from "../../edm/parse";
+import { buildTypes } from "../../emit/build-types";
 import { planService } from "../../emit/plan";
 import { printAs } from "../../emit/print-as";
 import type { PlanProp, ServicePlan } from "../../emit/types";
@@ -95,10 +97,88 @@ function written(p: PlanProp): string[] {
   ];
 }
 
-function props(plan: ServicePlan): Record<string, string[]> {
-  const product = plan.interfaces.find((i) => i.name === "Product")!;
-  return Object.fromEntries(product.props.map((p) => [p.name, written(p)]));
+function props(plan: ServicePlan, name = "Product"): Record<string, string[]> {
+  const iface = plan.interfaces.find((i) => i.name === name)!;
+  return Object.fromEntries(iface.props.map((p) => [p.name, written(p)]));
 }
+
+/**
+ * SYNTHETIC: multi-line texts that are codes too: one picked from fixed values, one a foreign key,
+ * one with a value help over a set.
+ */
+const BOUND = `
+  <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:DataServices>
+      <Schema Namespace="my.service" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <EntityType Name="Ticket">
+          <Key><PropertyRef Name="ID"/></Key>
+          <Property Name="ID" Type="Edm.String" Nullable="false"/>
+          <Property Name="status" Type="Edm.String">
+            <Annotation Term="UI.MultiLineText"/>
+            <Annotation Term="Common.ValueListWithFixedValues"/>
+            <Annotation Term="Common.ValueList">
+              <Record>
+                <PropertyValue Property="CollectionPath" String="Statuses"/>
+                <PropertyValue Property="Parameters">
+                  <Collection>
+                    <Record Type="Common.ValueListParameterInOut">
+                      <PropertyValue Property="LocalDataProperty" PropertyPath="status"/>
+                      <PropertyValue Property="ValueListProperty" String="code"/>
+                    </Record>
+                  </Collection>
+                </PropertyValue>
+              </Record>
+            </Annotation>
+          </Property>
+          <Property Name="topic" Type="Edm.String">
+            <Annotation Term="UI.MultiLineText"/>
+            <Annotation Term="Common.ValueList">
+              <Record>
+                <PropertyValue Property="CollectionPath" String="Topics"/>
+                <PropertyValue Property="Parameters">
+                  <Collection>
+                    <Record Type="Common.ValueListParameterInOut">
+                      <PropertyValue Property="LocalDataProperty" PropertyPath="topic"/>
+                      <PropertyValue Property="ValueListProperty" String="code"/>
+                    </Record>
+                  </Collection>
+                </PropertyValue>
+              </Record>
+            </Annotation>
+          </Property>
+          <Property Name="owner_ID" Type="Edm.String">
+            <Annotation Term="UI.MultiLineText"/>
+          </Property>
+          <Property Name="body" Type="Edm.String">
+            <Annotation Term="UI.MultiLineText"/>
+          </Property>
+          <NavigationProperty Name="owner" Type="my.service.Owner">
+            <ReferentialConstraint Property="owner_ID" ReferencedProperty="ID"/>
+          </NavigationProperty>
+        </EntityType>
+        <EntityType Name="Status">
+          <Key><PropertyRef Name="code"/></Key>
+          <Property Name="code" Type="Edm.String" Nullable="false"/>
+        </EntityType>
+        <EntityType Name="Topic">
+          <Key><PropertyRef Name="code"/></Key>
+          <Property Name="code" Type="Edm.String" Nullable="false"/>
+        </EntityType>
+        <EntityType Name="Owner">
+          <Key><PropertyRef Name="ID"/></Key>
+          <Property Name="ID" Type="Edm.String" Nullable="false"/>
+        </EntityType>
+        <EntityContainer Name="EntityContainer">
+          <EntitySet Name="Tickets" EntityType="my.service.Ticket">
+            <NavigationPropertyBinding Path="owner" Target="Owners"/>
+          </EntitySet>
+          <EntitySet Name="Statuses" EntityType="my.service.Status"/>
+          <EntitySet Name="Topics" EntityType="my.service.Topic"/>
+          <EntitySet Name="Owners" EntityType="my.service.Owner"/>
+        </EntityContainer>
+      </Schema>
+    </edmx:DataServices>
+  </edmx:Edmx>`;
 
 describe("field hints of an OData v2 service", () => {
   const model = parseMetadata(V2);
@@ -169,6 +249,32 @@ describe("field hints of an OData v4 service", () => {
   it("gives a multi-line text a textarea in forms only", () => {
     expect(product.notes).toEqual(["@expect.maxLength 500", "@ui.form.type textarea", "notes?"]);
     expect(product.remark).toEqual(["remark?"]);
+  });
+
+  it("keeps the picker of a multi-line text that is a code", () => {
+    const plan = planService(parseMetadata(BOUND), { service: "tickets" });
+    const ticket = props(plan, "Ticket");
+    expect(ticket.body).toEqual(["@ui.form.type textarea", "body?"]);
+    for (const name of ["status", "topic", "owner_ID"]) {
+      expect(ticket[name], name).not.toContain("@ui.form.type textarea");
+    }
+    // As a form sees them: a dropdown, a picker over the set, a picker over the foreign key.
+    const types = buildTypes(plan);
+    for (const [name, path] of [
+      ["Status", "/statuses"],
+      ["Topic", "/topics"],
+      ["Owner", "/owners"],
+    ]) {
+      types[name]!.metadata.set("db.http.path" as never, path as never);
+    }
+    const form = createFormDef(types.Ticket!);
+    const type = (name: string) => form.fields.find((f) => f.name === name)!.type;
+    expect([type("status"), type("topic"), type("owner_ID"), type("body")]).toEqual([
+      "select",
+      "ref",
+      "ref",
+      "textarea",
+    ]);
   });
 
   it("describes a property by Core.Description where it has no quick info", () => {
