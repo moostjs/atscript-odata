@@ -883,6 +883,7 @@ class Planner {
     const isKey = ownKey(node).includes(prop.name);
     const fk = this.fkProps.get(node)?.get(prop.name);
     const single = !prop.collection;
+    const isString = scalar?.edm === "String";
     const annotations: PlanAnnotation[] = [];
 
     if (isKey) annotations.push(annotate("meta.id"));
@@ -949,15 +950,13 @@ class Planner {
       const bounds = boundFacts(scalar, prop);
       for (const fact of bounds.facts) itemFact(fact.name, fact.annotation);
       for (const { what, why } of bounds.unapplied) skip("annotation", what, why);
-      if (prop.digitSequence && scalar?.edm === "String") {
+      if (prop.digitSequence && isString) {
         itemFact("digits only", annotate("expect.pattern", DIGITS_PATTERN, "", "Digits only."));
       }
     }
     // Upper case on a value that is no text says nothing about it (SAP writes the flag onto every
     // field of a domain without lower case, Booleans too): dropped.
-    if (prop.upperCase && scalar?.edm === "String") {
-      itemFact("upper case", annotate("normalize.uppercase"));
-    }
+    if (prop.upperCase && isString) itemFact("upper case", annotate("normalize.uppercase"));
     if (itemFacts.length > 0) {
       skip(
         "annotation",
@@ -983,7 +982,7 @@ class Planner {
       annotations.push(annotate("ui.table.exclude"), annotate("ui.form.hidden"));
     }
     // The form's input only: a table keeps its text column, sized by the maximum length.
-    if (prop.multiLineText && single && scalar?.edm === "String") {
+    if (prop.multiLineText && single && isString) {
       annotations.push(annotate("ui.form.type", "textarea"));
     }
 
