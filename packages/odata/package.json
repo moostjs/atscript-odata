@@ -76,11 +76,11 @@
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@atscript/core": "catalog:",
-    "@atscript/db": "catalog:",
-    "@atscript/typescript": "catalog:",
-    "@atscript/ui": "catalog:",
-    "@uniqu/core": "catalog:"
+    "@atscript/core": "catalog:peer",
+    "@atscript/db": "catalog:peer",
+    "@atscript/typescript": "catalog:peer",
+    "@atscript/ui": "catalog:peer",
+    "@uniqu/core": "catalog:peer"
   },
   "peerDependenciesMeta": {
     "@atscript/core": {

@@ -79,16 +79,16 @@
     "unplugin-atscript": "catalog:"
   },
   "peerDependencies": {
-    "@atscript/db": "catalog:",
-    "@atscript/db-client": "catalog:",
-    "@atscript/moost-db": "catalog:",
-    "@atscript/typescript": "catalog:",
-    "@moostjs/event-http": "catalog:",
-    "@uniqu/core": "catalog:",
-    "@wooksjs/event-core": "catalog:",
-    "@wooksjs/event-http": "catalog:",
-    "@wooksjs/http-body": "catalog:",
-    "moost": "catalog:"
+    "@atscript/db": "catalog:peer",
+    "@atscript/db-client": "catalog:peer",
+    "@atscript/moost-db": "catalog:peer",
+    "@atscript/typescript": "catalog:peer",
+    "@moostjs/event-http": "catalog:peer",
+    "@uniqu/core": "catalog:peer",
+    "@wooksjs/event-core": "catalog:peer",
+    "@wooksjs/event-http": "catalog:peer",
+    "@wooksjs/http-body": "catalog:peer",
+    "moost": "catalog:peer"
   },
   "peerDependenciesMeta": {
     "@atscript/db-client": {

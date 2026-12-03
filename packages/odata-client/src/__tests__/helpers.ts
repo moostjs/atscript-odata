@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 
+import type { ClientLike } from "@atscript/db-client";
 import {
   buildServiceTypes,
   createODataService,
@@ -13,6 +14,7 @@ import {
   type ODataServiceOptions,
   type ServiceModel,
 } from "@atscript/odata";
+import { createDistinctPager, type DistinctPager } from "@atscript/ui";
 
 export const GATEWAY_ROOT = "/sap/opu/odata/sap/ZDEMO_ORDERS_SRV";
 export const FEATURES_ROOT = "/odata/v4/features";
@@ -240,3 +242,13 @@ export async function rejection(run: () => Promise<unknown>): Promise<unknown> {
   }
   throw new Error("Expected a rejection");
 }
+
+/**
+ * atscript-ui's distinct-values picker (`@ui.valueHelp.distinct`) of `field`, reading through
+ * `client`: `(searchTerm, page, size)` → one page of values.
+ */
+export const distinctPager = (client: ClientLike, field: string, sortable = false): DistinctPager =>
+  createDistinctPager(
+    { distinct: { url: "/distinct", field }, sortable },
+    { clientFactory: () => client as never },
+  );

@@ -8,7 +8,7 @@ import {
   type ClientLike,
   type PageResult,
 } from "@atscript/db-client";
-import { createTableDef, fetchDistinctValues, isPickerDeclined } from "@atscript/ui";
+import { createTableDef, isPickerDeclined } from "@atscript/ui";
 import { buildTableQuery, createColumnValueEncoder } from "@atscript/ui-table";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
@@ -19,6 +19,7 @@ import {
   type ODataClientOptions,
 } from "../index";
 import {
+  distinctPager,
   features,
   fixture,
   gateway,
@@ -872,7 +873,7 @@ describe("what is not supported yet", () => {
 
   it("makes atscript-ui's distinct-values picker decline", async () => {
     const { client } = customers([]);
-    const error = await rejection(() => fetchDistinctValues(client, "Country", { text: "Ger" }));
+    const error = await rejection(() => distinctPager(client, "Country")("Ger", 1, 50));
     expect(isPickerDeclined(error)).toBe(true);
   });
 

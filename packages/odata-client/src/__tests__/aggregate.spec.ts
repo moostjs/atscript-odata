@@ -1,9 +1,10 @@
 import { ClientError } from "@atscript/db-client";
-import { fetchDistinctValues, isPickerDeclined } from "@atscript/ui";
+import { isPickerDeclined } from "@atscript/ui";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ODataClient } from "../index";
 import {
+  distinctPager,
   fixture,
   json,
   model,
@@ -213,13 +214,14 @@ describe("aggregate", () => {
   it("serves atscript-ui's distinct-values picker", async () => {
     const f = lineItems([v4Rows([{ Partner: "P1" }, { Partner: "P2" }])]);
 
-    const values = await fetchDistinctValues(f.client, "Partner", { text: "p", sortable: true });
+    const page = await distinctPager(f.client, "Partner", true)("p", 1, 50);
 
     expect(decoded(f)).toEqual([
       "LineItems?$apply=filter(startswith(Partner,'p'))/groupby((Partner))" +
         "&$orderby=Partner asc&$top=51",
     ]);
-    expect(values).toEqual({ items: ["P1", "P2"], hasMore: false });
+    expect(page.data.map((row) => row.__value)).toEqual(["P1", "P2"]);
+    expect(page.count).toBe(2);
   });
 
   it("advertises the set's functions, grouping and groupable fields in the metadata", async () => {
@@ -275,9 +277,8 @@ describe("aggregate", () => {
     expect(error.status).toBe(400);
     expect(error.body).toMatchObject({ statusCode: 400, code: "NOT_SUPPORTED" });
     expect(error.message).toMatch(/^Customers cannot be aggregated: OData v2 has no \$apply/);
-    expect(isPickerDeclined(await rejection(() => fetchDistinctValues(customers, "Country")))).toBe(
-      true,
-    );
+    const picker = distinctPager(customers, "Country");
+    expect(isPickerDeclined(await rejection(() => picker("", 1, 50)))).toBe(true);
     expect(f.net.calls).toEqual([]);
   });
 });

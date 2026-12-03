@@ -61,8 +61,8 @@
     "unplugin-atscript": "catalog:"
   },
   "peerDependencies": {
-    "@atscript/db": "catalog:",
-    "@atscript/typescript": "catalog:",
-    "@uniqu/core": "catalog:"
+    "@atscript/db": "catalog:peer",
+    "@atscript/typescript": "catalog:peer",
+    "@uniqu/core": "catalog:peer"
   }
 }

@@ -233,8 +233,9 @@ describe("odataPlugin", () => {
     );
     expect(again.diagnostics).toEqual([
       'W: labels.as:3: "Customer" (declared in ./sales.as) is used by ./basket.as without importing this file ' +
-        "(directly or not): this annotate applies only in builds including this file — import it from " +
-        'the files using "Customer"',
+        "(directly or not): this annotate applies only in builds including this file — export this " +
+        'annotate (export annotate Customer) and import "Customer" from this file, or import this ' +
+        'file from the files using "Customer"',
     ]);
   });
 

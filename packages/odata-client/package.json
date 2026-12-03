@@ -75,10 +75,10 @@
     "vite": "catalog:"
   },
   "peerDependencies": {
-    "@atscript/db": "catalog:",
-    "@atscript/db-client": "catalog:",
-    "@atscript/typescript": "catalog:",
-    "@uniqu/core": "catalog:",
+    "@atscript/db": "catalog:peer",
+    "@atscript/db-client": "catalog:peer",
+    "@atscript/typescript": "catalog:peer",
+    "@uniqu/core": "catalog:peer",
     "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {
