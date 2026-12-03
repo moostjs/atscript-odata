@@ -98,7 +98,13 @@ And `@db.default 'EUR'` on `currency`. `@meta.default` stays, so the form still 
      title: string
 ```
 
-The search box sends `$search`. SAP CAP looked through every text field of a book; Atscript DB looks the words up in this index, which `asc db sync` creates in SQLite (FTS5) and SQLite keeps up to date on every write. So the box finds books by their titles. The books' `/meta` says they can be searched, and the search box shows ([full-text search](https://db.atscript.dev/search/)).
+The search box sends `$search`. Atscript DB looks the words up in this index, which `asc db sync` creates in SQLite (FTS5) and SQLite keeps up to date on every write. The books' `/meta` says they can be searched, and the search box shows.
+
+**The box finds less than SAP CAP's did.** SAP CAP's `$search` matched part of a word, in any case, across the book's text fields and the author's name: `Emm` found Emma, and `austen` found Austen's three books. A full-text index matches words, and only in the fields it holds:
+
+- **On SQLite, as the example has it,** the box finds whole words of the title, in any case, best match first: `emma` and `Pride and` find their books. `Emm` finds nothing unless you type `Emm*`: a trailing `*` matches the start of a word, and the box doesn't add one. `austen` finds nothing, because author names aren't in the index; the Author filter finds an author's books. Words aren't stemmed either (`prejudices` misses Prejudice): `@db.index.fulltext.language "english"` on the table turns that on.
+- **For part of a word on SQLite,** its built-in `trigram` tokenizer finds it from three characters on (`Emm` finds Emma), without stemming: give the index a language and map that language to it, `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` ([tokenizers](https://db.atscript.dev/adapters/sqlite#fulltext-tokenizers)). It's SQLite only, and the example doesn't use it.
+- **PostgreSQL, MySQL and MongoDB** match words their own way too: PostgreSQL and MongoDB stem English words and skip stop words by default, MySQL skips stop words and words under three letters, and MongoDB's Atlas Search, an index of its own, can match the start of a word. The details for each database: [full-text search](https://db.atscript.dev/search/).
 
 ### UI hints that now live in the model {#ui-hints-in-the-model}
 

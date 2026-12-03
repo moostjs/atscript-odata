@@ -156,6 +156,7 @@ export interface Books {
 
 - You rewrite the handlers and actions, and you copy the data.
 - Related entity sets move together: a relation can't cross from Atscript DB to a set still on SAP CAP.
+- The search box finds whole words of the title. SAP CAP's also found part of a word and the author's name ([full-text index](./atscript-db#full-text-index)).
 - Sign-in needs a new home. The example has no users, so `createdBy` and `modifiedBy` stay empty.
 
 You don't have to move everything at once. Move one group of related sets, and leave the rest on SAP CAP behind the step 2 server.
