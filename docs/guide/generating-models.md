@@ -280,6 +280,21 @@ A block like this changes `Order` itself, for every host, and it stays on the li
 
 The generated file cannot import yours, so the plugin lists it in Atscript's [`generated` config](https://atscript.dev/packages/typescript/configuration#generated) (Atscript 0.2.33). The generated file's own uses of `Order`, such as another generated type that references it, then don't trigger the warning that the block "applies only in builds including this file". A `.as` file of yours that uses `Order` without importing the file with your blocks, directly or not, still gets it.
 
+Export the block, and such a file imports `Order` from yours instead (Atscript 0.2.34). `export annotate Order { … }` applies the block and re-exports `Order` from your file. A `.as` file that imports `Order` from there gets the annotated type: the same `Order`, not a copy, and no such warning.
+
+```atscript
+// src/odata/sales-ui.as
+export annotate Order {
+    @meta.label 'Ordered on'
+    OrderDate
+}
+
+// src/odata/order-row.as, another file of yours
+import { Order } from './sales-ui'
+```
+
+With `as` (`export annotate Order as OrderForm`), the block still makes a copy, as below. See Atscript's [Export Rules](https://atscript.dev/packages/typescript/ad-hoc-annotations#export-rules).
+
 For a type used by one screen only, a copy keeps the generated one as it is:
 
 ```atscript
@@ -294,7 +309,7 @@ A copy that annotates properties, like this one, goes into the `copies` of the h
 Annotation syntax and the rules of blocks are in [Atscript's documentation](https://atscript.dev/packages/typescript/ad-hoc-annotations), and blocks over generated types in [Enriching generated types](https://atscript.dev/packages/typescript/ad-hoc-annotations#enriching-generated-types).
 
 ::: tip See it live
-The column widths, form grid and custom cells of [Coffees](https://browser.demo.odata.atscript.dev/coffees) in the browser app are `annotate` blocks. Code: [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as).
+The column widths, form grid and custom cells of [Coffees](https://browser.demo.odata.atscript.dev/coffees) in the browser app are `annotate` blocks. Code: [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as). It exports its `Coffee` block (`export annotate Coffee`), and [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/coffee-row.as) imports `Coffee` from it.
 :::
 
 ## Without a build step

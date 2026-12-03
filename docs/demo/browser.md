@@ -71,7 +71,7 @@ odataPlugin({
 What the service does not say, the app adds in [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as): column widths, the form grid, hidden fields and custom cells. The coffee's ID column draws the bag:
 
 ```atscript
-annotate Coffee {
+export annotate Coffee {
     @ui.table.component 'coffee'
     @ui.table.selectWith 'origin_code'
     @ui.table.selectWith 'process_code'
@@ -80,14 +80,14 @@ annotate Coffee {
 }
 ```
 
-`'coffee'` names [`CoffeeCell.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/CoffeeCell.vue), and `selectWith` reads the fields the bag is drawn from, even when their columns are hidden. The cell types its `row` prop by the set's type, `Partial<Coffee>`: partial, since a page may not select every field. The blocks change the generated types in place, so a regeneration keeps them. See [Enrich the generated types](/guide/generating-models#enrich-the-generated-types) and [Atscript UI: custom cells](https://ui.atscript.dev/tables/custom-cells).
+`'coffee'` names [`CoffeeCell.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/CoffeeCell.vue), and `selectWith` reads the fields the bag is drawn from, even when their columns are hidden. The cell types its `row` prop by the set's type, `Partial<Coffee>`: partial, since a page may not select every field. The blocks change the generated types in place, so a regeneration keeps them. `export` lets [`coffee-row.as`](#a-column-the-page-adds) import `Coffee` from this file, hints included. See [Enrich the generated types](/guide/generating-models#enrich-the-generated-types) and [Atscript UI: custom cells](https://ui.atscript.dev/tables/custom-cells).
 
 ### Custom form fields
 
 Five form fields are drawn by the app's own components: open [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17), or an item of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091). Each is one line in `roastery.ui.as`, which names the component:
 
 ```atscript
-annotate Coffee {
+export annotate Coffee {
     @ui.form.component 'tags'
     notes
 }
@@ -188,8 +188,9 @@ Sold is not in the service: it is the kilograms of the coffee in the orders that
 // Coffees as the screens read them: every field of the service's Coffee, plus Sold, which the service doesn't have:
 // the kg of the coffee in the orders that weren't cancelled. The host serving the view fills it after each read: the
 // Moost server's controller (computeHost) or the browser's client factory (odata.computeHost). Writes go to Coffees.
+// Coffee comes from roastery.ui.as, which exports it with the app's hints, so they apply before CoffeeRow is used.
 // https://db.atscript.dev/views/host-computed
-import { Coffee } from '../generated/roastery'
+import { Coffee } from './roastery.ui'
 
 @db.view 'CoffeeRows'
 @db.view.for Coffee
