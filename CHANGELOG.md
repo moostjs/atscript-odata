@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.10 (unreleased)
+
+More of what a service says about a field reaches the generated types: a numeric text takes digits only, a long text gets a multi-line input in forms, and SAP CAP's doc comments become field descriptions. The trailer loses a line that said nothing: upper case on a value that is no text.
+
+### Added
+
+- A digit sequence (v2 `sap:display-format="NonNegative"`, v4 `Common.IsDigitSequence`: SAP's numeric text) gets `@expect.pattern '^\d*$'` with the message `Digits only.`, on a text property the service does not compute, a key too. `""`, which services send for an unfilled one, passes. On a collection, the trailer lists it with the items' other constraints. Operation parameters get none. See [The `.as` file](https://odata.atscript.dev/guide/generating-models#the-as-file).
+- `UI.MultiLineText` on a text property becomes `@ui.form.type 'textarea'`: a form shows a multi-line input, a table keeps its text column.
+- `Core.Description` on a property (SAP CAP writes its doc comments so) becomes `@meta.description` where the property has no quick info (`Common.QuickInfo`, `sap:quickinfo`), which wins. The service model holds the two as `description` and `multiLineText`.
+
+### Changed
+
+- Upper case only (`sap:display-format="UpperCase"`, `Common.IsUpperCase`) on a value that is no text, such as a boolean, a GUID or a number, is dropped without a trailer line. SAP writes the flag onto every field of a domain without lower case, so it says nothing about such a value. A text keeps `@normalize.uppercase`.
+
+### Breaking (preview)
+
+- A write of anything but digits to a digit sequence (`"12a"`, `" 12"`) fails validation before any request: a form shows `Digits only.`, and the browser client and a Moost server answer `400`. Regenerate the generated OData files after the upgrade (`asc -f dts`, or your build).
+
 ## 0.0.9 (2026-12-03)
 
 A code bound to a dictionary shows its text: Atscript UI 0.1.207 shows every foreign key and value-help code with the `@ui.dict.label` of its dictionary, in table cells, chips, the export, filter chips and read-only fields, and the generator now writes that label from what SAP services declare, also a text read through a navigation (SAP CAP's `author_ID @Common.Text: author.name`). A read too long for a GET, as the lookup of those texts can be, goes as a `$batch`. Atscript 0.2.33: an app that enriches the generated types in its own `annotate` blocks no longer gets a warning for each use of them inside the generated files. `atscript-odata fetch` takes environment variables in its URL. Ecosystem round 25: Atscript 0.2.33, Atscript DB 0.1.211 and Atscript UI 0.1.207; Moost 0.7.14, Wooks 0.8.9 and uniqu 0.3.0 stay.

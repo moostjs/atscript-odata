@@ -45,7 +45,7 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 
 - **OData v2** has no filter or sort inside an expansion: such a `$with` entry is refused, never sent unscoped.
 - **No paging inside `$with`**, and **no version token** on related rows.
-- **One service per relation.**
+- **A relation links entity sets of one service.** Nothing checks this across spaces: a table reads the type a relation points to in its own space. So an OData set's navigation still expands from the service after its target moved to Atscript DB, and an Atscript DB type whose relation points to a generated OData type reads the table of that name in your database, not the service. Related sets move together ([What moves together](/from-cap/atscript-db#what-moves-together)).
 - **Navigations of types in an OData inheritance hierarchy** are relations without foreign keys (`@db.rel.store`): they load, but give no foreign-key value help.
 
 **Aggregation**
