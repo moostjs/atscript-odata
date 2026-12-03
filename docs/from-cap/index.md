@@ -61,7 +61,10 @@ export const odata = createODataClientFactory({
   services: [{ baseUrl: "/odata/v4/catalog", model, types: catalog }],
 });
 setDefaultClientFactory(odata);
-export const urls = { books: odata.urlOf(catalog.Books), authors: odata.urlOf(catalog.Authors) };
+export const urls = {
+  books: odata.urlOf(catalog.Books),
+  authors: odata.urlOf(catalog.Authors),
+};
 ```
 
 **What you get:**
@@ -94,7 +97,10 @@ The new URLs, from [`controllers.ts`](https://github.com/moostjs/atscript-odata-
 export class BooksController extends BooksBase {}
 
 // src/api.ts
-export const urls = { books: "/api/catalog/Books", authors: "/api/catalog/Authors" };
+export const urls = {
+  books: "/api/catalog/Books",
+  authors: "/api/catalog/Authors",
+};
 ```
 
 **What you get:**
@@ -176,7 +182,7 @@ cd 1_atscript_spa
 pnpm dev        # SAP CAP on :4004, and the page on :5173
 ```
 
-Open `http://localhost:5173`. The page is the same in all three steps: books with a search box, filters and each book's author and genre by name, a form with pickers, a Restock button, and a list of authors. Try saving a second book with the same title by the same author: SAP CAP's rule refuses it, and the form shows why under the title.
+Open `http://localhost:5173`. The page is the same in all three steps: books with a search box, filters and each book's author and genre by name, a form with pickers, a Restock button, and a list of authors. Try saving a second book with the same title by the same author: SAP CAP's rule refuses it (in step 3, your controller's), and the form shows why under the title.
 
 Each folder runs on its own. To switch steps, stop the dev server, `cd` into the next folder and start it:
 
