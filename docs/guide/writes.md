@@ -81,6 +81,7 @@ Without `$batch` (the space's or the registration's `batch: false`, `{ batch: fa
 
 - **Computed properties** (`Core.Computed`, v2 `StoreGeneratedPattern`, `sap:creatable` and `sap:updatable` false) are never sent. A computed scalar carries `@db.default.store` next to its `@meta.readonly` in the generated type: a create form shows it read-only, and neither the form, the client's preflight nor the server's validation demands it. A key the service assigns comes back in `insertedId`.
 - **A GUID the service fills in when left out** (`Core.ComputedDefaultValue`, SAP CAP's `cuid` keys) carries `@db.default.uuid`: a create without it gets one from the table layer (server) or leaves it to the service (browser), and a given one is sent.
+- **A number an SAP service declares `Nullable="false"`** (SAP Gateway, RAP; not a key, a foreign key or a `Mandatory` property) carries `@db.default.store` without `@meta.readonly`: a create without it leaves it to the service, which stores 0, and a given one is sent. An update still refuses an empty one, as SAP does.
 - **Immutable properties** are dropped from an update or replace, **update-only ones** from a create. They carry no annotation, so a form offers them in both modes; a change the service would refuse is dropped.
 
 A row that was read can therefore be written back as it is. An update made only of such properties sends nothing and reports `modifiedCount: 0`.

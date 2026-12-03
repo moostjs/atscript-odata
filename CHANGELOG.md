@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.11 (unreleased)
+
+A create form over an SAP® service no longer demands the numbers SAP fills in itself. On SAP Gateway and RAP, `Nullable="false"` means "never null on the wire", not "the user must enter it" (that is `Mandatory`): a create that leaves such a number out gets 0. The generator now says so in the types, and forms follow.
+
+### Changed
+
+- A number an SAP service (SAP Gateway or RAP, OData v2 or v4) declares `Nullable="false"` gets `@db.default.store`, unless it is a key, a foreign key, a computed or a `Mandatory` property: `Edm.Byte`, `SByte`, `Int16`, `Int32`, `Int64`, `Decimal`, `Double` and `Single`, of an entity type. It stays required in the type, since a read always carries it, and writable: no `@meta.readonly`. A create form (Atscript UI 0.1.206 and later) neither marks nor demands it and leaves it out of the request when empty; the browser client's preflight and a Moost server's validation let an insert leave it out too, and SAP stores 0. A value given is sent. An edit form still refuses an empty value, as SAP refuses `null`. SAP CAP and other services are unchanged. A non-nullable date, time, GUID or foreign key must still be given on create (see [Limitations](https://odata.atscript.dev/guide/limitations#by-design)). See [The `.as` file](https://odata.atscript.dev/guide/generating-models#the-as-file). Regenerate the generated OData files after the upgrade (`asc -f dts`, or your build).
+
 ## 0.0.10 (2026-12-03)
 
 More of what a service says about a field reaches the generated types: a numeric text takes digits only, a long text gets a multi-line input in forms, and SAP CAP's `@description` and doc comments become field descriptions. The trailer loses a line that said nothing: upper case on a value that is no text.

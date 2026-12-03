@@ -43,12 +43,13 @@ Edit forms: build with `createFormDef(deserializeServedType(meta.type), { mode: 
 
 ## Dropped, not sent
 
-| Property kind                                               | Behavior                                                                                |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| computed (`Core.Computed`, `sap:creatable/updatable=false`) | never sent; scalars are `@db.default.store` so create forms don't require them          |
-| `Core.ComputedDefaultValue` GUID (`@db.default.uuid`)       | Server generates one when absent; browser leaves it to the service; a given one is sent |
-| immutable                                                   | dropped from update/replace (no annotation: forms still offer it)                       |
-| update-only                                                 | dropped from create                                                                     |
+| Property kind                                                                                      | Behavior                                                                                      |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| computed (`Core.Computed`, `sap:creatable/updatable=false`)                                        | never sent; scalars are `@db.default.store` so create forms don't require them                |
+| `Core.ComputedDefaultValue` GUID (`@db.default.uuid`)                                              | Server generates one when absent; browser leaves it to the service; a given one is sent       |
+| SAP number with `Nullable="false"` (`@db.default.store`, not read-only; no key, FK or `Mandatory`) | left out of a create when absent (SAP stores 0); a given one is sent; an update refuses empty |
+| immutable                                                                                          | dropped from update/replace (no annotation: forms still offer it)                             |
+| update-only                                                                                        | dropped from create                                                                           |
 
 A row as read can be written back unchanged; an update of only such properties sends nothing (`modifiedCount: 0`). Don't strip them by hand.
 

@@ -22,6 +22,8 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 - **Last write wins without the version token**, and for every delete. The ETag the host reads right before such a write only satisfies the service's `If-Match` requirement. See [Writes and Concurrency](./writes#version-tokens).
 - **No writes by filter**, no field operators (`$inc`, `$mul`), no integer versions.
 - **A computed complex value or collection** that the type requires has to be sent on create (it is then dropped): only scalars get `@db.default.store`.
+- **On an SAP® service, a non-nullable date, time, GUID or foreign key must still be given on create.** Only a number is left to the service, which stores 0: a date's initial value can't be read back from a non-nullable property, and a foreign key of 0 points nowhere.
+- **`Capabilities.InsertRestrictions/RequiredProperties` is not read.** A create demands what the type requires.
 - **Immutable and update-only properties** carry no annotation, so a form offers them in both modes; a change the service would refuse is dropped without notice. A replace demands non-nullable immutable properties, which are then dropped.
 
 **`$batch`**
