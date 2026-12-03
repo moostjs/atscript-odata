@@ -125,7 +125,7 @@ An entity type whose single key has a text (`Common.Text`, `sap:text`) in a stri
 
 A single key without such a text gets a label only from a [navigation text](#texts-through-a-navigation) that names the type; a composite key gets none. Without one, the codes show alone, and the pickers fall back to the first string property that is not a key. No `@ui.dict.descr` is generated.
 
-Atscript UI reads the texts of a page's codes with one read per dictionary: the codes `$in`, under the binding's filter, with the key and the label, and no `$limit`. Both hosts answer it in full: they read up to 1,000 rows of a query without `$limit`, following the service's paging. A read whose URL would be longer than 4,096 characters, as 100 UUID codes make on v2 and v4, goes out as a `$batch` of its one request (see [Batching](./browser-client#batching)).
+Atscript UI reads the texts of a page's codes with one read per dictionary and 50 codes: the codes `$in`, under the binding's filter, with the key and the label, and a `$limit` of twice the codes. Both hosts send it as `$top` and follow the service's paging up to it. That is Atscript UI 0.1.208; 0.1.207 asks for all of a page's codes in one read without `$limit`, which both hosts answer with up to 1,000 rows. A read whose URL would be longer than 4,096 characters goes out as a `$batch` of its one request (see [Batching](./browser-client#batching)): 50 UUID codes usually stay below that, 100 do not.
 
 ## What is not bound
 
