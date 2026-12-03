@@ -163,7 +163,10 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
  *   computes (`Core.Computed`, v2 `sap:creatable` and `sap:updatable` false, a store-generated
  *   column) carries `@meta.readonly` and, when it is a scalar, `@db.default.store` from the
  *   generator: forms show it read-only, and they and the insert preflight let an insert leave it
- *   out although the type requires it (a key the service assigns).
+ *   out although the type requires it (a key the service assigns). A number an SAP service
+ *   declares `Nullable="false"`, other than a key, a foreign key or a `Mandatory` one, carries
+ *   `@db.default.store` alone: it stays writable (no `readOnly` in `fields`), and an insert may
+ *   leave it out, which the service stores as 0.
  * - `fields`: one entry per scalar or collection leaf of the type, nested objects flattened with
  *   `.`; navigations and nested-object parents are not listed. `sortable` / `filterable` are the
  *   entity set's capabilities. `filterOps` is present where a filterable field accepts less than

@@ -417,9 +417,11 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   /**
-   * `store`: a property the service computes (`@db.default.store`, which the generator emits) is
-   * left to the service when an insert leaves it out, and a value given for it is dropped by the
-   * engine. The key the service assigns comes back in `insertedId`.
+   * `store`: a property the service fills in (`@db.default.store`, which the generator emits) is
+   * left to the service when an insert leaves it out: a property the service computes, whose
+   * value the engine drops when one is given, and a number an SAP service declares
+   * `Nullable="false"` (no key, foreign key or `Mandatory` one), which it stores as 0 and which is
+   * sent when given. The key the service assigns comes back in `insertedId`.
    */
   override nativeDefaultFns(): ReadonlySet<TDbDefaultFn> {
     return STORE_DEFAULT_FNS;

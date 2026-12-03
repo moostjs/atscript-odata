@@ -173,6 +173,8 @@ export function valueList(
 
 export interface ServiceParts {
   version?: ODataVersion;
+  /** `sap`: a document an SAP Gateway or RAP service produced. */
+  vendor?: "sap";
   entityTypes?: EntityTypeModel[];
   complexTypes?: ComplexTypeModel[];
   enumTypes?: EnumTypeModel[];
@@ -186,6 +188,7 @@ export function service(parts: ServiceParts = {}): ServiceModel {
   return {
     version,
     edmxVersion: version === "v2" ? "1.0" : "4.0",
+    ...(parts.vendor ? { vendor: parts.vendor } : {}),
     schemas: [{ namespace: NS }],
     container: q("Container"),
     entityTypes: keyed(parts.entityTypes),

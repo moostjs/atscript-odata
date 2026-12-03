@@ -571,6 +571,71 @@ describe("a key the service generates, other than a GUID", () => {
   });
 });
 
+describe('a number an SAP service declares Nullable="false"', () => {
+  const ROOT = "/sap/opu/odata/sap/ZDEMO_ITEMS_SRV";
+  /** A Gateway v2 item: SAP stores 0 for a number a create leaves out. */
+  const items = (script: Reply[] = []) => {
+    const fx = fixture(
+      parseMetadata(`
+        <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+            xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+            xmlns:sap="http://www.sap.com/Protocols/SAPData">
+          <edmx:DataServices m:DataServiceVersion="2.0">
+            <Schema Namespace="ZDEMO_ITEMS_SRV" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+              <EntityType Name="Item">
+                <Key><PropertyRef Name="ItemId"/></Key>
+                <Property Name="ItemId" Type="Edm.String" Nullable="false" MaxLength="10"/>
+                <Property Name="Quantity" Type="Edm.Int32" Nullable="false"/>
+                <Property Name="Price" Type="Edm.Decimal" Nullable="false" Precision="13" Scale="2"/>
+                <Property Name="Note" Type="Edm.String" MaxLength="40"/>
+              </EntityType>
+              <EntityContainer Name="ZDEMO_ITEMS_SRV_Entities" m:IsDefaultEntityContainer="true">
+                <EntitySet Name="ItemSet" EntityType="ZDEMO_ITEMS_SRV.Item"/>
+              </EntityContainer>
+            </Schema>
+          </edmx:DataServices>
+        </edmx:Edmx>`),
+      ROOT,
+      script,
+    );
+    return { ...fx, client: clientOf(fx, "ItemSet", "Item") };
+  };
+  const stored = (row: Record<string, unknown>) =>
+    json({ d: { Quantity: 0, Price: "0.00", Note: null, ...row } }, { status: 201 });
+
+  it("is left out of a create that does not give it: no placeholder, the service stores 0", async () => {
+    const { client, net } = items([
+      token("T"),
+      stored({ ItemId: "1", Note: "first" }),
+      stored({ ItemId: "2", Quantity: 3, Price: "9.50" }),
+    ]);
+    expect(await client.insert({ ItemId: "1", Note: "first" })).toEqual({ insertedId: "1" });
+    expect(bodyOf(net.calls[1])).toEqual({ ItemId: "1", Note: "first" });
+    // A value given is sent: the property is writable.
+    await client.insert({ ItemId: "2", Quantity: 3, Price: "9.50" });
+    expect(bodyOf(net.calls[2])).toEqual({ ItemId: "2", Quantity: 3, Price: "9.50" });
+  });
+
+  it("is served with a store default, writable: no @meta.readonly, no readOnly field", async () => {
+    const meta = await items().client.meta();
+    for (const name of ["Quantity", "Price"]) {
+      expect(servedMetadata(meta, name), name).toMatchObject({ "db.default.store": true });
+      expect(servedMetadata(meta, name), name).not.toHaveProperty("meta.readonly");
+      expect(meta.fields[name], name).not.toHaveProperty("readOnly");
+    }
+  });
+
+  it("is still refused empty in an update, as the service refuses null", async () => {
+    const { client, net } = items();
+    const error = await rejection(() => client.update({ ItemId: "1", Quantity: null } as never));
+    expect(error).toBeInstanceOf(ClientValidationError);
+    expect((error as ClientValidationError).errors.map((entry) => entry.path)).toEqual([
+      "Quantity",
+    ]);
+    expect(net.calls).toEqual([]);
+  });
+});
+
 describe("a write the service redirects", () => {
   it("is never followed, and fails as the login page a read would meet: 401 UNEXPECTED_CONTENT", async () => {
     const fixture = northwindV4([

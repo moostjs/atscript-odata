@@ -513,6 +513,94 @@ describe("planService: property facts", () => {
   });
 });
 
+describe('planService: a number an SAP service declares Nullable="false"', () => {
+  const nonNull = { nullable: false };
+  /** An item of numbers and other values; `Order` is the foreign key of `to_Order`. */
+  const items = (version: "v2" | "v4", vendor?: "sap"): ServiceParts => ({
+    version,
+    ...(vendor ? { vendor } : {}),
+    entityTypes: [
+      entity(
+        "Item",
+        ["Id"],
+        [
+          prop("Id", "Int32"),
+          prop("Quantity", "Int32", nonNull),
+          prop("Price", "Decimal", nonNull),
+          prop("Big", "Int64", nonNull),
+          prop("Level", "Byte", nonNull),
+          prop("Counted", "Int16", { ...nonNull, updateOnly: true }),
+          prop("Total", "Decimal", { ...nonNull, computed: true }),
+          prop("Rating", "Int32", { ...nonNull, fieldControl: { static: "Mandatory" } }),
+          prop("Discount", "Decimal"),
+          prop("Posted", "Date", nonNull),
+          prop("Created", "DateTime", nonNull),
+          prop("Note", "String", nonNull),
+          prop("Done", "Boolean", nonNull),
+          prop("Place", complexRef("Place"), nonNull),
+          prop("Scores", "Int32", { ...nonNull, collection: true }),
+          prop("Order", "Int32", nonNull),
+        ],
+        {
+          navs: [nav("to_Order", "Order", { dependent: "local", constraints: [["Order", "Id"]] })],
+        },
+      ),
+      entity("Order", ["Id"], [prop("Id", "Int32")]),
+    ],
+    complexTypes: [complex("Place", [prop("Floor", "Int32", nonNull)])],
+    sets: [entitySet("Items", "Item"), entitySet("Orders", "Order")],
+  });
+  const FILLED = ["Quantity", "Price", "Big", "Level", "Counted"];
+  const stored = (plan: ServicePlan, type: string, name: string) =>
+    written(member(plan, type, name).annotations).filter((key) => key === "db.default.store");
+
+  for (const version of ["v2", "v4"] as const) {
+    it(`leaves Int32, Decimal, Int64 and Byte to the store on SAP ${version}, still required`, () => {
+      const plan = planOf(items(version, "sap"));
+      for (const name of FILLED) {
+        const filled = member(plan, "Item", name);
+        expect(stored(plan, "Item", name), name).toEqual(["db.default.store"]);
+        // Writable as before: no read-only mark, and a read always carries it.
+        expect(written(filled.annotations), name).not.toContain("meta.readonly");
+        expect(filled.optional, name).toBe(false);
+      }
+      expect(written(member(plan, "Item", "Quantity").annotations)).toEqual(["db.default.store"]);
+    });
+
+    it(`leaves the rest to the caller on SAP ${version}: a key, a computed, a Mandatory, a nullable, a date, a text, a boolean, a complex member, a collection, a foreign key`, () => {
+      const plan = planOf(items(version, "sap"));
+      for (const name of ["Id", "Rating", "Discount", "Posted", "Created", "Note", "Done"]) {
+        expect(stored(plan, "Item", name), name).toEqual([]);
+      }
+      for (const name of ["Place", "Scores", "Order"]) {
+        expect(stored(plan, "Item", name), name).toEqual([]);
+      }
+      expect(stored(plan, "Place", "Floor")).toEqual([]);
+      expect(written(member(plan, "Item", "Order").annotations)).toContain("db.rel.FK");
+      // A computed number is the store's already, once.
+      expect(written(member(plan, "Item", "Total").annotations)).toEqual([
+        "meta.readonly",
+        "db.default.store",
+      ]);
+    });
+
+    it(`leaves the numbers of any other service (SAP CAP too) to the caller on ${version}`, () => {
+      const plan = planOf(items(version));
+      for (const name of FILLED) expect(stored(plan, "Item", name), name).toEqual([]);
+    });
+  }
+
+  it("reads the vendor from the document: a RAP service's amount, not Northwind's", () => {
+    const planned = (file: string) => planService(parseFixture(file).model, { service: "svc" });
+    const rap = planned("sap-v4.xml");
+    expect(stored(rap, "order_itemsType", "OrderAmount")).toEqual(["db.default.store"]);
+    expect(member(rap, "order_itemsType", "OrderAmount").optional).toBe(false);
+    for (const file of ["northwind-v2.xml", "northwind-v4.xml"]) {
+      expect(stored(planned(file), "Order_Detail", "UnitPrice"), file).toEqual([]);
+    }
+  });
+});
+
 describe("planService: version tokens", () => {
   const TOKEN = ["db.column.version", "db.column.version.token"];
   const propNames = (plan: ServicePlan, name: string) => iface(plan, name).props.map((p) => p.name);

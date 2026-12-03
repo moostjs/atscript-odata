@@ -196,6 +196,18 @@ const PRIMITIVES = new Map<EdmPrimitive, PlanPrimitive>([
   ["Date", "string.date"],
 ]);
 
+/** The Edm number types: what an SAP service stores 0 for when a create leaves it out. */
+const NUMBER_EDM: ReadonlySet<EdmPrimitive> = new Set<EdmPrimitive>([
+  "Byte",
+  "SByte",
+  "Int16",
+  "Int32",
+  "Int64",
+  "Decimal",
+  "Double",
+  "Single",
+]);
+
 /** The key an entity type declares itself. */
 function ownKey(node: TypeNode): string[] {
   return node.kind === "entity" ? (node.model as EntityTypeModel).key : [];
@@ -925,8 +937,23 @@ class Planner {
     // is the answer). A GUID with a computed default, which a client may set, gets
     // `@db.default.uuid`: a Moost server's table layer generates one and the engine sends it. A
     // computed complex value or collection gets neither: atscript-db fills only a scalar column.
+    // A number of an entity type an SAP service (Gateway, RAP) declares `Nullable="false"` is the
+    // store's too: SAP stores its initial value, 0, when a create leaves it out. There
+    // `Nullable="false"` means never null on the wire, not must-enter (that is `Mandatory`). It
+    // stays required in the type: a read always carries it. Not a key, a computed, a `Mandatory`
+    // or a foreign key (0 references nothing); an update-only one too, for now.
+    const sapInitial =
+      this.model.vendor === "sap" &&
+      node.kind === "entity" &&
+      !prop.nullable &&
+      !isKey &&
+      !prop.computed &&
+      !required &&
+      !fk &&
+      scalar !== undefined &&
+      NUMBER_EDM.has(scalar.edm);
     if (single && !element.complex) {
-      if (prop.computed) annotations.push(annotate("db.default.store"));
+      if (prop.computed || sapInitial) annotations.push(annotate("db.default.store"));
       else if (prop.computedDefault && scalar?.edm === "Guid") {
         annotations.push(annotate("db.default.uuid"));
       }

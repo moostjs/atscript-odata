@@ -237,6 +237,72 @@ describe("a key the service generates", () => {
   });
 });
 
+describe('a number an SAP service declares Nullable="false"', () => {
+  const ROOT = `${HOST}/sap/opu/odata4/sap/zdemo_items/srvd/sap/zdemo_items/0001`;
+  /** A RAP v4 item: SAP stores 0 for a number a create leaves out. */
+  const rapItems = (): ServiceModel =>
+    parseMetadata(`
+      <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:DataServices>
+          <Schema Namespace="com.sap.gateway.srvd.zdemo_items.v0001" Alias="SAP__self"
+              xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="ItemType">
+              <Key><PropertyRef Name="ItemId"/></Key>
+              <Property Name="ItemId" Type="Edm.String" Nullable="false" MaxLength="10"/>
+              <Property Name="Quantity" Type="Edm.Int32" Nullable="false"/>
+              <Property Name="Price" Type="Edm.Decimal" Nullable="false" Precision="13" Scale="2"/>
+              <Property Name="Note" Type="Edm.String" Nullable="false" MaxLength="40"/>
+            </EntityType>
+            <EntityContainer Name="Container">
+              <EntitySet Name="Item" EntityType="SAP__self.ItemType"/>
+            </EntityContainer>
+          </Schema>
+        </edmx:DataServices>
+      </edmx:Edmx>`);
+
+  it("is left out of a create that does not give it: neither the preflight nor the server refuses it", async () => {
+    const service = served(
+      rapItems(),
+      ROOT,
+      (call) =>
+        csrf(call) ??
+        (call.method === "POST"
+          ? json({ Quantity: 0, Price: 0, ...(call.body as object) }, { status: 201 })
+          : noContent()),
+      { init: perUser().init },
+    );
+    const server = await serve((app) =>
+      app.registerControllers(tableController(service.tableOf("Item"), "rap/Items")),
+    );
+    const items = server.client("/rap/Items", { headers: USER });
+
+    // db-client's preflight validates against /meta, as a create form does; then the server.
+    expect(await items.insert({ ItemId: "1", Note: "first" } as never)).toEqual({
+      insertedId: "1",
+    });
+    // The server's validation alone, without the preflight.
+    const answer = await server.send("/rap/Items", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...USER },
+      body: JSON.stringify({ ItemId: "2", Note: "second" }),
+    });
+
+    expect(answer.status).toBe(201);
+    expect(service.net.calls.filter((call) => call.method === "POST").map((c) => c.body)).toEqual([
+      { ItemId: "1", Note: "first" },
+      { ItemId: "2", Note: "second" },
+    ]);
+    const { type, fields } = await items.meta();
+    for (const name of ["Quantity", "Price"]) {
+      expect((type as any).type.props[name].metadata, name).toMatchObject({
+        "db.default.store": true,
+      });
+      expect((type as any).type.props[name].metadata, name).not.toHaveProperty("meta.readonly");
+      expect(fields[name], name).not.toHaveProperty("readOnly");
+    }
+  });
+});
+
 describe("404 or 400", () => {
   it("answers 404 on a read-only controller (no write routes), 400 for a write the set refuses", async () => {
     const { server, net } = await gateway(() => v2([]));
