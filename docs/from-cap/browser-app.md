@@ -30,10 +30,10 @@ SAP CAP keeps the data in memory and loads `db/data/*.csv` on each start.
 The types come from the running service. Save its `$metadata` once and commit it; the Atscript plugin turns it into types on every build. With SAP CAP running, `pnpm generate` saves it ([`package.json`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/package.json)):
 
 ```bash
-atscript-odata fetch http://localhost:4004/odata/v4/catalog --out src/generated/catalog.xml --language en
+atscript-odata fetch http://localhost:${PORT:-4004}/odata/v4/catalog --out src/generated/catalog.xml --language en
 ```
 
-A service with a login takes `--user` and `--password`, or `--header` ([Save the `$metadata`](/guide/generating-models#save-the-metadata)). [`atscript.config.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/atscript.config.ts) registers the file:
+The command fills in `${PORT:-4004}` itself, in any shell, so it finds SAP CAP where `pnpm dev` started it. A service with a login takes `--user` and `--password`, or `--header` ([Save the `$metadata`](/guide/generating-models#save-the-metadata)). [`atscript.config.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/atscript.config.ts) registers the file:
 
 ```ts
 odataPlugin({ services: [{ name: "catalog", metadata: "generated/catalog.xml" }] }),
@@ -87,6 +87,15 @@ export interface Books {
 
 So the form shows the labels, starts with the defaults, asks for the title and the price (`@mandatory`), checks the stock's range, and offers an author picker and a genre dropdown (`ValueListWithFixedValues`). `cuid` lets a new book leave out its `ID`, and `@odata.etag` refuses a save over someone else's change.
 
+The names of the author and the genre come from SAP CAP's usual texts, read through the association:
+
+```cds
+author     @title: 'Author' @Common: { Text: author.name, TextArrangement: #TextOnly };
+genre      @title: 'Genre'  @Common: { Text: genre.name, TextArrangement: #TextOnly, ValueListWithFixedValues };
+```
+
+The generator makes `name` the dictionary label of `Authors` and `Genres` (`@ui.dict.label 'text'`), so Atscript UI shows a name wherever a code shows: in the table, the filter chips and the form. It reads the names of the codes on the screen with one lookup per dictionary and page. See [Texts through a navigation](/guide/value-helps#texts-through-a-navigation).
+
 ::: details Everything the generator reads from an SAP CAP service
 | In your `.cds` model | In the generated `.as` |
 | ----------------------------------------- | -------------------------------------------------------------------------- |
@@ -101,7 +110,7 @@ So the form shows the labels, starts with the defaults, asks for the title and t
 | `@readonly` elements, `@Core.Computed` | `@meta.readonly`, with `@db.default.store` on a scalar |
 | `managed` (`createdAt`, `createdBy`, …) | read-only fields the service fills (`@meta.readonly`, `@db.default.store`) |
 | `@Common.ValueList` | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps)) |
-| `@Common.Text` with `@UI.TextArrangement` | `@ui.valueLabel`; on the text of a single key also `@ui.dict.label` |
+| `@Common.Text` with `@UI.TextArrangement` | `@ui.valueLabel`; the text of a single key, or a foreign key's through its association (`author.name`): `@ui.dict.label` on the target ([Value Helps](/guide/value-helps#texts-through-a-navigation)) |
 | associations and compositions | relations, loaded with `$with` ([Relations](/guide/relations)) |
 | `@odata.etag` | the version token `__etag` ([Writes](/guide/writes#version-tokens)) |
 
@@ -137,7 +146,7 @@ annotate Books {
 }
 ```
 
-SAP Fiori® elements annotations (`@UI.LineItem`, …) aren't read: you lay out the screens here. `src/api.ts` imports this file first; `pnpm check` then warns that a block "applies only in builds including this file", which is expected ([Enrich the generated types](/guide/generating-models#enrich-the-generated-types)).
+SAP Fiori® elements annotations (`@UI.LineItem`, …) aren't read: you lay out the screens here. `src/api.ts` imports this file before the types are used ([Enrich the generated types](/guide/generating-models#enrich-the-generated-types)).
 
 ## SAP CAP serving the page from `app/` {#serving-the-page}
 

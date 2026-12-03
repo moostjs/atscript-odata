@@ -13,7 +13,7 @@ Steps 1–2 are this skill; step 3's tables, sync and hooks are mostly the atscr
 ## Step 1: browser app served by SAP CAP
 
 ```bash
-npx atscript-odata fetch http://localhost:4004/odata/v4/catalog --out src/generated/catalog.xml --language en
+npx atscript-odata fetch 'http://localhost:${PORT:-4004}/odata/v4/catalog' --out src/generated/catalog.xml --language en  # fetch fills in ${NAME:-default} itself
 ```
 
 ```ts
@@ -57,14 +57,14 @@ Screens take `urls.*` only: `<AsTableRoot :url="urls.books">`, forms from `getMe
 
 ## Rules (steps 1–2)
 
-| #   | Rule                                                                                                                                                                                                                                                                              |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | An SAP CAP service gets the `standard` dialect by itself ([dialects.md](dialects.md)).                                                                                                                                                                                            |
-| 2   | `@UI` annotations (line items, field groups, facets) are not read: lay out screens with `@ui.table.*` / `@ui.form.*` in `annotate` blocks of your own `.as` file, imported once before the types are used (the "applies only in builds including this file" warning is expected). |
-| 3   | SAP CAP's checks and handlers still run on every write; their `400` messages reach the form fields they name ([errors.md](errors.md)).                                                                                                                                            |
-| 4   | Draft-enabled entities (`@odata.draft.enabled`) are read-only (active entities only): keep editing them in the existing app ([limitations.md](limitations.md)).                                                                                                                   |
-| 5   | Browser app in production: same origin as the service. SAP CAP serves the built page from `app/`; use hash routes (no server fallback). Login = the browser's session (each user's own).                                                                                          |
-| 6   | Keep every screen URL in one module (`urls`). Step 2 changes only that module; the Moost server's URLs then survive step 3 unchanged.                                                                                                                                             |
+| #   | Rule                                                                                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | An SAP CAP service gets the `standard` dialect by itself ([dialects.md](dialects.md)).                                                                                                                     |
+| 2   | `@UI` annotations (line items, field groups, facets) are not read: lay out screens with `@ui.table.*` / `@ui.form.*` in `annotate` blocks of your own `.as` file, imported once before the types are used. |
+| 3   | SAP CAP's checks and handlers still run on every write; their `400` messages reach the form fields they name ([errors.md](errors.md)).                                                                     |
+| 4   | Draft-enabled entities (`@odata.draft.enabled`) are read-only (active entities only): keep editing them in the existing app ([limitations.md](limitations.md)).                                            |
+| 5   | Browser app in production: same origin as the service. SAP CAP serves the built page from `app/`; use hash routes (no server fallback). Login = the browser's session (each user's own).                   |
+| 6   | Keep every screen URL in one module (`urls`). Step 2 changes only that module; the Moost server's URLs then survive step 3 unchanged.                                                                      |
 
 ## Step 2: Moost server in front of SAP CAP
 
@@ -85,7 +85,9 @@ Never write the model from scratch: copy `src/generated/catalog.as` (only the se
 | `createdBy` / `modifiedBy` with `@db.default.store`                                      | drop `@db.default.store`; fill them in `onWrite` once there are users                                                |
 | `__etag: string` with `@db.column.version.token`                                         | `version: number.int` with `@db.column.version`                                                                      |
 | `@meta.default` only                                                                     | add `@db.default <value>`; keep `@meta.default` for the form                                                         |
-| text fields the projection joined in (`author.name as authorName`)                       | a `@db.view.writable` view that `extends` the table with `@db.view.joins`; the controller on the view                |
+| `@ui.dict.label` on a target's name (SAP CAP's `@Common.Text: author.name`)              | keep: the page still shows names for the codes, read from the target's controller                                    |
+| OData `$search` the page relied on                                                       | `@db.index.fulltext` on the searched fields (`asc db sync` creates it; SQLite FTS5); the search box shows again      |
+| hints from your `annotate` file                                                          | may move into the copy (it is yours now); drop the `annotate` file                                                   |
 | `@db.rel.store` navigation                                                               | FK relation (`@db.rel.FK` + `@db.rel.to`, `@db.rel.from`)                                                            |
 | `@odata.*` lines                                                                         | remove                                                                                                               |
 | keys, labels, lengths, precision, required, ranges, value helps, relations, params types | keep as generated; value helps now name the copied tables. Keep the field names (screens, presets, filters use them) |

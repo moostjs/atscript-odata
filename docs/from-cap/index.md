@@ -16,7 +16,7 @@ You can stop after any step. A service of your own without SAP CAP moves the sam
 
 ## Cloning and running the example repo {#the-example-repo}
 
-[atscript-odata-from-cap](https://github.com/moostjs/atscript-odata-from-cap) is a small SAP CAP bookshop with one folder per step: [`1_atscript_spa`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/1_atscript_spa), [`2_atscript_moost`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/2_atscript_moost) and [`3_atscript_full`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/3_atscript_full). The page is the same in all three: books with filters, a form with pickers, a Restock button, and a list of authors. You need Node.js 22.12+ and pnpm 10:
+[atscript-odata-from-cap](https://github.com/moostjs/atscript-odata-from-cap) is a small SAP CAP bookshop with one folder per step: [`1_atscript_spa`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/1_atscript_spa), [`2_atscript_moost`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/2_atscript_moost) and [`3_atscript_full`](https://github.com/moostjs/atscript-odata-from-cap/tree/main/3_atscript_full). The page is the same in all three: books with a search box, filters and each book's author and genre by name, a form with pickers, a Restock button, and a list of authors. You need Node.js 22.12+ and pnpm 10:
 
 ```bash
 git clone https://github.com/moostjs/atscript-odata-from-cap

@@ -40,7 +40,7 @@ You don't write the model from scratch. Step 2's generated [`catalog.as`](https:
 cp 2_atscript_moost/src/generated/catalog.as 3_atscript_full/src/models/bookshop.as
 ```
 
-In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): 19 lines went and 19 came, out of 106. The groups follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
+In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): of the copy's 100 lines of code, 12 went and 15 came, in six groups. They follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
 
 ### Dropping the OData service's space {#drop-the-space}
 
@@ -48,6 +48,7 @@ In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/
  @db.table 'Books'
 -@db.space 'catalog'
 +// was: @db.space 'catalog'
+ @meta.label 'Book'
 ```
 
 The same on Authors and Genres. `@db.space 'catalog'` named step 2's OData service; without it, the tables join Atscript DB's default space.
@@ -59,15 +60,11 @@ The same on Authors and Genres. `@db.space 'catalog'` named step 2's OData servi
 -    @db.default.store
 -    createdAt?: string.isoDate
 +    // was: @db.default.store
++    @ui.form.hidden // was: nothing (a UI hint: the form leaves the four audit fields out)
 +    createdAt?: number.timestamp.created // was: string.isoDate
-
-     @meta.readonly
--    @db.default.store
-+    // was: @db.default.store (SAP CAP put the user here)
-     createdBy?: string
 ```
 
-The same for `modifiedAt` (`number.timestamp.updated`) and `modifiedBy`. `@db.default.store` meant "the service fills it". Now Atscript DB sets the times by their types, and nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)).
+The same for `modifiedAt` (`number.timestamp.updated`), and `@db.default.store` goes from `createdBy` and `modifiedBy` too. It meant "the service fills it". Now Atscript DB sets the times by their types, and nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)).
 
 ### An integer version instead of SAP CAP's ETag {#the-version}
 
@@ -86,22 +83,35 @@ Atscript DB counts the writes, and the form still refuses to save over someone e
 ```diff
      @meta.default '0'
 +    @db.default 0 // was: nothing (the service filled its DefaultValue)
+     @expect.min 0
 ```
 
 And `@db.default 'EUR'` on `currency`. `@meta.default` stays, so the form still starts with it ([defaults](https://db.atscript.dev/api/defaults)).
 
-### UI hints that can now live in the model {#ui-hints-in-the-model}
+### A full-text index for the search box {#full-text-index}
 
 ```diff
-+    @ui.table.width '24ch' // was: nothing (a UI hint, here now that the model is ours: "Arthur Conan Doyle" in full)
-     name: string
+     @expect.maxLength 111
++    @db.index.fulltext // was: nothing (SAP CAP answered OData's $search; the search box searches this index now)
++    @ui.table.width '28ch' // was: nothing (a UI hint)
+     title: string
 ```
 
-Optional. The generated file was overwritten on every build, so steps 1 and 2 kept such hints in `catalog.ui.as`. The model is yours now.
+The search box sends `$search`. SAP CAP looked through every text field of a book; Atscript DB looks the words up in this index, which `asc db sync` creates in SQLite (FTS5) and SQLite keeps up to date on every write. So the box finds books by their titles. The books' `/meta` says they can be searched, and the search box shows ([full-text search](https://db.atscript.dev/search/)).
+
+### UI hints that now live in the model {#ui-hints-in-the-model}
+
+```diff
+     @db.column.precision 9, 2
++    @expect.message 'Enter a price' // was: nothing (a UI hint: a missing price in plain words)
+     price: decimal
+```
+
+Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file they can't edit. This file is yours, so the hints sit in it: the form leaves out the key and the audit fields, the widths of the title and the names, the author picker's single column, and the message for a missing price. Step 3 has no `catalog.ui.as`.
 
 ### What stays as generated in the copy {#what-stays}
 
-Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. Keep the field names too: screens, saved table presets and filters refer to them.
+Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The dictionary labels stay too (`@ui.dict.label` on the names, from SAP CAP's `author.name` and `genre.name`), so the page still shows names for the codes. Keep the field names: screens, saved table presets and filters refer to them.
 
 ### What else your own copy may need {#more-to-change}
 
@@ -112,85 +122,6 @@ Everything else: keys, labels, lengths, precision, required fields, ranges, rela
 - **What the `$metadata` doesn't carry**: other `@assert.*` checks, `@assert.unique`, the bounds in the [trailer](/guide/generating-models#the-trailer-what-the-types-cannot-express). Add them as annotations or controller rules; the [concept map](./concepts) pairs them.
 - **Another database or several:** name a [space](https://db.atscript.dev/sync/model-manifest#multi-database-apps-db-space) of your own instead of the default one.
   :::
-
-## The author's and genre's names, through the view `BookRow` {#the-names}
-
-SAP CAP's service adds the author's and the genre's names to each book, and points the two keys at them, so a table shows "Jane Austen" instead of a UUID ([`srv/cat-service.cds`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/srv/cat-service.cds)):
-
-```cds
-entity Books as projection on my.Books { *, author.name as authorName, genre.name as genreName } actions { … };
-// …
-author     @title: 'Author' @Common: { Text: authorName, TextArrangement: #TextOnly };
-genre      @title: 'Genre'  @Common: { Text: genreName, TextArrangement: #TextOnly, ValueListWithFixedValues };
-```
-
-**In steps 1 and 2**, SAP CAP's value lists don't return these names, so a pick couldn't fill them. The generator leaves the two texts out and lists them at the end of `catalog.as`. [`src/models/catalog.ui.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/models/catalog.ui.as) adds them back: `@ui.valueLabel` shows the name next to the key, and `@ui.valueHelp.fill` fills it on a pick.
-
-```atscript
-annotate Books {
-    // The key shows as its name, and a pick fills the name at once. SAP CAP's value list doesn't return the name,
-    // so the generator leaves these two out (see the end of catalog.as).
-    @ui.valueLabel 'authorName', 'text'
-    @ui.valueHelp.fill 'authorName', 'name'
-    @ui.valueHelp.column 'name' // the author picker lists names only: it replaces the generated ID and name columns
-    author_ID
-
-    @ui.valueLabel 'genreName', 'text'
-    @ui.valueHelp.fill 'genreName', 'name'
-    genre_code
-
-    @ui.form.hidden
-    authorName
-
-    @ui.form.hidden
-    genreName
-    // …
-}
-```
-
-**In step 3**, a table holds its own columns only. So the two names leave `Books`, and a writable view joins them in:
-
-```diff
--    @meta.label 'Author name'
--    @meta.readonly
--    @db.default.store
--    authorName?: string
--
--    @meta.label 'Genre name'
--    @meta.readonly
--    @db.default.store
--    genreName?: string
-+    // was: authorName and genreName, SAP CAP's names of the author and the genre (now in the view BookRow, below)
-```
-
-```diff
-+// was: nothing. SAP CAP's projection `CatalogService.Books { *, author.name as authorName, genre.name as genreName }`:
-+// each book with its author's and genre's names, read through this view and written to the Books table.
-+@db.view 'BookRows'
-+@db.view.for Books
-+@db.view.joins Authors, `Authors.ID = Books.author_ID`, 'left'
-+@db.view.joins Genres, `Genres.code = Books.genre_code`, 'left'
-+@db.view.writable
-+@meta.label 'Book'
-+export interface BookRow extends Books {
-+    @meta.label 'Author name'
-+    authorName?: Authors.name
-+
-+    @meta.label 'Genre name'
-+    genreName?: Genres.name
-+}
-```
-
-```diff
--// Not expressed in these types (2):
--// - CatalogService.Books/author_ID: text authorName (a pick of the value help does not fill the text, which would then go stale (the value list does not return it))
--// - CatalogService.Books/genre_code: text genreName (a pick of the value help does not fill the text, which would then go stale (the value list does not return it))
-+// was: the generator's list of what the types didn't express (the two texts, now in the view and catalog.ui.as)
-```
-
-- **Read through the view, written to the table.** `@db.view.writable` makes `BookRow` the books' read model. The books' controller is declared on `BookRow`, so it reads through the view and writes to `Books` ([writable views](https://db.atscript.dev/views/writable-views)).
-- **The same hints, on the view.** [`3_atscript_full/src/models/catalog.ui.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/catalog.ui.as) annotates `BookRow` now, with the hints of steps 1 and 2.
-- **No search box on the books.** SAP CAP answered OData's `$search`. Atscript DB searches a full-text index (`@db.index.fulltext`), and on SQLite a view doesn't search its table's index, so the books, read through `BookRow`, offer none. Filter by title in its column menu instead.
 
 ## Creating the SQLite tables with `asc db sync` {#choose-the-database}
 
@@ -242,9 +173,10 @@ With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and 
 [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/controllers.ts) has one controller per table, at step 2's paths:
 
 ```ts
-/** Books: read through the view BookRow (each book with its author's and genre's names), written to the table. */
-@TableController(BookRow, "api/catalog/Books")
-export class BooksController extends AsDbController<typeof BookRow> {
+/** Books, read and written. The page reads the names for the author and genre codes from Authors and Genres, whose
+ *  names bookshop.as marks as their dictionary labels (`@ui.dict.label`). */
+@TableController(Books, "api/catalog/Books")
+export class BooksController extends AsDbController<typeof Books> {
   // … onWrite, checkWrite and restock: below
 }
 
@@ -310,7 +242,7 @@ The bound action becomes a db action, with `BooksRestockParams` from the copy as
 
 ```ts
 @Post("actions/restock")
-@DbAction<typeof BookRow, ["stock"]>("restock", { label: "Restock", requiredFields: ["stock"] })
+@DbAction<typeof Books, ["stock"]>("restock", { label: "Restock", requiredFields: ["stock"] })
 async restock(
   @DbActionRows() rows: (Pick<Books, "ID" | "stock"> | undefined)[],
   @InputForm(BooksRestockParams) params: BooksRestockParams,
