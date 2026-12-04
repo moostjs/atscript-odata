@@ -171,6 +171,7 @@ const [page, customers, currencies] = await Promise.all([
 - **One `$batch` per service root, session and headers.** On SAP Gateway a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.
 - **A write validates its payload first**, and reads it before writing where it carries no `__etag` (see [Writes](./writes#version-tokens)): it joins the pass in which it is ready.
 - The `$batch` request is a write: the first one of a session fetches the CSRF token, which is then reused for three minutes.
+- **A write to a draft-enabled set never joins a batch**, auto-batched or given one, changesets included: its steps depend on each other's answers, so it runs alone after the batch, in call order, and is not atomic with the batch's other writes ([Draft-enabled Sets](./drafts#limits)).
 - **A call of several rows makes its own `$batch`**: an array `insert` (a changeset per row, see [Writes](./writes#several-rows-at-once)) and an action on several rows (see [Operations](./operations#several-rows)). The registration's `batch: false` sends their rows one by one too; an array `insert` given `{ batch: false }` as well.
 
 **Opt-outs.** Batching is off
@@ -238,7 +239,7 @@ The registration's `language` (from the models, or given) is the language the `$
 `meta()` answers what a Moost DB `/meta` answers for the same set: `crud` lists the reads and exactly the writes the set allows, `actions` the operations bound to it, every field carries the sort and filter capabilities and filter operators the service declares, `versionColumn` names the version token, `relations` the navigations the service expands, and aggregation facts where the set declares `$apply`. Atscript UI hides what a set cannot do from that.
 
 - **Row order.** A sort gets the key properties it leaves out appended in the direction of its last key; `pages()` without a sort and without a search is ordered by the key. Consecutive pages neither overlap nor skip rows, as far as the set can sort by its key.
-- **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) are listed and counted for their active entities: a read whose filter has no condition on `IsActiveEntity` gets `IsActiveEntity eq true`, so the user's drafts do not show next to them. Such sets take no write (see [Limitations](./limitations)).
+- **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) show their saved rows only, never a draft. On OData v4 a write runs the service's draft steps inside one save, and an own draft left in another app is a conflict; on OData v2 such sets take no write (see [Draft-enabled Sets](./drafts)).
 - **Paging links** of the service are followed inside one read up to the asked limit; a read that would need more pages than `maxPages` (default 100) fails rather than return part of the rows.
 
 ## Views and computed columns {#computed-columns}

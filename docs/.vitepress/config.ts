@@ -220,6 +220,7 @@ const guideSidebar = [
     text: "Reading and Writing",
     items: [
       { text: "Writes and Concurrency", link: "/guide/writes" },
+      { text: "Draft-enabled Sets", link: "/guide/drafts" },
       { text: "Operations", link: "/guide/operations" },
       { text: "Aggregation", link: "/guide/aggregation" },
       { text: "Errors", link: "/guide/errors" },

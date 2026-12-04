@@ -129,7 +129,7 @@ class ODataNotSupportedError extends DbError {
 }
 ```
 
-An operation the adapter refuses before any request: one OData cannot express (a write by filter, a field operator, a grouped read `$apply` has no form for), or one the service model does not allow (a write to a set that is not insertable, updatable or deletable, or is draft-enabled). A `DbError` with code `NOT_SUPPORTED`, which moost-db answers `400`. Its one entry has no `params`, as Moost DB's own `NOT_SUPPORTED`, and is coded `NOT_SUPPORTED`, or as the browser client codes the same refusal (`entry`): a field operator `UNSUPPORTED_FIELD_OPERATOR` at its field, a version number `CAS_NOT_SUPPORTED` at `$cas`. The browser client answers a write the set does not allow, and a grouped read it cannot answer, with the same entry ([`dbFailureOf`](./odata#dbfailureof)).
+An operation the adapter refuses before any request: one OData cannot express (a write by filter, a field operator, a grouped read `$apply` has no form for), or one the service model does not allow (a write to a set that is not insertable, updatable or deletable, or one the draft steps of a draft-enabled set cannot carry, as every write on OData v2). A `DbError` with code `NOT_SUPPORTED`, which moost-db answers `400`. Its one entry has no `params`, as Moost DB's own `NOT_SUPPORTED`, and is coded `NOT_SUPPORTED`, or as the browser client codes the same refusal (`entry`): a field operator `UNSUPPORTED_FIELD_OPERATOR` at its field, a version number `CAS_NOT_SUPPORTED` at `$cas`. The browser client answers a write the set does not allow, and a grouped read it cannot answer, with the same entry ([`dbFailureOf`](./odata#dbfailureof)).
 
 ## Functions
 
@@ -272,7 +272,10 @@ The options of [`createODataSpace`](#createodataspace): live, or over an engine 
 ### `ODataLiveSpaceOptions`
 
 ```ts
-type ODataLiveSpaceOptions = Omit<ODataSourceOptions, "verdicts" | "batch"> &
+type ODataLiveSpaceOptions = Omit<
+  ODataSourceOptions,
+  "verdicts" | "batch" | "draftLeftovers" | "warn"
+> &
   Pick<TDbSpaceOptions, "logger" | "onClose" | "unwritable"> & {
     /** $batch settings: maxParts only (a Moost server never auto-batches); false: no $batch at all. */
     batch?: false | { maxParts?: number };
@@ -283,7 +286,7 @@ type ODataLiveSpaceOptions = Omit<ODataSourceOptions, "verdicts" | "batch"> &
   };
 ```
 
-A live space: everything [`ODataSourceOptions`](./odata#odatasourceoptions) takes but `verdicts`, which a space always sets (it holds the live service to the build's operations), and the space's own options. Its engine never auto-batches (`batch.auto` is the browser's: see [auto-batching](./odata#odataservicetransportoptions)): every call goes out as the request that made it sends it. A `$batch` goes out only where one table call holds several independent calls: an operation on several rows (`callOperation`).
+A live space: everything [`ODataSourceOptions`](./odata#odatasourceoptions) takes but `verdicts`, which a space always sets (it holds the live service to the build's operations), and the space's own options. It also sets the engine's [`draftLeftovers`](./odata#odataservicesettings) to `"reclaim"` (an own draft left by a crashed write is discarded after ten minutes: [Leftover drafts](/guide/drafts#leftover-drafts)) and its `warn` to the space's logger. Its engine never auto-batches (`batch.auto` is the browser's: see [auto-batching](./odata#odataservicetransportoptions)): every call goes out as the request that made it sends it. A `$batch` goes out only where one table call holds several independent calls: an operation on several rows (`callOperation`).
 
 | Option                                                                                           | Meaning                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

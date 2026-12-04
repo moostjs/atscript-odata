@@ -622,6 +622,8 @@ One OData service: its model, and reads and writes that go out as OData requests
 
 Writes drop members the service maintains (computed ones always, immutable ones in an update or replace, update-only ones in a create) and report them in `dropped`. In Node a write needs an explicit session. See [Writes and concurrency](/guide/writes).
 
+On a draft-enabled entity set (`draft` of [`describeEntitySet`](#describeentityset)), `create`, `update`, `replace` and `remove` run the service's draft steps inside the one call, by the business key, and answer as a plain write would: see [Draft-enabled Sets](/guide/drafts). A write the steps cannot carry throws `ODataWriteError` `DRAFT_NOT_SUPPORTED` before any request; a draft or lock that blocks it throws `DRAFT_LOCKED`. Queued in an [`ODataBatch`](#odatabatch) or a changeset, such a write never joins it: it runs alone once the batch has gone out, in call order.
+
 ### `ODataBatch`
 
 ```ts
@@ -818,10 +820,18 @@ interface ODataServiceSettings {
   write?: WriteRequestOptions;
   /** false: an entity set is searchable only where the metadata says so. */
   search?: false;
+  /** An own draft that blocks a draft write: a conflict (report), or discarded when older than ten minutes (reclaim). */
+  draftLeftovers?: "report" | "reclaim";
+  /** Where the engine logs what it fails no call for (a draft it could not discard). Default console.warn. */
+  warn?: (message: string) => void;
 }
 ```
 
 **`search: false`**: an entity set is searchable only where its metadata says so (a `Capabilities.SearchRestrictions` record whose `Searchable` is not false, v2 `sap:searchable="true"`: `EntitySetCapabilities.searchDeclared`), not by the OData v4 default, which takes every set without `SearchRestrictions` as searchable. For a v4 service that refuses `$search` and declares nothing (Northwind and other services built on WCF Data Services or ASP.NET Web API): the engine's model (`service.model`) then gives such sets `searchable: false`, `/meta` of both hosts says so (Atscript UI shows no search box), and a search is refused before any request (`ODataQueryError` `NOT_SEARCHABLE`). The engines of its value-help services take it too. On v2 it changes nothing: a v2 set is searchable only by `sap:searchable`. A space and a browser registration take it as one of their options.
+
+**`draftLeftovers`**: what a write to a draft-enabled set does when the service refuses its Edit (or a root's `DELETE`) because a draft of the record exists that the caller's user made. `"report"` (the default, the browser client's): a conflict, `ODataWriteError` `DRAFT_LOCKED` with the message "You have an unsaved draft of this record in another app.", since the draft may be the user's unsaved work in an SAP Fiori® app. `"reclaim"` (a Moost server's live space): a draft last changed more than ten minutes ago is the leftover of a write that crashed between its steps; it is discarded and the request sent again, once, and a younger one is a conflict with the service's message. For an engine whose user works in no other app. Another user's draft is always a conflict and never touched. The hosts set it on the engines they create, and their options don't take it; a space or registration over an engine at hand keeps that engine's. See [Leftover drafts](/guide/drafts#leftover-drafts).
+
+**`warn`**: where the engine logs what it fails no call for: a draft it could not discard after a failed draft write (the service removes it later). Default `console.warn`; a Moost server's live space passes its logger.
 
 ### `ODataSendInit`
 
@@ -1458,7 +1468,14 @@ What a read may do with one property path: whether it can be filtered, sorted an
 function writeRefusal(
   set: Pick<
     EntitySetDescription,
-    "name" | "addressable" | "draft" | "parameters" | "insertable" | "updatable" | "deletable"
+    | "name"
+    | "addressable"
+    | "draft"
+    | "draftRefused"
+    | "parameters"
+    | "insertable"
+    | "updatable"
+    | "deletable"
   >,
   write: EntitySetWrite,
 ): ODataWriteError | undefined;
@@ -1466,7 +1483,7 @@ function writeRefusal(
 type EntitySetWrite = "insert" | "update" | "delete";
 ```
 
-Why a write is refused on an entity set, as an `ODataWriteError` (`NOT_ADDRESSABLE`, `DRAFT_NOT_SUPPORTED`, `NOT_INSERTABLE`, `NOT_UPDATABLE`, `NOT_DELETABLE`), or `undefined` when it is allowed. The one rule the engine, the browser client and the Moost server refuse writes by. It reads seven facts of the set's [`describeEntitySet`](#describeentityset) description: pass the description, or just those.
+Why a write is refused on an entity set, as an `ODataWriteError` (`NOT_ADDRESSABLE`, `DRAFT_NOT_SUPPORTED`, `NOT_INSERTABLE`, `NOT_UPDATABLE`, `NOT_DELETABLE`), or `undefined` when it is allowed. The one rule the engine, the browser client and the Moost server refuse writes by. It reads eight facts of the set's [`describeEntitySet`](#describeentityset) description: pass the description, or just those. A draft-enabled set refuses only the writes its `draftRefused` names (`DRAFT_NOT_SUPPORTED`, with the reason): every write on OData v2.
 
 ### `allowedWrites`
 
@@ -1493,15 +1510,19 @@ interface EntitySetDescription {
   /** Advisory: reads are sent without the filter. */
   requiresFilter: boolean;
   requiredFilters: string[];
+  /** On a draft-enabled set, the business key: no IsActiveEntity, no DraftUUID. */
   key: string[];
   /** The key properties the set can be sorted by: what paged reads are ordered by. */
   sortableKey: string[];
   navigations: NavigationDescription[];
+  /** Creates allowed; for a draft-enabled node, by its parent navigation (NavigationRestrictions). */
   insertable: boolean;
   updatable: boolean;
   deletable: boolean;
-  /** Draft-enabled (Common.DraftRoot / DraftNode): read for active entities, not written. */
+  /** Draft-enabled (Common.DraftRoot / DraftNode): saved rows read, writes through the draft steps. */
   draft?: "root" | "node";
+  /** The writes of a draft-enabled set its draft steps cannot carry, each with why. */
+  draftRefused?: Partial<Record<EntitySetWrite, string>>;
   /** Optimistic concurrency: present when declared (an empty list declares it without properties). */
   optimisticConcurrency?: string[];
   /** Holds the parameters of a parameterized view. */
@@ -1678,6 +1699,7 @@ type ODataWriteErrorCode =
   | "NOT_DELETABLE"
   | "NOT_ADDRESSABLE"
   | "DRAFT_NOT_SUPPORTED"
+  | "DRAFT_LOCKED"
   | "UNSUPPORTED_DEEP_UPDATE"
   | "UNSUPPORTED_NAVIGATION"
   | "UNSUPPORTED_PARAMETER"
@@ -1699,6 +1721,8 @@ A write or operation call cannot be turned into a request: the model refuses it 
 | `DECLARED_PARAMETER`      | `extra` names a parameter the operation declares: give it in `params`.                                                                                                                                                                                         |
 | `OPERATION_GONE`          | The live service no longer has the operation the build was made for (a refusal of a source created with `verdicts`).                                                                                                                                           |
 | `CHANGESET_WITHOUT_BATCH` | An operation called on several rows as one changeset (`changeSet`) with no `$batch` to send it in (`batch: false`, a service without `$batch`): one call after the other cannot be applied all or none. [`dbFailureOf`](#dbfailureof) answers `NOT_SUPPORTED`. |
+
+Of a write to a draft-enabled set ([Draft-enabled Sets](/guide/drafts)): `DRAFT_NOT_SUPPORTED`, the draft steps cannot carry the write (OData v2, a root created only through a NewAction, a child row with no way to its root), thrown before any request; `DRAFT_LOCKED`, a draft or lock of the service blocks the write (someone else's, or an own one the host does not discard), with the service's message (the browser client's for an own draft) and the service's answer as its `cause`.
 
 ### `ODataServiceError`
 
@@ -1871,6 +1895,7 @@ The one mapping of the engine's failures both hosts answer with: `@atscript/db-o
 | --------------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ODataQueryError` `UNSUPPORTED_AGGREGATE`, `UNSUPPORTED_ON_V2`                                            | `NOT_SUPPORTED` (400)         | one at the error's path                                                                                                                                                           |
 | `ODataWriteError` of [`writeRefusal`](#writerefusal) (`NOT_INSERTABLE`, …)                                | `NOT_SUPPORTED` (400)         | one at `""`                                                                                                                                                                       |
+| `ODataWriteError` `DRAFT_LOCKED` (a draft or lock blocks the write)                                       | `CONFLICT` (409)              | one at `""`, the service's code (else `DRAFT_LOCKED`)                                                                                                                             |
 | any other `ODataQueryError`                                                                               | `INVALID_QUERY` (400)         | one: `UNKNOWN_FIELD` or `FIELD_NOT_PERMITTED` (with `params`) at the field, `UNKNOWN_RELATION` at `$with` (`params.relation` the dotted name), else the engine's code at the path |
 | any other `ODataWriteError`                                                                               | `INVALID_QUERY` (400)         | one at the payload path, the engine's code (`INVALID_VALUE`, …)                                                                                                                   |
 | `ODataValueError`                                                                                         | `INVALID_QUERY` (400)         | one at the property                                                                                                                                                               |

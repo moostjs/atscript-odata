@@ -37,7 +37,7 @@ annotate Coffee {
 
 Try it in the live demo on [a coffee's page](https://browser.demo.odata.atscript.dev/coffees/17) and [the coffee list](https://browser.demo.odata.atscript.dev/coffees) ([how](/demo/browser#custom-form-fields)). The demo's coffee brand is just a palette, fonts, a few images and a few style overrides ([how](/demo/browser#your-own-look)).
 
-**What we don't do.** No floorplans, no draft editing, and not the SAP Fiori look: you compose the screens from tables, forms and pickers ([when SAP's tools fit better](#when-sap-tools-fit-better)).
+**What we don't do.** No floorplans, no long-lived drafts, and not the SAP Fiori look: you compose the screens from tables, forms and pickers ([when SAP's tools fit better](#when-sap-tools-fit-better)).
 
 ### Own layout
 
@@ -77,11 +77,20 @@ The v2 model has `read` and `callFunction`. On a server, you need a separate cli
 
 Start small, and go further when you need to:
 
-1. **Browser app.** Each user's own login, in your SAP ABAP® system as a BSP app or behind a reverse proxy. No drafts yet.
+1. **Browser app.** Each user's own login, in your SAP ABAP® system as a BSP app or behind a reverse proxy.
 2. **Moost server.** Your own users and rules, actions on all matching rows, scripts and jobs. SAP's checks and change logs see one technical user.
 3. **Open stack.** For services your team owns, like SAP CAP apps: one group of related sets at a time, to PostgreSQL, MySQL, SQLite or MongoDB. Needs the Moost server.
 
 [Choose Your Path](./choose-your-path) compares them.
+
+## Drafts without a draft feature {#drafts}
+
+Some services take changes only through drafts, as RAP and SAP CAP's `@odata.draft.enabled` do. On OData v4, Atscript OData runs their draft steps inside one ordinary save, so your app writes to them like to any other set and never sees a draft ([Draft-enabled Sets](./drafts)).
+
+Atscript itself has no draft feature, on purpose:
+
+- **Nothing to remove later.** Your code holds no draft concept, so when the backend moves to Atscript DB, the same insert or update goes straight to the database.
+- **Business drafts are app data.** A business that really works with drafts (long forms, shared work in progress, approvals) models them as data of its own, a status field or a requests table, the same way before and after a migration ([how](/from-cap/atscript-db#drafts)).
 
 ## Licenses: ours and SAP CAP's {#the-licences-plainly}
 
@@ -99,7 +108,7 @@ This is not legal advice. Read the licenses for your own setup.
 Stay with SAP's tools when:
 
 - **Your app fits the standard floorplans.** An app expressed almost entirely through annotations "survives an S/4HANA upgrade with minimal rework" ([Rakesh Narayan](https://rakeshnarayan.com/articles/fiori-elements-vs-freestyle-sapui5-the-clean-core-trade-off/)).
-- **You need draft editing.** We refuse writes to draft-enabled sets ([Limitations](./limitations)).
+- **Your users keep drafts open:** editing over several sessions, autosave, coming back later. We save a draft-enabled set in one go and keep no draft open ([Draft-enabled Sets](./drafts)).
 - **The app must live in the SAP Fiori launchpad.** Ours opens from a tile or a link, outside the shell, without intent-based navigation or launchpad settings ([Open it](./deploy-bsp#open-it)).
 - **Key users adapt the app themselves.** SAP's apps take key-user changes and saved views without code ([SAPUI5 flexibility](https://github.com/SAP-docs/sapui5/blob/main/docs/04_Essentials/sapui5-flexibility-adapting-uis-made-easy-a8e55aa.md)).
 - **You need vendor support** and long-term maintenance for the UI.
@@ -117,7 +126,8 @@ Stay with SAP's tools when:
 ## What's missing today {#where-it-stands-today}
 
 - **It's a preview.** The OData packages are 0.0.x; their APIs may still change.
-- **No drafts, no floorplans,** no launchpad shell.
+- **No long-lived drafts, no floorplans,** no launchpad shell. OData v2 draft-enabled sets are read-only for now.
+- **Drafts on RAP** are built to SAP's documented protocol and tested on SAP's Fiori mock server, not yet on a live RAP system ([how it was tested](./drafts#verification)).
 - **No benchmarks** against UI5, so no speed claims.
 - **The live demo runs on a mock server,** SAP's open-source [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core), not a real SAP system ([The service](/demo/#the-service)).
 

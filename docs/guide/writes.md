@@ -31,6 +31,8 @@ await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that re
 - **An array write is not a transaction**: when a row fails, the rows before it stay written, and for an insert the rows after it too (see [Several rows at once](#several-rows-at-once)). On the server an array update or replace names no row yet.
 - **OData v2 `MERGE`** goes out as the real verb. Behind a proxy that refuses it, create the service with `merge: "tunnel"` (`POST` with `X-HTTP-Method: MERGE`).
 
+On a draft-enabled OData v4 set (RAP, SAP® CAP's `@odata.draft.enabled`), each of these writes runs the service's draft steps inside one save, and answers the same. See [Draft-enabled Sets](./drafts).
+
 ## Several rows at once
 
 An array insert goes out as one OData `$batch`, each row in a changeset of its own, on both hosts:
@@ -42,6 +44,7 @@ await orders.insert([first, second, third]); // POST $batch: three changesets of
 - **Not atomic**: a row the service refuses rolls nothing else back, and the rows after it still run (on OData v4 the batch asks the service to continue past a failure). A changeset of one row works on every backend, also the classic SAP® Gateway services that refuse a changeset of several operations.
 - **One CSRF token, one round trip**, as many rows as `batch.maxParts` allows per `$batch` (100 by default; more rows go out as several).
 - **One row** is one plain `POST`, its failure its own.
+- **On a draft-enabled set** the rows go one after the other, each its own save, never in a `$batch` (see [Draft-enabled Sets](./drafts#limits)).
 
 What it answers keeps Atscript DB's `insertMany` contract:
 
@@ -99,7 +102,7 @@ On OData v4, an entity of a type that takes part in inheritance (it has a base t
 | What                                                                                     | Browser client                                            | Server                                                                                                                                    |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | A write the set does not allow (not insertable, updatable, deletable)                    | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
-| Any write to a draft-enabled set                                                         | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
+| Any write to an OData v2 draft-enabled set, or one the draft steps cannot carry          | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
 | Any write to a set reached only through a navigation                                     | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
 | A payload the type rejects                                                               | `ClientValidationError`, by field                         | `400` with the field paths                                                                                                                |
 | A value in a `@db.rel.store` navigation                                                  | `NAV_STORE_WRITE`                                         | `NAV_STORE_WRITE`                                                                                                                         |
@@ -178,7 +181,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 - Field operators (`$inc`, `$mul`) and integer versions.
 - Transactions: multi-row and nested writes cannot roll back.
 - OData deep insert on the server (nested rows are written one by one, and only as deep as the type's `@db.depth.limit`, which a generated type leaves at `0`: raise it in an `annotate` file, see [Relations in writes](./relations#relations-in-writes)).
-- Draft editing: draft-enabled sets are read-only. Planned; see [Limitations](./limitations).
+- Long-lived drafts: a write to a draft-enabled set is one save, and no draft stays open ([Draft-enabled Sets](./drafts#limits)). OData v2 draft-enabled sets are read-only for now.
 
 ## DOs and DON'Ts
 
@@ -190,6 +193,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 
 ## See also
 
+- [Draft-enabled Sets](./drafts): writes to sets that take changes only through drafts.
 - [Errors](./errors): how a refusal of the service reaches the form.
 - [`writeRefusal`](/api/odata#writerefusal), [`allowedWrites`](/api/odata#allowedwrites): the write rule for your own code.
 - [Atscript DB optimistic concurrency](https://db.atscript.dev/api/versioning): `$cas` and version columns.

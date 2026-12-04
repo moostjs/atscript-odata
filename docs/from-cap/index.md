@@ -33,7 +33,7 @@ From step 2 on, the page calls the same URLs, such as `/api/catalog/Books`. So i
 
 **What doesn't move:**
 
-- **Drafts.** Entities with `@odata.draft.enabled` are read-only: Atscript OData reads their active entities and refuses every write. Keep editing them in your existing app ([Limitations](/guide/limitations#not-supported-yet)).
+- **SAP CAP's drafts.** In steps 1 and 2, entities with `@odata.draft.enabled` save like any other: Atscript OData runs SAP CAP's draft steps inside each save, and the page never sees a draft ([Draft-enabled Sets](/guide/drafts)). Drafts kept open across visits stay with your SAP Fiori® apps. In step 3 there's no draft to move ([Drafts](./atscript-db#drafts)).
 - **SAP Fiori® elements layouts.** `@UI.LineItem`, `@UI.FieldGroup` and the other layout annotations aren't read. You lay out the screens yourself.
 - **Labels in each user's own language.** The labels come in the one language you saved the `$metadata` in ([Limitations](/guide/limitations#by-design)).
 - **OData, after step 3.** Atscript DB serves its own REST protocol. An SAP Fiori elements app or an integration that reads your OData service still needs one, so keep those sets on SAP CAP, or stop at step 2.

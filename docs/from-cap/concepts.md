@@ -42,6 +42,7 @@ This page maps what you write in the SAP® Cloud Application Programming Model (
 | `srv.before(…)`, `srv.on(…)`                                | controller hooks: `onWrite`, `transformFilter`, `guardWrite`, `checkWrite`                                                             |
 | `@restrict`, `@requires`                                    | Aooth: `@ArbacResource`, `@ArbacAction`                                                                                                |
 | `cds deploy`                                                | `asc db sync`                                                                                                                          |
+| `@odata.draft.enabled`                                      | nothing: drafts your business works with are app data, such as a status field ([Drafts](./atscript-db#drafts))                         |
 | `SELECT.from(Books).where(…)` (CQL)                         | `table.findMany({ filter, controls })`                                                                                                 |
 
 ## Model

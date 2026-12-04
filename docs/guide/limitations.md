@@ -10,7 +10,7 @@ Where OData and Atscript disagree, the limitation is explicit: an operation that
 
 Planned.
 
-- **Draft editing.** A draft-enabled entity set (`Common.DraftRoot`, `Common.DraftNode`, as RAP and SAP CAP declare them) is read and counted for its active entities: a read whose filter has no condition on `IsActiveEntity` gets `IsActiveEntity eq true`. A read by key reads the key it is given. Every write to such a set is refused before any request, `400` `NOT_SUPPORTED` on both hosts (the engine's refusal, `ODataWriteError` `DRAFT_NOT_SUPPORTED`, is the error's `cause`), and `crud` lists none.
+- **Writes to OData v2 draft-enabled sets** (SAP® Gateway's BOPF drafts, RAP on OData v2). They are read for their saved rows, and every write is refused before any request, `400` `NOT_SUPPORTED` on both hosts with the reason (the engine's refusal, `ODataWriteError` `DRAFT_NOT_SUPPORTED`, is the error's `cause`); `crud` lists none. OData v4 draft-enabled sets take writes: see [Draft-enabled Sets](./drafts).
 
 Also on the list for later, without a date: JSON `$batch`, OData v2 analytical services, parameterized entity sets, OData deep insert through the server, value lists from OData v2 annotation documents, singletons and media streams.
 
@@ -26,6 +26,11 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 - **`Capabilities.InsertRestrictions/RequiredProperties`** keeps a number it lists required on create. It makes no other field required.
 - **A complex type's member set on create only or never on create** carries no annotation (Atscript DB takes `@db.writable.*` on a top-level field only), so a form offers it in both modes; the hosts drop a change the service would refuse without notice, also on a space with `unwritable: "reject"`. A property of the entity itself is marked (see [Writes](./writes#what-the-service-maintains-is-not-sent)).
 - **Per-set lists of what a create or an update may not set** (`Capabilities.InsertRestrictions/NonInsertableProperties`, `UpdateRestrictions/NonUpdatableProperties`) are not read: only the property's own facts are.
+
+**Draft-enabled sets**
+
+- **No version check on a child row's write**, **one row at a time** and never in a `$batch` changeset, **no long-lived drafts** (editing across requests, autosave, resume), a few sets that stay read-only, and no replace on SAP CAP under `cds.odata.put_as_replace`. See [Limits](./drafts#limits).
+- **RAP drafts** are built to SAP's documented protocol and tested on SAP's Fiori mock server, not yet on a live RAP system ([How it was tested](./drafts#verification)).
 
 **`$batch`**
 
@@ -99,6 +104,7 @@ The two hosts agree on everything the core decides: requests, refusals, write ru
 | Atscript DB's filter and sort opt-ins             | `@db.table.filterable 'manual'`, `@db.column.filterable` / `.sortable` and `@db.rel.filterable` are ignored: the service's restrictions decide | Moost DB honours them, on top of the service's restrictions                                                                                                                                                                                                                  |
 | Views                                             | thin views only; computed with the user's authorizations                                                                                       | projection views read through their entity set; computed in `computeHost` with the server's credentials                                                                                                                                                                      |
 | A foreign key to a set a view serves              | the picker reads the entity set: its `db.http.path` stays the set's URL                                                                        | the picker opens the writable view's controller, which Moost DB publishes as the set's `db.http.path`                                                                                                                                                                        |
+| An own draft left behind by a crashed save        | a conflict: "You have an unsaved draft of this record in another app."                                                                         | discarded once it is more than 10 minutes old, and the save goes on; a younger one is a conflict ([Leftover drafts](./drafts#leftover-drafts))                                                                                                                               |
 
 ::: tip See it live
 Open the network tab on the Overview: the [browser app](https://browser.demo.odata.atscript.dev/) sends one `$batch`, the page of the [Moost server app](https://moost.demo.odata.atscript.dev/) four REST calls. On [Orders](https://moost.demo.odata.atscript.dev/orders), only the Moost app offers all matching rows. Code: [`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/odata.ts); [`src/ui/api.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/ui/api.ts).

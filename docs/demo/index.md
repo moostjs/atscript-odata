@@ -48,6 +48,8 @@ The paths are the same in both apps; the links open the browser app. Coffee 17 a
 
 The [Roastery service](https://demo.odata.atscript.dev/) is OData v4 at `https://demo.odata.atscript.dev/odata/v4/roastery`, with a public [`$metadata`](https://demo.odata.atscript.dev/odata/v4/roastery/$metadata). Every visitor shares its data, which resets every 30 minutes. It is the open-source mock server [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core) (Apache-2.0) behind a guard that admits the requests the apps send. Its source is the [atscript-odata-demo-service](https://github.com/moostjs/atscript-odata-demo-service) repo.
 
+Orders and their items are draft-enabled on the service, so both apps' order saves go through drafts without the app code knowing ([Draft-enabled Sets](/guide/drafts)). Coffees and cafés have no drafts.
+
 ## Run the demo apps locally {#run-them-locally}
 
 Each app runs with `pnpm install` and `pnpm dev` (Node 22.12 or newer, pnpm 10), against the public service. Each walkthrough's **Run it** has the details: [browser](./browser#run-it), [Moost](./moost#run-it).

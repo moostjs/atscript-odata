@@ -219,7 +219,7 @@ The example asks for no login. With one, the browser's session is the login: use
 
 ## What the browser app doesn't cover {#not-covered}
 
-- **Drafts.** Draft-enabled entities are read-only for now: keep editing them in your existing app ([Limitations](/guide/limitations#not-supported-yet)).
+- **Drafts kept open.** A draft-enabled entity saves in one go: SAP CAP's draft steps run inside each save ([Draft-enabled Sets](/guide/drafts)). Editing a draft over several visits stays with your SAP Fiori apps. With `cds.odata.put_as_replace` on, a replace of one fails: use update ([Limits](/guide/drafts#limits)).
 - **Your SAP Fiori apps** keep working next to the new page, against the same service.
 
 Next: [2. A Moost server in front of SAP CAP](./moost-server).

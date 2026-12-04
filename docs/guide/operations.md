@@ -48,7 +48,7 @@ Atscript UI shows the db actions of `OrderSet` as buttons on its table (with a f
 | An OData v4 action or function bound to an entity; an OData v2 import with `sap:action-for` whose parameters cover the key | A db action on **rows** of each set of the type: the row's key fills the call, the form holds the rest | The same db action, on the set's client       |
 | An OData v4 action or function bound to the collection; a v2 `sap:action-for` import that does not cover the key           | A db action on the **table**, the whole parameter list as its form                                     | The same db action, on the set's client       |
 | An unbound function import, action import or function import                                                               | A **route** of the service's operations base: `POST`, the parameters as the JSON body, no UI           | `odata.call(ops.GetPrice, { params })`, no UI |
-| A draft lifecycle operation; one the service marks never available                                                         | Nothing                                                                                                | Nothing                                       |
+| A draft lifecycle operation (a write runs it: see [Draft-enabled Sets](./drafts)); one the service marks never available   | Nothing                                                                                                | Nothing                                       |
 
 Each operation has a generated `<Name>Params` interface in the `.as` file, its form (see [Generating Models](./generating-models#operations)), and a typed handle in the model module's `ops`.
 

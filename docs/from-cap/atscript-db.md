@@ -279,6 +279,27 @@ Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock pa
 
 [Moost DB customization](https://db.atscript.dev/http/customization) lists every hook.
 
+## Drafts: nothing to remove {#drafts}
+
+SAP CAP's `@odata.draft.enabled` doesn't move, and nothing in the app needs it to. In steps 1 and 2 the page saved draft-enabled entities in one go, with no draft concept in its code ([Draft-enabled Sets](/guide/drafts)). In step 3 the same insert or update goes straight to the database.
+
+If your business really works with drafts (a long form filled in over days, work in progress shared by a team, a change that waits for approval), make them app data. It's the same model before and after the move, on SAP CAP as on Atscript DB. A status field covers most of it:
+
+```atscript
+@db.table 'Orders'
+export interface Order {
+    // …
+    @meta.label 'Status'
+    @db.default 'draft'
+    status: 'draft' | 'submitted' | 'approved'
+}
+```
+
+- The form saves as often as the user likes; the order stays a `draft` until it is submitted.
+- Lists of finished orders filter on `status`.
+- A rule in `checkWrite` refuses a `submitted` order that isn't complete.
+- For a change that waits for approval, a requests table holds the proposed values, and approving a request writes them to the order.
+
 ## Dropping the SAP CAP runtime {#drop-the-sap-cap-runtime}
 
 Step 3 has no `.cds` files, no `srv/`, no `src/generated/`, and no `@sap/*` package; only `db/data/*.csv` stays, for the seed. In your app, when the last set has moved:
