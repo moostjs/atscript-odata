@@ -215,6 +215,7 @@
       <Annotations Target="SAP__self.ProjectsType/ProjectUUID">
         <Annotation Term="SAP__core.Computed"/>
         <Annotation Term="SAP__common.Label" String="Project ID"/>
+        <Annotation Term="SAP__common.Text" Path="ProjectName"/>
       </Annotations>
       <Annotations Target="SAP__self.ProjectsType/ProjectName">
         <Annotation Term="SAP__common.Label" String="Project Name"/>

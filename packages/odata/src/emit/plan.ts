@@ -819,9 +819,14 @@ class Planner {
     return path !== undefined && path !== name && isIdentifier(path) ? path : undefined;
   }
 
-  /** The key of an entity type: its own, or the nearest ancestor's. */
-  private keyOf(node: TypeNode): string[] {
+  /** The key of an entity type: its own, or the nearest ancestor's (with its draft parts). */
+  private wireKeyOf(node: TypeNode): string[] {
     return [node, ...this.ancestors(node)].map(ownKey).find((key) => key.length > 0) ?? [];
+  }
+
+  /** The key an app knows of an entity type: a draft-enabled type's without its draft parts. */
+  private keyOf(node: TypeNode): string[] {
+    return appKeyNames(this.model, node.model.name, this.wireKeyOf(node));
   }
 
   /** Resolves a structural property or a parameter to an Atscript type, or says why it has none. */
@@ -2047,7 +2052,8 @@ class Planner {
       if (!v2) {
         level = c.binding!.collection ? "table" : "rows";
       } else {
-        const key = this.keyOf(bound.node);
+        // The whole key: a v2 import takes a draft type's draft parts too, which the engine fills.
+        const key = this.wireKeyOf(bound.node);
         const covered = key.length > 0 && key.every((k) => c.params.some((p) => p.name === k));
         level = covered ? "rows" : "table";
         if (covered) keyParameters = key;
