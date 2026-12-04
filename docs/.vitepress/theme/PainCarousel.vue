@@ -28,7 +28,7 @@ const SLIDES = [
     links: [
       {
         text: "Try it in the demo",
-        href: "https://browser.demo.odata.atscript.dev/orders/1091",
+        href: "https://browser.demo.odata.atscript.dev/orders/new",
       },
     ],
     art: "valuehelp",

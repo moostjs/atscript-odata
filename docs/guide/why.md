@@ -49,7 +49,7 @@ In our experience, SAP Fiori elements works well for standard apps and for demos
 
 After a rewrite, SAP's [smart controls](https://github.com/SAP-docs/sapui5/blob/main/docs/03_Get-Started/step-2-smart-field-with-value-help-3361e27.md) ([v2 only](https://github.com/SAP-docs/sapui5/blob/main/docs/10_More_About_Controls/sap-ui-comp-0cbbeba.md)) and [building blocks](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/building-blocks-24c1304.md) (v4) still read value helps, texts and labels from the annotations; with plain UI5 controls, React or Vue, you wire them up yourself.
 
-**What we do instead.** Lay out your screens in Vue from day one, so growing requirements never force a rewrite. Tables, forms and pickers still read value helps, texts and labels from the annotations ([full list](./generating-models#what-is-generated)). Try it in the [live demo](https://browser.demo.odata.atscript.dev/orders/1091): on an order, pick a café, and its city fills in from the service's value list.
+**What we do instead.** Lay out your screens in Vue from day one, so growing requirements never force a rewrite. Tables, forms and pickers still read value helps, texts and labels from the annotations ([full list](./generating-models#what-is-generated)). Try it in the [live demo](https://browser.demo.odata.atscript.dev/orders/new): on a new order, pick a café, and its city fills in from the service's value list.
 
 **What we don't do.** We don't read the layout annotations (`UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup`, except their action records), and we don't apply a dynamic `Common.FieldControl`. Your screens decide the layout.
 

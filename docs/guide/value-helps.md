@@ -63,7 +63,7 @@ A pick writes the list's `Out` and `InOut` parameters into the form, one `@ui.va
 A property the service computes carries no length or format constraint (`@expect.*`) in the generated type: a picked text longer than the declared `MaxLength` does not block the save.
 
 ::: tip See it live
-Open [order 1091](https://browser.demo.odata.atscript.dev/orders/1091) in the browser app and pick another Café: the Ship-to city follows. Code: [`src/generated/roastery.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/generated/roastery.as).
+Open a [new order](https://browser.demo.odata.atscript.dev/orders/new) in the browser app and pick a Café: the Ship-to city follows. Code: [`src/generated/roastery.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/generated/roastery.as).
 :::
 
 ### Columns
