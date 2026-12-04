@@ -81,10 +81,16 @@ Without `$batch` (the space's or the registration's `batch: false`, `{ batch: fa
 
 - **Computed properties** (`Core.Computed`, v2 `StoreGeneratedPattern`, `sap:creatable` and `sap:updatable` false) are never sent. A computed scalar carries `@db.default.store` next to its `@meta.readonly` in the generated type: a create form shows it read-only, and neither the form, the client's preflight nor the server's validation demands it. A key the service assigns comes back in `insertedId`.
 - **A GUID the service fills in when left out** (`Core.ComputedDefaultValue`, SAP CAP's `cuid` keys) carries `@db.default.uuid`: a create without it gets one from the table layer (server) or leaves it to the service (browser), and a given one is sent.
-- **A number an SAP service declares `Nullable="false"`** (SAP Gateway, RAP; not a key, a foreign key, a `Mandatory` property or one the entity set requires on create) carries `@db.default.store` without `@meta.readonly`: a create without it leaves it to the service, which stores 0, and a given one is sent. A replace that leaves it out sets it to 0, as a PUT resets what it leaves out. An update still refuses an empty one, as SAP does.
-- **Immutable properties** are dropped from an update or replace, **update-only ones** from a create. They carry no annotation, so a form offers them in both modes; a change the service would refuse is dropped.
+- **A number an SAP service declares `Nullable="false"`** (SAP Gateway, RAP; not a key, a foreign key, a `Mandatory` property, one never set on create or one the entity set requires on create) carries `@db.default.store` without `@meta.readonly`: a create without it leaves it to the service, which stores 0, and a given one is sent. A replace that leaves it out sets it to 0, as a PUT resets what it leaves out. An update still refuses an empty one, as SAP does.
+- **A property set on create only** (`Core.Immutable`, an OData v2 `sap:updatable="false"` alone) carries `@db.writable.create`, **one never set on create** (an OData v2 `sap:creatable="false"` alone) `@db.writable.update`. A create form shows an update-only property read-only and never sends it; an edit form does the same with a create-only one. A replace doesn't need a create-only property, even a non-nullable one: the `PUT` leaves it out and the service keeps its value. A create's `null` for an update-only property counts as not set.
+  - **Moost server**: Atscript DB drops such a property from a write that may not set it and writes the rest. Create the space with `unwritable: "reject"` to refuse the write instead: `400` `FIELD_NOT_WRITABLE`, one entry per property, with `params: { field, write }` (see Atscript DB's [write lifecycle](https://db.atscript.dev/api/write-lifecycle#unwritable)).
+  - **Browser**: the client refuses nothing; the engine leaves the property out of the request and lists it in the write's `dropped`, as it always did.
 
-A row that was read can therefore be written back as it is. An update made only of such properties sends nothing and reports `modifiedCount: 0`.
+```ts
+const space = createODataSpace({ baseUrl, model, types: sales, init, unwritable: "reject" }); // default: "strip"
+```
+
+A row that was read can therefore be written back as it is (to a space with `unwritable: "reject"`, without its create-only properties). An update made only of such properties sends nothing and reports `modifiedCount: 0`.
 
 On OData v4, an entity of a type that takes part in inheritance (it has a base type, or another entity type derives from it) is sent with its type as `@odata.type` (`"#Namespace.Type"`, the entity set's type), in a create, an update, a replace and for each related row of a deep insert: some services refuse such a payload without it ("Type information must be specified for types that take part in inheritance"). A service takes the base type for a row of a derived type too. v2 payloads carry no type.
 
@@ -180,7 +186,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 - Read a row by its key before editing it — rows from a `$with` expansion carry no token.
 - Give the server's space its credentials in `init` and leave `sessions` on — a write without a session fails.
 - Read the `INSERTED` entries of a failed array insert — the rows they name were created, before and after the refused one; don't treat an array write as atomic.
-- Leave computed, immutable and update-only fields in the row — the hosts drop them; don't strip them by hand.
+- Leave computed, create-only and update-only fields in the row — the hosts drop them (unless a Moost server's space says `unwritable: "reject"`); don't strip them by hand.
 
 ## See also
 

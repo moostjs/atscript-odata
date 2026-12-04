@@ -39,7 +39,7 @@ app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
 ```
 
-`createODataSpace` live options: transport options, `model`, `types`, `copies`, `name`, `onDrift`, `init`, `sessions`, `batch`, `search` ([dialects.md](dialects.md) #8), `logger`, `onClose`; returns an `ODataSpace` (a `DbSpace`) with `connect(init?)`, `connection`, `service`. The fixed form `createODataSpace({ service, init })` is for tests and tools only.
+`createODataSpace` live options: transport options, `model`, `types`, `copies`, `name`, `onDrift`, `init`, `sessions`, `batch`, `search` ([dialects.md](dialects.md) #8), `unwritable` (`"strip"` default / `"reject"`: [writes.md](writes.md#dropped-not-sent)), `logger`, `onClose`; returns an `ODataSpace` (a `DbSpace`) with `connect(init?)`, `connection`, `service`. The fixed form `createODataSpace({ service, init })` is for tests and tools only.
 
 Browser: no OData package; `<AsTableRoot url="/api/sales/OrderSet">` uses Atscript UI's default db-client. Endpoints are Moost DB's: `GET /query`, `/pages`, `/one/:id`, `/meta`; `POST`, `PATCH`, `PUT`, `DELETE` only on `ODataTableController`.
 

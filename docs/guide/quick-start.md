@@ -89,6 +89,7 @@ export interface Order {
     OrderId: string
 
     @meta.label 'Customer'
+    @db.writable.create
     @expect.maxLength 10
     @ui.valueHelp Customer, 'CustomerId', `Country = Order.Country`
     @ui.valueHelp.fill 'CustomerName', 'CustomerName'
@@ -126,7 +127,7 @@ export interface Order {
 // - ZDEMO_ORDERS_SRV.Order/Currency: value list (its mapping is in a separate annotation document)
 ```
 
-`@db.table` is the entity set; `@db.space` is the service's name, which a Moost server registers its space under (step 5b). The key the service assigns is read-only and not required on create (`@db.default.store`). The customer field opens a picker over `CustomerSet`, narrowed by the order's country, and a pick fills the customer's name: `@ui.valueHelp.fill 'CustomerName', 'CustomerName'` writes the picked customer's `CustomerName` into the order's own `CustomerName` (see [Filling other fields](./value-helps#filling-other-fields)). The service declares optimistic concurrency, so the type carries a version token, `__etag`. The comment block at the end lists what the service declares and the types cannot express. [Generating Models](./generating-models) explains each mapping.
+`@db.table` is the entity set; `@db.space` is the service's name, which a Moost server registers its space under (step 5b). The key the service assigns is read-only and not required on create (`@db.default.store`). The customer is set on create only (`@db.writable.create`): an edit form shows it read-only. The customer field opens a picker over `CustomerSet`, narrowed by the order's country, and a pick fills the customer's name: `@ui.valueHelp.fill 'CustomerName', 'CustomerName'` writes the picked customer's `CustomerName` into the order's own `CustomerName` (see [Filling other fields](./value-helps#filling-other-fields)). The service declares optimistic concurrency, so the type carries a version token, `__etag`. The comment block at the end lists what the service declares and the types cannot express. [Generating Models](./generating-models) explains each mapping.
 
 **`src/odata/sales.model.gen.ts`**: the service model the runtime works from, and a record of what it was built from (`model.build`), which the hosts compare the live `$metadata` with:
 

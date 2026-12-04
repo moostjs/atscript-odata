@@ -43,15 +43,17 @@ Edit forms: build with `createFormDef(deserializeServedType(meta.type), { mode: 
 
 ## Dropped, not sent
 
-| Property kind                                                                                                       | Behavior                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| computed (`Core.Computed`, `sap:creatable/updatable=false`)                                                         | never sent; scalars are `@db.default.store` so create forms don't require them                                                                             |
-| `Core.ComputedDefaultValue` GUID (`@db.default.uuid`)                                                               | Server generates one when absent; browser leaves it to the service; a given one is sent                                                                    |
-| SAP number with `Nullable="false"` (`@db.default.store`, not read-only; no key, FK, `Mandatory` or insert-required) | left out of a create when absent (SAP stores 0); a replace that leaves it out sets it to 0 (a PUT resets it); a given one is sent; an update refuses empty |
-| immutable                                                                                                           | dropped from update/replace (no annotation: forms still offer it)                                                                                          |
-| update-only                                                                                                         | dropped from create                                                                                                                                        |
+| Property kind                                                                                                                    | Behavior                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| computed (`Core.Computed`, `sap:creatable/updatable=false`)                                                                      | never sent; scalars are `@db.default.store` so create forms don't require them                                                                             |
+| `Core.ComputedDefaultValue` GUID (`@db.default.uuid`)                                                                            | Server generates one when absent; browser leaves it to the service; a given one is sent                                                                    |
+| SAP number with `Nullable="false"` (`@db.default.store`, not read-only; no key, FK, `Mandatory`, update-only or insert-required) | left out of a create when absent (SAP stores 0); a replace that leaves it out sets it to 0 (a PUT resets it); a given one is sent; an update refuses empty |
+| create-only (`Core.Immutable`, lone v2 `sap:updatable="false"`; `@db.writable.create`)                                           | edit form: read-only, never sent. Dropped from update/replace; a replace doesn't need it (non-nullable too): the `PUT` leaves it out, the service keeps it |
+| update-only (lone v2 `sap:creatable="false"`; `@db.writable.update`)                                                             | create form: read-only, never sent. Dropped from create (a create's `null` = not set)                                                                      |
 
-A row as read can be written back unchanged; an update of only such properties sends nothing (`modifiedCount: 0`). Don't strip them by hand.
+Create-only / update-only, per host: **Moost server** — Atscript DB drops them (`unwritable: "strip"`, default); `createODataSpace({ …, unwritable: "reject" })` → `400 FIELD_NOT_WRITABLE`, one entry per property, `params: { field, write }` ("insert" / "update"), nothing sent. **Browser** — nothing refused; the engine leaves them out and lists them in the write's `dropped`. A complex type's member set on create/update only gets no flag (Atscript DB: top-level fields only): forms offer it, both hosts drop it, never `reject`.
+
+A row as read can be written back unchanged (with `unwritable: "reject"`: without its create-only properties); an update of only such properties sends nothing (`modifiedCount: 0`). Don't strip them by hand.
 
 ## Refused before any request
 

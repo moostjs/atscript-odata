@@ -74,18 +74,19 @@ The browser uses them through `@atscript/db-client`, which is what Atscript UI d
 
 The generated types name their service as their `@db.space` (`@db.space 'sales'`, the plugin's `name`). Register the space under that name with Moost DB's `provideDbSpace(space, "sales")`, and a controller binds by model token, as in any Moost DB app: `@TableController(sales.Order, "api/sales/OrderSet")`. Without a prefix the route is the `@db.table` name, the entity set's (`/OrderSet`). The other binding forms of Moost DB work too: a table of the space (`@TableController(space.getTable(sales.Order), …)`) and a lazy factory (`() => space.getTable(sales.Order)`). See [controller binding](https://db.atscript.dev/http/).
 
-| Option                | Meaning                                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl`, `query`, … | Where and how the service is called: the transport options, as in the [browser](./browser-client#reaching-the-service) |
-| `model`, `types`      | The generated model module's `model` and the whole generated module (`import * as sales`)                              |
-| `name`                | The service name. Default: the name the models were generated with                                                     |
-| `copies`              | As in the browser registration (see [Live Metadata](./live-metadata#your-annotate-blocks))                             |
-| `onDrift`             | `(drift, message) => …` in place of the warning of the [drift report](./live-metadata#drift-report)                    |
-| `init`                | The server's credentials and a time limit for every call (see [Credentials and Sessions](./credentials-sessions))      |
-| `sessions`            | `{ ttl, max }` of the sessions the space keeps, or `false` for none (see [Sessions](./credentials-sessions#sessions))  |
-| `batch`               | `{ maxParts }`, the most requests one `$batch` carries (default 100); `false` sends no `$batch` at all (below)         |
-| `search`              | `false`: a set is searchable only where the metadata declares it (see [Search](./dialects#search-on-v4-services))      |
-| `logger`, `onClose`   | As on any `DbSpace`                                                                                                    |
+| Option                | Meaning                                                                                                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl`, `query`, … | Where and how the service is called: the transport options, as in the [browser](./browser-client#reaching-the-service)                                                                        |
+| `model`, `types`      | The generated model module's `model` and the whole generated module (`import * as sales`)                                                                                                     |
+| `name`                | The service name. Default: the name the models were generated with                                                                                                                            |
+| `copies`              | As in the browser registration (see [Live Metadata](./live-metadata#your-annotate-blocks))                                                                                                    |
+| `onDrift`             | `(drift, message) => …` in place of the warning of the [drift report](./live-metadata#drift-report)                                                                                           |
+| `init`                | The server's credentials and a time limit for every call (see [Credentials and Sessions](./credentials-sessions))                                                                             |
+| `sessions`            | `{ ttl, max }` of the sessions the space keeps, or `false` for none (see [Sessions](./credentials-sessions#sessions))                                                                         |
+| `batch`               | `{ maxParts }`, the most requests one `$batch` carries (default 100); `false` sends no `$batch` at all (below)                                                                                |
+| `search`              | `false`: a set is searchable only where the metadata declares it (see [Search](./dialects#search-on-v4-services))                                                                             |
+| `unwritable`          | `"reject"`: a write that carries a property it may not set is answered `400` `FIELD_NOT_WRITABLE` (default `"strip"`: dropped; see [Writes](./writes#what-the-service-maintains-is-not-sent)) |
+| `logger`, `onClose`   | As on any `DbSpace`                                                                                                                                                                           |
 
 - **One space per service**, registered under the service's name. A relation is read only between tables of the same service.
 - **No auto-batching**: each request's calls go out as it makes them, with its credentials. A `$batch` is sent only where one request holds several independent calls: a db action on several rows (see [Several rows](./operations#several-rows)) and an insert of several rows (see [Writes](./writes#several-rows-at-once)). With `batch: false` their rows go one call per row, with the same answers; an action whose rows are applied all or none (`changeSet`) is then refused, `400` `NOT_SUPPORTED`.
