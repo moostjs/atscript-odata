@@ -91,8 +91,8 @@ export function showcase(): ServiceModel {
             heading: "Name",
             quickInfo: "Name of the customer",
           }),
-          prop("Address", complexRef("Address")),
-          prop("Tags", "String", { collection: true, maxLength: 20 }),
+          prop("Address", complexRef("Address"), { immutable: true }),
+          prop("Tags", "String", { collection: true, maxLength: 20, updateOnly: true }),
         ],
         {
           label: "Customer",
@@ -116,7 +116,12 @@ export function showcase(): ServiceModel {
         ["SalesOrder"],
         [
           prop("SalesOrder", "String", { maxLength: 10, digitSequence: true, immutable: true }),
-          prop("SoldTo", "String", { maxLength: 10, upperCase: true, label: "Sold-to party" }),
+          prop("SoldTo", "String", {
+            maxLength: 10,
+            upperCase: true,
+            label: "Sold-to party",
+            immutable: true,
+          }),
           prop("ShipTo", "String", { maxLength: 10, upperCase: true }),
           prop("Amount", "Decimal", {
             precision: 15,

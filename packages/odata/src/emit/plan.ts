@@ -915,6 +915,29 @@ class Planner {
     const required = control === "Mandatory" && !prop.computed;
     if (prop.computed) annotations.push(annotate("meta.readonly"));
     if (required && single && isText(scalar)) annotations.push(annotate("meta.required"));
+    // The write lifecycle (atscript-db 0.1.213): a property a create sets and no update changes
+    // (`Core.Immutable`, a lone v2 `sap:updatable="false"`) is `@db.writable.create`, one a create
+    // never sets (a lone v2 `sap:creatable="false"`) `@db.writable.update`. Forms show it
+    // read-only in the other mode; a Moost server's table drops (or refuses) it there. Neither on
+    // a computed property (no write sets it) nor on a key (atscript-db refuses the flags there; no
+    // update changes a key). A complex type's member sits inside the table's object, where
+    // atscript-db takes neither: listed.
+    const writable =
+      prop.computed || isKey
+        ? undefined
+        : prop.immutable
+          ? "create"
+          : prop.updateOnly
+            ? "update"
+            : undefined;
+    if (writable && node.kind === "entity") annotations.push(annotate(`db.writable.${writable}`));
+    else if (writable) {
+      skip(
+        "annotation",
+        `${writable} only`,
+        "the write lifecycle (@db.writable.*) applies to a top-level field of a table, not to a complex type's member",
+      );
+    }
     // The service's default (`DefaultValue`) starts a new entity's form. `@meta.default` holds its
     // text as Atscript reads it: a string field's as it is, any other's as JSON (`3`, `true`).
     // A v2 `DateTime` default is no epoch millisecond count, and a structured value or a
@@ -942,8 +965,8 @@ class Planner {
     // `Nullable="false"` means never null on the wire, not must-enter (that is `Mandatory`). It
     // stays required in the type: a read always carries it. Not a key, a computed, a `Mandatory`
     // or a foreign key (0 references nothing), nor one an entity set of the type lists as required
-    // on create (`InsertRestrictions/RequiredProperties`). An update-only one gets it too: a create
-    // drops it anyway.
+    // on create (`InsertRestrictions/RequiredProperties`), nor an update-only one: a create never
+    // sends it (`@db.writable.update`). A create-only one gets it.
     const sapInitial =
       this.model.vendor === "sap" &&
       node.kind === "entity" &&
@@ -952,6 +975,7 @@ class Planner {
       !prop.computed &&
       !required &&
       !fk &&
+      writable !== "update" &&
       !node.sets.some((set) => set.capabilities.requiredOnInsert?.includes(prop.name)) &&
       scalar !== undefined &&
       NUMBER_EDM.has(scalar.edm);

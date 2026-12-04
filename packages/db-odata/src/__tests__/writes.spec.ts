@@ -1,6 +1,5 @@
 import { DbError } from "@atscript/db";
 import { createSession, ODataError, parseMetadata, type ServiceModel } from "@atscript/odata";
-import { ValidatorError } from "@atscript/typescript/utils";
 import { describe, expect, it } from "vite-plus/test";
 
 import { server as batchServer } from "../../../odata/src/__tests__/batch-server";
@@ -643,25 +642,26 @@ describe("replacing an entity", () => {
     ]);
   });
 
-  it("needs a non-nullable property the service takes on create only, and does not send it", async () => {
-    // Evidence for upstream: CustomerId is immutable (sap:updatable="false") and non-nullable.
-    // The table layer's replace validation demands it; the engine leaves it out of the PUT.
+  it("takes a replace without a non-nullable property set on create only, and never sends it", async () => {
+    // CustomerId is set on create only (sap:updatable="false": `@db.writable.create`) and
+    // non-nullable: the table layer no longer demands it in a replace, and drops a given one.
+    const etag = () => v2One({ __metadata: { etag: 'W/"1"' }, OrderId: "1" });
     const s = writes("gateway-v2-synthetic.xml", GATEWAY, [
-      v2One({ __metadata: { etag: 'W/"1"' }, OrderId: "1" }),
+      etag(),
+      noContent(),
+      etag(),
       noContent(),
     ]);
     const orders = s.table("Order");
 
-    const missing = await rejection(() =>
-      orders.replaceOne({ OrderId: "1", Country: "DE" } as never),
-    );
-    await orders.replaceOne({ OrderId: "1", CustomerId: "C1", Country: "DE" } as never);
+    await orders.replaceOne({ OrderId: "1", Country: "DE" } as never);
+    await orders.replaceOne({ OrderId: "1", CustomerId: "C2", Country: "FR" } as never);
 
-    expect(missing).toBeInstanceOf(ValidatorError);
-    expect((missing as ValidatorError).errors).toMatchObject([{ path: "CustomerId" }]);
     expect(sent(s)).toEqual([
       ["GET", "OrderSet(OrderId='1')", undefined, undefined],
       ["PUT", "OrderSet(OrderId='1')", 'W/"1"', { Country: "DE" }],
+      ["GET", "OrderSet(OrderId='1')", undefined, undefined],
+      ["PUT", "OrderSet(OrderId='1')", 'W/"1"', { Country: "FR" }],
     ]);
   });
 
@@ -681,6 +681,80 @@ describe("replacing an entity", () => {
     expect(
       await s.table("Shipper").replaceOne({ ShipperID: 9, CompanyName: "X" } as never),
     ).toEqual({ matchedCount: 0, modifiedCount: 0 });
+  });
+});
+
+describe("a complex value or collection set on create only or never on create", () => {
+  /** `place` is set on create only (`Core.Immutable`), `tags` never on create (patched in). */
+  const lifecycle = (): ServiceModel => {
+    const model = parseMetadata(`
+      <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:DataServices>
+          <Schema Namespace="NS" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <ComplexType Name="Place">
+              <Property Name="city" Type="Edm.String" Nullable="false"/>
+            </ComplexType>
+            <EntityType Name="Thing">
+              <Key><PropertyRef Name="id"/></Key>
+              <Property Name="id" Type="Edm.Int32" Nullable="false"/>
+              <Property Name="name" Type="Edm.String"/>
+              <Property Name="place" Type="NS.Place" Nullable="false">
+                <Annotation Term="Core.Immutable" Bool="true"/>
+              </Property>
+              <Property Name="tags" Type="Collection(Edm.String)"/>
+            </EntityType>
+            <EntityContainer Name="Container">
+              <EntitySet Name="Things" EntityType="NS.Thing"/>
+            </EntityContainer>
+          </Schema>
+        </edmx:DataServices>
+      </edmx:Edmx>`);
+    model.entityTypes["NS.Thing"]!.properties.tags!.updateOnly = true;
+    return model;
+  };
+  const ROOT = `${HOST}/things`;
+
+  it("drops them where they may not be written: from an update, a replace, a create", async () => {
+    const s = writes(lifecycle(), ROOT, [
+      noContent(),
+      noContent(),
+      created({ id: 1, name: "a", place: { city: "Utrecht" } }),
+    ]);
+    const things = s.table("Thing");
+
+    await things.updateOne({ id: 1, name: "b", place: { city: "Delft" }, tags: ["x"] } as never);
+    // `place` is non-nullable: a replace no longer demands it.
+    await things.replaceOne({ id: 1, name: "c" } as never);
+    await things.insertOne({ id: 1, name: "a", place: { city: "Utrecht" }, tags: ["x"] } as never);
+
+    expect(sent(s)).toEqual([
+      ["PATCH", "Things(id=1)", undefined, { name: "b", tags: ["x"] }],
+      ["PUT", "Things(id=1)", undefined, { id: 1, name: "c" }],
+      ["POST", "Things", undefined, { id: 1, name: "a", place: { city: "Utrecht" } }],
+    ]);
+  });
+
+  it('refuses them on a space with unwritable: "reject", naming the property', async () => {
+    const s = writes(lifecycle(), ROOT, [], { space: { unwritable: "reject" } });
+    const things = s.table("Thing");
+
+    const updated = await rejection(() =>
+      things.updateOne({ id: 1, place: { city: "Delft" } } as never),
+    );
+    const inserted = await rejection(() =>
+      things.insertOne({ id: 1, place: { city: "Utrecht" }, tags: ["x"] } as never),
+    );
+
+    expect(updated).toBeInstanceOf(DbError);
+    expect(updated).toMatchObject({
+      code: "FIELD_NOT_WRITABLE",
+      errors: [{ path: "place", params: { field: "place", write: "update" } }],
+    });
+    expect(inserted).toMatchObject({
+      code: "FIELD_NOT_WRITABLE",
+      errors: [{ path: "tags", params: { field: "tags", write: "insert" } }],
+    });
+    expect(s.net.calls).toHaveLength(0);
   });
 });
 

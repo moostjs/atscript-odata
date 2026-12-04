@@ -146,6 +146,8 @@ export const ANNOTATIONS = {
   },
   "db.default.uuid": flag(false),
   "db.default.store": flag(false),
+  "db.writable.create": flag(false),
+  "db.writable.update": flag(false),
   "db.column.version": flag(false),
   "db.column.version.token": flag(false),
   "db.column.precision": {

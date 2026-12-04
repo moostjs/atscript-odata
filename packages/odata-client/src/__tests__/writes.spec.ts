@@ -1246,6 +1246,14 @@ describe("If-Match where the service requires it (last write wins)", () => {
     expect(bodyOf(net.calls[2])).toEqual({ Country: "FR" });
   });
 
+  it("takes a replace without a create-only property: nothing demands it", async () => {
+    const { client, net } = orders([json({ d: orderWire("4500000001") }), token("T"), empty(204)]);
+    // CustomerId is non-nullable and set on create only (`@db.writable.create`).
+    await client.replace({ OrderId: "4500000001", Country: "FR" });
+    expect(log(net)[2]).toBe(`PUT ${GATEWAY_ROOT}/OrderSet(OrderId='4500000001')`);
+    expect(bodyOf(net.calls[2])).toEqual({ Country: "FR" });
+  });
+
   it("reads nothing first and sends no If-Match on an SAP set with an empty OptimisticConcurrency", async () => {
     // RAP and Gateway declare the empty list on sets whose entities carry no ETag.
     const { client, net } = rapItems([token("T"), empty(204)]);

@@ -106,16 +106,23 @@ describe("atscript-ui tables over the client", () => {
 });
 
 describe("atscript-ui forms over the client", () => {
-  it("shows what the service computes read-only, and nothing else", async () => {
+  it("shows what the service computes read-only, and what the form's write may not set", async () => {
     const { client } = orders();
-    const def = createFormDef(deserializeServedType((await client.meta()).type));
-    // `@meta.readonly`; no `@db.column.derived` (atscript-db's column computed from its row).
-    expect(fieldsOf(def, (field) => field.derived === true)).toEqual([]);
-    expect(fieldsOf(def, readOnly)).toEqual(["OrderId", "CustomerName", "ChangedAt"]);
-    // Settable on create only (sap:updatable="false") and on update only (sap:creatable="false"):
-    // the type does not say so, so both stay editable in either mode.
-    const edit = createFormDef(deserializeServedType((await client.meta()).type), { mode: "edit" });
-    expect(fieldsOf(edit, readOnly)).toEqual(["OrderId", "CustomerName", "ChangedAt"]);
+    const type = deserializeServedType((await client.meta()).type);
+    const create = createFormDef(type);
+    // `@meta.readonly` (computed), and on a create form a property set on update only
+    // (sap:creatable="false": `@db.writable.update`), which the form never sends.
+    expect(fieldsOf(create, readOnly)).toEqual(["OrderId", "CustomerName", "Status", "ChangedAt"]);
+    expect(fieldsOf(create, (field) => field.derived === true)).toEqual(["Status"]);
+    // On an edit form, one set on create only (sap:updatable="false": `@db.writable.create`).
+    const edit = createFormDef(type, { mode: "edit" });
+    expect(fieldsOf(edit, readOnly)).toEqual([
+      "OrderId",
+      "CustomerId",
+      "CustomerName",
+      "ChangedAt",
+    ]);
+    expect(fieldsOf(edit, (field) => field.derived === true)).toEqual(["CustomerId"]);
   });
 
   it("builds business forms: an optional field emptied on an edit form clears it", async () => {

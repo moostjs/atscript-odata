@@ -404,6 +404,18 @@ describe("the served type", () => {
     expect(code.metadata["db.rel.FK"]).toBe(true);
   });
 
+  it("carries the write lifecycle in the type, as moost-db serves it, and no readOnly in fields", () => {
+    const meta = orderMeta();
+    // CustomerId: `sap:updatable="false"`; Status: `sap:creatable="false"`.
+    expect(props(meta).CustomerId!.metadata).toMatchObject({ "db.writable.create": true });
+    expect(props(meta).Status!.metadata).toMatchObject({ "db.writable.update": true });
+    expect(props(meta).Country!.metadata).not.toHaveProperty("db.writable.create");
+    expect(props(meta).Country!.metadata).not.toHaveProperty("db.writable.update");
+    for (const name of ["CustomerId", "Status"]) {
+      expect(meta.fields[name], name).not.toHaveProperty("readOnly");
+    }
+  });
+
   it("serves the currency, unit and precision annotations as moost-db does, no other db.* key", () => {
     // The generated model uses the reference forms; a literal currency or unit comes from the
     // developer's own annotations.

@@ -514,6 +514,140 @@ describe("planService: property facts", () => {
   });
 });
 
+describe("planService: the write lifecycle (create only, update only)", () => {
+  const parts = (): ServiceParts =>
+    things(
+      [
+        prop("Fixed", "String", { immutable: true }),
+        prop("Later", "String", { updateOnly: true }),
+        prop("Both", "String", { computed: true, immutable: true }),
+        prop("Plain"),
+        prop("Place", complexRef("Place"), { immutable: true }),
+        prop("Tags", "String", { updateOnly: true, collection: true }),
+      ],
+      {
+        complexTypes: [
+          complex("Place", [
+            prop("Floor", "Int32", { immutable: true }),
+            prop("Room", "String", { updateOnly: true }),
+          ]),
+        ],
+      },
+    );
+
+  it("marks a property set on create only @db.writable.create, one never set on create @db.writable.update", () => {
+    const plan = planOf(parts());
+    const of = (name: string) => written(member(plan, "Thing", name).annotations);
+    expect(of("Fixed")).toEqual(["db.writable.create"]);
+    expect(of("Later")).toEqual(["db.writable.update"]);
+    expect(of("Plain")).toEqual([]);
+    // A computed property is neither: no write sets it.
+    expect(of("Both")).toEqual(["meta.readonly", "db.default.store"]);
+    // A top-level complex value or collection is a top-level field of the table.
+    expect(of("Place")).toEqual(["db.writable.create"]);
+    expect(of("Tags")).toEqual(["db.writable.update"]);
+    expect(printAs(plan)).toContain("@db.writable.create\n    Fixed?: string");
+  });
+
+  it("leaves a key without one: atscript-db refuses the flags on a key", () => {
+    const plan = planOf({
+      entityTypes: [
+        entity("Thing", ["Id"], [prop("Id", "String", { immutable: true }), prop("Name")]),
+      ],
+      sets: [entitySet("Things", "Thing")],
+    });
+    expect(written(member(plan, "Thing", "Id").annotations)).toEqual(["meta.id"]);
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it("lists a complex type's member: the flags apply to a top-level field of a table only", () => {
+    const plan = planOf(parts());
+    expect(written(member(plan, "Place", "Floor").annotations)).toEqual([]);
+    expect(written(member(plan, "Place", "Room").annotations)).toEqual([]);
+    expect(skippedAt(plan, `${q("Place")}/Floor`)).toEqual(["annotation: create only"]);
+    expect(skippedAt(plan, `${q("Place")}/Room`)).toEqual(["annotation: update only"]);
+  });
+
+  it("marks a foreign key", () => {
+    const plan = planOf({
+      entityTypes: [
+        entity("Thing", ["Id"], [prop("Id"), prop("Owner", "Int32", { immutable: true })], {
+          navs: [nav("to_Owner", "Person", { dependent: "local", constraints: [["Owner", "Id"]] })],
+        }),
+        entity("Person", ["Id"], [prop("Id", "Int32")]),
+      ],
+      sets: [entitySet("Things", "Thing"), entitySet("People", "Person")],
+    });
+    expect(written(member(plan, "Thing", "Owner").annotations)).toEqual([
+      "db.writable.create",
+      "db.rel.FK",
+    ]);
+  });
+
+  for (const version of ["v2", "v4"] as const) {
+    it(`reads the flags from an ${version} document`, () => {
+      const model = parseMetadata(lifecycleDocument(version));
+      const plan = planService(model, { service: "svc" });
+      const of = (name: string) => written(member(plan, "Item", name).annotations);
+      expect(of("OrderType")).toEqual(["db.writable.create"]);
+      if (version === "v2") {
+        expect(of("ApprovedBy")).toEqual(["db.writable.update"]);
+        // Both false is computed.
+        expect(of("ChangedAt")).toEqual(["meta.readonly", "db.default.store"]);
+      } else {
+        // Core.Computed and Core.Immutable together: computed.
+        expect(of("ChangedAt")).toEqual(["meta.readonly", "db.default.store"]);
+      }
+    });
+  }
+});
+
+/** A document of `version` with a create-only, an update-only (v2) and a computed property. */
+function lifecycleDocument(version: "v2" | "v4"): string {
+  if (version === "v2") {
+    return `<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+        xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+        xmlns:sap="http://www.sap.com/Protocols/SAPData">
+      <edmx:DataServices m:DataServiceVersion="2.0">
+        <Schema Namespace="NS" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+          <EntityType Name="Item">
+            <Key><PropertyRef Name="Id"/></Key>
+            <Property Name="Id" Type="Edm.String" Nullable="false" sap:updatable="false"/>
+            <Property Name="OrderType" Type="Edm.String" sap:updatable="false"/>
+            <Property Name="ApprovedBy" Type="Edm.String" sap:creatable="false"/>
+            <Property Name="ChangedAt" Type="Edm.String" sap:creatable="false" sap:updatable="false"/>
+          </EntityType>
+          <EntityContainer Name="Container" m:IsDefaultEntityContainer="true">
+            <EntitySet Name="Items" EntityType="NS.Item"/>
+          </EntityContainer>
+        </Schema>
+      </edmx:DataServices>
+    </edmx:Edmx>`;
+  }
+  return `<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+      <edmx:DataServices>
+        <Schema Namespace="NS" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+          <EntityType Name="Item">
+            <Key><PropertyRef Name="Id"/></Key>
+            <Property Name="Id" Type="Edm.String" Nullable="false">
+              <Annotation Term="Org.OData.Core.V1.Immutable"/>
+            </Property>
+            <Property Name="OrderType" Type="Edm.String">
+              <Annotation Term="Org.OData.Core.V1.Immutable"/>
+            </Property>
+            <Property Name="ChangedAt" Type="Edm.String">
+              <Annotation Term="Org.OData.Core.V1.Computed"/>
+              <Annotation Term="Org.OData.Core.V1.Immutable"/>
+            </Property>
+          </EntityType>
+          <EntityContainer Name="Container">
+            <EntitySet Name="Items" EntityType="NS.Item"/>
+          </EntityContainer>
+        </Schema>
+      </edmx:DataServices>
+    </edmx:Edmx>`;
+}
+
 /** An SAP document of `version` whose item set requires `Quantity` on create, not `Price`. */
 function requiringQuantity(version: "v2" | "v4"): string {
   const namespace = version === "v2" ? "ZDEMO_ITEMS_SRV" : "SAP__self";
@@ -573,6 +707,7 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
           prop("Rate", "Double", nonNull),
           prop("Ratio", "Single", nonNull),
           prop("Counted", "Int16", { ...nonNull, updateOnly: true }),
+          prop("Fixed", "Int16", { ...nonNull, immutable: true }),
           prop("Total", "Decimal", { ...nonNull, computed: true }),
           prop("Rating", "Int32", { ...nonNull, fieldControl: { static: "Mandatory" } }),
           prop("Discount", "Decimal"),
@@ -593,7 +728,7 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
     complexTypes: [complex("Place", [prop("Floor", "Int32", nonNull)])],
     sets: [entitySet("Items", "Item"), entitySet("Orders", "Order")],
   });
-  const FILLED = ["Quantity", "Price", "Big", "Level", "Offset", "Rate", "Ratio", "Counted"];
+  const FILLED = ["Quantity", "Price", "Big", "Level", "Offset", "Rate", "Ratio", "Fixed"];
   const stored = (plan: ServicePlan, type: string, name: string) =>
     written(member(plan, type, name).annotations).filter((key) => key === "db.default.store");
 
@@ -608,6 +743,15 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
         expect(filled.optional, name).toBe(false);
       }
       expect(written(member(plan, "Item", "Quantity").annotations)).toEqual(["db.default.store"]);
+    });
+
+    it(`leaves an update-only number unfilled on SAP ${version}: a create never sends it; a create-only one is filled`, () => {
+      const plan = planOf(items(version, "sap"));
+      expect(written(member(plan, "Item", "Counted").annotations)).toEqual(["db.writable.update"]);
+      expect(written(member(plan, "Item", "Fixed").annotations)).toEqual([
+        "db.writable.create",
+        "db.default.store",
+      ]);
     });
 
     it(`leaves the rest to the caller on SAP ${version}: a key, a computed, a Mandatory, a nullable, a date, a text, a boolean, a complex member, a collection, a foreign key`, () => {

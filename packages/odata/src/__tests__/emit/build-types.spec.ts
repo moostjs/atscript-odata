@@ -472,6 +472,7 @@ describe("types built at runtime from the showcase model", () => {
       "meta.label": "Sold-to party",
       "expect.maxLength": { length: 10 },
       "normalize.uppercase": true,
+      "db.writable.create": true,
       "db.rel.FK": "to_Customer",
     });
     expect(metadataOf(prop("Customer", "Customer")).get("meta.id")).toBe(true);
@@ -481,6 +482,12 @@ describe("types built at runtime from the showcase model", () => {
     expect(line.ref?.type()).toBe(built.SalesOrderItem);
     expect(line.type).toBe(prop("SalesOrder", "SalesOrder").type);
     expect(metadataOf(line).get("meta.id")).toBe(true);
+  });
+
+  it("carries the write lifecycle as a compiled type does: a scalar, a complex value, a collection", () => {
+    expect(metadataOf(prop("SalesOrder", "Reason")).get("db.writable.update")).toBe(true);
+    expect(metadataOf(prop("Customer", "Address")).get("db.writable.create")).toBe(true);
+    expect(metadataOf(prop("Customer", "Tags")).get("db.writable.update")).toBe(true);
   });
 
   it("links navigations, complex types, enumerations and value helps", () => {

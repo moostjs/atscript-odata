@@ -605,6 +605,107 @@ describe("version tokens over the Moost server", () => {
   });
 });
 
+describe("properties set on create only or never on create, over the Moost server", () => {
+  // OrderSet: CustomerId is set on create only (`sap:updatable="false"`: `@db.writable.create`),
+  // Status never on create (`sap:creatable="false"`: `@db.writable.update`).
+  const ETAG = 'W/"1"';
+  const route = (call: ODataCall) => {
+    if (call.method === "GET") return v2One({ __metadata: { etag: ETAG }, OrderId: "1" });
+    if (call.method === "POST") {
+      return created({ __metadata: { etag: ETAG }, OrderId: "4500000127", CustomerId: "C1" });
+    }
+    return noContent();
+  };
+  const orderSet = async (unwritable?: "strip" | "reject") => {
+    const service = served(gatewayModel(), GATEWAY, (call) => csrf(call) ?? route(call), {
+      init: perUser().init,
+      ...(unwritable ? { unwritable } : {}),
+    });
+    const server = await serve((app) =>
+      app.registerControllers(tableController(service.tableOf("OrderSet"), "sales/OrderSet")),
+    );
+    const send = (method: string, body: unknown) =>
+      server.send("/sales/OrderSet", {
+        method,
+        headers: { "content-type": "application/json", ...USER },
+        body: JSON.stringify(body),
+      });
+    return { server, net: service.net, send };
+  };
+
+  it("carries both flags in /meta's type, and no readOnly in fields", async () => {
+    const { server } = await orderSet();
+    const { type, fields } = await server.client("/sales/OrderSet").meta();
+    const props = (type as any).type.props;
+    expect(props.CustomerId.metadata).toMatchObject({ "db.writable.create": true });
+    expect(props.Status.metadata).toMatchObject({ "db.writable.update": true });
+    expect(props.Country.metadata).not.toHaveProperty("db.writable.create");
+    for (const name of ["CustomerId", "Status"]) {
+      expect(fields[name], name).not.toHaveProperty("readOnly");
+      expect(props[name].metadata, name).not.toHaveProperty("meta.readonly");
+    }
+  });
+
+  it("drops them by default: an update keeps the create-only value, a create sends no update-only one", async () => {
+    const { send, net } = await orderSet();
+
+    const patched = await send("PATCH", { OrderId: "1", CustomerId: "C2", Country: "FR" });
+    const posted = await send("POST", { CustomerId: "C1", Country: "DE", Status: "A" });
+    // A create's update-only `null` is no value.
+    const nulled = await send("POST", { CustomerId: "C1", Status: null });
+
+    expect([patched.status, posted.status, nulled.status]).toEqual([200, 201, 201]);
+    expect(patched.body).toEqual({ matchedCount: 1, modifiedCount: 1 });
+    expect(writesOf(net.calls)).toEqual([
+      "MERGE OrderSet(OrderId='1')",
+      "POST OrderSet",
+      "POST OrderSet",
+    ]);
+    expect(
+      net.calls
+        .filter((call) => call.method === "MERGE" || call.method === "POST")
+        .map((c) => c.body),
+    ).toEqual([{ Country: "FR" }, { CustomerId: "C1", Country: "DE" }, { CustomerId: "C1" }]);
+  });
+
+  it('refuses them with unwritable: "reject": 400 FIELD_NOT_WRITABLE naming the property, nothing sent', async () => {
+    const { send, net } = await orderSet("reject");
+
+    const patched = await send("PATCH", { OrderId: "1", CustomerId: "C2", Country: "FR" });
+    const replaced = await send("PUT", { OrderId: "1", CustomerId: "C2", Country: "FR" });
+    const posted = await send("POST", { CustomerId: "C1", Country: "DE", Status: "A" });
+
+    for (const [answer, field, write] of [
+      [patched, "CustomerId", "update"],
+      [replaced, "CustomerId", "update"],
+      [posted, "Status", "insert"],
+    ] as const) {
+      expect(answer.status, field).toBe(400);
+      expect(answer.body, field).toMatchObject({
+        statusCode: 400,
+        code: "FIELD_NOT_WRITABLE",
+        errors: [{ path: field, code: "FIELD_NOT_WRITABLE", params: { field, write } }],
+      });
+    }
+    expect(writesOf(net.calls)).toEqual([]);
+    // What the field may be written by still goes through.
+    expect((await send("PATCH", { OrderId: "1", Status: "A" })).status).toBe(200);
+    expect((await send("POST", { CustomerId: "C1" })).status).toBe(201);
+  });
+
+  it("takes a replace without the create-only property, which the PUT leaves out", async () => {
+    const { send, net } = await orderSet();
+
+    // CustomerId is non-nullable: a replace no longer demands it.
+    const replaced = await send("PUT", { OrderId: "1", Country: "FR" });
+    const given = await send("PUT", { OrderId: "1", CustomerId: "C2", Country: "FR" });
+
+    expect([replaced.status, given.status]).toEqual([200, 200]);
+    const puts = net.calls.filter((call) => call.method === "PUT");
+    expect(puts.map((call) => call.body)).toEqual([{ Country: "FR" }, { Country: "FR" }]);
+  });
+});
+
 /** The version token of a row read through the Moost server. */
 const pick = (row: Record<string, unknown>) => ({ __etag: row.__etag });
 

@@ -248,6 +248,23 @@ describe("createODataSource over a generated module", () => {
     });
   });
 
+  it("reports a changed write lifecycle as any other annotation, and makes it live", async () => {
+    const project = await compileProject(XML, APP);
+    const { Order } = project.types;
+    expect(meta(prop(Order!, "number"), "db.writable.create")).toBe(true);
+    const live = XML.replace('<Annotation Term="Core.Immutable" Bool="true" />', "");
+    const source = createODataSource({
+      baseUrl: ROOT,
+      fetch: routedFetch({ "/svc/$metadata": live }).fetch,
+      model: project.model,
+      types: project.types,
+      onDrift: vi.fn(),
+    });
+    const connection = await source.connect();
+    expect(connection.drift?.changed).toEqual(["Order.number: db.writable.create set → none"]);
+    expect(meta(prop(Order!, "number"), "db.writable.create")).toBeUndefined();
+  });
+
   it("gives the compiled classes back when the live document means the saved one", async () => {
     // The main test of the overlay: rebuilt from the saved document, with the app's changes
     // written again, every class serializes as compiled.
