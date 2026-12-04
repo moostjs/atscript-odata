@@ -62,9 +62,15 @@ const administration = (minutesAgo: number) =>
     InProcessByUser: "TECH",
   });
 
-async function live(net: ScriptedFetch) {
+async function live(net: ScriptedFetch, logger?: { warn: (message: string) => void }) {
   const { model, types } = saved();
-  const space = createODataSpace({ baseUrl: ROOT, fetch: net.fetch, model, types });
+  const space = createODataSpace({
+    baseUrl: ROOT,
+    fetch: net.fetch,
+    model,
+    types,
+    ...(logger ? { logger: logger as never } : {}),
+  });
   await space.connect();
   return {
     projects: space.getTable(types.ProjectsType as never),
@@ -128,6 +134,29 @@ describe("a Moost server's writes to a draft-enabled set", () => {
       errors: [{ path: "", message: "Project Lab already has a draft", code: "RAP/101" }],
     });
     expect(sent(net).some((line) => line.includes("Discard"))).toBe(false);
+  });
+
+  it("deletes past an own draft left more than ten minutes ago", async () => {
+    const net = scriptedFetch(
+      ROOT,
+      xml(),
+      json(project(true)),
+      token(),
+      exists(),
+      administration(11),
+      noContent(),
+      noContent(),
+    );
+    const { projects } = await live(net);
+    expect(await projects.deleteOne(PROJECT as never)).toEqual({ deletedCount: 1 });
+    expect(sent(net)).toEqual([
+      `GET ${ACTIVE}`,
+      "HEAD ",
+      `DELETE ${ACTIVE}`,
+      `GET ${ACTIVE}/DraftAdministrativeData`,
+      `POST ${DRAFT}/${NS}.Discard`,
+      `DELETE ${ACTIVE}`,
+    ]);
   });
 
   it("inserts the rows of one call one after the other, never in a $batch", async () => {

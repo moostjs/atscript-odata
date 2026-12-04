@@ -24,8 +24,9 @@ import * as steps from "./steps";
  *   Prepare and Activate of the root.
  * - A failure once a draft exists discards it (the root's `DiscardAction`, else `DELETE` on its
  *   key) and reports the failure; a discard that fails too is handed to `onDiscardFailure`.
- * - An Edit refused because a draft or a lock exists is judged by the host's leftover strategy:
- *   a conflict (`DRAFT_LOCKED`), or an own leftover discarded and the Edit sent again, once.
+ * - An Edit or a root's `DELETE` refused because a draft or a lock exists is judged by the host's
+ *   leftover strategy: a conflict (`DRAFT_LOCKED`), or an own leftover discarded and the request
+ *   sent again, once.
  *
  * The draft's key is taken from the service's answer to Edit or `POST` where it gives one (on
  * OData v4 the business key with `IsActiveEntity=false`).
@@ -94,21 +95,19 @@ async function discard(
 }
 
 /**
- * Edits the root's active entity; resolves with the key of its draft. A draft or lock that blocks
- * the Edit is judged by the leftover strategy: an own leftover is discarded and the Edit sent
+ * Sends a request on the root's active entity (Edit, a root's `DELETE`). One a draft or lock
+ * refuses is judged by the leftover strategy: an own leftover is discarded and the request sent
  * again, once; anything else is `DRAFT_LOCKED`.
  */
-async function edit(
+async function sendPastLeftover(
   context: DraftFlowContext,
   root: DraftDescriptor,
   key: Record<string, unknown>,
-  etag: string | undefined,
+  request: ODataRequest,
   written: string,
-): Promise<Record<string, unknown>> {
-  const { request } = steps.editStep(root, key, etag, context);
-  let edited: ODataResponse;
+): Promise<ODataResponse> {
   try {
-    edited = await context.send(request);
+    return await context.send(request);
   } catch (error) {
     if (!isDraftConflict(error)) throw error;
     let administration;
@@ -127,11 +126,23 @@ async function edit(
       throw draftLocked(error, written);
     }
     try {
-      edited = await context.send(request);
+      return await context.send(request);
     } catch (again) {
       throw isDraftConflict(again) ? draftLocked(again, written) : again;
     }
   }
+}
+
+/** Edits the root's active entity (past an own leftover); resolves with the key of its draft. */
+async function edit(
+  context: DraftFlowContext,
+  root: DraftDescriptor,
+  key: Record<string, unknown>,
+  etag: string | undefined,
+  written: string,
+): Promise<Record<string, unknown>> {
+  const { request } = steps.editStep(root, key, etag, context);
+  const edited = await sendPastLeftover(context, root, key, request, written);
   return answerKey(context, edited, root.entityType) ?? draftKey(key);
 }
 
@@ -329,12 +340,9 @@ export async function draftRemove(
 ): Promise<ODataRemoveResult> {
   const app = appKey(context.model, descriptor.entityType, key);
   if (descriptor.kind === "root") {
-    try {
-      const removed = await context.send(steps.deleteStep(descriptor.set, app, etag, context));
-      return withMessages({}, removed);
-    } catch (error) {
-      throw isDraftConflict(error) ? draftLocked(error, descriptor.set) : error;
-    }
+    const request = steps.deleteStep(descriptor.set, app, etag, context);
+    const removed = await sendPastLeftover(context, descriptor, app, request, descriptor.set);
+    return withMessages({}, removed);
   }
   const root = rootOf(context, descriptor);
   const rootKey = await rootKeyOf(context, descriptor, app);

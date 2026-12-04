@@ -358,11 +358,12 @@ describe("draft flows: SAP CAP", () => {
     expect(flow.sent[2]).toBe(`PATCH Checks(ID=${CHECK},IsActiveEntity=false) [*] {"done":true}`);
   });
 
-  it("answers a delete a draft blocks as DRAFT_LOCKED", async () => {
+  it("answers a delete another user's draft blocks as DRAFT_LOCKED", async () => {
     const flow = fakeFlow(CAP, [
       refused(403, "Entity cannot be deleted because a draft exists", {
         code: "DRAFT_ACTIVE_DELETE_FORBIDDEN_DRAFT_EXISTS",
       }),
+      ok({ DraftIsCreatedByMe: false, LastChangeDateTime: "2020-01-01T00:00:00Z" }),
     ]);
     const error = await rejection(() =>
       draftRemove(flow.context, boards(), { ID: BOARD }, undefined),
@@ -429,6 +430,38 @@ describe("draft flows: an existing draft", () => {
         replies.length === 4 ? 1 : 0,
       );
       flow.done();
+    }
+  });
+
+  it("deletes past an own leftover on a Moost server: discarded, the DELETE sent again once", async () => {
+    const remove = `DELETE ${BOARD_AT} [W/"b"]`;
+    const flow = fakeFlow(CAP, [conflict(), administration(true, OLD), noContent(), noContent()], {
+      leftovers: "reclaim",
+      now: NOW,
+    });
+    await draftRemove(flow.context, boards(), { ID: BOARD }, 'W/"b"');
+    expect(flow.sent).toEqual([remove, admin, `DELETE ${BOARD_DRAFT} [*]`, remove]);
+    flow.done();
+    // A young one, or a second refusal: a conflict; the browser says it is the user's own.
+    for (const [replies, leftovers, message] of [
+      [
+        [conflict(), administration(true, YOUNG)],
+        "reclaim",
+        "A draft for this entity already exists",
+      ],
+      [
+        [conflict(), administration(true, OLD), noContent(), conflict()],
+        "reclaim",
+        "A draft for this entity already exists",
+      ],
+      [[conflict(), administration(true, OLD)], "report", OWN_DRAFT_MESSAGE],
+    ] as const) {
+      const refusedFlow = fakeFlow(CAP, [...replies], { leftovers, now: NOW });
+      const error = await rejection(() =>
+        draftRemove(refusedFlow.context, boards(), { ID: BOARD }, 'W/"b"'),
+      );
+      expect(error).toMatchObject({ code: "DRAFT_LOCKED", message });
+      refusedFlow.done();
     }
   });
 
