@@ -142,6 +142,23 @@ describe("a Moost server's calls, typed by the generated types", () => {
     });
   });
 
+  it("P10 aggregate: sum or avg over a string field", () => {
+    void Coffees.aggregate({
+      // @ts-expect-error sum over a string
+      controls: {
+        $groupBy: ["origin_code"],
+        $select: ["origin_code", { $fn: "sum", $field: "name", $as: "total" }],
+      },
+    });
+    void Coffees.aggregate({
+      // @ts-expect-error avg over a string
+      controls: {
+        $groupBy: ["origin_code"],
+        $select: ["origin_code", { $fn: "avg", $field: "name", $as: "mean" }],
+      },
+    });
+  });
+
   it("P10d aggregate: a misspelled function", () => {
     void Coffees.aggregate({
       controls: {
@@ -273,6 +290,23 @@ describe("a Moost server's calls, typed by the generated types", () => {
       operation: ops.Orders.confirm,
       // @ts-expect-error "1"
       rows: [{ ID: "1", __etag: "W/1" }],
+    });
+  });
+
+  it("P26 controls: a misspelled keyword", () => {
+    // @ts-expect-error $sortt
+    void Orders.findMany({ controls: { $sortt: { orderDate: -1 } } });
+    // @ts-expect-error $sortt next to $limit
+    void Orders.findMany({ controls: { $limit: 10, $sortt: { orderDate: -1 } } });
+    // @ts-expect-error $selec
+    void Orders.findManyWithCount({ controls: { $selec: ["ID"] } });
+    void Orders.aggregate({
+      controls: {
+        $groupBy: ["status_code"],
+        $select: ["status_code"],
+        // @ts-expect-error $sortt
+        $sortt: { status_code: 1 },
+      },
     });
   });
 

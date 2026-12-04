@@ -140,6 +140,23 @@ describe("the browser client, typed by the generated types", () => {
     });
   });
 
+  it("P10 aggregate: sum or avg over a string field", () => {
+    void Coffees.aggregate({
+      // @ts-expect-error sum over a string
+      controls: {
+        $groupBy: ["origin_code"],
+        $select: ["origin_code", { $fn: "sum", $field: "name", $as: "total" }],
+      },
+    });
+    void Coffees.aggregate({
+      // @ts-expect-error avg over a string
+      controls: {
+        $groupBy: ["origin_code"],
+        $select: ["origin_code", { $fn: "avg", $field: "name", $as: "mean" }],
+      },
+    });
+  });
+
   it("P10d aggregate: a misspelled function", () => {
     void Coffees.aggregate({
       controls: {
@@ -277,6 +294,23 @@ describe("the browser client, typed by the generated types", () => {
   it("P25r bound operation: the row left out", () => {
     // @ts-expect-error row
     void odata.call(ops.Orders.confirm, {});
+  });
+
+  it("P26 controls: a misspelled keyword", () => {
+    // @ts-expect-error $sortt
+    void Orders.query({ controls: { $sortt: { orderDate: -1 } } });
+    // @ts-expect-error $sortt next to $limit
+    void Orders.query({ controls: { $limit: 10, $sortt: { orderDate: -1 } } });
+    // @ts-expect-error $selec
+    void Orders.pages({ controls: { $selec: ["ID"] } });
+    void Orders.aggregate({
+      controls: {
+        $groupBy: ["status_code"],
+        $select: ["status_code"],
+        // @ts-expect-error $sortt
+        $sortt: { status_code: 1 },
+      },
+    });
   });
 
   it("P25u unbound operation: a row given", () => {
