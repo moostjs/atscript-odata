@@ -48,14 +48,16 @@ describe("a Moost server's calls, typed by the generated types", () => {
           { $fn: "sum", $field: "price", $as: "total" },
           { $fn: "avg", $field: "price", $as: "mean" },
           { $fn: "sum", $field: "stockKg", $as: "kg" },
+          { $fn: "max", $field: "stockKg", $as: "most" },
         ],
         $sort: { total: -1 },
       },
     });
     expectTypeOf(value[0]!.total).toEqualTypeOf<decimal>();
     expectTypeOf(value[0]!.mean).toEqualTypeOf<DecimalText>();
-    // `stockKg` is optional: a group with no value sums to null.
+    // `stockKg` is optional: a group with no value sums to null, and its max is null.
     expectTypeOf(value[0]!.kg).toEqualTypeOf<number | null>();
+    expectTypeOf(value[0]!.most).toEqualTypeOf<number | null>();
     const narrowed = await Orders.findMany({
       filter: { items: { $some: { quantityKg: { $gt: 5 } } } },
       controls: {
@@ -338,10 +340,10 @@ describe("an Edm.Int64 (metrics: PageViews), a long: its text", () => {
         ],
       },
     });
-    // `views` is optional: no value in a group is null.
-    expectTypeOf(totals[0]!.total).toEqualTypeOf<long | null | undefined>();
-    expectTypeOf(totals[0]!.mean).toEqualTypeOf<DecimalText | null | undefined>();
-    expectTypeOf(totals[0]!.most).toEqualTypeOf<long | null | undefined>();
+    // `views` is optional: no value in a group is null, never undefined.
+    expectTypeOf(totals[0]!.total).toEqualTypeOf<long | null>();
+    expectTypeOf(totals[0]!.mean).toEqualTypeOf<DecimalText | null>();
+    expectTypeOf(totals[0]!.most).toEqualTypeOf<long | null>();
   });
 
   it("P27 long: a number written to an Edm.Int64", () => {
