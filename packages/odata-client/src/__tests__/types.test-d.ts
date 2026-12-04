@@ -3,6 +3,7 @@
 // `@ts-expect-error`, so a regression in this package or an upstream type (atscript-db's db-client,
 // uniqu) fails the gate: an unused one fails the typecheck.
 import type { THostComputeFn } from "@atscript/db/meta";
+import type { DecimalText } from "@atscript/db-client";
 import type { ODataCallAnswer } from "@atscript/odata";
 import { describe, expectTypeOf, it } from "vite-plus/test";
 
@@ -52,9 +53,22 @@ describe("the browser client, typed by the generated types", () => {
         $sort: { total: -1 },
       },
     });
-    expectTypeOf(value[0]!.kg).toEqualTypeOf<number>();
+    // `stockKg` is optional: a group with no value sums to null.
+    expectTypeOf(value[0]!.kg).toEqualTypeOf<number | null>();
     expectTypeOf(value[0]!.total).toEqualTypeOf<decimal>();
-    expectTypeOf(value[0]!.mean).toEqualTypeOf<decimal>();
+    expectTypeOf(value[0]!.mean).toEqualTypeOf<DecimalText>();
+    // Ungrouped: one row, also over no row; then every aggregate but a count is null.
+    const [all] = await odata.client(roastery.OrderItem).aggregate({
+      controls: {
+        $groupBy: [],
+        $select: [
+          { $fn: "count", $field: "*", $as: "lines" },
+          { $fn: "sum", $field: "quantityKg", $as: "kg" },
+        ],
+      },
+    });
+    expectTypeOf(all!.lines).toEqualTypeOf<number>();
+    expectTypeOf(all!.kg).toEqualTypeOf<number | null>();
     await Orders.query({ controls: { $with: [{ name: "items" }] } });
     const narrowed = await Orders.query({
       filter: { items: { $some: { quantityKg: { $gt: 5 } } } },
@@ -341,7 +355,7 @@ describe("an Edm.Int64 (metrics: PageViews), a long: its text", () => {
     });
     // `views` is optional: no value in a group is null.
     expectTypeOf(totals[0]!.total).toEqualTypeOf<long | null | undefined>();
-    expectTypeOf(totals[0]!.mean).toEqualTypeOf<long | null | undefined>();
+    expectTypeOf(totals[0]!.mean).toEqualTypeOf<DecimalText | null | undefined>();
     expectTypeOf(totals[0]!.most).toEqualTypeOf<long | null | undefined>();
   });
 

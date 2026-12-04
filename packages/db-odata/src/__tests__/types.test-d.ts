@@ -2,6 +2,7 @@
 // operation calls, over the types an application's build generates (the roastery fixture of
 // odata-client). Each mistake carries `@ts-expect-error`, so a regression in this package or an
 // upstream type (atscript-db, uniqu) fails the gate: an unused one fails the typecheck.
+import type { DecimalText } from "@atscript/db";
 import type { ODataCallAnswer } from "@atscript/odata";
 import { describe, expectTypeOf, it } from "vite-plus/test";
 
@@ -52,8 +53,9 @@ describe("a Moost server's calls, typed by the generated types", () => {
       },
     });
     expectTypeOf(value[0]!.total).toEqualTypeOf<decimal>();
-    expectTypeOf(value[0]!.mean).toEqualTypeOf<decimal>();
-    expectTypeOf(value[0]!.kg).toEqualTypeOf<number>();
+    expectTypeOf(value[0]!.mean).toEqualTypeOf<DecimalText>();
+    // `stockKg` is optional: a group with no value sums to null.
+    expectTypeOf(value[0]!.kg).toEqualTypeOf<number | null>();
     const narrowed = await Orders.findMany({
       filter: { items: { $some: { quantityKg: { $gt: 5 } } } },
       controls: {
@@ -338,7 +340,7 @@ describe("an Edm.Int64 (metrics: PageViews), a long: its text", () => {
     });
     // `views` is optional: no value in a group is null.
     expectTypeOf(totals[0]!.total).toEqualTypeOf<long | null | undefined>();
-    expectTypeOf(totals[0]!.mean).toEqualTypeOf<long | null | undefined>();
+    expectTypeOf(totals[0]!.mean).toEqualTypeOf<DecimalText | null | undefined>();
     expectTypeOf(totals[0]!.most).toEqualTypeOf<long | null | undefined>();
   });
 
