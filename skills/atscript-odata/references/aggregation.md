@@ -39,7 +39,7 @@ Moost server over HTTP: `GET /api/fin/LineItems/query?CompanyCode=1000&$groupBy=
 | `$sort`/`$skip`/`$limit` | `$orderby`/`$skip`/`$top` on groups                                         |
 | `$count`                 | `$top=0&$count=true` → `[{ count }]` = number of groups                     |
 
-Grouping without aggregates = distinct values. Rows hold grouped fields (complex members nested) and aliases, typed by the query; decimals and longs are strings (`sum`/`avg`/`min`/`max` of a decimal; `sum`/`min`/`max` of an `Edm.Int64` its integer text, `avg` decimal text; all typed `string`); counts are numbers. An alias the service could mistake for a property is sent renamed and returned under yours.
+Grouping without aggregates = distinct values. Rows hold grouped fields (complex members nested) and aliases, typed by the query; decimals and longs are strings (`sum`/`avg`/`min`/`max` of a decimal; `sum`/`min`/`max` of an `Edm.Int64` its integer text, `avg` decimal text; typed `decimal` / `long`, both strings); counts are numbers. An alias the service could mistake for a property is sent renamed and returned under yours.
 
 ## Functions
 

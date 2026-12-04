@@ -107,6 +107,8 @@ await roasteryOps.call(ops.bestsellers, { weeks: 12, count: 5 }); // the paramet
 | A field name in `filter`, `$select` or `$sort`; a relation name in `$with`                 | checked                                        | checked                         |
 | A value of the wrong type (a number for a decimal too); an operator the field's type lacks | checked                                        | checked                         |
 | `aggregate()`: its `filter`, `$groupBy`, `$field`, `$fn`, `$sort`, the rows                | checked                                        | checked                         |
+| `sum` or `avg` over a field that holds no number (a text, a date)                          | checked                                        | checked                         |
+| A misspelled control keyword (`$sortt`, `$selec`)                                          | checked                                        | checked                         |
 | A field of the rows read, one a literal `$select` leaves out too                           | checked                                        | checked                         |
 | A field or value of a write; a key                                                         | checked                                        | checked                         |
 | A field of a related type (inside `$some`, `$with`)                                        | checked                                        | checked                         |
@@ -120,7 +122,7 @@ The editor completes what is checked: field names in a filter, the operators tha
 A literal `$select` narrows the rows to the fields it names: in `query`, `pages` and `one` of the browser client, in `findMany`, `findOne` and the other reads of a server's table. The rows of `aggregate()` are its grouped fields and aliases. A query built at run time (a value typed `AggregateQuery`, a `$groupBy` typed `string[]`) does not compile as it is: cast it, `aggregate(query as never)`, and its rows are `Record<string, unknown>`.
 
 ::: tip `decimal` and `long` fields
-Atscript types a `decimal` (an `Edm.Decimal`) as `string`, as it is on the wire and in your rows. Pass one as a string in a filter or a write (`{ price: { $gte: "10" } }`): a number is a compile error, though the runtime takes either. An `Edm.Int64` is a `long`, also a `string` (its digits, exact beyond 2^53): write and filter it as text (`{ views: { $gte: "9007199254740993" } }`); a write refuses a number. The `sum`, `avg`, `min` and `max` of a decimal are decimal strings too, typed `string` (see [Aggregation](./aggregation#what-is-sent)): convert one (`Number(row.revenue)`) before doing arithmetic. Remove a `declare type decimal = string` of your own, which earlier versions needed: it now collides with Atscript's.
+An `Edm.Decimal` is a `decimal` and an `Edm.Int64` a `long`: both are strings, as they are on the wire and in your rows (a long's digits stay exact beyond 2^53). Pass one as a string in a filter or a write (`{ price: { $gte: "10" } }`, `{ views: { $gte: "9007199254740993" } }`): a number is a compile error, and a write of a long refuses one at runtime too. Any string is assignable to them; a type-only mark tells them from a plain `string`, which is how `sum` and `avg` take a decimal or a long but no text. The `sum`, `avg`, `min` and `max` of a decimal are decimal strings too, typed `decimal` (see [Aggregation](./aggregation#what-is-sent)): convert one (`Number(row.revenue)`) before doing arithmetic. Remove a `declare type decimal = string` of your own, which earlier versions needed: it now collides with Atscript's.
 :::
 
 ## Typed screen configs
@@ -171,15 +173,14 @@ Both demo apps are typed this way: `pnpm check` type-checks them. Code: the brow
 
 These compile, by design:
 
-| What compiles                                                    | Why                                                                                                   | Instead                                                                          |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `sum` or `avg` over a field that is not a number                 | a decimal is a string in TypeScript, so a string field cannot be told from it                         | the call is refused: `"<field>" is not a number; "sum" needs a numeric property` |
-| `$regex` on a date field                                         | dates are strings in Atscript, so a date field takes what a string field takes (and refuses a `Date`) | pass dates as ISO strings                                                        |
-| A misspelled `$` control (`$sortt`), a key of `$having`          | the controls take any `$` key: adapters have their own (`$search`)                                    | —                                                                                |
-| An operation by name: `callByName`, `callOperationByName`        | for operations only the live service has                                                              | call by the handle of `ops`                                                      |
-| A field or set only the live service has                         | the types are the saved `$metadata`'s                                                                 | `pnpm generate` (`atscript-odata fetch`), then build                             |
-| Atscript UI tables, forms and action bars; `client.action(name)` | they take a URL and read `/meta` and the actions at runtime                                           | type your config ([above](#typed-screen-configs)); get URLs with `urlOf(type)`   |
-| A filter, sort or grouping on a host-computed field              | the generated types mark no field as host-computed                                                    | the call is refused at runtime: `ClientError` 400 `FIELD_HOST_COMPUTED`          |
+| What compiles                                                    | Why                                                                                                   | Instead                                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `$regex` on a date field                                         | dates are strings in Atscript, so a date field takes what a string field takes (and refuses a `Date`) | pass dates as ISO strings                                                      |
+| A misspelled key of `$having`                                    | the types do not check `$having` against the aggregate's aliases                                      | —                                                                              |
+| An operation by name: `callByName`, `callOperationByName`        | for operations only the live service has                                                              | call by the handle of `ops`                                                    |
+| A field or set only the live service has                         | the types are the saved `$metadata`'s                                                                 | `pnpm generate` (`atscript-odata fetch`), then build                           |
+| Atscript UI tables, forms and action bars; `client.action(name)` | they take a URL and read `/meta` and the actions at runtime                                           | type your config ([above](#typed-screen-configs)); get URLs with `urlOf(type)` |
+| A filter, sort or grouping on a host-computed field              | the generated types mark no field as host-computed                                                    | the call is refused at runtime: `ClientError` 400 `FIELD_HOST_COMPUTED`        |
 
 Also: a misspelled key of an aggregate's `$sort` is a compile error, but the message does not name it: `Type 'number' is not assignable to type 'never'`.
 
