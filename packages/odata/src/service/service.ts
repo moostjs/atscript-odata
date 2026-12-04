@@ -439,7 +439,12 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   });
 
   // Writes to draft-enabled sets: the service's draft steps inside one save, never in a batch.
-  const drafts = draftWrites({ model, ctx: context, leftovers: options.draftLeftovers });
+  const drafts = draftWrites({
+    model,
+    ctx: context,
+    leftovers: options.draftLeftovers,
+    ...(options.warn ? { warn: options.warn } : {}),
+  });
   const sender =
     (init: ODataSendInit): DraftSend =>
     (request) =>

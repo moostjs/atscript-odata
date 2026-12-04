@@ -8,7 +8,7 @@ import {
   type ServiceModel,
 } from "@atscript/odata";
 import { DbError } from "@atscript/db";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createODataSpace } from "../index";
 import {
@@ -157,6 +157,27 @@ describe("a Moost server's writes to a draft-enabled set", () => {
       `POST ${DRAFT}/${NS}.Discard`,
       `DELETE ${ACTIVE}`,
     ]);
+  });
+
+  it("logs a discard that failed to the space's logger, and answers the write's failure", async () => {
+    const warn = vi.fn();
+    const refusal = (status: number, message: string) =>
+      json({ error: { code: "E", message } }, { status });
+    const net = scriptedFetch(
+      ROOT,
+      xml(),
+      json(project(true)),
+      token(),
+      json(project(false)),
+      refusal(400, "Bad name"),
+      refusal(500, "Discard failed"),
+    );
+    const { projects } = await live(net, { warn });
+    const error = await rejection(() =>
+      projects.updateOne({ ProjectUUID: PROJECT, ProjectName: "New" } as never),
+    );
+    expect(error).toMatchObject({ code: "INVALID_QUERY", message: "Bad name" });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^A draft could not be discarded/));
   });
 
   it("inserts the rows of one call one after the other, never in a $batch", async () => {

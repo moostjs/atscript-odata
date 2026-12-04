@@ -97,6 +97,12 @@ export interface ODataServiceSettings {
    *   technical user works in no other app.
    */
   draftLeftovers?: "report" | "reclaim";
+  /**
+   * Where the engine logs what it does not fail a call for: a draft it could not discard after a
+   * failed draft write (the service removes it later). Default `console.warn`. A Moost server's
+   * live space passes its logger's.
+   */
+  warn?: (message: string) => void;
 }
 
 export type ODataServiceOptions = ODataServiceSettings &

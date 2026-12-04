@@ -46,7 +46,7 @@ interface SpaceOptions extends Pick<ODataAdapterOptions, "init">, DbSpaceOptions
 
 /** A live space: the service is read from its `$metadata` by `connect()`. */
 export type ODataLiveSpaceOptions = SpaceOptions &
-  Omit<ODataSourceOptions, "copies" | "verdicts" | "batch" | "draftLeftovers"> & {
+  Omit<ODataSourceOptions, "copies" | "verdicts" | "batch" | "draftLeftovers" | "warn"> & {
     /** See `ODataSourceOptions.copies`. */
     copies?: ODataSourceOptions["copies"];
     /**
@@ -282,6 +282,8 @@ export function createODataSpace(options: ODataSpaceOptions): ODataSpace {
     // Its technical user works in no other app: an own draft older than ten minutes is the
     // leftover of a write that crashed, and is discarded (the engine's `draftLeftovers`).
     draftLeftovers: "reclaim",
+    // What the engine logs (a draft it could not discard) goes to the space's logger.
+    warn,
   });
   const { language } = source;
   const keep =

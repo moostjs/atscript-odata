@@ -78,19 +78,17 @@ export interface DraftWritesOptions {
   ctx: ProtocolContext;
   /** The host's policy about own leftover drafts; default `report`. */
   leftovers?: DraftLeftovers;
-}
-
-/** A discard that failed: the service's own clean-up removes the draft later. */
-function warnDiscardFailed(error: unknown): void {
-  console.warn(
-    `A draft could not be discarded after a failed write; the service removes it later: ${String(error)}`,
-  );
+  /** Where a discard that failed is logged; default `console.warn`. */
+  warn?: (message: string) => void;
 }
 
 /** The draft writes of a service engine with this model and protocol. */
 export function draftWrites(options: DraftWritesOptions): DraftWrites {
-  const { model, ctx } = options;
+  const { model, ctx, warn = console.warn } = options;
   const leftovers = leftoverStrategy(options.leftovers);
+  // A discard that failed: the service's own clean-up removes the draft later.
+  const onDiscardFailure = (error: unknown) =>
+    warn(`A draft could not be discarded; the service removes it later: ${String(error)}`);
   const descriptor = (entitySet: string) => draftDescriptor(model, entitySet)!;
   const context = (send: DraftSend): DraftFlowContext => ({
     model,
@@ -98,7 +96,7 @@ export function draftWrites(options: DraftWritesOptions): DraftWrites {
     send,
     leftovers,
     now: Date.now,
-    onDiscardFailure: warnDiscardFailed,
+    onDiscardFailure,
   });
   return {
     has: (entitySet) => draftDescriptor(model, entitySet) !== undefined,

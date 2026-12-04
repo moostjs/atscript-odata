@@ -159,6 +159,32 @@ describe("the service engine over a draft-enabled set", () => {
     );
   });
 
+  it("logs a discard that failed through the service's warn, and reports the write's failure", async () => {
+    const warned: string[] = [];
+    const net = server(ROOT, (request) => {
+      const line = `${request.method} ${request.resource}`;
+      if (line.endsWith(".Edit")) return json(project(false));
+      if (line.startsWith("PATCH"))
+        return json({ error: { code: "E", message: "Bad budget" } }, { status: 400 });
+      return json({ error: { code: "X", message: "Discard failed" } }, { status: 500 });
+    });
+    const service = createODataService({
+      model: rap(),
+      baseUrl: ROOT,
+      fetch: net.fetch,
+      session: createSession(),
+      warn: (message) => warned.push(message),
+    });
+    await expect(
+      service.update("Projects", { ProjectUUID: PROJECT }, { Budget: "1" }),
+    ).rejects.toMatchObject({ status: 400, message: "Bad budget" });
+    expect(warned).toEqual([
+      expect.stringMatching(
+        /^A draft could not be discarded; the service removes it later: .*Discard failed/,
+      ),
+    ]);
+  });
+
   it("refuses a write the draft steps cannot carry before any call, also in a batch", async () => {
     const net = server(ROOT, rapService());
     const refusing = createODataService({
