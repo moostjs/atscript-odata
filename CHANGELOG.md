@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+Writes to draft-enabled sets work on OData v4. A service with drafts (SAP RAP v4, or SAP CAP's `@odata.draft.enabled`) takes writes only through its draft steps, so the library runs them inside one ordinary save: Edit, the change on the draft, Prepare, Activate. The app saves like it does anywhere else and never sees a draft: the generated types, `/meta` and the rows carry no `IsActiveEntity` or other draft field, and the key is the business key. SAP CAP is verified against SAP CAP 10.2.2 (a replace of a draft fails there when the service sets `put_as_replace`, which SAP CAP's own `PUT` on a draft does not survive; an update works); RAP v4 is built to SAP's documented draft protocol and to what SAP's own clients (the UI5 V4 model, Fiori elements) send, and tested against SAP's Fiori mock server with RAP-shaped metadata, not against a live RAP system. OData v2 draft sets stay read-only.
+
+### Added
+
+- An insert, update, replace or delete of a draft-enabled OData v4 set runs the service's draft steps. Update: Edit of the active row (with `PreserveChanges=true` where declared, and the caller's version token), `PATCH` of the draft, Prepare, Activate. Insert: `POST` to the set, Prepare, Activate; the key is the one Activate answers, so late numbering is covered. Delete: a plain `DELETE` of the active row. A node (child) row is written through its root's draft: the root is found through the node's navigation, a new row is posted to its parent draft's navigation. A failure once a draft exists discards it (the root's `DiscardAction`, else `DELETE` of the draft) and reports the failure.
+- An activation's messages arrive at the written row's fields (`$Parameter/_it/ProjectName` → `ProjectName`); one about another row or the draft as a whole is a message about the row.
+- A draft or lock that blocks a write (another user's draft, a lock) is `409` `CONFLICT` with the service's message on both hosts (`ODataWriteError` `DRAFT_LOCKED` in the engine). Another user's draft is never touched.
+- An own draft left behind: a Moost server (a live space) discards one last changed more than ten minutes ago and edits again, once; a younger one is a conflict. The browser client reports every own draft as a conflict: "You have an unsaved draft of this record in another app." (`draftLeftovers` of the engine, `"report"` by default.)
+- A draft write never joins a `$batch` changeset: it runs alone after the batch, and the rows of one call (an insert of several rows) one after the other.
+
+### Changed
+
+- **Generated models of draft-enabled sets change (breaking, regenerate).** They lose the draft machinery: `IsActiveEntity`, `HasActiveEntity`, `HasDraftEntity`, the draft timestamps, `DraftUUID`, `ActiveUUID`, `ParentDraftUUID`, `RootDraftUUID`, SAP CAP's `DraftMessages`, the v2 draft controls, and the `DraftAdministrativeData` and `SiblingEntity` relations. The key is the business key alone (`ID`, not `ID` and `IsActiveEntity`), so `/meta`'s `primaryKeys`, `findById` and `one()` take it; the engine adds `IsActiveEntity=true` to every key it sends (and the zero `DraftUUID` on SADL). A filter can no longer name `IsActiveEntity`; a list read still asks for the active rows. A composition between draft-enabled sets becomes a relation over its foreign key, and value helps, key texts and navigation texts of a draft-enabled type go by the business key.
+- Rows decoded from a draft-enabled set no longer carry the draft machinery, on the engine's own API too.
+- RAP's `SAP__Messages` (the property `Common.Messages` names) is the service's: read-only, and optional in the types, so an insert no longer demands it. A computed collection or complex value is optional in the types.
+- OData v2 draft sets keep refusing every write (`400` `NOT_SUPPORTED`), with the reason in the message.
+
 ## 0.0.12 (2026-12-04)
 
 Forms and a Moost server now know which fields a service sets on create only and which it never sets on create. The generator writes Atscript DB 0.1.213's `@db.writable.create` and `@db.writable.update` for them: an edit form shows a create-only field read-only, a create form an update-only one, and neither sends it. A Moost server drops such a field from a write that may not set it, or refuses the write if you ask it to. A replace no longer demands a create-only field. Typed calls catch two more mistakes: a misspelled control keyword (`$sortt`) and `sum` or `avg` over a field that holds no number. Ecosystem round 27: Atscript 0.2.35, Atscript DB 0.1.213, Atscript UI 0.1.210 and uniqu 0.4.0; Moost 0.7.14 and Wooks 0.8.9 stay.
