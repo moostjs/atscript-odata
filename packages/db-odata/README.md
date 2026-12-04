@@ -304,8 +304,9 @@ Every write addresses one entity by its key, as OData writes it:
   carries `@db.default.uuid`: the table layer generates one when the row leaves it out, and it is
   sent, as a key given by the caller is; the service takes it.
 - **A number an SAP service declares `Nullable="false"`** (not a key, a foreign key, a computed
-  or a `Mandatory` property) carries `@db.default.store` too: SAP stores 0 when a create leaves it
-  out, so an insert need not give it. It stays writable: a value given is sent.
+  or a `Mandatory` property, nor one the entity set requires on create) carries
+  `@db.default.store` too: SAP stores 0 when a create leaves it out, so an insert need not give
+  it. It stays writable: a value given is sent.
 - **Complex values** in an update replace the stored value: the members a value leaves out are sent
   as `null`, because OData merges a complex value into the stored one. A patch with
   `@db.patch.strategy "merge"` is sent as a merge into the stored value.

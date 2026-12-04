@@ -302,10 +302,11 @@ it (a key the service assigns, which the answer names). A GUID the service fills
 leaves it out (`Core.ComputedDefaultValue`, SAP CAP's `cuid` key) carries `@db.default.uuid`: a
 form and the preflight do not demand it, an insert without it leaves it to the service, and one
 that gives it sends it. A number an SAP service declares `Nullable="false"` (not a key, a
-foreign key, a computed or a `Mandatory` property) carries `@db.default.store` without
-`@meta.readonly`: a form and the preflight let an insert leave it out, SAP stores 0, and a value
-given is sent. Immutable and update-only properties carry no annotation: a form offers them in
-both modes, and a change the service would refuse is dropped.
+foreign key, a computed or a `Mandatory` property, nor one the entity set requires on create)
+carries `@db.default.store` without `@meta.readonly`: a form and the preflight let an insert
+leave it out, SAP stores 0, and a value given is sent. Immutable and update-only properties carry
+no annotation: a form offers them in both modes, and a change the service would refuse is
+dropped.
 
 ### Concurrency: the version token
 

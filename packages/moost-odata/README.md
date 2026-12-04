@@ -486,8 +486,8 @@ The write endpoints are moost-db's, over the writes of [`@atscript/db-odata`](ht
   answer. A GUID that is filled in only when left out (`Core.ComputedDefaultValue`, SAP CAP's
   `cuid`) carries `@db.default.uuid`: the table layer generates one and sends it, as it sends one
   given. A number an SAP service declares `Nullable="false"` (not a key, a foreign key, a
-  computed or a `Mandatory` property) carries `@db.default.store` and stays writable: a create may
-  leave it out, and SAP stores 0.
+  computed or a `Mandatory` property, nor one the entity set requires on create) carries
+  `@db.default.store` and stays writable: a create may leave it out, and SAP stores 0.
 - **An array `POST`** goes out as one `$batch`, each row in a changeset of its own: not atomic,
   the rows after a refused one still run. When rows are refused it answers the first refused row's
   status and code, every refused row's entries at that row (`[1].City`) and an `INSERTED` entry
