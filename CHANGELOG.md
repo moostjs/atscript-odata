@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.0.12 (unreleased)
+
+Forms and a Moost server now know which fields a service sets on create only and which it never sets on create. The generator writes Atscript DB 0.1.213's `@db.writable.create` and `@db.writable.update` for them: an edit form shows a create-only field read-only, a create form an update-only one, and neither sends it. A Moost server drops such a field from a write that may not set it, or refuses the write if you ask it to. A replace no longer demands a create-only field. Typed calls catch two more mistakes: a misspelled control keyword (`$sortt`) and `sum` or `avg` over a field that holds no number. Ecosystem round 27: Atscript 0.2.35, Atscript DB 0.1.213, Atscript UI 0.1.210 and uniqu 0.4.0; Moost 0.7.14 and Wooks 0.8.9 stay.
+
+### Added
+
+- A property set on create only (`Core.Immutable`, or an OData v2 `sap:updatable="false"` alone) gets `@db.writable.create`; one never set on create (an OData v2 `sap:creatable="false"` alone) gets `@db.writable.update`. Both v2 flags `false` stays a computed property. On a property of an entity type only (a scalar, a foreign key, a complex value or a collection), never on a key or a computed property; a complex type's member gets neither (Atscript DB takes them on a top-level field of a table only) and is listed in the trailer. The types built at runtime from the live `$metadata` carry them the same way, and the browser client's `/meta` serves them as Moost DB does: in `type`, with no `readOnly` in `fields`. A change of either flag in the live `$metadata` is in the drift report. See [The `.as` file](https://odata.atscript.dev/guide/generating-models#the-as-file).
+- Atscript UI 0.1.209 forms follow them: a create form shows an update-only field read-only and never sends it, an edit form (`mode: "edit"`) does the same with a create-only one.
+- `createODataSpace` takes Atscript DB's `unwritable` option. `"strip"` (the default) drops a create-only property from an update or replace and an update-only one from a create, and writes the rest; `"reject"` refuses such a write with `400` `FIELD_NOT_WRITABLE`, one entry per property, `params: { field, write }`. In the browser the client refuses nothing: the engine leaves the property out of the request and lists it in `dropped`, as before. See [Writes and Concurrency](https://odata.atscript.dev/guide/writes#what-the-service-maintains-is-not-sent).
+- Typed calls on both hosts refuse a misspelled control keyword (`$sortt`, `$selec`) and `sum` or `avg` over a field that holds no number (a text, a date): uniqu 0.4.0 closes the typed controls, and Atscript 0.2.35 marks `decimal` and `long`.
+
+### Changed
+
+- A replace no longer demands a non-nullable create-only property: the `PUT` leaves it out, and the service keeps its value.
+- An SAP number declared `Nullable="false"` that is never set on create gets no `@db.default.store`: a create never sends it anyway. A create-only one keeps it.
+- A decimal or a long, and the `sum`, `avg`, `min` and `max` of one, is typed `decimal` or `long`: a string with a type-only mark, so any string is still assignable to it.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript 0.2.35 (`@atscript/core`, `@atscript/typescript`), Atscript DB 0.1.213 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.210 (`@atscript/ui`) and uniqu 0.4.0 (`@uniqu/core`). The generated flags need Atscript DB 0.1.213 and Atscript 0.2.35; the forms that follow them need Atscript UI 0.1.209, and 0.1.210 fixes a regression there. Build your models with `unplugin-atscript` 0.2.35 and regenerate the generated OData files after the upgrade (`asc -f dts`, or your build).
+- A form no longer sends a create-only field on edit nor an update-only one on create, and shows them read-only there. Tests that fill such a field in the other mode change.
+- A typed query with an unknown control keyword, or with `sum` or `avg` over a text field, no longer compiles. Generic code over any table's query passes Atscript DB's `DbReadQuery<any, any>`, not uniqu's `Uniquery<any, any>`; see Atscript DB's [upgrade notes](https://db.atscript.dev/guide/upgrading).
+
 ## 0.0.11 (2026-12-04)
 
 A create form over an SAP® service no longer demands the numbers SAP fills in itself. On SAP Gateway and RAP, `Nullable="false"` means "never null on the wire", not "the user must enter it" (that is `Mandatory`): a create that leaves such a number out gets 0. The generator now says so in the types, and forms follow.
