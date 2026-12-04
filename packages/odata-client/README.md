@@ -238,6 +238,10 @@ await client.aggregate({
 // → [{ Currency: "EUR", total: "1500.25" }]
 ```
 
+The rows are typed by the query. Decimals come back as strings (an `avg` of a decimal or a long is
+typed `DecimalText`), counts as numbers. An aggregate over no value is `null` and a count `0`, and
+the row types say where: every aggregate but a count of `$groupBy: []`, those of an optional field.
+
 `$sort`, `$skip` and `$limit` apply to the groups; `$count` answers `[{ count }]`, the number of
 groups, as moost-db does. The metadata lists the functions in `aggregateFns` (`sum`, `avg`, `min`,
 `max` on an SAP service, which answers `$count` and `countdistinct` with `501`; also `count` and

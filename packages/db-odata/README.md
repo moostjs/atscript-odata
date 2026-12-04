@@ -257,11 +257,15 @@ await lineItems.aggregate({
   (`$count as …`) and `countDistinct`. `count` of a field has no `$apply` form.
 - **`$having`** is a `filter()` after the grouping, **`$sort`**, **`$skip`** / **`$limit`** apply
   to the groups, and **`$count`** answers `[{ count }]`, the number of groups
-  (`$top=0&$count=true`). `$groupBy: []` is one row over every matching row. A grouping without
-  aggregates gives the distinct values of a field (atscript-ui's distinct-values picker).
+  (`$top=0&$count=true`). `$groupBy: []` is one row over every matching row, also over none. A
+  grouping without aggregates gives the distinct values of a field (atscript-ui's distinct-values
+  picker).
 - **Rows**: the grouped fields (a member of a complex property nested, as in reads) and every
-  aggregate under its alias, decimals as strings. An alias the service could take for a property
-  (RAP refuses those, "already used") is sent under another name and comes back under yours.
+  aggregate under its alias, decimals as strings (an `avg` of a decimal or a long is typed
+  `DecimalText`). An aggregate over no value is `null` and a count `0`, and the row types say
+  where: every aggregate but a count of `$groupBy: []`, those of an optional field. An alias the
+  service could take for a property (RAP refuses those, "already used") is sent under another name
+  and comes back under yours.
 - **Refused before any request** (`ODataNotSupportedError` for `aggregate`, `400` over HTTP, the
   entry's `path` at the field or control): an entity set without `$apply` (every set on OData v2);
   `sum` / `avg` of what is no number; a path through a navigation; `$search`. The table layer

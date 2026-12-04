@@ -47,10 +47,27 @@ A set without `$apply` lists no aggregate functions in its metadata, so Atscript
 | `$count`                           | `$top=0&$count=true`: answers `[{ count }]`, the number of groups          |
 
 - **A related row** of a to-one navigation filters the rows as in reads: `{ order: { $some: { status_code: { $ne: "X" } } } }` is `filter((order ne null and order/status_code ne 'X'))`, on both hosts. On a to-many navigation the server refuses it (`REL_FILTER_NOT_SUPPORTED`); see [Filtering by a related row](./relations#filtering-by-a-related-row).
-- `$groupBy: []` is one row over every matching row.
+- `$groupBy: []` is one row over every matching row, also when no row matches.
 - A grouping without aggregates gives the distinct values of the fields (what Atscript UI's distinct-values filter asks for).
-- **Rows** hold the grouped fields (a member of a complex property nested, as in reads) and every aggregate under its alias, decimals and longs as strings: the `sum`, `avg`, `min` and `max` of a decimal are decimal strings; the `sum`, `min` and `max` of an `Edm.Int64` (a `long`) are its integer text, its `avg` a decimal string; all are typed as the field is, `decimal` or `long`, both strings (convert one with `Number(…)` or `BigInt(…)` before doing arithmetic). Counts are numbers. The rows are typed by the query: see [Type Safety](./type-safety#what-is-checked).
+- **Rows** hold the grouped fields (a member of a complex property nested, as in reads) and every aggregate under its alias, decimals and longs as strings: the `sum`, `min` and `max` of a decimal are decimal strings, typed `decimal`; those of an `Edm.Int64` (a `long`) are its integer text, typed `long`; the `avg` of either is a decimal string, typed `DecimalText`. Convert one with `Number(…)` or `BigInt(…)` before doing arithmetic. Counts are numbers. The rows are typed by the query: see [Type Safety](./type-safety#what-is-checked).
 - An alias the service could take for a property (RAP refuses those as "already used") is sent under another name and comes back under yours.
+
+An aggregate over no value is `null`, and a count is `0`. That happens in a `$groupBy: []` read that matches no row, and in a group where an optional property is empty in every row. The row types say where it can happen, so give a default where you need a number:
+
+```ts
+const [all] = await odata.client(roastery.OrderItem).aggregate({
+  filter: { coffee_ID: 7 },
+  controls: {
+    $groupBy: [],
+    $select: [
+      { $fn: "count", $field: "*", $as: "lines" },
+      { $fn: "sum", $field: "quantityKg", $as: "kg" },
+    ],
+  },
+});
+// → [{ lines: 0, kg: null }] when no line matches
+const kg = all?.kg ?? 0; // all.kg is number | null, all.lines a number
+```
 
 ## Functions
 
