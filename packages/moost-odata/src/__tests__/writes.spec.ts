@@ -649,8 +649,10 @@ describe("properties set on create only or never on create, over the Moost serve
   it("drops them by default: an update keeps the create-only value, a create sends no update-only one", async () => {
     const { send, net } = await orderSet();
 
-    const patched = await send("PATCH", { OrderId: "1", CustomerId: "C2", Country: "FR" });
-    const posted = await send("POST", { CustomerId: "C1", Country: "DE", Status: "A" });
+    // Values the validation would refuse (CustomerId MaxLength 10, Status MaxLength 1): dropped
+    // before it, so only the flags can let these through.
+    const patched = await send("PATCH", { OrderId: "1", CustomerId: "C2345678901", Country: "FR" });
+    const posted = await send("POST", { CustomerId: "C1", Country: "DE", Status: "AB" });
     // A create's update-only `null` is no value.
     const nulled = await send("POST", { CustomerId: "C1", Status: null });
 
