@@ -941,7 +941,9 @@ class Planner {
     // store's too: SAP stores its initial value, 0, when a create leaves it out. There
     // `Nullable="false"` means never null on the wire, not must-enter (that is `Mandatory`). It
     // stays required in the type: a read always carries it. Not a key, a computed, a `Mandatory`
-    // or a foreign key (0 references nothing); an update-only one too, for now.
+    // or a foreign key (0 references nothing), nor one an entity set of the type lists as required
+    // on create (`InsertRestrictions/RequiredProperties`). An update-only one gets it too: a create
+    // drops it anyway.
     const sapInitial =
       this.model.vendor === "sap" &&
       node.kind === "entity" &&
@@ -950,6 +952,7 @@ class Planner {
       !prop.computed &&
       !required &&
       !fk &&
+      !node.sets.some((set) => set.capabilities.requiredOnInsert?.includes(prop.name)) &&
       scalar !== undefined &&
       NUMBER_EDM.has(scalar.edm);
     if (single && !element.complex) {

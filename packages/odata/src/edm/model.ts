@@ -500,6 +500,11 @@ export interface EntitySetCapabilities {
   nonSortable: string[];
   /** Property paths that must appear in `$filter` (`sap:required-in-filter`). Advisory too. */
   requiredInFilter: string[];
+  /**
+   * Property paths a create must give (`Capabilities.InsertRestrictions/RequiredProperties`, as
+   * RAP declares `mandatory:create`). Absent when the set lists none.
+   */
+  requiredOnInsert?: string[];
   /** Property path → the only kind of filter expression allowed on it. */
   filterRestrictions: Record<string, FilterRestriction>;
   /** Navigation property paths that cannot be expanded. */

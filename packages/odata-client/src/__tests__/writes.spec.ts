@@ -625,6 +625,16 @@ describe('a number an SAP service declares Nullable="false"', () => {
     }
   });
 
+  it("is left out of a replace that does not give it: the PUT resets it to 0", async () => {
+    const { client, net } = items([token("T"), empty(204)]);
+    expect(await client.replace({ ItemId: "1", Note: "second" })).toEqual({
+      matchedCount: 1,
+      modifiedCount: 1,
+    });
+    expect(log(net).at(-1)).toBe(`PUT ${ROOT}/ItemSet(ItemId='1')`);
+    expect(bodyOf(net.calls.at(-1))).toEqual({ ItemId: "1", Note: "second" });
+  });
+
   it("is still refused empty in an update, as the service refuses null", async () => {
     const { client, net } = items();
     const error = await rejection(() => client.update({ ItemId: "1", Quantity: null } as never));

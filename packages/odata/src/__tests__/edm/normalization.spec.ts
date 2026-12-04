@@ -340,6 +340,26 @@ describe("entity set capabilities", () => {
     expect(Object.keys(set.annotations)).toEqual([`@${NS.Common}.DraftNode`]);
   });
 
+  it("reads the properties a create must give (InsertRestrictions/RequiredProperties)", () => {
+    const model = parse(`${types}
+      <EntityContainer Name="C">
+        <EntitySet Name="Ts" EntityType="n.T">
+          <Annotation Term="Capabilities.InsertRestrictions">
+            <Record>
+              <PropertyValue Property="Insertable" Bool="true"/>
+              <PropertyValue Property="RequiredProperties">
+                <Collection><PropertyPath>name</PropertyPath><PropertyPath>id</PropertyPath></Collection>
+              </PropertyValue>
+            </Record>
+          </Annotation>
+        </EntitySet>
+        <EntitySet Name="Plain" EntityType="n.T"/>
+      </EntityContainer>`);
+    expect(model.entitySets.Ts!.capabilities.requiredOnInsert).toEqual(["name", "id"]);
+    expect(model.entitySets.Ts!.annotations).toEqual({});
+    expect(model.entitySets.Plain!.capabilities).not.toHaveProperty("requiredOnInsert");
+  });
+
   it("leaves a dynamic capability at its default and keeps the annotation", () => {
     const model = parse(`${types}
       <EntityContainer Name="C">

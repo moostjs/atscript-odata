@@ -825,7 +825,14 @@ export function applyCapabilityAnnotations(
     consumed.push(key);
   };
 
-  record("InsertRestrictions", { Insertable: flag((value) => (capabilities.insertable = value)) });
+  record("InsertRestrictions", {
+    Insertable: flag((value) => (capabilities.insertable = value)),
+    RequiredProperties: (value) => {
+      const list = pathList(value);
+      if (list && list.length > 0) addUnique((capabilities.requiredOnInsert ??= []), list);
+      return list !== undefined;
+    },
+  });
   record("UpdateRestrictions", { Updatable: flag((value) => (capabilities.updatable = value)) });
   record("DeleteRestrictions", { Deletable: flag((value) => (capabilities.deletable = value)) });
   // A SearchRestrictions record states search, also without `Searchable` (which then defaults to

@@ -7,6 +7,7 @@ import type {
   TextArrangement,
   ValueListParameter,
 } from "../../edm/model";
+import { parseMetadata } from "../../edm/parse";
 import { mergeValueHelps } from "../../edm/value-help";
 import { buildTypes } from "../../emit/build-types";
 import { planService } from "../../emit/plan";
@@ -513,6 +514,45 @@ describe("planService: property facts", () => {
   });
 });
 
+/** An SAP document of `version` whose item set requires `Quantity` on create, not `Price`. */
+function requiringQuantity(version: "v2" | "v4"): string {
+  const namespace = version === "v2" ? "ZDEMO_ITEMS_SRV" : "SAP__self";
+  const container = version === "v2" ? "ZDEMO_ITEMS_SRV_Entities" : "Container";
+  const body = `
+    <EntityType Name="Item">
+      <Key><PropertyRef Name="ItemId"/></Key>
+      <Property Name="ItemId" Type="Edm.String" Nullable="false" MaxLength="10"/>
+      <Property Name="Quantity" Type="Edm.Int32" Nullable="false"/>
+      <Property Name="Price" Type="Edm.Decimal" Nullable="false" Precision="13" Scale="2"/>
+    </EntityType>
+    <EntityContainer Name="${container}">
+      <EntitySet Name="ItemSet" EntityType="${namespace}.Item"/>
+    </EntityContainer>
+    <Annotations Target="${namespace}.${container}/ItemSet" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <Annotation Term="Capabilities.InsertRestrictions">
+        <Record>
+          <PropertyValue Property="RequiredProperties">
+            <Collection><PropertyPath>Quantity</PropertyPath></Collection>
+          </PropertyValue>
+        </Record>
+      </Annotation>
+    </Annotations>`;
+  return version === "v2"
+    ? `<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+          xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+          xmlns:sap="http://www.sap.com/Protocols/SAPData">
+        <edmx:DataServices m:DataServiceVersion="2.0">
+          <Schema Namespace="ZDEMO_ITEMS_SRV" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">${body}</Schema>
+        </edmx:DataServices>
+      </edmx:Edmx>`
+    : `<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:DataServices>
+          <Schema Namespace="com.sap.gateway.srvd.zdemo_items.v0001" Alias="SAP__self"
+              xmlns="http://docs.oasis-open.org/odata/ns/edm">${body}</Schema>
+        </edmx:DataServices>
+      </edmx:Edmx>`;
+}
+
 describe('planService: a number an SAP service declares Nullable="false"', () => {
   const nonNull = { nullable: false };
   /** An item of numbers and other values; `Order` is the foreign key of `to_Order`. */
@@ -529,6 +569,9 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
           prop("Price", "Decimal", nonNull),
           prop("Big", "Int64", nonNull),
           prop("Level", "Byte", nonNull),
+          prop("Offset", "SByte", nonNull),
+          prop("Rate", "Double", nonNull),
+          prop("Ratio", "Single", nonNull),
           prop("Counted", "Int16", { ...nonNull, updateOnly: true }),
           prop("Total", "Decimal", { ...nonNull, computed: true }),
           prop("Rating", "Int32", { ...nonNull, fieldControl: { static: "Mandatory" } }),
@@ -550,12 +593,12 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
     complexTypes: [complex("Place", [prop("Floor", "Int32", nonNull)])],
     sets: [entitySet("Items", "Item"), entitySet("Orders", "Order")],
   });
-  const FILLED = ["Quantity", "Price", "Big", "Level", "Counted"];
+  const FILLED = ["Quantity", "Price", "Big", "Level", "Offset", "Rate", "Ratio", "Counted"];
   const stored = (plan: ServicePlan, type: string, name: string) =>
     written(member(plan, type, name).annotations).filter((key) => key === "db.default.store");
 
   for (const version of ["v2", "v4"] as const) {
-    it(`leaves Int32, Decimal, Int64 and Byte to the store on SAP ${version}, still required`, () => {
+    it(`leaves every number type to the store on SAP ${version}, still required`, () => {
       const plan = planOf(items(version, "sap"));
       for (const name of FILLED) {
         const filled = member(plan, "Item", name);
@@ -587,6 +630,29 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
     it(`leaves the numbers of any other service (SAP CAP too) to the caller on ${version}`, () => {
       const plan = planOf(items(version));
       for (const name of FILLED) expect(stored(plan, "Item", name), name).toEqual([]);
+    });
+
+    it(`leaves to the caller on SAP ${version} a number an entity set of the type requires on create`, () => {
+      const parts = items(version, "sap");
+      parts.sets = [
+        entitySet("Items", "Item"),
+        entitySet("NewItems", "Item", { requiredOnInsert: ["Quantity", "Note"] }),
+        entitySet("Orders", "Order"),
+      ];
+      const plan = planOf(parts);
+      expect(stored(plan, "Item", "Quantity")).toEqual([]);
+      expect(member(plan, "Item", "Quantity").optional).toBe(false);
+      expect(stored(plan, "Item", "Price")).toEqual(["db.default.store"]);
+    });
+  }
+
+  for (const version of ["v2", "v4"] as const) {
+    it(`reads InsertRestrictions/RequiredProperties from an SAP ${version} document`, () => {
+      const model = parseMetadata(requiringQuantity(version));
+      expect(model.vendor).toBe("sap");
+      const plan = planService(model, { service: "svc" });
+      expect(stored(plan, "Item", "Quantity")).toEqual([]);
+      expect(stored(plan, "Item", "Price")).toEqual(["db.default.store"]);
     });
   }
 
