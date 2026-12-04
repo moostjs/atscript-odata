@@ -51,8 +51,8 @@ describe("a Moost server's calls, typed by the generated types", () => {
         $sort: { total: -1 },
       },
     });
-    expectTypeOf(value[0]!.total).toEqualTypeOf<string>();
-    expectTypeOf(value[0]!.mean).toEqualTypeOf<string>();
+    expectTypeOf(value[0]!.total).toEqualTypeOf<decimal>();
+    expectTypeOf(value[0]!.mean).toEqualTypeOf<decimal>();
     expectTypeOf(value[0]!.kg).toEqualTypeOf<number>();
     const narrowed = await Orders.findMany({
       filter: { items: { $some: { quantityKg: { $gt: 5 } } } },
@@ -289,8 +289,8 @@ describe("an Edm.Int64 (metrics: PageViews), a long: its text", () => {
     await PageViews.insertOne({ ID: "9007199254740993", views: "0" });
     await PageViews.updateOne({ ID: "1", views: "9223372036854775807" });
     const rows = await PageViews.findMany({ filter: { views: { $gte: "9007199254740993" } } });
-    expectTypeOf(rows[0]!.ID).toEqualTypeOf<string>();
-    expectTypeOf(rows[0]!.views).toEqualTypeOf<string | undefined>();
+    expectTypeOf(rows[0]!.ID).toEqualTypeOf<long>();
+    expectTypeOf(rows[0]!.views).toEqualTypeOf<long | undefined>();
     const totals = await PageViews.aggregate({
       controls: {
         $groupBy: ["page"],
@@ -303,9 +303,9 @@ describe("an Edm.Int64 (metrics: PageViews), a long: its text", () => {
       },
     });
     // `views` is optional: no value in a group is null.
-    expectTypeOf(totals[0]!.total).toEqualTypeOf<string | null | undefined>();
-    expectTypeOf(totals[0]!.mean).toEqualTypeOf<string | null | undefined>();
-    expectTypeOf(totals[0]!.most).toEqualTypeOf<string | null | undefined>();
+    expectTypeOf(totals[0]!.total).toEqualTypeOf<long | null | undefined>();
+    expectTypeOf(totals[0]!.mean).toEqualTypeOf<long | null | undefined>();
+    expectTypeOf(totals[0]!.most).toEqualTypeOf<long | null | undefined>();
   });
 
   it("P27 long: a number written to an Edm.Int64", () => {

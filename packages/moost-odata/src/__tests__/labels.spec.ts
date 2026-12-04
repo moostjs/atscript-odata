@@ -25,11 +25,10 @@ const MANY = Array.from({ length: 100 }, (_, i) => uuid(i));
  * The read atscript-ui's dictionary labels send (0.1.208): scope AND codes, key and label,
  * `$limit` twice the codes.
  */
-const lookup = (codes: string[]) =>
-  ({
-    filter: { $and: [{ region_code: "EU" }, { ID: { $in: codes } }] },
-    controls: { $select: ["ID", "name"], $limit: codes.length * 2 },
-  }) as never;
+const lookup = (codes: string[]) => ({
+  filter: { $and: [{ region_code: "EU" }, { ID: { $in: codes } }] },
+  controls: { $select: ["ID", "name"], $limit: codes.length * 2 },
+});
 
 /**
  * The suppliers of the codes a request's filter names, `size` rows a page (`$skiptoken`: the rows
@@ -69,7 +68,7 @@ describe("the lookup of Atscript UI's dictionary labels, through a Moost server"
   it("answers a lookup of 50 codes with one GET, $top=100", async () => {
     const { client, net } = await catalog();
     const rows = await client.query(lookup(CODES));
-    expect(rows.map((row: { ID: string }) => row.ID)).toEqual(CODES);
+    expect(rows.map((row) => row.ID)).toEqual(CODES);
     expect(net.batches).toHaveLength(0);
     expect(net.paths()).toEqual([
       `Suppliers?$top=100&$filter=(region_code eq 'EU' and (${CODES.map((c) => `ID eq ${c}`).join(" or ")}))&$select=ID,name`,
@@ -79,7 +78,7 @@ describe("the lookup of Atscript UI's dictionary labels, through a Moost server"
   it("answers 100 codes, read as a $batch of one GET: too long a URL for a GET", async () => {
     const { client, net } = await catalog();
     const rows = await client.query(lookup(MANY));
-    expect(rows.map((row: { ID: string }) => row.ID)).toEqual(MANY);
+    expect(rows.map((row) => row.ID)).toEqual(MANY);
     expect(net.batches).toHaveLength(1);
     expect(net.batches[0]).toEqual([expect.stringMatching(/^GET Suppliers\?\$top=200&\$filter=/)]);
   });
@@ -87,7 +86,7 @@ describe("the lookup of Atscript UI's dictionary labels, through a Moost server"
   it("follows the service's paging below 100 rows to the last code", async () => {
     const { client, net } = await catalog(40);
     const rows = await client.query(lookup(MANY));
-    expect(rows.map((row: { ID: string }) => row.ID)).toEqual(MANY);
+    expect(rows.map((row) => row.ID)).toEqual(MANY);
     expect(net.batches).toHaveLength(3);
   });
 });
