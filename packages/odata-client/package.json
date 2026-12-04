@@ -1,6 +1,6 @@
 {
   "name": "@atscript/odata-client",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "Browser client that talks OData directly and looks like an Atscript DB client.",
   "keywords": [
     "atscript",
