@@ -1,7 +1,7 @@
 import { decodeEntity, readCollection, readCount, readEntity, type DecodedEntity } from "../codec";
 import { structuredMembers } from "../codec/types";
 import { dialectFor, resolveDialect } from "../dialect";
-import { draftWrites, type DraftSend } from "../draft";
+import { draftWrites } from "../draft";
 import type { NavigationModel, ServiceModel } from "../edm/model";
 import { parseMetadata } from "../edm/parse";
 import {
@@ -55,7 +55,6 @@ import {
   batchLongReads,
   batchSupported,
   createBatch,
-  outsideBatch,
   sendRead,
   turnBatchOff,
 } from "./batch";
@@ -442,13 +441,10 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   const drafts = draftWrites({
     model,
     ctx: context,
+    send: (request, init) => transport.send(request, init),
     leftovers: options.draftLeftovers,
-    ...(options.warn ? { warn: options.warn } : {}),
+    warn: options.warn,
   });
-  const sender =
-    (init: ODataSendInit): DraftSend =>
-    (request) =>
-      transport.send(request, init);
 
   async function execute(plan: WritePlan, send: ODataSendInit): Promise<ODataWriteResult> {
     if (plan.nothingToSend) return { dropped: plan.dropped, skipped: true };
@@ -464,10 +460,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     init: Omit<ODataWriteInit, "etag"> = {},
   ): Promise<ODataWriteResult> {
     const { write, ...send } = init;
-    if (drafts.has(entitySet)) {
-      drafts.check(entitySet, "insert");
-      return outsideBatch(send, (alone) => drafts.create(entitySet, data, sender(alone)));
-    }
+    if (drafts.has(entitySet)) return drafts.create(entitySet, data, send);
     return execute(planCreate({ entitySet, data }, model, context, writeOptions(write)), send);
   }
 
@@ -478,12 +471,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     init: ODataWriteInit = {},
   ): Promise<ODataWriteResult> {
     const { write, etag, ...send } = init;
-    if (drafts.has(entitySet)) {
-      drafts.check(entitySet, "update");
-      return outsideBatch(send, (alone) =>
-        drafts.change(entitySet, key, patch, "update", etag, sender(alone)),
-      );
-    }
+    if (drafts.has(entitySet)) return drafts.change(entitySet, key, patch, "update", etag, send);
     const spec = { entitySet, key, data: patch, etag };
     return execute(planUpdate(spec, model, context, writeOptions(write)), send);
   }
@@ -495,12 +483,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     init: ODataWriteInit = {},
   ): Promise<ODataWriteResult> {
     const { write, etag, ...send } = init;
-    if (drafts.has(entitySet)) {
-      drafts.check(entitySet, "update");
-      return outsideBatch(send, (alone) =>
-        drafts.change(entitySet, key, data, "replace", etag, sender(alone)),
-      );
-    }
+    if (drafts.has(entitySet)) return drafts.change(entitySet, key, data, "replace", etag, send);
     const spec = { entitySet, key, data, etag };
     return execute(planReplace(spec, model, context, writeOptions(write)), send);
   }
@@ -511,10 +494,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     init: ODataWriteInit = {},
   ): Promise<ODataRemoveResult> {
     const { write, etag, ...send } = init;
-    if (drafts.has(entitySet)) {
-      drafts.check(entitySet, "delete");
-      return outsideBatch(send, (alone) => drafts.remove(entitySet, key, etag, sender(alone)));
-    }
+    if (drafts.has(entitySet)) return drafts.remove(entitySet, key, etag, send);
     const spec = { entitySet, key, etag };
     const { request } = planDelete(spec, model, context, writeOptions(write));
     const { messages } = await transport.send(request, send);

@@ -190,12 +190,13 @@ export function createBatch(
   /** Set once the `$batch` is built: nothing joins it any more. */
   let sealed = false;
   let dispatched!: () => void;
-  /** Settles once the batch goes out: the calls run alone (`BatchSlot.alone`) wait for it. */
-  const out = new Promise<void>((resolve) => {
+  /**
+   * The calls run alone (`BatchSlot.alone`), one after the other in call order; the first waits
+   * for the batch to go out.
+   */
+  let aloneTurn: Promise<unknown> = new Promise<void>((resolve) => {
     dispatched = resolve;
   });
-  /** The calls run alone, one after the other in call order. */
-  let aloneTurn: Promise<unknown> = out;
 
   function track<T>(run: () => Promise<T>): Promise<T> {
     if (sealed) throw new Error(SENT);
