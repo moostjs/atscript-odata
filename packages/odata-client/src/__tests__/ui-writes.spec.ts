@@ -176,6 +176,37 @@ describe("atscript-ui forms over the client", () => {
     expect(JSON.parse(service.net.calls[1]!.body!)).toEqual(data);
   });
 
+  it("shows an SAP number set on update only read-only on a create form, never sends it, and lets a replace leave it out", async () => {
+    const model = gatewayModel();
+    const quantity = model.entityTypes["ZDEMO_ORDERS_SRV.Order"]!.properties.Quantity!;
+    Object.assign(quantity, { nullable: false, updateOnly: true });
+    const service = fixture(model, GATEWAY_ROOT, [
+      token("T"),
+      json({ d: orderWire("4500000007") }, { status: 201 }),
+      json({ d: orderWire("4500000007") }),
+      empty(204),
+    ]);
+    const client = new ODataClient({
+      service: service.service,
+      entitySet: "OrderSet",
+      type: service.types.Order!,
+    });
+    const meta = await client.meta();
+    const served = (meta.type as any).type.props.Quantity.metadata;
+    expect(served).toMatchObject({ "db.writable.update": true, "db.default.store": true });
+    const def = createFormDef(deserializeServedType(meta.type));
+    expect(fieldsOf(def, (field) => field.derived === true)).toEqual(["Status", "Quantity"]);
+    const data = { CustomerId: "C1", Country: "DE" };
+    expect(getFormValidator(def)({ data })).toEqual({});
+    await client.insert({ ...data, Quantity: "5" });
+    // As any other SAP number the service fills, a replace may leave it out.
+    await client.replace({ OrderId: "4500000007", Country: "FR" });
+    const bodies = service.net.calls
+      .filter((call) => call.body)
+      .map((call) => JSON.parse(call.body!));
+    expect(bodies).toEqual([data, { Country: "FR" }]);
+  });
+
   it("sends an edit form's patch as the canonical form does: one → getPatch → update", async () => {
     const { client, net } = orders([json({ d: orderWire("4500000001") }), token("T"), empty(204)]);
     const def = createFormDef(deserializeServedType((await client.meta()).type), { mode: "edit" });

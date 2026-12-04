@@ -968,8 +968,8 @@ class Planner {
     // `Nullable="false"` means never null on the wire, not must-enter (that is `Mandatory`). It
     // stays required in the type: a read always carries it. Not a key, a computed, a `Mandatory`
     // or a foreign key (0 references nothing), nor one an entity set of the type lists as required
-    // on create (`InsertRestrictions/RequiredProperties`), nor an update-only one: a create never
-    // sends it (`@db.writable.update`). A create-only one gets it.
+    // on create (`InsertRestrictions/RequiredProperties`). An update-only one gets it too: SAP
+    // stores 0 on create all the same, and a replace may leave it out, as any other.
     const sapInitial =
       this.model.vendor === "sap" &&
       node.kind === "entity" &&
@@ -978,7 +978,6 @@ class Planner {
       !computed &&
       !required &&
       !fk &&
-      writable !== "update" &&
       !node.sets.some((set) => set.capabilities.requiredOnInsert?.includes(prop.name)) &&
       scalar !== undefined &&
       NUMBER_EDM.has(scalar.edm);

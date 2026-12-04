@@ -749,7 +749,17 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
     complexTypes: [complex("Place", [prop("Floor", "Int32", nonNull)])],
     sets: [entitySet("Items", "Item"), entitySet("Orders", "Order")],
   });
-  const FILLED = ["Quantity", "Price", "Big", "Level", "Offset", "Rate", "Ratio", "Fixed"];
+  const FILLED = [
+    "Quantity",
+    "Price",
+    "Big",
+    "Level",
+    "Offset",
+    "Rate",
+    "Ratio",
+    "Counted",
+    "Fixed",
+  ];
   const stored = (plan: ServicePlan, type: string, name: string) =>
     written(member(plan, type, name).annotations).filter((key) => key === "db.default.store");
 
@@ -766,9 +776,12 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
       expect(written(member(plan, "Item", "Quantity").annotations)).toEqual(["db.default.store"]);
     });
 
-    it(`leaves an update-only number unfilled on SAP ${version}: a create never sends it; a create-only one is filled`, () => {
+    it(`leaves an update-only and a create-only number to the store on SAP ${version} too`, () => {
       const plan = planOf(items(version, "sap"));
-      expect(written(member(plan, "Item", "Counted").annotations)).toEqual(["db.writable.update"]);
+      expect(written(member(plan, "Item", "Counted").annotations)).toEqual([
+        "db.writable.update",
+        "db.default.store",
+      ]);
       expect(written(member(plan, "Item", "Fixed").annotations)).toEqual([
         "db.writable.create",
         "db.default.store",

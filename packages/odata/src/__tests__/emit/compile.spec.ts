@@ -396,3 +396,33 @@ describe("declarations named like JavaScript reserved words, Atscript primitives
     expect(types.return_!.metadata.get("db.table" as never)).toBe("Returns");
   });
 });
+
+describe("an SAP number set on update only", () => {
+  afterAll(removeTempDirs);
+
+  it("compiles with @db.default.store next to @db.writable.update", async () => {
+    const model = service({
+      vendor: "sap",
+      entityTypes: [
+        entity(
+          "Item",
+          ["Id"],
+          [prop("Id"), prop("Counted", "Int16", { nullable: false, updateOnly: true })],
+        ),
+      ],
+      sets: [entitySet("Items", q("Item"))],
+    });
+    const text = printAs(planService(model, { service: "s" }));
+    expect(text).toContain(
+      "@db.writable.update\n    @db.default.store\n    Counted: number.int.int16",
+    );
+    const compiled = await compileAs({ "model.as": text });
+    expect(compiled.diagnostics).toEqual([]);
+    const types = await compiled.load("model.as");
+    const counted = (types.Item as Annotated).type.props!.get("Counted")!;
+    expect(metadataOf(counted)).toMatchObject({
+      "db.writable.update": true,
+      "db.default.store": true,
+    });
+  });
+});
