@@ -72,7 +72,10 @@ export const DEFAULT_ODATA_PREFIX = "/odata";
  * `Capabilities.BatchSupported` is false or the service answers a `$batch` `404`, `405` or `501`.
  * `batch: false` turns it off for the service.
  */
-export type LiveServiceRegistration = Omit<ODataSourceOptions, "onDrift" | "verdicts" | "batch"> & {
+export type LiveServiceRegistration = Omit<
+  ODataSourceOptions,
+  "onDrift" | "verdicts" | "batch" | "draftLeftovers"
+> & {
   /**
    * `$batch` settings: `maxParts` (default 100), `auto` (default `true`). `false`: no `$batch`
    * unless one is asked for: every call goes out alone (unless it is given a batch of
@@ -523,6 +526,8 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
       const source = createODataSource({
         ...live,
         batch: batch === false ? false : { auto: true, ...batch },
+        // The SAP user is the person: an own draft may be their unsaved work in a Fiori app.
+        draftLeftovers: "report",
       });
       entry = { name: source.name, source, views: new Map(), copies: new Set() };
     }
