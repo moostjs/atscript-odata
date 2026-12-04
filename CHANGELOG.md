@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.11 (unreleased)
+## 0.0.11 (2026-12-04)
 
 A create form over an SAP® service no longer demands the numbers SAP fills in itself. On SAP Gateway and RAP, `Nullable="false"` means "never null on the wire", not "the user must enter it" (that is `Mandatory`): a create that leaves such a number out gets 0. The generator now says so in the types, and forms follow.
 
