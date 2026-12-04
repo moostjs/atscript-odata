@@ -1,6 +1,6 @@
 import type { EdmPrimitive, NavigationModel, ServiceModel } from "../edm/model";
 import { isObject, own } from "../edm/names";
-import { isDraftMember } from "../draft/members";
+import { draftMembers } from "../draft/members";
 import type { ProtocolContext } from "../protocol";
 import { toBase64 } from "./binary";
 import { enumText } from "./enum";
@@ -206,11 +206,12 @@ export function decodeStructured(
   sink?: CountSink,
 ): Json {
   const members = structuredMembers(declaredType(wire, kind, model) ?? typeName, kind, model);
+  // The draft machinery of a draft-enabled type (`IsActiveEntity`, …) is no data of the app's.
+  const hidden =
+    kind === "entity" && members ? draftMembers(model, members.name)?.hidden : undefined;
   const data: Json = {};
   for (const [name, value] of Object.entries(wire)) {
-    if (name === "__metadata" || name.startsWith("#")) continue;
-    // The draft machinery of a draft-enabled type (`IsActiveEntity`, …) is no data of the app's.
-    if (kind === "entity" && members && isDraftMember(model, members.name, name)) continue;
+    if (name === "__metadata" || name.startsWith("#") || hidden?.has(name)) continue;
     if (name.includes("@")) {
       const counted = sink ? /^([^@]+)@(?:odata\.)?count$/.exec(name) : null;
       const count = counted ? toCount(value) : undefined;

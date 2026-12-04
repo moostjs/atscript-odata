@@ -114,13 +114,12 @@ export function pruneByPlan(
     });
   const bindings = (bound: Record<string, string>) =>
     mapRecord(bound, (target) => (covers("entitySets", target) ? target : undefined));
-  const container = <T extends EntitySetModel | SingletonModel>(element: T): T | undefined =>
+  const container = <T extends EntitySetModel | SingletonModel>(
+    element: T,
+    annotations: T["annotations"] = {},
+  ): T | undefined =>
     covers("entityTypes", element.entityType)
-      ? {
-          ...element,
-          navigationBindings: bindings(element.navigationBindings),
-          annotations: "capabilities" in element ? draftAnnotations(element as EntitySetModel) : {},
-        }
+      ? { ...element, navigationBindings: bindings(element.navigationBindings), annotations }
       : undefined;
   const selected = (op: OperationModel) => {
     const name = operationName(op, model.version);
@@ -156,9 +155,9 @@ export function pruneByPlan(
       covers("enumTypes", name) ? withoutAnnotations(type) : undefined,
     ),
     entitySets: mapRecord(model.entitySets, (set, name) =>
-      covers("entitySets", name) ? container(set) : undefined,
+      covers("entitySets", name) ? container(set, draftAnnotations(set)) : undefined,
     ),
-    singletons: mapRecord(model.singletons, container),
+    singletons: mapRecord(model.singletons, (singleton) => container(singleton)),
     operations: model.operations.flatMap((op) => operation(op) ?? []),
     annotations: {},
   };
