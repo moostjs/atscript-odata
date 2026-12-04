@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.12 (unreleased)
+## 0.0.12 (2026-12-04)
 
 Forms and a Moost server now know which fields a service sets on create only and which it never sets on create. The generator writes Atscript DB 0.1.213's `@db.writable.create` and `@db.writable.update` for them: an edit form shows a create-only field read-only, a create form an update-only one, and neither sends it. A Moost server drops such a field from a write that may not set it, or refuses the write if you ask it to. A replace no longer demands a create-only field. Typed calls catch two more mistakes: a misspelled control keyword (`$sortt`) and `sum` or `avg` over a field that holds no number. Ecosystem round 27: Atscript 0.2.35, Atscript DB 0.1.213, Atscript UI 0.1.210 and uniqu 0.4.0; Moost 0.7.14 and Wooks 0.8.9 stay.
 
