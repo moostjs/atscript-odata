@@ -61,6 +61,9 @@ describe("what an app sees of a draft-enabled set", () => {
     }
     expect(body.match(/@meta\.id/g)).toHaveLength(1);
     expect(body).toContain("ProjectUUID");
+    // RAP's messages (`Common.Messages`) are the service's: read-only, and an insert leaves
+    // them out.
+    expect(body).toMatch(/@meta\.readonly\s+SAP__Messages\?: SAP__Message\[\]/);
     // Its composition is a relation by the foreign key, which now covers the app's key.
     expect(body).toMatch(/@db\.rel\.from\s+_Tasks\?: TasksType\[\]/);
     expect(text).toMatch(/@db\.rel\.to\s+_Project\?: ProjectsType/);

@@ -54,6 +54,7 @@ const TERM = {
   fixedValues: `@${Common}.ValueListWithFixedValues`,
   valueListReferences: `@${Common}.ValueListReferences`,
   semanticKey: `@${Common}.SemanticKey`,
+  messages: `@${Common}.Messages`,
   headerInfo: `@${UI}.HeaderInfo`,
   optimisticConcurrency: `@${Core}.OptimisticConcurrency`,
   draftRoot: `@${Common}.DraftRoot`,
@@ -605,6 +606,11 @@ export function applyTypeAnnotations(type: EntityTypeModel | ComplexTypeModel): 
     type.semanticKey = semanticKey;
     delete annotations[TERM.semanticKey];
   }
+
+  // The property the service keeps its state messages in (RAP's `SAP__Messages`): the
+  // service's, which no client writes.
+  const messages = own(type.properties, pathOf(own(annotations, TERM.messages)) ?? "");
+  if (messages) messages.computed = true;
 }
 
 // ---------------------------------------------------------------------------------------------

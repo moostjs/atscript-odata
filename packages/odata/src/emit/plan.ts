@@ -1069,9 +1069,12 @@ class Planner {
       annotations.push(annotate("db.rel.FK", fk.alias));
     }
 
+    // A computed collection or complex value, which no store default fills (RAP's
+    // `SAP__Messages`): an insert leaves it out, so it is optional.
+    const unfilled = computed && (!single || !!element.complex);
     return {
       name: prop.name,
-      optional: prop.nullable && !isKey && !required,
+      optional: (prop.nullable || unfilled) && !isKey && !required,
       type: single ? type : { kind: "array", of: type },
       annotations,
     };
