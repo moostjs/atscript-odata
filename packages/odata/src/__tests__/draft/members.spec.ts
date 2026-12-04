@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { draftMembers, isDraftMember } from "../../draft";
 import { draftsV4, featuresV4 } from "../codec/helpers";
-import { cap, rap, NS } from "./helpers";
+import { cap, changed, rap, NS } from "./helpers";
 
 describe("draft members", () => {
   it("lists the draft machinery a RAP type has, and its app key", () => {
@@ -24,6 +24,15 @@ describe("draft members", () => {
 
   it("drops SAP CAP's draft messages and leaves the business members", () => {
     expect(isDraftMember(cap(), "BoardService.Cards", "DraftMessages")).toBe(true);
+    // The v2 adapter's foreign key of the administrative data.
+    const v2 = changed(cap(), (m) => {
+      const cards = m.entityTypes["BoardService.Cards"]!;
+      cards.properties.DraftAdministrativeData_DraftUUID = {
+        ...cards.properties.ID!,
+        name: "DraftAdministrativeData_DraftUUID",
+      };
+    });
+    expect(isDraftMember(v2, "BoardService.Cards", "DraftAdministrativeData_DraftUUID")).toBe(true);
     expect(isDraftMember(cap(), "BoardService.Cards", "board_ID")).toBe(false);
     expect(draftMembers(cap(), "BoardService.Checks")?.key).toEqual(["ID"]);
   });

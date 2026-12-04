@@ -32,8 +32,10 @@ const DRAFT_PROPERTIES: ReadonlySet<string> = new Set([
   "ActiveUUID",
   "ParentDraftUUID",
   "RootDraftUUID",
-  // SAP CAP 10: the messages kept with a draft.
+  // SAP CAP 10: the messages kept with a draft; on v2 (its adapter) the foreign key of
+  // `DraftAdministrativeData`.
   "DraftMessages",
+  "DraftAdministrativeData_DraftUUID",
   // OData v2: whether a draft operation can be called on the entity.
   "Edit_ac",
   "Activation_ac",
