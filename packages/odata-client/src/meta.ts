@@ -188,7 +188,8 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
  *   columns and forms, db-client's validator lifts it into `$cas`.
  * - `crud`: the reads that work, with their controls, and the writes the service allows:
  *   `insert` (insertable), `update` and `replace` (updatable), `remove` (deletable), each `[]`.
- *   A set that is not addressable or is draft-enabled lists no write.
+ *   A set that is not addressable lists no write; a draft-enabled one those its draft steps
+ *   carry (none on OData v2).
  * - aggregation: `aggregateFns` lists the functions of the set's `$apply` (none without it),
  *   `groupable` marks the filterable single values of such a set, and `crud.query` takes
  *   `groupBy`; expressions, conditions, field lists and two-level aggregates are off.

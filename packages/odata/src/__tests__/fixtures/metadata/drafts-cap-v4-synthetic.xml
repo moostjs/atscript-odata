@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A synthetic SAP CAP v4 service with drafts, shaped as the CDS compiler writes
+     `@odata.draft.enabled`: a root (Boards) with a composition of cards (Cards), which have a
+     composition of checklist items (Checks), and a draft-enabled root with no node (Labels).
+     Every domain name is invented. -->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml">
+    <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/Common.xml">
+    <edmx:Include Alias="Common" Namespace="com.sap.vocabularies.Common.v1"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/UI.xml">
+    <edmx:Include Alias="UI" Namespace="com.sap.vocabularies.UI.v1"/>
+  </edmx:Reference>
+  <edmx:DataServices>
+    <Schema Namespace="BoardService" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <Annotation Term="Core.Links">
+        <Collection>
+          <Record>
+            <PropertyValue Property="rel" String="author"/>
+            <PropertyValue Property="href" String="https://cap.cloud.sap"/>
+          </Record>
+        </Collection>
+      </Annotation>
+      <EntityContainer Name="EntityContainer">
+        <EntitySet Name="Boards" EntityType="BoardService.Boards">
+          <NavigationPropertyBinding Path="cards" Target="Cards"/>
+          <NavigationPropertyBinding Path="SiblingEntity" Target="Boards"/>
+        </EntitySet>
+        <EntitySet Name="Cards" EntityType="BoardService.Cards">
+          <NavigationPropertyBinding Path="board" Target="Boards"/>
+          <NavigationPropertyBinding Path="checks" Target="Checks"/>
+          <NavigationPropertyBinding Path="SiblingEntity" Target="Cards"/>
+        </EntitySet>
+        <EntitySet Name="Checks" EntityType="BoardService.Checks">
+          <NavigationPropertyBinding Path="card" Target="Cards"/>
+          <NavigationPropertyBinding Path="SiblingEntity" Target="Checks"/>
+        </EntitySet>
+        <EntitySet Name="Labels" EntityType="BoardService.Labels">
+          <NavigationPropertyBinding Path="SiblingEntity" Target="Labels"/>
+        </EntitySet>
+      </EntityContainer>
+      <EntityType Name="Boards">
+        <Key>
+          <PropertyRef Name="ID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="title" Type="Edm.String" MaxLength="100"/>
+        <Property Name="modifiedAt" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="address" Type="BoardService.Address"/>
+        <NavigationProperty Name="cards" Type="Collection(BoardService.Cards)" Partner="board">
+          <OnDelete Action="Cascade"/>
+        </NavigationProperty>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="true"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Type="BoardService.DraftAdministrativeData" ContainsTarget="true"/>
+        <NavigationProperty Name="SiblingEntity" Type="BoardService.Boards"/>
+        <Property Name="DraftMessages" Type="Collection(BoardService.DRAFT_DraftAdministrativeData_DraftMessage)" Nullable="true"/>
+      </EntityType>
+      <EntityType Name="Cards">
+        <Key>
+          <PropertyRef Name="ID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <NavigationProperty Name="board" Type="BoardService.Boards" Partner="cards">
+          <ReferentialConstraint Property="board_ID" ReferencedProperty="ID"/>
+        </NavigationProperty>
+        <Property Name="board_ID" Type="Edm.Guid"/>
+        <Property Name="text" Type="Edm.String" MaxLength="200"/>
+        <NavigationProperty Name="checks" Type="Collection(BoardService.Checks)" Partner="card">
+          <OnDelete Action="Cascade"/>
+        </NavigationProperty>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="true"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Type="BoardService.DraftAdministrativeData" ContainsTarget="true"/>
+        <NavigationProperty Name="SiblingEntity" Type="BoardService.Cards"/>
+        <Property Name="DraftMessages" Type="Collection(BoardService.DRAFT_DraftAdministrativeData_DraftMessage)" Nullable="true"/>
+      </EntityType>
+      <EntityType Name="Checks">
+        <Key>
+          <PropertyRef Name="ID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <NavigationProperty Name="card" Type="BoardService.Cards" Partner="checks">
+          <ReferentialConstraint Property="card_ID" ReferencedProperty="ID"/>
+        </NavigationProperty>
+        <Property Name="card_ID" Type="Edm.Guid"/>
+        <Property Name="label" Type="Edm.String" MaxLength="60"/>
+        <Property Name="done" Type="Edm.Boolean"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="true"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Type="BoardService.DraftAdministrativeData" ContainsTarget="true"/>
+        <NavigationProperty Name="SiblingEntity" Type="BoardService.Checks"/>
+        <Property Name="DraftMessages" Type="Collection(BoardService.DRAFT_DraftAdministrativeData_DraftMessage)" Nullable="true"/>
+      </EntityType>
+      <EntityType Name="Labels">
+        <Key>
+          <PropertyRef Name="code"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="code" Type="Edm.String" MaxLength="10" Nullable="false"/>
+        <Property Name="name" Type="Edm.String" MaxLength="40"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="true"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false" DefaultValue="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Type="BoardService.DraftAdministrativeData" ContainsTarget="true"/>
+        <NavigationProperty Name="SiblingEntity" Type="BoardService.Labels"/>
+        <Property Name="DraftMessages" Type="Collection(BoardService.DRAFT_DraftAdministrativeData_DraftMessage)" Nullable="true"/>
+      </EntityType>
+      <EntityType Name="DraftAdministrativeData">
+        <Key>
+          <PropertyRef Name="DraftUUID"/>
+        </Key>
+        <Property Name="DraftUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="CreationDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="CreatedByUser" Type="Edm.String" MaxLength="256"/>
+        <Property Name="DraftIsCreatedByMe" Type="Edm.Boolean"/>
+        <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="LastChangedByUser" Type="Edm.String" MaxLength="256"/>
+        <Property Name="InProcessByUser" Type="Edm.String" MaxLength="256"/>
+        <Property Name="DraftIsProcessedByMe" Type="Edm.Boolean"/>
+      </EntityType>
+      <ComplexType Name="Address">
+        <Property Name="street" Type="Edm.String" MaxLength="60"/>
+        <Property Name="city" Type="Edm.String" MaxLength="40"/>
+      </ComplexType>
+      <ComplexType Name="DRAFT_DraftAdministrativeData_DraftMessage">
+        <Property Name="code" Type="Edm.String" Nullable="false"/>
+        <Property Name="message" Type="Edm.String" Nullable="false"/>
+        <Property Name="target" Type="Edm.String"/>
+        <Property Name="numericSeverity" Type="Edm.Int32" Nullable="false"/>
+      </ComplexType>
+      <Action Name="draftPrepare" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Boards"/>
+        <Parameter Name="SideEffectsQualifier" Type="Edm.String"/>
+        <ReturnType Type="BoardService.Boards"/>
+      </Action>
+      <Action Name="draftPrepare" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Cards"/>
+        <Parameter Name="SideEffectsQualifier" Type="Edm.String"/>
+        <ReturnType Type="BoardService.Cards"/>
+      </Action>
+      <Action Name="draftPrepare" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Checks"/>
+        <Parameter Name="SideEffectsQualifier" Type="Edm.String"/>
+        <ReturnType Type="BoardService.Checks"/>
+      </Action>
+      <Action Name="draftActivate" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Boards"/>
+        <ReturnType Type="BoardService.Boards"/>
+      </Action>
+      <Action Name="draftEdit" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Boards"/>
+        <Parameter Name="PreserveChanges" Type="Edm.Boolean"/>
+        <ReturnType Type="BoardService.Boards"/>
+      </Action>
+      <Action Name="draftPrepare" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Labels"/>
+        <Parameter Name="SideEffectsQualifier" Type="Edm.String"/>
+        <ReturnType Type="BoardService.Labels"/>
+      </Action>
+      <Action Name="draftActivate" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Labels"/>
+        <ReturnType Type="BoardService.Labels"/>
+      </Action>
+      <Action Name="draftEdit" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Labels"/>
+        <Parameter Name="PreserveChanges" Type="Edm.Boolean"/>
+        <ReturnType Type="BoardService.Labels"/>
+      </Action>
+      <Action Name="pin" IsBound="true" EntitySetPath="in">
+        <Parameter Name="in" Type="BoardService.Boards"/>
+        <ReturnType Type="BoardService.Boards"/>
+      </Action>
+      <Annotations Target="BoardService.EntityContainer/Boards">
+        <Annotation Term="Common.DraftRoot">
+          <Record Type="Common.DraftRootType">
+            <PropertyValue Property="ActivationAction" String="BoardService.draftActivate"/>
+            <PropertyValue Property="EditAction" String="BoardService.draftEdit"/>
+            <PropertyValue Property="PreparationAction" String="BoardService.draftPrepare"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="BoardService.EntityContainer/Cards">
+        <Annotation Term="Common.DraftNode">
+          <Record Type="Common.DraftNodeType">
+            <PropertyValue Property="PreparationAction" String="BoardService.draftPrepare"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="BoardService.EntityContainer/Checks">
+        <Annotation Term="Common.DraftNode">
+          <Record Type="Common.DraftNodeType">
+            <PropertyValue Property="PreparationAction" String="BoardService.draftPrepare"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="BoardService.EntityContainer/Labels">
+        <Annotation Term="Common.DraftRoot">
+          <Record Type="Common.DraftRootType">
+            <PropertyValue Property="ActivationAction" String="BoardService.draftActivate"/>
+            <PropertyValue Property="EditAction" String="BoardService.draftEdit"/>
+            <PropertyValue Property="PreparationAction" String="BoardService.draftPrepare"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="BoardService.Boards/modifiedAt">
+        <Annotation Term="Core.Computed" Bool="true"/>
+      </Annotations>
+      <Annotations Target="BoardService.Boards/IsActiveEntity">
+        <Annotation Term="UI.Hidden" Bool="true"/>
+      </Annotations>
+      <Annotations Target="BoardService.Boards/ID">
+        <Annotation Term="Core.ComputedDefaultValue" Bool="true"/>
+      </Annotations>
+      <Annotations Target="BoardService.Cards/ID">
+        <Annotation Term="Core.ComputedDefaultValue" Bool="true"/>
+      </Annotations>
+      <Annotations Target="BoardService.Checks/ID">
+        <Annotation Term="Core.ComputedDefaultValue" Bool="true"/>
+      </Annotations>
+      <Annotations Target="BoardService.EntityContainer/Boards">
+        <Annotation Term="Core.OptimisticConcurrency">
+          <Collection>
+            <PropertyPath>modifiedAt</PropertyPath>
+          </Collection>
+        </Annotation>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

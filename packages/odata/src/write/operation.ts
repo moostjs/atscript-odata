@@ -10,6 +10,7 @@ import {
   readEntity,
 } from "../codec";
 import { untypedLiteral } from "../codec/literal";
+import { activeKey } from "../draft/keys";
 import type { OperationModel, ParameterModel, ServiceModel } from "../edm/model";
 import { isObject, own } from "../edm/names";
 import { answersTo, callableParameters, isOptionalParameter } from "../edm/operations";
@@ -224,7 +225,9 @@ export function planOperation(
   const declared = callableParameters(operation);
 
   if (v2 && binding?.key) {
-    for (const [name, value] of Object.entries(binding.key)) {
+    // A draft-enabled type's key parameters include its draft parts: the active entity's.
+    const key = activeKey(env.model, binding.collection.set.entityType, binding.key);
+    for (const [name, value] of Object.entries(key)) {
       if (!given.has(name) && declared.some((parameter) => parameter.name === name)) {
         given.set(name, value);
       }

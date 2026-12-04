@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+  <!-- A synthetic SAP RAP v4 UI service with drafts: a root (Projects) and its node (Tasks),
+       shaped as RAP writes them (names, aliases, draft fields and annotations). Every domain name
+       is invented. -->
+  <edmx:Reference Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='LOCAL')/$value">
+    <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="SAP__common"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_CORE',Version='0001',SAP__Origin='LOCAL')/$value">
+    <edmx:Include Namespace="Org.OData.Core.V1" Alias="SAP__core"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_CAPABILITIES',Version='0001',SAP__Origin='LOCAL')/$value">
+    <edmx:Include Namespace="Org.OData.Capabilities.V1" Alias="SAP__capabilities"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_UI',Version='0001',SAP__Origin='LOCAL')/$value">
+    <edmx:Include Namespace="com.sap.vocabularies.UI.v1" Alias="SAP__UI"/>
+  </edmx:Reference>
+  <edmx:DataServices>
+    <Schema Namespace="com.sap.gateway.srvd.zui_projects.v0001" Alias="SAP__self">
+      <Annotation Term="SAP__core.SchemaVersion" String="1.0.0"/>
+      <EntityType Name="ProjectsType">
+        <Key>
+          <PropertyRef Name="ProjectUUID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="ProjectUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectName" Type="Edm.String" Nullable="false" MaxLength="40"/>
+        <Property Name="Budget" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="LocalLastChangedAt" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="__EntityControl" Type="com.sap.gateway.srvd.zui_projects.v0001.EntityControl"/>
+        <Property Name="__OperationControl" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsOperationControl"/>
+        <Property Name="__CreateByAssociationControl" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsCreateByAssociationControl"/>
+        <Property Name="SAP__Messages" Type="Collection(com.sap.gateway.srvd.zui_projects.v0001.SAP__Message)" Nullable="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Type="com.sap.gateway.srvd.zui_projects.v0001.I_DraftAdministrativeDataType"/>
+        <NavigationProperty Name="SiblingEntity" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType"/>
+        <NavigationProperty Name="_Tasks" Type="Collection(com.sap.gateway.srvd.zui_projects.v0001.TasksType)" Partner="_Project"/>
+      </EntityType>
+      <EntityType Name="TasksType">
+        <Key>
+          <PropertyRef Name="TaskUUID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="TaskUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="60"/>
+        <Property Name="Done" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="__EntityControl" Type="com.sap.gateway.srvd.zui_projects.v0001.EntityControl"/>
+        <Property Name="SAP__Messages" Type="Collection(com.sap.gateway.srvd.zui_projects.v0001.SAP__Message)" Nullable="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Type="com.sap.gateway.srvd.zui_projects.v0001.I_DraftAdministrativeDataType"/>
+        <NavigationProperty Name="SiblingEntity" Type="com.sap.gateway.srvd.zui_projects.v0001.TasksType"/>
+        <NavigationProperty Name="_Project" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false" Partner="_Tasks">
+          <ReferentialConstraint Property="ProjectUUID" ReferencedProperty="ProjectUUID"/>
+        </NavigationProperty>
+      </EntityType>
+      <EntityType Name="I_DraftAdministrativeDataType">
+        <Key>
+          <PropertyRef Name="DraftUUID"/>
+          <PropertyRef Name="DraftEntityType"/>
+        </Key>
+        <Property Name="DraftUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="DraftEntityType" Type="Edm.String" Nullable="false" MaxLength="30"/>
+        <Property Name="CreationDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="CreatedByUser" Type="Edm.String" Nullable="false" MaxLength="12"/>
+        <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="LastChangedByUser" Type="Edm.String" Nullable="false" MaxLength="12"/>
+        <Property Name="DraftAccessType" Type="Edm.String" Nullable="false" MaxLength="1"/>
+        <Property Name="ProcessingStartDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="InProcessByUser" Type="Edm.String" Nullable="false" MaxLength="12"/>
+        <Property Name="DraftIsKeptByUser" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="EnqueueStartDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="DraftIsCreatedByMe" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="DraftIsLastChangedByMe" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="DraftIsProcessedByMe" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedByUserDescription" Type="Edm.String" Nullable="false" MaxLength="80"/>
+        <Property Name="LastChangedByUserDescription" Type="Edm.String" Nullable="false" MaxLength="80"/>
+        <Property Name="InProcessByUserDescription" Type="Edm.String" Nullable="false" MaxLength="80"/>
+      </EntityType>
+      <ComplexType Name="EntityControl">
+        <Property Name="Deletable" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Updatable" Type="Edm.Boolean" Nullable="false"/>
+      </ComplexType>
+      <ComplexType Name="ProjectsOperationControl">
+        <Property Name="Activate" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Discard" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Edit" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Prepare" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Resume" Type="Edm.Boolean" Nullable="false"/>
+      </ComplexType>
+      <ComplexType Name="ProjectsCreateByAssociationControl">
+        <Property Name="_Tasks" Type="Edm.Boolean" Nullable="false"/>
+      </ComplexType>
+      <ComplexType Name="SAP__Message">
+        <Property Name="code" Type="Edm.String" Nullable="false"/>
+        <Property Name="message" Type="Edm.String" Nullable="false"/>
+        <Property Name="target" Type="Edm.String"/>
+        <Property Name="additionalTargets" Type="Collection(Edm.String)" Nullable="false"/>
+        <Property Name="transition" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="numericSeverity" Type="Edm.Byte" Nullable="false"/>
+        <Property Name="longtextUrl" Type="Edm.String"/>
+      </ComplexType>
+      <Action Name="Activate" EntitySetPath="_it" IsBound="true">
+        <Parameter Name="_it" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+        <ReturnType Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+      </Action>
+      <Action Name="Discard" IsBound="true">
+        <Parameter Name="_it" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+      </Action>
+      <Action Name="Edit" EntitySetPath="_it" IsBound="true">
+        <Parameter Name="_it" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+        <Parameter Name="PreserveChanges" Type="Edm.Boolean" Nullable="false"/>
+        <ReturnType Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+      </Action>
+      <Action Name="Prepare" IsBound="true">
+        <Parameter Name="_it" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+      </Action>
+      <Action Name="Resume" IsBound="true">
+        <Parameter Name="_it" Type="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType" Nullable="false"/>
+      </Action>
+      <EntityContainer Name="Container">
+        <EntitySet Name="I_DraftAdministrativeData" EntityType="com.sap.gateway.srvd.zui_projects.v0001.I_DraftAdministrativeDataType"/>
+        <EntitySet Name="Projects" EntityType="com.sap.gateway.srvd.zui_projects.v0001.ProjectsType">
+          <NavigationPropertyBinding Path="DraftAdministrativeData" Target="I_DraftAdministrativeData"/>
+          <NavigationPropertyBinding Path="SiblingEntity" Target="Projects"/>
+          <NavigationPropertyBinding Path="_Tasks" Target="Tasks"/>
+        </EntitySet>
+        <EntitySet Name="Tasks" EntityType="com.sap.gateway.srvd.zui_projects.v0001.TasksType">
+          <NavigationPropertyBinding Path="DraftAdministrativeData" Target="I_DraftAdministrativeData"/>
+          <NavigationPropertyBinding Path="SiblingEntity" Target="Tasks"/>
+          <NavigationPropertyBinding Path="_Project" Target="Projects"/>
+        </EntitySet>
+      </EntityContainer>
+      <Annotations Target="SAP__self.Container/Projects">
+        <Annotation Term="SAP__common.DraftRoot">
+          <Record>
+            <PropertyValue Property="ActivationAction" String="com.sap.gateway.srvd.zui_projects.v0001.Activate"/>
+            <PropertyValue Property="DiscardAction" String="com.sap.gateway.srvd.zui_projects.v0001.Discard"/>
+            <PropertyValue Property="EditAction" String="com.sap.gateway.srvd.zui_projects.v0001.Edit"/>
+            <PropertyValue Property="PreparationAction" String="com.sap.gateway.srvd.zui_projects.v0001.Prepare"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.NavigationRestrictions">
+          <Record>
+            <PropertyValue Property="RestrictedProperties">
+              <Collection>
+                <Record>
+                  <PropertyValue Property="NavigationProperty" NavigationPropertyPath="_Tasks"/>
+                  <PropertyValue Property="InsertRestrictions">
+                    <Record>
+                      <PropertyValue Property="Insertable" Path="__CreateByAssociationControl/_Tasks"/>
+                    </Record>
+                  </PropertyValue>
+                </Record>
+              </Collection>
+            </PropertyValue>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.FilterRestrictions">
+          <Record>
+            <PropertyValue Property="NonFilterableProperties">
+              <Collection>
+                <PropertyPath>__EntityControl</PropertyPath>
+                <PropertyPath>__OperationControl</PropertyPath>
+                <PropertyPath>__CreateByAssociationControl</PropertyPath>
+              </Collection>
+            </PropertyValue>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.DeleteRestrictions">
+          <Record>
+            <PropertyValue Property="Deletable" Path="__EntityControl/Deletable"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.UpdateRestrictions">
+          <Record>
+            <PropertyValue Property="Updatable" Path="__EntityControl/Updatable"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__core.OptimisticConcurrency">
+          <Collection>
+            <PropertyPath>LocalLastChangedAt</PropertyPath>
+          </Collection>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="SAP__self.Container/Tasks">
+        <Annotation Term="SAP__common.DraftNode">
+          <Record/>
+        </Annotation>
+        <Annotation Term="SAP__common.DraftActivationVia">
+          <Collection>
+            <String>SAP__self.Container/Projects</String>
+          </Collection>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.InsertRestrictions">
+          <Record>
+            <PropertyValue Property="Insertable" Bool="false"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.DeleteRestrictions">
+          <Record>
+            <PropertyValue Property="Deletable" Path="__EntityControl/Deletable"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__capabilities.UpdateRestrictions">
+          <Record>
+            <PropertyValue Property="Updatable" Path="__EntityControl/Updatable"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/ProjectUUID">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__common.Label" String="Project ID"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/ProjectName">
+        <Annotation Term="SAP__common.Label" String="Project Name"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/Budget">
+        <Annotation Term="SAP__common.Label" String="Budget"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/LocalLastChangedAt">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__common.Label" String="Last Changed At"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/HasDraftEntity">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/HasActiveEntity">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/IsActiveEntity">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/__EntityControl">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/__OperationControl">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType/__CreateByAssociationControl">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.ProjectsType">
+        <Annotation Term="SAP__common.Label" String="Projects"/>
+        <Annotation Term="SAP__common.Messages" Path="SAP__Messages"/>
+        <Annotation Term="SAP__UI.HeaderInfo">
+          <Record>
+            <PropertyValue Property="TypeName" String="Project"/>
+            <PropertyValue Property="TypeNamePlural" String="Projects"/>
+            <PropertyValue Property="Title">
+              <Record Type="SAP__UI.DataField">
+                <PropertyValue Property="Value" Path="ProjectName"/>
+              </Record>
+            </PropertyValue>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/TaskUUID">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__common.Label" String="Task ID"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/ProjectUUID">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__common.Label" String="Project ID"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/Title">
+        <Annotation Term="SAP__common.Label" String="Title"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/Done">
+        <Annotation Term="SAP__common.Label" String="Done"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/HasDraftEntity">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/HasActiveEntity">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/IsActiveEntity">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType/__EntityControl">
+        <Annotation Term="SAP__core.Computed"/>
+        <Annotation Term="SAP__UI.HiddenFilter"/>
+        <Annotation Term="SAP__UI.Hidden"/>
+      </Annotations>
+      <Annotations Target="SAP__self.TasksType">
+        <Annotation Term="SAP__common.Label" String="Tasks"/>
+        <Annotation Term="SAP__common.Messages" Path="SAP__Messages"/>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

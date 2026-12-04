@@ -192,7 +192,14 @@ export const NO_ENDPOINT_FOR = 10 * 60 * 1000;
  * @internal Set by `ODataBatch` on the `init` it calls the service with, under {@link BATCH_SLOT};
  * `send` hands the request to it instead of sending it.
  */
-export type BatchSlot = (request: ODataRequest, init: ODataSendInit) => Promise<ODataResponse>;
+export type BatchSlot = ((request: ODataRequest, init: ODataSendInit) => Promise<ODataResponse>) & {
+  /**
+   * Runs a call that never joins the batch (a draft write, whose steps depend on each other's
+   * answers) once the batch has gone out, with the `init` of the `$batch` request (session,
+   * headers, signal). The calls of one batch run so one after the other, in call order.
+   */
+  alone?: <T>(run: (init: ODataSendInit) => Promise<T>) => Promise<T>;
+};
 
 /**
  * @internal The key of the {@link BatchSlot} on a queued call's `init`: a symbol, so no option of

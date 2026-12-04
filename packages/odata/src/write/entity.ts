@@ -1,6 +1,6 @@
 import type { ServiceModel } from "../edm/model";
 import type { ODataRequest, ProtocolContext } from "../protocol";
-import { writeRefusal, type EntitySetWrite } from "../query/describe";
+import { refusalOf, type EntitySetWrite } from "../query/describe";
 import { writeEnv, type WriteEnv, type WriteRequestOptions } from "./options";
 import { entityPayload, type WriteMode } from "./payload";
 import { entityPath, openCollection, type WriteCollection } from "./target";
@@ -59,19 +59,9 @@ export interface WritePlan {
   nothingToSend?: true;
 }
 
-/**
- * Refuses a write the entity set does not allow, by `writeRefusal`. It is given the facts it
- * judges by, as `describeEntitySet` states them, not the whole description, which would resolve
- * every key property and navigation of the set on each write.
- */
+/** Refuses a write the entity set does not allow, by `writeRefusal` (`refusalOf`). */
 function gate(collection: WriteCollection, write: EntitySetWrite, env: WriteEnv): void {
-  const { set } = collection;
-  const { addressable, draft, insertable, updatable, deletable } = set.capabilities;
-  const parameters = env.model.entityTypes[set.entityType]?.parameters === true;
-  const refusal = writeRefusal(
-    { name: set.name, addressable, draft, parameters, insertable, updatable, deletable },
-    write,
-  );
+  const refusal = refusalOf(env.model, collection.set.name, write);
   if (refusal) throw refusal;
 }
 

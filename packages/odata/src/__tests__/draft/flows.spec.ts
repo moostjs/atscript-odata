@@ -1,0 +1,461 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { draftDescriptor, OWN_DRAFT_MESSAGE } from "../../draft";
+import { draftChange, draftCreate, draftRemove } from "../../draft/flows";
+import { ODataError } from "../../transport";
+import { isODataWriteError } from "../../write";
+import { rejection } from "../service/helpers";
+import {
+  BOARD,
+  CAP,
+  CARD,
+  CHECK,
+  fakeFlow,
+  noContent,
+  NS,
+  ok,
+  PROJECT,
+  RAP,
+  refused,
+  TASK,
+} from "./helpers";
+
+const NEW = "66666666-6666-4666-8666-666666666666";
+const PROJECT_AT = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=true)`;
+const DRAFT_AT = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=false)`;
+const BOARD_AT = `Boards(ID=${BOARD},IsActiveEntity=true)`;
+const BOARD_DRAFT = `Boards(ID=${BOARD},IsActiveEntity=false)`;
+
+/** A RAP project as the service answers it. */
+const project = (id: string, active: boolean, extra: Record<string, unknown> = {}) => ({
+  "@odata.etag": `W/"${active ? "a" : "d"}"`,
+  ProjectUUID: id,
+  ProjectName: "Lab",
+  Budget: "10.00",
+  IsActiveEntity: active,
+  HasActiveEntity: !active,
+  HasDraftEntity: false,
+  ...extra,
+});
+const board = (active: boolean) => ({ ID: BOARD, title: "B", IsActiveEntity: active });
+
+const projects = () => draftDescriptor(RAP.model(), "Projects")!;
+const tasks = () => draftDescriptor(RAP.model(), "Tasks")!;
+const boards = () => draftDescriptor(CAP.model(), "Boards")!;
+
+describe("draft flows: a RAP root", () => {
+  it("updates: Edit with the caller's token, PATCH, Prepare, Activate", async () => {
+    const flow = fakeFlow(RAP, [
+      ok(project(PROJECT, false)),
+      ok(project(PROJECT, false)),
+      noContent(),
+      ok(project(PROJECT, true, { ProjectName: "New" })),
+    ]);
+    const result = await draftChange(
+      flow.context,
+      projects(),
+      { ProjectUUID: PROJECT },
+      { ProjectName: "New" },
+      "update",
+      'W/"a"',
+    );
+    expect(flow.sent).toEqual([
+      `POST ${PROJECT_AT}/${NS}.Edit [W/"a"] {"PreserveChanges":true}`,
+      `PATCH ${DRAFT_AT} [*] {"ProjectName":"New"}`,
+      `POST ${DRAFT_AT}/${NS}.Prepare [*] {}`,
+      `POST ${DRAFT_AT}/${NS}.Activate [*] {}`,
+    ]);
+    // The active row, without the draft machinery; the app's key.
+    expect(result).toEqual({
+      row: { ProjectUUID: PROJECT, ProjectName: "New", Budget: "10.00" },
+      etag: 'W/"a"',
+      key: { ProjectUUID: PROJECT },
+    });
+    flow.done();
+  });
+
+  it("replaces with PUT on the draft, and sends nothing when nothing is left to write", async () => {
+    const flow = fakeFlow(RAP, [
+      ok(project(PROJECT, false)),
+      ok(project(PROJECT, false)),
+      noContent(),
+      ok(project(PROJECT, true)),
+    ]);
+    const key = { ProjectUUID: PROJECT, IsActiveEntity: true };
+    await draftChange(flow.context, projects(), key, { ProjectName: "X" }, "replace", undefined);
+    expect(flow.sent[0]).toBe(`POST ${PROJECT_AT}/${NS}.Edit {"PreserveChanges":true}`);
+    expect(flow.sent[1]).toBe(`PUT ${DRAFT_AT} [*] {"ProjectName":"X"}`);
+    const idle = fakeFlow(RAP, []);
+    const skipped = await draftChange(
+      idle.context,
+      projects(),
+      key,
+      { LocalLastChangedAt: "2026-01-01T00:00:00Z" },
+      "update",
+      undefined,
+    );
+    expect(skipped).toEqual({ dropped: ["LocalLastChangedAt"], skipped: true });
+    expect(idle.sent).toEqual([]);
+  });
+
+  it("inserts: POST makes a draft, Prepare, Activate; the key is Activate's (late numbering)", async () => {
+    const flow = fakeFlow(RAP, [
+      ok(project(PROJECT, false), { location: DRAFT_AT }, 201),
+      noContent(),
+      ok(project(NEW, true)),
+    ]);
+    const result = await draftCreate(flow.context, projects(), {
+      ProjectUUID: "ignored",
+      ProjectName: "Lab",
+    });
+    expect(flow.sent).toEqual([
+      'POST Projects {"ProjectName":"Lab"}',
+      `POST ${DRAFT_AT}/${NS}.Prepare [*] {}`,
+      `POST ${DRAFT_AT}/${NS}.Activate [*] {}`,
+    ]);
+    expect(result.key).toEqual({ ProjectUUID: NEW });
+    expect(result.dropped).toEqual(["ProjectUUID"]);
+  });
+
+  it("deletes the active entity with a plain DELETE", async () => {
+    const flow = fakeFlow(RAP, [noContent()]);
+    await draftRemove(flow.context, projects(), { ProjectUUID: PROJECT }, 'W/"a"');
+    expect(flow.sent).toEqual([`DELETE ${PROJECT_AT} [W/"a"]`]);
+  });
+
+  it("discards the draft when a step fails, and reports the step's failure", async () => {
+    const discard = `POST ${DRAFT_AT}/${NS}.Discard [*] {}`;
+    for (const failing of [1, 2, 3]) {
+      const replies = [
+        ok(project(PROJECT, false)),
+        ok({}),
+        noContent(),
+        ok(project(PROJECT, true)),
+      ];
+      const failure = refused(400, `step ${failing} failed`);
+      replies[failing] = failure as never;
+      const flow = fakeFlow(RAP, [...replies.slice(0, failing + 1), noContent()]);
+      const error = await rejection(() =>
+        draftChange(
+          flow.context,
+          projects(),
+          { ProjectUUID: PROJECT },
+          { Budget: "1" },
+          "update",
+          undefined,
+        ),
+      );
+      expect(error).toMatchObject({ status: 400, message: `step ${failing} failed` });
+      expect(flow.sent.at(-1)).toBe(discard);
+      flow.done();
+    }
+    // A failed insert discards the draft its POST made.
+    const insert = fakeFlow(RAP, [
+      ok(project(PROJECT, false), { location: DRAFT_AT }, 201),
+      noContent(),
+      refused(400, "Enter a project name.", { target: "$Parameter/_it/ProjectName" }),
+      noContent(),
+    ]);
+    const error = await rejection(() =>
+      draftCreate(insert.context, projects(), { ProjectName: "" }),
+    );
+    expect(error).toMatchObject({ status: 400, target: "ProjectName" });
+    expect(insert.sent.at(-1)).toBe(discard);
+  });
+
+  it("reports the failure when the discard fails too, and tells the host", async () => {
+    const flow = fakeFlow(RAP, [
+      ok(project(PROJECT, false)),
+      refused(400, "Bad budget"),
+      refused(500, "Discard failed"),
+    ]);
+    const error = await rejection(() =>
+      draftChange(
+        flow.context,
+        projects(),
+        { ProjectUUID: PROJECT },
+        { Budget: "1" },
+        "update",
+        undefined,
+      ),
+    );
+    expect(error).toMatchObject({ message: "Bad budget" });
+    expect(flow.discardFailures).toMatchObject([{ message: "Discard failed" }]);
+  });
+
+  it("passes a stale token's 412 on, with no draft to discard", async () => {
+    const stale = refused(412, "Precondition failed", { ifMatch: 'W/"old"' });
+    const flow = fakeFlow(RAP, [stale]);
+    const error = await rejection(() =>
+      draftChange(
+        flow.context,
+        projects(),
+        { ProjectUUID: PROJECT },
+        { Budget: "1" },
+        "update",
+        'W/"old"',
+      ),
+    );
+    expect(error).toBe(stale);
+    flow.done();
+  });
+});
+
+describe("draft flows: a RAP node", () => {
+  const taskAt = `Tasks(TaskUUID=${TASK},IsActiveEntity=true)`;
+  const taskDraft = `Tasks(TaskUUID=${TASK},IsActiveEntity=false)`;
+
+  it("updates: the root's key read, Edit of the root with *, PATCH of the node's draft", async () => {
+    const flow = fakeFlow(RAP, [
+      ok({ ProjectUUID: PROJECT, IsActiveEntity: true }),
+      ok(project(PROJECT, false)),
+      ok({}),
+      noContent(),
+      ok(project(PROJECT, true)),
+    ]);
+    const result = await draftChange(
+      flow.context,
+      tasks(),
+      { TaskUUID: TASK },
+      { Done: true },
+      "update",
+      'W/"t"',
+    );
+    expect(flow.sent).toEqual([
+      `GET ${taskAt}/_Project?$select=ProjectUUID`,
+      // The caller's token is the task's: the root gets none of it.
+      `POST ${PROJECT_AT}/${NS}.Edit [*] {"PreserveChanges":true}`,
+      `PATCH ${taskDraft} [*] {"Done":true}`,
+      `POST ${DRAFT_AT}/${NS}.Prepare [*] {}`,
+      `POST ${DRAFT_AT}/${NS}.Activate [*] {}`,
+    ]);
+    expect(result).toEqual({});
+  });
+
+  it("inserts through the parent draft's navigation, by the row's foreign key", async () => {
+    const flow = fakeFlow(RAP, [
+      ok(project(PROJECT, false)),
+      ok({ TaskUUID: NEW, ProjectUUID: PROJECT, IsActiveEntity: false }, {}, 201),
+      noContent(),
+      ok(project(PROJECT, true)),
+    ]);
+    const result = await draftCreate(flow.context, tasks(), {
+      ProjectUUID: PROJECT,
+      Title: "T",
+      Done: false,
+    });
+    expect(flow.sent).toEqual([
+      `POST ${PROJECT_AT}/${NS}.Edit [*] {"PreserveChanges":true}`,
+      `POST ${DRAFT_AT}/_Tasks {"Title":"T","Done":false}`,
+      `POST ${DRAFT_AT}/${NS}.Prepare [*] {}`,
+      `POST ${DRAFT_AT}/${NS}.Activate [*] {}`,
+    ]);
+    expect(result).toEqual({ key: { TaskUUID: NEW } });
+    // A row that names no parent is refused before any call.
+    const none = fakeFlow(RAP, []);
+    const error = await rejection(() => draftCreate(none.context, tasks(), { Title: "T" }));
+    expect(error).toMatchObject({
+      name: "ODataWriteError",
+      code: "INVALID_VALUE",
+      path: "ProjectUUID",
+    });
+    expect(none.sent).toEqual([]);
+  });
+
+  it("deletes the node's draft, then activates the root", async () => {
+    const flow = fakeFlow(RAP, [
+      ok({ ProjectUUID: PROJECT }),
+      ok(project(PROJECT, false)),
+      noContent(),
+      noContent(),
+      ok(project(PROJECT, true)),
+    ]);
+    await draftRemove(flow.context, tasks(), { TaskUUID: TASK }, undefined);
+    expect(flow.sent.slice(2)).toEqual([
+      `DELETE ${taskDraft} [*]`,
+      `POST ${DRAFT_AT}/${NS}.Prepare [*] {}`,
+      `POST ${DRAFT_AT}/${NS}.Activate [*] {}`,
+    ]);
+  });
+
+  it("discards the root's draft when the node's step fails", async () => {
+    const flow = fakeFlow(RAP, [
+      ok({ ProjectUUID: PROJECT }),
+      ok(project(PROJECT, false)),
+      refused(404, "Not found"),
+      noContent(),
+    ]);
+    const error = await rejection(() =>
+      draftRemove(flow.context, tasks(), { TaskUUID: TASK }, undefined),
+    );
+    expect(error).toMatchObject({ status: 404 });
+    expect(flow.sent.at(-1)).toBe(`POST ${DRAFT_AT}/${NS}.Discard [*] {}`);
+  });
+});
+
+describe("draft flows: SAP CAP", () => {
+  it("updates a root, its draft key from Edit's Location, and discards with DELETE", async () => {
+    const flow = fakeFlow(CAP, [
+      ok(undefined, { location: `../${BOARD_DRAFT}` }, 201),
+      refused(400, "Title too long", { target: "title" }),
+      noContent(),
+    ]);
+    const error = await rejection(() =>
+      draftChange(flow.context, boards(), { ID: BOARD }, { title: "x" }, "update", 'W/"b"'),
+    );
+    expect(error).toMatchObject({ status: 400 });
+    expect(flow.sent).toEqual([
+      `POST ${BOARD_AT}/BoardService.draftEdit [W/"b"] {"PreserveChanges":true}`,
+      `PATCH ${BOARD_DRAFT} [*] {"title":"x"}`,
+      `DELETE ${BOARD_DRAFT} [*]`,
+    ]);
+  });
+
+  it("inserts a node two levels down: the parent's root key read, POST to the parent's draft", async () => {
+    const cardAt = `Cards(ID=${CARD},IsActiveEntity=true)`;
+    const flow = fakeFlow(CAP, [
+      ok({ ID: BOARD, IsActiveEntity: true }),
+      ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
+      ok(
+        { ID: CHECK, card_ID: CARD, IsActiveEntity: false },
+        { location: `../Checks(ID=${CHECK},IsActiveEntity=false)` },
+        201,
+      ),
+      ok(board(false)),
+      ok(board(true)),
+    ]);
+    const result = await draftCreate(flow.context, draftDescriptor(CAP.model(), "Checks")!, {
+      card_ID: CARD,
+      label: "L",
+    });
+    expect(flow.sent).toEqual([
+      `GET ${cardAt}/board?$select=ID`,
+      `POST ${BOARD_AT}/BoardService.draftEdit [*] {"PreserveChanges":true}`,
+      `POST Cards(ID=${CARD},IsActiveEntity=false)/checks {"label":"L"}`,
+      `POST ${BOARD_DRAFT}/BoardService.draftPrepare [*] {}`,
+      `POST ${BOARD_DRAFT}/BoardService.draftActivate [*] {}`,
+    ]);
+    expect(result).toEqual({ key: { ID: CHECK } });
+  });
+
+  it("reads the root key of a node two levels down in one request", async () => {
+    const flow = fakeFlow(CAP, [
+      ok({ ID: BOARD }),
+      ok(board(false)),
+      ok({}),
+      ok(board(false)),
+      ok(board(true)),
+    ]);
+    await draftChange(
+      flow.context,
+      draftDescriptor(CAP.model(), "Checks")!,
+      { ID: CHECK },
+      { done: true },
+      "update",
+      undefined,
+    );
+    expect(flow.sent[0]).toBe(`GET Checks(ID=${CHECK},IsActiveEntity=true)/card/board?$select=ID`);
+    expect(flow.sent[2]).toBe(`PATCH Checks(ID=${CHECK},IsActiveEntity=false) [*] {"done":true}`);
+  });
+
+  it("answers a delete a draft blocks as DRAFT_LOCKED", async () => {
+    const flow = fakeFlow(CAP, [
+      refused(403, "Entity cannot be deleted because a draft exists", {
+        code: "DRAFT_ACTIVE_DELETE_FORBIDDEN_DRAFT_EXISTS",
+      }),
+    ]);
+    const error = await rejection(() =>
+      draftRemove(flow.context, boards(), { ID: BOARD }, undefined),
+    );
+    expect(error).toMatchObject({ name: "ODataWriteError", code: "DRAFT_LOCKED", path: "Boards" });
+  });
+});
+
+describe("draft flows: an existing draft", () => {
+  const conflict = () =>
+    refused(409, "A draft for this entity already exists", { code: "DRAFT_ALREADY_EXISTS" });
+  const administration = (createdByMe: boolean, at: string) =>
+    ok({ DraftIsCreatedByMe: createdByMe, LastChangeDateTime: at, InProcessByUser: "u" });
+  const NOW = Date.parse("2026-12-04T12:00:00Z");
+  const OLD = "2026-12-04T11:49:00Z";
+  const YOUNG = "2026-12-04T11:55:00Z";
+  const edit = `POST ${BOARD_AT}/BoardService.draftEdit {"PreserveChanges":true}`;
+  const admin = `GET ${BOARD_AT}/DraftAdministrativeData`;
+
+  it("on a Moost server, discards an own draft older than ten minutes and edits again once", async () => {
+    const flow = fakeFlow(
+      CAP,
+      [
+        conflict(),
+        administration(true, OLD),
+        noContent(),
+        ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
+        ok({}),
+        ok(board(false)),
+        ok(board(true)),
+      ],
+      { leftovers: "reclaim", now: NOW },
+    );
+    await draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined);
+    expect(flow.sent.slice(0, 5)).toEqual([
+      edit,
+      admin,
+      `DELETE ${BOARD_DRAFT} [*]`,
+      edit,
+      `PATCH ${BOARD_DRAFT} [*] {"title":"T"}`,
+    ]);
+    flow.done();
+  });
+
+  it("reports a young own draft, another user's, or a second conflict, and discards none", async () => {
+    for (const [replies, message] of [
+      [[conflict(), administration(true, YOUNG)], "A draft for this entity already exists"],
+      [[conflict(), administration(false, OLD)], "A draft for this entity already exists"],
+      [[conflict(), refused(404, "No draft")], "A draft for this entity already exists"],
+      [
+        [conflict(), administration(true, OLD), noContent(), conflict()],
+        "A draft for this entity already exists",
+      ],
+    ] as const) {
+      const flow = fakeFlow(CAP, [...replies], { leftovers: "reclaim", now: NOW });
+      const error = await rejection(() =>
+        draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+      );
+      expect(isODataWriteError(error)).toBe(true);
+      expect(error).toMatchObject({ code: "DRAFT_LOCKED", message, path: "Boards" });
+      expect((error as Error).cause).toBeInstanceOf(ODataError);
+      // Only an own old draft is discarded, once.
+      expect(flow.sent.filter((sent) => sent.startsWith("DELETE")).length).toBe(
+        replies.length === 4 ? 1 : 0,
+      );
+      flow.done();
+    }
+  });
+
+  it("reports an own draft in the browser with its own message, however old", async () => {
+    const flow = fakeFlow(CAP, [conflict(), administration(true, OLD)], {
+      leftovers: "report",
+      now: NOW,
+    });
+    const error = await rejection(() =>
+      draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+    );
+    expect(error).toMatchObject({ code: "DRAFT_LOCKED", message: OWN_DRAFT_MESSAGE });
+    expect(flow.sent).toEqual([edit, admin]);
+  });
+
+  it("reports the conflict when the leftover's discard fails, and tells the host", async () => {
+    const flow = fakeFlow(CAP, [conflict(), administration(true, OLD), refused(500, "No")], {
+      leftovers: "reclaim",
+      now: NOW,
+    });
+    const error = await rejection(() =>
+      draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+    );
+    expect(error).toMatchObject({
+      code: "DRAFT_LOCKED",
+      message: "A draft for this entity already exists",
+    });
+    expect(flow.discardFailures).toMatchObject([{ status: 500 }]);
+  });
+});

@@ -708,7 +708,7 @@ describe("capabilities", () => {
     ).toBe("NOT_DELETABLE");
   });
 
-  it("refuses a draft-enabled set for now", () => {
+  it("refuses a draft-enabled set whose key has no IsActiveEntity", () => {
     const key = { id: GUID };
     for (const run of [
       () => planCreate({ entitySet: "Orders", data: {} }, featuresV4(), STD_V4),
@@ -719,7 +719,9 @@ describe("capabilities", () => {
       const error = writeError(run);
       expect(error.code).toBe("DRAFT_NOT_SUPPORTED");
       expect(error.path).toBe("Orders");
-      expect(error.message).toBe("Orders is draft-enabled; draft editing is not supported yet");
+      expect(error.message).toMatch(
+        /^Orders is draft-enabled, and its draft steps cannot carry (creating|changing|deleting) entities: its key has no IsActiveEntity, which tells a draft from its active entity$/,
+      );
     }
   });
 

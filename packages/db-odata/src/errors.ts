@@ -16,8 +16,8 @@ import {
  * An operation the adapter refuses before any request: one OData cannot express (a write by a
  * filter, a field operator, a grouped read `$apply` has no form for), or one the service model
  * does not allow (a write to an entity set that is not insertable, updatable or deletable, or
- * that is draft-enabled; a grouped read of a set without `$apply`, or of what it does not
- * aggregate).
+ * one the draft steps of a draft-enabled set cannot carry, such as any on OData v2; a grouped read
+ * of a set without `$apply`, or of what it does not aggregate).
  *
  * A `DbError` with atscript-db's code `NOT_SUPPORTED` (the adapter cannot perform what was asked),
  * which moost-db answers with `400`: the request can avoid it. Its one entry names no `params`, as

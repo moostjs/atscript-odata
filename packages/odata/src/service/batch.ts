@@ -132,6 +132,18 @@ export async function sendRead(
 }
 
 /**
+ * Runs a call that never joins a batch (a draft write): with the `init` it was given, or, for a
+ * call queued in a batch, alone once the batch has gone out (`BatchSlot.alone`).
+ */
+export function outsideBatch<T>(
+  init: ODataSendInit,
+  run: (init: ODataSendInit) => Promise<T>,
+): Promise<T> {
+  const slot = (init as BatchSendInit)[BATCH_SLOT];
+  return slot?.alone ? slot.alone(run) : run(init);
+}
+
+/**
  * Whether `error` says the service of `transport` has no `$batch` endpoint; remembers it when it
  * does.
  */
@@ -177,6 +189,13 @@ export function createBatch(
   let sending = false;
   /** Set once the `$batch` is built: nothing joins it any more. */
   let sealed = false;
+  let dispatched!: () => void;
+  /** Settles once the batch goes out: the calls run alone (`BatchSlot.alone`) wait for it. */
+  const out = new Promise<void>((resolve) => {
+    dispatched = resolve;
+  });
+  /** The calls run alone, one after the other in call order. */
+  let aloneTurn: Promise<unknown> = out;
 
   function track<T>(run: () => Promise<T>): Promise<T> {
     if (sealed) throw new Error(SENT);
@@ -265,6 +284,14 @@ export function createBatch(
       queued = true;
       return enqueue(request, group, sent.signal);
     };
+    slot.alone = <R>(run: (alone: ODataSendInit) => Promise<R>): Promise<R> => {
+      queued = true;
+      const result = aloneTurn.then(() =>
+        run({ ...sendInit, signal: own?.signal ?? sendInit?.signal }),
+      );
+      aloneTurn = result.catch(() => undefined);
+      return result;
+    };
     const slotted: BatchSendInit = { ...init, [BATCH_SLOT]: slot };
     return slotted as T;
   }
@@ -316,6 +343,7 @@ export function createBatch(
     if (holds.size > 0 && !signal?.aborted) await released(signal);
     sealed = true;
     sendInit = init;
+    dispatched();
     const sent = groups.filter((group) => group.entries.length > 0);
     if (signal?.aborted) {
       // Nothing goes out: every call rejects as the `$batch` request would.

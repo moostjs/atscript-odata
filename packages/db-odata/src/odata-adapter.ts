@@ -781,9 +781,9 @@ export class ODataAdapter extends BaseDbAdapter {
   /**
    * The writes the service model allows on the entity set, as the adapter applies them
    * (`allowedWrites` of `@atscript/odata`, the rule the browser client follows too): none on a set
-   * that is draft-enabled, can only be reached through a navigation, or holds the parameters of a
-   * parameterized view. Every other write is refused with {@link ODataNotSupportedError} before any
-   * request.
+   * that can only be reached through a navigation or holds the parameters of a parameterized view;
+   * on a draft-enabled set, those its draft steps carry. Every other write is refused with
+   * {@link ODataNotSupportedError} before any request.
    */
   get allowedWrites(): Record<EntitySetWrite, boolean> {
     return allowedWrites(this.entitySet);

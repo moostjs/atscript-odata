@@ -4,6 +4,7 @@ import { serializeAnnotatedType } from "@atscript/typescript/utils";
 import { describe, expect, it } from "vite-plus/test";
 
 import { decodeEntity } from "../../codec";
+import { draftAnnotations } from "../../draft/descriptor";
 import type {
   EdmPrimitive,
   EntityTypeModel,
@@ -250,7 +251,12 @@ describe.each(FIXTURES)("pruneModel on %s", (fixture) => {
 
   it("without the raw annotations, answers every layer like the full model", async () => {
     const pruned = pruneModel(full);
-    expect(rawAnnotations(pruned)).toEqual([]);
+    // Only what the draft steps of a draft-enabled set read stays.
+    expect(rawAnnotations(pruned)).toEqual(
+      Object.values(full.entitySets)
+        .filter((set) => Object.keys(draftAnnotations(set)).length > 0)
+        .map((set) => `.entitySets.${set.name}.annotations`),
+    );
     expect(pruned.detachedAnnotations).toBeUndefined();
 
     // The generator: the same plan, down to what it reports as left out, but for the operations
@@ -281,7 +287,10 @@ describe.each(FIXTURES)("pruneModel on %s", (fixture) => {
     expect(Object.keys(pruned.entityTypes)).toEqual(Object.keys(full.entityTypes));
     expect(pruned.entitySets).toEqual(
       Object.fromEntries(
-        Object.entries(full.entitySets).map(([name, set]) => [name, { ...set, annotations: {} }]),
+        Object.entries(full.entitySets).map(([name, set]) => [
+          name,
+          { ...set, annotations: draftAnnotations(set) },
+        ]),
       ),
     );
     expect(JSON.stringify(pruned).length).toBeLessThanOrEqual(snapshot.length);
@@ -483,7 +492,12 @@ describe("pruneModel", () => {
   it("drops every raw annotation map and nothing else by default", () => {
     const full = model();
     const pruned = pruneModel(full);
-    expect(rawAnnotations(pruned)).toEqual([]);
+    // Only what the draft steps of a draft-enabled set read stays.
+    expect(rawAnnotations(pruned)).toEqual(
+      Object.values(full.entitySets)
+        .filter((set) => Object.keys(draftAnnotations(set)).length > 0)
+        .map((set) => `.entitySets.${set.name}.annotations`),
+    );
     expect("detachedAnnotations" in pruned).toBe(false);
     expect(rawAnnotations(full).length).toBeGreaterThan(8);
 

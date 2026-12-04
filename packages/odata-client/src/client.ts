@@ -1199,8 +1199,8 @@ class ODataEntityClient implements ClientLike<
  *   entity that does not exist is a `ClientError` 404 (`NOT_FOUND`), as moost-db answers it.
  *
  * Refused before any call: a write the entity set does not allow (400 `NOT_SUPPORTED`, as a
- * Moost server answers it: the set is not insertable, updatable or deletable, or is
- * draft-enabled), a payload the metadata's type rejects (`ClientValidationError`), and what OData
+ * Moost server answers it: the set is not insertable, updatable or deletable, or its draft steps
+ * cannot carry the write, as on OData v2), a payload the metadata's type rejects (`ClientValidationError`), and what OData
  * cannot express (400): a `$cas` that is not the set's version token, array operators other than
  * `$replace`, field operators, related entities in an update or replace, `onConflict: "ignore"`.
  *

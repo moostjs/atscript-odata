@@ -449,12 +449,12 @@ describe("an ODataTableController over a set that takes no writes", () => {
       "OrderItemSet cannot be addressed directly, only through a navigation",
     ],
     [
-      "draft-enabled",
+      "draft-enabled, its key without IsActiveEntity",
       (): string => "v4-features-synthetic.xml",
       `${HOST}/features`,
       "Order",
       "/7e9a1b2c-0000-4000-8000-000000000001",
-      "Orders is draft-enabled; draft editing is not supported yet",
+      "Orders is draft-enabled, and its draft steps cannot carry deleting entities: its key has no IsActiveEntity, which tells a draft from its active entity",
     ],
     [
       "the parameters of a view",

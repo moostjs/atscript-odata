@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { createODataService, type ODataService } from "../../service";
+import { sendEach } from "../../service/batch";
+import { createSession } from "../../transport";
+import { server, type Received } from "../batch-server";
+import { json } from "../service/helpers";
+import { changed, NS, PROJECT, rap, TASK } from "./helpers";
+
+const ROOT = "https://sap.example.com/sap/opu/odata4/sap/zui_projects/0001";
+const ACTIVE = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=true)`;
+const DRAFT = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=false)`;
+
+const project = (active: boolean, name = "Lab") => ({
+  "@odata.etag": 'W/"1"',
+  ProjectUUID: PROJECT,
+  ProjectName: name,
+  Budget: "10.00",
+  IsActiveEntity: active,
+  HasActiveEntity: !active,
+  HasDraftEntity: false,
+  DraftAdministrativeData: null,
+});
+const task = {
+  TaskUUID: TASK,
+  ProjectUUID: PROJECT,
+  Title: "T",
+  Done: false,
+  IsActiveEntity: true,
+};
+
+/** A RAP service answering each draft step as recorded RAP traffic does. */
+function rapService(): (request: Received) => Response {
+  return (request) => {
+    const line = `${request.method} ${request.resource}`;
+    if (line.endsWith(`.Edit`)) return json(project(false));
+    if (line.endsWith(`.Prepare`) || line.endsWith(`.Discard`))
+      return new Response(null, { status: 204 });
+    if (line.endsWith(`.Activate`)) return json(project(true, "New"));
+    if (line.startsWith(`PATCH ${DRAFT}`)) return json(project(false, "New"));
+    if (line.startsWith(`GET ${ACTIVE}`)) return json({ ...project(true), _Tasks: [task] });
+    if (line.startsWith("GET Projects?")) return json({ value: [project(true)] });
+    if (line.startsWith("GET I_DraftAdministrativeData")) return json({ value: [] });
+    return new Response(`Unexpected ${line}`, { status: 500 });
+  };
+}
+
+function engine(
+  fetch: typeof globalThis.fetch | ((url: string, init: RequestInit) => Promise<Response>),
+  auto = false,
+): ODataService {
+  return createODataService({
+    model: rap(),
+    baseUrl: ROOT,
+    fetch,
+    session: createSession(),
+    ...(auto ? { batch: { auto: true } } : {}),
+  });
+}
+
+describe("the service engine over a draft-enabled set", () => {
+  it("reads the active entities by the app's key, without the draft machinery", async () => {
+    const net = server(ROOT, rapService());
+    const service = engine(net.fetch);
+    const one = await service.readOne({
+      entitySet: "Projects",
+      key: { ProjectUUID: PROJECT },
+      expand: [{ navigation: "_Tasks" }],
+    });
+    expect(one?.row).toEqual({
+      ProjectUUID: PROJECT,
+      ProjectName: "Lab",
+      Budget: "10.00",
+      _Tasks: [{ TaskUUID: TASK, ProjectUUID: PROJECT, Title: "T", Done: false }],
+    });
+    const all = await service.read({ entitySet: "Projects" });
+    expect(all.rows).toEqual([{ ProjectUUID: PROJECT, ProjectName: "Lab", Budget: "10.00" }]);
+    expect(net.log).toEqual([
+      `GET ${ACTIVE}?$expand=_Tasks`,
+      "GET Projects?$filter=IsActiveEntity eq true",
+    ]);
+  });
+
+  it("runs an update as the draft steps, each alone", async () => {
+    const net = server(ROOT, rapService());
+    const result = await engine(net.fetch).update(
+      "Projects",
+      { ProjectUUID: PROJECT },
+      { ProjectName: "New" },
+      { etag: 'W/"1"' },
+    );
+    expect(net.log).toEqual([
+      "HEAD ",
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ]);
+    expect(result).toMatchObject({ row: { ProjectName: "New" }, key: { ProjectUUID: PROJECT } });
+  });
+
+  it("never puts a draft write into a changeset: it runs alone after the batch", async () => {
+    const net = server(ROOT, rapService());
+    const service = engine(net.fetch);
+    const batch = service.batch();
+    const read = batch.read({ entitySet: "I_DraftAdministrativeData" });
+    const written = batch
+      .changeset()
+      .update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "New" });
+    await batch.send();
+    await read;
+    expect(await written).toMatchObject({ row: { ProjectName: "New" } });
+    expect(net.batches).toEqual([["GET I_DraftAdministrativeData"]]);
+    expect(net.log).toEqual([
+      "HEAD ",
+      "POST $batch",
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ]);
+  });
+
+  it("runs the draft writes of one auto-batched pass alone, one after the other", async () => {
+    const net = server(ROOT, rapService());
+    const service = engine(net.fetch, true);
+    await Promise.all([
+      service.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "A" }),
+      service.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "B" }),
+    ]);
+    const steps = [
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ];
+    expect(net.log).toEqual(["HEAD ", ...steps, ...steps]);
+    expect(net.batches).toEqual([]);
+  });
+
+  it("runs several rows of one call (sendEach) in order, never in one $batch", async () => {
+    const net = server(ROOT, rapService());
+    const service = engine(net.fetch);
+    const settled = await sendEach(service, 2, (index, target) =>
+      target.batch
+        ? target.batch.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: `R${index}` })
+        : service.update(
+            "Projects",
+            { ProjectUUID: PROJECT },
+            { ProjectName: `R${index}` },
+            target.init,
+          ),
+    );
+    expect(settled.map((outcome) => outcome.status)).toEqual(["fulfilled", "fulfilled"]);
+    expect(net.batches).toEqual([]);
+    expect(net.log.filter((entry) => entry.startsWith("PATCH")).length).toBe(2);
+    expect(net.log.indexOf(`POST ${DRAFT}/${NS}.Activate`)).toBeLessThan(
+      net.log.lastIndexOf(`POST ${ACTIVE}/${NS}.Edit`),
+    );
+  });
+
+  it("refuses a write the draft steps cannot carry before any call, also in a batch", async () => {
+    const net = server(ROOT, rapService());
+    const refusing = createODataService({
+      model: changed(rap(), (m) => {
+        m.entityTypes[`${NS}.ProjectsType`]!.key.push("DraftUUID");
+        m.entityTypes[`${NS}.ProjectsType`]!.properties.DraftUUID = {
+          ...m.entityTypes[`${NS}.ProjectsType`]!.properties.ProjectUUID!,
+          name: "DraftUUID",
+        };
+      }),
+      baseUrl: ROOT,
+      fetch: net.fetch,
+    });
+    const batch = refusing.batch();
+    const refused = batch.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "X" });
+    await expect(refused).rejects.toMatchObject({ code: "DRAFT_NOT_SUPPORTED" });
+    await batch.send();
+    expect(net.log).toEqual([]);
+  });
+});

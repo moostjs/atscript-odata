@@ -23,6 +23,8 @@ const FIXTURE_VENDORS: Record<string, "sap" | undefined> = {
   "hana-v4-param.xml": undefined,
   "v4-features-synthetic.xml": undefined,
   "drafts-v4-synthetic.xml": undefined,
+  "drafts-rap-v4-synthetic.xml": "sap",
+  "drafts-cap-v4-synthetic.xml": undefined,
   "apply-v4-synthetic.xml": undefined,
   "constraints-v4-synthetic.xml": undefined,
   "texts-v4-synthetic.xml": undefined,

@@ -203,38 +203,28 @@ describe("draft-enabled entity sets", () => {
   const NOTES = `${HOST}/notes`;
   const ID = "0050568d-1000-1eda-a5f0-000000000001";
 
-  it("list and count the active entities, not the user's drafts next to them", async () => {
+  it("list and count the active entities, without the draft machinery", async () => {
     const { table, net } = stack("drafts-v4-synthetic.xml", NOTES, [
       v4([{ ID, IsActiveEntity: true, title: "A" }]),
       text("1"),
-      v4([]),
     ]);
 
-    expect(await table("Note").findMany(q({ title: "A" }))).toEqual([
-      { ID, IsActiveEntity: true, title: "A" },
-    ]);
+    expect(await table("Note").findMany(q({ title: "A" }))).toEqual([{ ID, title: "A" }]);
     expect(await table("Note").count(q())).toBe(1);
-    // A condition of the caller's own on IsActiveEntity is left as it is.
-    await table("Note").findMany(q({ IsActiveEntity: false }));
 
     expect(net.urls()).toEqual([
       "Notes?$filter=(title eq 'A' and IsActiveEntity eq true)",
       "Notes/$count?$filter=IsActiveEntity eq true",
-      "Notes?$filter=IsActiveEntity eq false",
     ]);
   });
 
-  it("read one entity by its whole key, as given", async () => {
+  it("read the active entity by the app's key, which has no IsActiveEntity", async () => {
     const { table, net } = stack("drafts-v4-synthetic.xml", NOTES, [
-      json({ ID, IsActiveEntity: false, title: "Draft" }),
+      json({ ID, IsActiveEntity: true, title: "Active" }),
     ]);
 
-    expect(await table("Note").findById({ ID, IsActiveEntity: false } as never)).toEqual({
-      ID,
-      IsActiveEntity: false,
-      title: "Draft",
-    });
-    expect(net.urls()).toEqual([`Notes(ID=${ID},IsActiveEntity=false)`]);
+    expect(await table("Note").findById(ID as never)).toEqual({ ID, title: "Active" });
+    expect(net.urls()).toEqual([`Notes(ID=${ID},IsActiveEntity=true)`]);
   });
 });
 

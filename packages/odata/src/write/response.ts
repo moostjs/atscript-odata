@@ -1,4 +1,5 @@
 import { decodeEntity, keyProperties, readEntity } from "../codec";
+import { appKey, appKeyNames } from "../draft/keys";
 import type { ServiceModel } from "../edm/model";
 import type { ODataMessage, ODataResponse, ProtocolContext } from "../protocol";
 import type { WriteTarget } from "./entity";
@@ -16,7 +17,8 @@ export interface WriteResult {
   etag?: string;
   /**
    * The key of the entity, when the answer tells it: taken from the returned entity, or else
-   * from the `OData-EntityId` or `Location` header of an answer without content.
+   * from the `OData-EntityId` or `Location` header of an answer without content. The key an app
+   * knows: on a draft-enabled set without `IsActiveEntity`.
    */
   key?: Record<string, unknown>;
   /** The `Location` header (or `OData-EntityId`): the URL of the created entity. */
@@ -32,7 +34,8 @@ function keyOfRow(
 ): Record<string, unknown> | undefined {
   try {
     const key: Record<string, unknown> = {};
-    for (const { name } of keyProperties(entityType, model)) {
+    const names = keyProperties(entityType, model).map(({ name }) => name);
+    for (const name of appKeyNames(model, entityType, names)) {
       if (row[name] === undefined || row[name] === null) return undefined;
       key[name] = row[name];
     }
@@ -75,7 +78,7 @@ export function readWriteResponse(
     for (const url of [headers["odata-entityid"], headers.location]) {
       const key = url ? parseEntityKey(url, target.entityType, model, ctx) : undefined;
       if (key) {
-        result.key = key;
+        result.key = appKey(model, target.entityType, key);
         break;
       }
     }

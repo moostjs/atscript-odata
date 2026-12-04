@@ -1,4 +1,6 @@
 import { DURATION } from "../codec/temporal";
+import { appKeyNames } from "../draft/keys";
+import { isDraftMember } from "../draft/members";
 import type {
   ComplexTypeModel,
   EdmPrimitive,
@@ -681,6 +683,8 @@ class Planner {
 
     const props: PlanProp[] = [];
     for (const prop of Object.values(node.model.properties)) {
+      // The draft machinery of a draft-enabled type (`IsActiveEntity`, …) is no field of the app's.
+      if (isDraftMember(this.model, node.model.name, prop.name)) continue;
       const planned = this.planProp(node, prop);
       if (planned) props.push(planned);
     }
@@ -1514,6 +1518,8 @@ class Planner {
   private planRelations(): void {
     for (const table of this.tables.values()) {
       for (const nav of Object.values(table.type.model.navigations)) {
+        // `DraftAdministrativeData` and `SiblingEntity` of a draft-enabled type: draft machinery.
+        if (isDraftMember(this.model, table.type.model.name, nav.name)) continue;
         const problem = this.planRelation(table, nav);
         if (!problem) continue;
         this.skip(
@@ -1657,7 +1663,8 @@ class Planner {
         : { prop: c.referencedProperty, ref: c.property },
     );
 
-    const key = ownKey(principal.type);
+    // A draft-enabled type is referenced by its app key: its draft parts are no fields.
+    const key = appKeyNames(this.model, principal.type.model.name, ownKey(principal.type));
     const refs = pairs.map((p) => p.ref);
     if (key.length === 0) return `${principal.type.model.name} has no key`;
     if (

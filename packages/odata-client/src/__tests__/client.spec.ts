@@ -588,29 +588,26 @@ describe("draft-enabled entity sets", () => {
     return { ...drafts, client: clientOf(drafts, "Notes", "Note") };
   };
 
-  it("list and count the active entities, not the user's drafts next to them", async () => {
-    const { client, net } = notes([v4Rows([]), v4Rows([], 0), text("0"), v4Rows([])]);
-    await client.query({ filter: { title: "A" } });
+  it("list and count the active entities, paged by the app's key", async () => {
+    const { client, net } = notes([
+      v4Rows([{ ID, IsActiveEntity: true, title: "A" }]),
+      v4Rows([], 0),
+      text("0"),
+    ]);
+    expect(await client.query({ filter: { title: "A" } })).toEqual([{ ID, title: "A" }]);
     await client.pages({}, 1, 10);
     await client.count({});
-    // A condition of the caller's own on IsActiveEntity is left as it is.
-    await client.query({ filter: { IsActiveEntity: false } });
     expect(net.urls()).toEqual([
       `${ROOT}/Notes?$top=${DEFAULT_QUERY_LIMIT}&$filter=(title eq 'A' and IsActiveEntity eq true)`,
-      `${ROOT}/Notes?$top=10&$filter=IsActiveEntity eq true&$orderby=ID asc,IsActiveEntity asc&$count=true`,
+      `${ROOT}/Notes?$top=10&$filter=IsActiveEntity eq true&$orderby=ID asc&$count=true`,
       `${ROOT}/Notes/$count?$filter=IsActiveEntity eq true`,
-      `${ROOT}/Notes?$top=${DEFAULT_QUERY_LIMIT}&$filter=IsActiveEntity eq false`,
     ]);
   });
 
-  it("read one entity by its whole key, as given", async () => {
-    const { client, net } = notes([json({ ID, IsActiveEntity: false, title: "Draft" })]);
-    expect(await client.one({ ID, IsActiveEntity: false })).toEqual({
-      ID,
-      IsActiveEntity: false,
-      title: "Draft",
-    });
-    expect(net.urls()).toEqual([`${ROOT}/Notes(ID=${ID},IsActiveEntity=false)`]);
+  it("read the active entity by the app's key, which has no IsActiveEntity", async () => {
+    const { client, net } = notes([json({ ID, IsActiveEntity: true, title: "Active" })]);
+    expect(await client.one(ID)).toEqual({ ID, title: "Active" });
+    expect(net.urls()).toEqual([`${ROOT}/Notes(ID=${ID},IsActiveEntity=true)`]);
   });
 });
 

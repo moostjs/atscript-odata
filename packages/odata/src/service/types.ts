@@ -83,6 +83,20 @@ export interface ODataServiceSettings {
    * are searchable only by `sap:searchable`, it changes nothing.
    */
   search?: false;
+  /**
+   * What a write to a draft-enabled set does when the service refuses its Edit because an own
+   * draft of the row exists (`DraftAdministrativeData/DraftIsCreatedByMe`). Another user's draft is
+   * always a conflict (`ODataWriteError` `DRAFT_LOCKED`, the service's message) and never touched.
+   *
+   * - `report` (default; the browser client's): a conflict, "You have an unsaved draft of this
+   *   record in another app.": the SAP user is the person, and the draft may be their unsaved
+   *   work in a Fiori app.
+   * - `reclaim` (a Moost server's): an own draft last changed more than ten minutes ago is the
+   *   leftover of a write that crashed between its steps; it is discarded and the Edit sent
+   *   again, once. A younger one is a conflict with the service's message. For a server whose
+   *   technical user works in no other app.
+   */
+  draftLeftovers?: "report" | "reclaim";
 }
 
 export type ODataServiceOptions = ODataServiceSettings &

@@ -1311,20 +1311,22 @@ describe("what the service model does not allow", () => {
     expect(s.net.calls).toHaveLength(0);
   });
 
-  it("refuses every write to a draft-enabled entity set", async () => {
+  it("refuses every write to a draft-enabled entity set its draft steps cannot carry", async () => {
     const s = writes("v4-features-synthetic.xml", FEATURES, []);
     const adapter = s.table("Order").getAdapter();
-    const message = "Orders is draft-enabled; draft editing is not supported yet";
+    const why = "its key has no IsActiveEntity, which tells a draft from its active entity";
+    const message = (what: string) =>
+      `Orders is draft-enabled, and its draft steps cannot carry ${what} entities: ${why}`;
     const id = { id: "6f9619ff-8b86-d011-b42d-00c04fc964ff" };
 
     expect(await rejection(() => adapter.insertMany([{ ...id, number: "1" }]))).toMatchObject(
-      refusal("insertMany", message),
+      refusal("insertMany", message("creating")),
     );
     expect(await rejection(() => adapter.updateOne(id, { number: "2" }))).toMatchObject(
-      refusal("updateOne", message),
+      refusal("updateOne", message("changing")),
     );
     expect(await rejection(() => adapter.replaceOne(id, { ...id, number: "2" }))).toMatchObject(
-      refusal("replaceOne", message),
+      refusal("replaceOne", message("changing")),
     );
     expect(s.net.calls).toHaveLength(0);
   });

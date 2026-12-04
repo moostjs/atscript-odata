@@ -215,6 +215,7 @@ function serviceEntries(error: ODataMessages, context: ODataMessageContext): ODa
  * | ------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
  * | `ODataQueryError` `UNSUPPORTED_AGGREGATE`, `UNSUPPORTED_ON_V2`                 | `NOT_SUPPORTED` (400)         | one at the error's path                                                                 |
  * | `ODataWriteError` of `writeRefusal` (`NOT_INSERTABLE`, …), `CHANGESET_WITHOUT_BATCH` | `NOT_SUPPORTED` (400)   | one at `""`                                                                             |
+ * | `ODataWriteError` `DRAFT_LOCKED` (a draft or lock blocks the write)            | `CONFLICT` (409)              | one at `""`, the service's code (else `DRAFT_LOCKED`)                                   |
  * | any other `ODataQueryError`                                                    | `INVALID_QUERY` (400)         | one: `UNKNOWN_FIELD`, `FIELD_NOT_PERMITTED` at the field, `UNKNOWN_RELATION` at `$with`, else the engine's code at the path |
  * | any other `ODataWriteError`                                                    | `INVALID_QUERY` (400)         | one at the payload path, the engine's code (`INVALID_VALUE`, …)                         |
  * | `ODataValueError`                                                              | `INVALID_QUERY` (400)         | one at the property                                                                     |
@@ -261,6 +262,13 @@ export function dbFailureOf(
     return failure("INVALID_QUERY", error.message, [queryEntry(error)]);
   }
   if (isODataWriteError(error)) {
+    if (error.code === "DRAFT_LOCKED") {
+      // The service's code of its answer, as for any `409` (`serviceEntries`).
+      const code = isODataError(error.cause) ? error.cause.code : undefined;
+      return failure("CONFLICT", error.message, [
+        { path: "", message: error.message, code: code ?? error.code },
+      ]);
+    }
     if (REFUSED_WRITES.has(error.code)) {
       return failure("NOT_SUPPORTED", error.message, [{ path: "", message: error.message }]);
     }

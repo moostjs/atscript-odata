@@ -1,3 +1,4 @@
+import { isDraftOperation } from "../draft/members";
 import type { AssociationSetEntry, ParseContext, ParseWarning } from "./context";
 import { readAnnotations } from "./expression";
 import type {
@@ -485,11 +486,6 @@ function foldCapabilities(model: ServiceModel): void {
   }
 }
 
-/** The SAP draft suffixes of the lifecycle operations of a draft-enabled entity type. */
-const DRAFT_SUFFIX = /(Edit|Activate|Preparation|Validation|Resume)$/;
-/** RAP's draft resume, which the services' draft records do not name. */
-const RESUME_SUFFIX = /Resume$/;
-
 /** The names a record may give an operation by: its local name, and its import name. */
 function namesOf(operation: OperationModel): string[] {
   return operation.importName === undefined
@@ -501,10 +497,7 @@ function namesOf(operation: OperationModel): string[] {
  * What records elsewhere in the model say about the operations: the draft ones, and the label
  * and grouping of the `UI.DataFieldForAction` naming them.
  *
- * Draft: an operation a `Common.DraftRoot` / `DraftNode` record names; else, bound to an entity
- * type with `IsActiveEntity`, one named `…Resume`, or, on a type no draft record is on, one with
- * an SAP draft suffix. A record decides for its type: SADL names its activation `…Activation`, so
- * an `…Activate` beside it is a business action.
+ * Draft: `isDraftOperation` of the draft module.
  */
 function foldOperationRecords(model: ServiceModel): void {
   if (model.operations.length === 0) return;
@@ -523,19 +516,8 @@ function foldOperationRecords(model: ServiceModel): void {
       annotations: detached.annotations,
     })),
   ]);
-  const draftType = (name: string): boolean =>
-    typeChain(model.entityTypes, name).some((type) => own(type.properties, "IsActiveEntity"));
-  const draftBySuffix = (operation: OperationModel): boolean => {
-    const type = operation.binding?.type;
-    if (type?.kind !== "entity" || !draftType(type.name)) return false;
-    if (RESUME_SUFFIX.test(operation.localName)) return true;
-    return !records.draftTypes.has(type.name) && DRAFT_SUFFIX.test(operation.localName);
-  };
-
   for (const operation of model.operations) {
-    if (namesOf(operation).some((name) => records.draft.has(name)) || draftBySuffix(operation)) {
-      operation.draft = true;
-    }
+    if (isDraftOperation(operation, namesOf(operation), records, model)) operation.draft = true;
   }
   for (const { action, label, grouping } of records.actions) {
     const name = operationLocalName(action);

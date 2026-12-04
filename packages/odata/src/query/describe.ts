@@ -7,6 +7,9 @@ import type {
   ServiceModel,
 } from "../edm/model";
 import type { AggregateFunction, ProtocolContext } from "../protocol";
+import { draftWriteFacts } from "../draft/descriptor";
+import { appKeyNames } from "../draft/keys";
+import { isDraftMember } from "../draft/members";
 import { ODataWriteError, type ODataWriteErrorCode } from "../write/errors";
 import { aggregateFunctions } from "./aggregate";
 import { ODataQueryError } from "./errors";
@@ -145,18 +148,31 @@ export interface EntitySetDescription {
   sortableKey: string[];
   /** The navigation properties of the entity type, in declaration order. */
   navigations: NavigationDescription[];
-  /** The service lets you create entities in the set (`sap:creatable`, `Capabilities.InsertRestrictions`). */
+  /**
+   * The service lets you create entities in the set (`sap:creatable`,
+   * `Capabilities.InsertRestrictions`). For a node of a draft-enabled set: its parent's
+   * navigation takes new rows (`Capabilities.NavigationRestrictions` of the parent), which is
+   * where its rows are created.
+   */
   insertable: boolean;
   /** The service lets you change entities (`sap:updatable`, `Capabilities.UpdateRestrictions`). */
   updatable: boolean;
   /** The service lets you delete entities (`sap:deletable`, `Capabilities.DeleteRestrictions`). */
   deletable: boolean;
   /**
-   * Draft handling is enabled on the set (`Common.DraftRoot` / `Common.DraftNode`). Writing to it
-   * needs draft editing, which is not supported yet. A collection read or a count lists the active
-   * entities (`IsActiveEntity eq true`) unless its filter has a condition on `IsActiveEntity`.
+   * Draft handling is enabled on the set (`Common.DraftRoot` / `Common.DraftNode`). A read lists
+   * and addresses the active entities (`IsActiveEntity eq true`, `IsActiveEntity=true` in a key);
+   * the draft machinery (`IsActiveEntity`, `DraftAdministrativeData`, …) is no part of `key`,
+   * `navigations` or the decoded rows. A write runs the service's draft steps inside one save
+   * (OData v4), unless `draftRefused` names it.
    */
   draft?: "root" | "node";
+  /**
+   * The writes of a draft-enabled set its draft steps cannot carry, each with why: every write on
+   * OData v2, an insert of a root the service creates through a NewAction, the writes of a node
+   * with no way to its root. Absent on other sets.
+   */
+  draftRefused?: Partial<Record<EntitySetWrite, string>>;
   /**
    * How optimistic concurrency is declared: the property paths forming the ETag
    * (`Core.OptimisticConcurrency`, v2 `ConcurrencyMode="Fixed"`). Absent when not declared; an
@@ -188,9 +204,10 @@ const WRITE_RULES: Record<
 /**
  * Why a write of the kind `write` is refused on an entity set, as the engine's `ODataWriteError`
  * (its `path` is the entity set): `NOT_ADDRESSABLE` for a set that cannot be addressed directly,
- * `DRAFT_NOT_SUPPORTED` for a draft-enabled one, else `NOT_INSERTABLE`, `NOT_UPDATABLE` or
- * `NOT_DELETABLE` for a set that holds the parameters of a parameterized view or that the service
- * does not let you write to that way. `undefined` when the write is allowed.
+ * `DRAFT_NOT_SUPPORTED` for a write of a draft-enabled one its draft steps cannot carry
+ * (`draftRefused`), else `NOT_INSERTABLE`, `NOT_UPDATABLE` or `NOT_DELETABLE` for a set that holds
+ * the parameters of a parameterized view or that the service does not let you write to that way.
+ * `undefined` when the write is allowed.
  *
  * The one rule both hosts and the engine's write planning refuse writes by. It reads only those
  * facts of the set's description (`describeEntitySet`), so a caller may pass just them.
@@ -198,7 +215,14 @@ const WRITE_RULES: Record<
 export function writeRefusal(
   set: Pick<
     EntitySetDescription,
-    "name" | "addressable" | "draft" | "parameters" | "insertable" | "updatable" | "deletable"
+    | "name"
+    | "addressable"
+    | "draft"
+    | "draftRefused"
+    | "parameters"
+    | "insertable"
+    | "updatable"
+    | "deletable"
   >,
   write: EntitySetWrite,
 ): ODataWriteError | undefined {
@@ -212,10 +236,11 @@ export function writeRefusal(
       `${name} cannot be addressed directly, only through a navigation`,
     );
   }
-  if (set.draft) {
+  const draftRefused = set.draftRefused?.[write];
+  if (set.draft && draftRefused !== undefined) {
     return refuse(
       "DRAFT_NOT_SUPPORTED",
-      `${name} is draft-enabled; draft editing is not supported yet`,
+      `${name} is draft-enabled, and its draft steps cannot carry ${what}: ${draftRefused}`,
     );
   }
   if (set.parameters) {
@@ -229,9 +254,37 @@ export function writeRefusal(
 }
 
 /**
+ * {@link writeRefusal} of a write to an entity set of the model, judged by the facts
+ * `describeEntitySet` states (without describing the whole set).
+ */
+export function refusalOf(
+  model: ServiceModel,
+  entitySet: string,
+  write: EntitySetWrite,
+): ODataWriteError | undefined {
+  const set = findSet(entitySet, model);
+  const { addressable, draft, insertable, updatable, deletable } = set.capabilities;
+  const parameters = model.entityTypes[set.entityType]?.parameters === true;
+  return writeRefusal(
+    {
+      name: set.name,
+      addressable,
+      draft,
+      parameters,
+      insertable,
+      updatable,
+      deletable,
+      ...draftWriteFacts(model, set.name),
+    },
+    write,
+  );
+}
+
+/**
  * The writes a host may offer on an entity set: those {@link writeRefusal} does not refuse. What
  * the service allows (`insertable`, `updatable`, `deletable`), and nothing at all on a set that
- * cannot be addressed directly, is draft-enabled, or holds the parameters of a parameterized view.
+ * cannot be addressed directly or holds the parameters of a parameterized view; on a
+ * draft-enabled set, what its draft steps carry.
  */
 export function allowedWrites(set: EntitySetDescription): Record<EntitySetWrite, boolean> {
   return {
@@ -414,6 +467,11 @@ export function describeEntitySet(
   const { capabilities } = set;
   const field = (name: string): FieldDescription =>
     describeResolved(name, resolvePath(described.scope, name, described.env), described);
+  // The key and navigations an app knows: a draft-enabled set's draft machinery left out.
+  const key = appKeyNames(model, set.entityType, members?.key ?? []);
+  const navigations = Object.values(members?.navigations ?? {}).filter(
+    (navigation) => !isDraftMember(model, set.entityType, navigation.name),
+  );
   return {
     name: set.name,
     entityType: set.entityType,
@@ -425,11 +483,11 @@ export function describeEntitySet(
     aggregateFns: aggregateFunctions(set, model),
     requiresFilter: capabilities.requiresFilter,
     requiredFilters: capabilities.requiredInFilter.map((listed) => listed.replace(/\//g, ".")),
-    key: [...(members?.key ?? [])],
-    sortableKey: (members?.key ?? []).filter(
+    key,
+    sortableKey: key.filter(
       (name) => members?.properties[name] !== undefined && field(name).sortable,
     ),
-    navigations: Object.values(members?.navigations ?? {}).map((navigation) => ({
+    navigations: navigations.map((navigation) => ({
       name: navigation.name,
       target: navigation.target,
       collection: navigation.collection,
@@ -440,6 +498,7 @@ export function describeEntitySet(
     updatable: capabilities.updatable,
     deletable: capabilities.deletable,
     ...(capabilities.draft ? { draft: capabilities.draft } : {}),
+    ...draftWriteFacts(model, set.name),
     ...(capabilities.optimisticConcurrency
       ? { optimisticConcurrency: [...capabilities.optimisticConcurrency] }
       : {}),

@@ -1,0 +1,346 @@
+import { decodeEntity, decodeValue, keyProperties, readEntity } from "../codec";
+import type { ODataMessage, ODataRequest, ODataResponse } from "../protocol";
+import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
+import { ODataWriteError } from "../write/errors";
+import { parseEntityKey } from "../write/location";
+import { readWriteResponse } from "../write/response";
+import { draftLocked, isDraftConflict, retargeted } from "./conflicts";
+import { draftDescriptor, type DraftDescriptor } from "./descriptor";
+import { appKey, draftKey } from "./keys";
+import { readAdministration, type DraftLeftoverStrategy } from "./leftovers";
+import { DRAFT_KEY } from "./members";
+import * as steps from "./steps";
+
+/**
+ * The sequences of a write to a draft-enabled set: the service's draft steps inside one save.
+ * They send through `send` and know nothing of hosts, transports or batches.
+ *
+ * - **Root**, update or replace: Edit (`PreserveChanges=true`, the caller's `If-Match`), `PATCH` or
+ *   `PUT` of the draft, Prepare, Activate. Insert: `POST` to the set (a new draft), Prepare,
+ *   Activate; the key is read from Activate's answer (late numbering). Delete: a plain `DELETE` of
+ *   the active entity.
+ * - **Node**: Edit of its root (`If-Match: *`: the caller's token is the node's, not the root's),
+ *   the node's draft changed, created (`POST` to the parent draft's navigation) or deleted, then
+ *   Prepare and Activate of the root.
+ * - A failure once a draft exists discards it (the root's `DiscardAction`, else `DELETE` on its
+ *   key) and reports the failure; a discard that fails too is handed to `onDiscardFailure`.
+ * - An Edit refused because a draft or a lock exists is judged by the host's leftover strategy:
+ *   a conflict (`DRAFT_LOCKED`), or an own leftover discarded and the Edit sent again, once.
+ *
+ * The draft's key is taken from the service's answer to Edit or `POST` where it gives one (on
+ * OData v4 the business key with `IsActiveEntity=false`).
+ */
+
+export interface DraftFlowContext extends steps.StepContext {
+  /** Sends one request of the write. */
+  send(request: ODataRequest): Promise<ODataResponse>;
+  /** The host's policy about leftover drafts. */
+  leftovers: DraftLeftoverStrategy;
+  /** The time, in milliseconds since the epoch. */
+  now(): number;
+  /** Told about a discard that failed; the write's own error is what the caller gets. */
+  onDiscardFailure(error: unknown): void;
+}
+
+function rootOf(context: DraftFlowContext, descriptor: DraftDescriptor): DraftDescriptor {
+  if (descriptor.kind === "root") return descriptor;
+  const root = draftDescriptor(context.model, descriptor.root);
+  if (!root)
+    throw new Error(`${descriptor.set}: its draft root ${descriptor.root} is not draft-enabled`);
+  return root;
+}
+
+/**
+ * The key of the draft an answer is about (Edit's, a `POST`'s): from the returned entity, else
+ * from its `Location`. `undefined` when it tells none, or one that is no draft.
+ */
+function answerKey(
+  context: DraftFlowContext,
+  response: ODataResponse,
+  entityType: string,
+): Record<string, unknown> | undefined {
+  const { model, ctx } = context;
+  let key: Record<string, unknown> | undefined;
+  try {
+    const wire = readEntity(response.body, ctx);
+    if (wire) {
+      const found: Record<string, unknown> = {};
+      for (const property of keyProperties(entityType, model)) {
+        const value = wire[property.name];
+        if (value === undefined || value === null) throw new Error("incomplete");
+        found[property.name] = decodeValue(value, property, ctx, model);
+      }
+      key = found;
+    }
+  } catch {
+    key = undefined;
+  }
+  const location = response.headers.location || response.headers["odata-entityid"];
+  key ??= location ? parseEntityKey(location, entityType, model, ctx) : undefined;
+  return key?.[DRAFT_KEY] === false ? key : undefined;
+}
+
+/** Discards the root's draft; a failure is told, never thrown: the write's own error counts. */
+async function discard(
+  context: DraftFlowContext,
+  root: DraftDescriptor,
+  draft: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await context.send(steps.discardStep(root, draft, context));
+  } catch (error) {
+    context.onDiscardFailure(error);
+  }
+}
+
+/**
+ * Edits the root's active entity; resolves with the key of its draft. A draft or lock that blocks
+ * the Edit is judged by the leftover strategy: an own leftover is discarded and the Edit sent
+ * again, once; anything else is `DRAFT_LOCKED`.
+ */
+async function edit(
+  context: DraftFlowContext,
+  root: DraftDescriptor,
+  key: Record<string, unknown>,
+  etag: string | undefined,
+  written: string,
+): Promise<Record<string, unknown>> {
+  const { request } = steps.editStep(root, key, etag, context);
+  let edited: ODataResponse;
+  try {
+    edited = await context.send(request);
+  } catch (error) {
+    if (!isDraftConflict(error)) throw error;
+    let administration;
+    try {
+      const answer = await context.send(steps.administrationStep(root, key, context));
+      administration = readAdministration(readEntity(answer.body, context.ctx));
+    } catch {
+      administration = undefined;
+    }
+    const verdict = context.leftovers.judge(administration, context.now());
+    if (!verdict.reclaim) throw draftLocked(error, written, verdict.message);
+    try {
+      await context.send(steps.discardStep(root, draftKey(key), context));
+    } catch (failed) {
+      context.onDiscardFailure(failed);
+      throw draftLocked(error, written);
+    }
+    try {
+      edited = await context.send(request);
+    } catch (again) {
+      throw isDraftConflict(again) ? draftLocked(again, written) : again;
+    }
+  }
+  return answerKey(context, edited, root.entityType) ?? draftKey(key);
+}
+
+/** Prepare (where declared) and Activate of the root's draft; resolves with Activate's answer. */
+async function activate(
+  context: DraftFlowContext,
+  root: DraftDescriptor,
+  draft: Record<string, unknown>,
+  written: DraftDescriptor,
+): Promise<ODataResponse> {
+  try {
+    const prepare = steps.prepareStep(root, draft, context);
+    if (prepare) await context.send(prepare.request);
+    return await context.send(steps.activateStep(root, draft, context).request);
+  } catch (error) {
+    throw retargeted(error, context.model, written);
+  }
+}
+
+/** Runs the steps on a draft that exists; a failure discards it first. */
+async function onDraft<T>(
+  context: DraftFlowContext,
+  root: DraftDescriptor,
+  draft: Record<string, unknown>,
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    await discard(context, root, draft);
+    throw error;
+  }
+}
+
+/** The messages of an answer, as a result carries them. */
+function withMessages<T extends { messages?: ODataMessage[] }>(
+  result: T,
+  response: ODataResponse,
+): T {
+  if (response.messages) result.messages = response.messages;
+  return result;
+}
+
+function withDropped(result: ODataWriteResult, dropped: string[]): ODataWriteResult {
+  if (dropped.length > 0) result.dropped = dropped;
+  return result;
+}
+
+/**
+ * The app key of a node's root, from the node's app key: by the referential constraints of the
+ * route where the keys hold them, else read (`GET Node(…)/_Root?$select=…`) for the rest of it.
+ */
+async function rootKeyOf(
+  context: DraftFlowContext,
+  node: DraftDescriptor,
+  key: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  let set = node.set;
+  let values = key;
+  for (const [index, hop] of node.route.entries()) {
+    const known = hop.key && Object.values(hop.key).every((name) => values[name] !== undefined);
+    if (hop.key && known) {
+      const from = values;
+      values = Object.fromEntries(Object.entries(hop.key).map(([name, at]) => [name, from[at]]));
+      set = hop.set;
+      continue;
+    }
+    const answer = await context.send(
+      steps.rootKeyStep(set, values, node.route.slice(index), context),
+    );
+    const wire = readEntity(answer.body, context.ctx);
+    const rootType = context.model.entitySets[node.root]!.entityType;
+    if (!wire) {
+      throw new ODataWriteError(
+        "INVALID_KEY",
+        `The ${node.set} row belongs to no ${node.root} row`,
+        {
+          path: node.set,
+        },
+      );
+    }
+    return appKey(
+      context.model,
+      rootType,
+      decodeEntity(wire, rootType, context.model, context.ctx).data,
+    );
+  }
+  return values;
+}
+
+/** The parent's app key from a new node row's own foreign key. */
+function parentKeyOf(
+  node: DraftDescriptor,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const parent = node.parent!;
+  const key: Record<string, unknown> = {};
+  for (const [name, at] of Object.entries(parent.key)) {
+    const value = data[at];
+    if (value === undefined || value === null) {
+      throw new ODataWriteError(
+        "INVALID_VALUE",
+        `"${at}" is required: it names the ${parent.set} row a new ${node.set} row belongs to`,
+        { path: at },
+      );
+    }
+    key[name] = value;
+  }
+  return key;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writes
+
+/** Creates an entity of a draft-enabled set. */
+export async function draftCreate(
+  context: DraftFlowContext,
+  descriptor: DraftDescriptor,
+  data: Record<string, unknown>,
+): Promise<ODataWriteResult> {
+  const root = rootOf(context, descriptor);
+  if (descriptor.kind === "root") {
+    const planned = steps.createStep(descriptor.set, data, context);
+    const created = await context.send(planned.request);
+    const draft = answerKey(context, created, root.entityType);
+    if (!draft) {
+      throw new Error(
+        `${descriptor.set}: the service created a draft and named no key of it; it is left to the service's clean-up`,
+      );
+    }
+    return onDraft(context, root, draft, async () => {
+      const activated = await activate(context, root, draft, descriptor);
+      const result = readWriteResponse(activated, planned.target, context.model, context.ctx);
+      return withDropped(result, planned.dropped);
+    });
+  }
+
+  const parentKey = parentKeyOf(descriptor, data);
+  const parent = draftDescriptor(context.model, descriptor.parent!.set)!;
+  // The payload is checked before any call.
+  steps.createChildStep(descriptor, draftKey(parentKey), data, context);
+  const rootKey = parent.kind === "root" ? parentKey : await rootKeyOf(context, parent, parentKey);
+  const draft = await edit(context, root, rootKey, "*", descriptor.set);
+  return onDraft(context, root, draft, async () => {
+    const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);
+    const planned = steps.createChildStep(descriptor, parentDraft, data, context);
+    const created = await context.send(planned.request);
+    const key = answerKey(context, created, descriptor.entityType);
+    const activated = await activate(context, root, draft, descriptor);
+    const result: ODataWriteResult = {};
+    if (key) result.key = appKey(context.model, descriptor.entityType, key);
+    return withDropped(withMessages(result, activated), planned.dropped);
+  });
+}
+
+/** Updates (`update`) or replaces (`replace`) an entity of a draft-enabled set. */
+export async function draftChange(
+  context: DraftFlowContext,
+  descriptor: DraftDescriptor,
+  key: Record<string, unknown>,
+  data: Record<string, unknown>,
+  mode: "update" | "replace",
+  etag: string | undefined,
+): Promise<ODataWriteResult> {
+  const root = rootOf(context, descriptor);
+  const app = appKey(context.model, descriptor.entityType, key);
+  // The payload is checked before any call; one with nothing left to write sends nothing.
+  const planned = steps.changeStep(descriptor.set, draftKey(app), data, mode, context);
+  if (planned.nothingToSend) return { dropped: planned.dropped, skipped: true };
+
+  if (descriptor.kind === "root") {
+    const draft = await edit(context, root, app, etag, descriptor.set);
+    return onDraft(context, root, draft, async () => {
+      await context.send(steps.changeStep(descriptor.set, draft, data, mode, context).request);
+      const activated = await activate(context, root, draft, descriptor);
+      const result = readWriteResponse(activated, planned.target, context.model, context.ctx);
+      return withDropped(result, planned.dropped);
+    });
+  }
+  const rootKey = await rootKeyOf(context, descriptor, app);
+  const draft = await edit(context, root, rootKey, "*", descriptor.set);
+  return onDraft(context, root, draft, async () => {
+    await context.send(planned.request);
+    const activated = await activate(context, root, draft, descriptor);
+    return withDropped(withMessages({}, activated), planned.dropped);
+  });
+}
+
+/** Deletes an entity of a draft-enabled set. */
+export async function draftRemove(
+  context: DraftFlowContext,
+  descriptor: DraftDescriptor,
+  key: Record<string, unknown>,
+  etag: string | undefined,
+): Promise<ODataRemoveResult> {
+  const app = appKey(context.model, descriptor.entityType, key);
+  if (descriptor.kind === "root") {
+    try {
+      const removed = await context.send(steps.deleteStep(descriptor.set, app, etag, context));
+      return withMessages({}, removed);
+    } catch (error) {
+      throw isDraftConflict(error) ? draftLocked(error, descriptor.set) : error;
+    }
+  }
+  const root = rootOf(context, descriptor);
+  const rootKey = await rootKeyOf(context, descriptor, app);
+  const draft = await edit(context, root, rootKey, "*", descriptor.set);
+  return onDraft(context, root, draft, async () => {
+    await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));
+    return withMessages({}, await activate(context, root, draft, descriptor));
+  });
+}

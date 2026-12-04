@@ -1,3 +1,4 @@
+import { draftAnnotations, isDraftAction } from "../draft/descriptor";
 import { bindingOf, operationName, sameBinding } from "../edm/operations";
 import type {
   ComplexTypeModel,
@@ -50,8 +51,12 @@ interface Coverage {
  * - a singleton stays when its entity type does
  * - a type definition stays when a property or parameter that stays uses it
  *
- * The operations are exactly those `planService` selects (`ServicePlan.operations`): no draft
- * lifecycle operation, none `operations.exclude` names, none it lists as skipped.
+ * The operations are those `planService` selects (`ServicePlan.operations`): none
+ * `operations.exclude` names, none it lists as skipped. Of the draft lifecycle operations, which
+ * are never generated, only the actions the draft steps of a kept draft root call stay, and of
+ * the raw annotations only those of a draft-enabled set that the draft steps read (`DraftRoot`,
+ * `NavigationRestrictions`). A property whose complex or enumeration type is left out (the
+ * draft machinery's `DraftMessages`) is left out too.
  *
  * Of the value-help services (`valueHelpServices`) only those whose entity sets the generated
  * types bind stay, each limited to those sets the same way.
@@ -95,17 +100,27 @@ export function pruneByPlan(
     mapRecord(navs, (nav) =>
       covers("entityTypes", nav.target) ? withoutAnnotations(nav) : undefined,
     );
+  const typeKept = (type: TypeRef) =>
+    type.kind === "complex"
+      ? covers("complexTypes", type.name)
+      : type.kind !== "enum" || covers("enumTypes", type.name);
   const structured = <T extends EntityTypeModel | ComplexTypeModel>(type: T): T =>
     withoutAnnotations({
       ...type,
-      properties: mapRecord(type.properties, property),
+      properties: mapRecord(type.properties, (prop) =>
+        typeKept(prop.type) ? property(prop) : undefined,
+      ),
       navigations: navigations(type.navigations),
     });
   const bindings = (bound: Record<string, string>) =>
     mapRecord(bound, (target) => (covers("entitySets", target) ? target : undefined));
   const container = <T extends EntitySetModel | SingletonModel>(element: T): T | undefined =>
     covers("entityTypes", element.entityType)
-      ? withoutAnnotations({ ...element, navigationBindings: bindings(element.navigationBindings) })
+      ? {
+          ...element,
+          navigationBindings: bindings(element.navigationBindings),
+          annotations: "capabilities" in element ? draftAnnotations(element as EntitySetModel) : {},
+        }
       : undefined;
   const selected = (op: OperationModel) => {
     const name = operationName(op, model.version);
@@ -116,8 +131,11 @@ export function pruneByPlan(
       ) ?? false
     );
   };
+  // The draft steps' actions of a kept root: bound to a kept type.
+  const draftAction = (op: OperationModel) =>
+    isDraftAction(model, op) && covers("entityTypes", op.binding!.type.name);
   const operation = (op: OperationModel): OperationModel | undefined => {
-    if (!selected(op)) return undefined;
+    if (!selected(op) && !draftAction(op)) return undefined;
     const types = [op.binding?.type, op.returnType?.type, ...op.parameters.map((p) => p.type)];
     for (const type of types) if (type) seen(type);
     return withoutAnnotations({
