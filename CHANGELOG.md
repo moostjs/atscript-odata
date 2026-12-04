@@ -14,7 +14,6 @@ Forms and a Moost server now know which fields a service sets on create only and
 ### Changed
 
 - A replace no longer demands a non-nullable create-only property: the `PUT` leaves it out, and the service keeps its value.
-- An SAP number declared `Nullable="false"` that is never set on create gets no `@db.default.store`: a create never sends it anyway. A create-only one keeps it.
 - A key no create sets (an OData v2 `sap:creatable="false"` alone) is the service's to assign: it is generated as a computed key, `@meta.readonly` and `@db.default.store`, so a create form no longer asks for it.
 - A decimal or a long, and the `sum`, `avg`, `min` and `max` of one, is typed `decimal` or `long`: a string with a type-only mark, so any string is still assignable to it.
 
