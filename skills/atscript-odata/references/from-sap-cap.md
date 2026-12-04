@@ -58,14 +58,14 @@ Screens take `urls.*` only: `<AsTableRoot :url="urls.books">`, forms from `getMe
 
 ## Rules (steps 1–2)
 
-| #   | Rule                                                                                                                                                                                                       |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | An SAP CAP service gets the `standard` dialect by itself ([dialects.md](dialects.md)).                                                                                                                     |
-| 2   | `@UI` annotations (line items, field groups, facets) are not read: lay out screens with `@ui.table.*` / `@ui.form.*` in `annotate` blocks of your own `.as` file, imported once before the types are used. |
-| 3   | SAP CAP's checks and handlers still run on every write; their `400` messages reach the form fields they name ([errors.md](errors.md)).                                                                     |
-| 4   | Draft-enabled entities (`@odata.draft.enabled`) are read-only (active entities only): keep editing them in the existing app ([limitations.md](limitations.md)).                                            |
-| 5   | Browser app in production: same origin as the service. SAP CAP serves the built page from `app/`; use hash routes (no server fallback). Login = the browser's session (each user's own).                   |
-| 6   | Keep every screen URL in one module (`urls`). Step 2 changes only that module; the Moost server's URLs then survive step 3 unchanged.                                                                      |
+| #   | Rule                                                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | An SAP CAP service gets the `standard` dialect by itself ([dialects.md](dialects.md)).                                                                                                                                                                              |
+| 2   | `@UI` annotations (line items, field groups, facets) are not read: lay out screens with `@ui.table.*` / `@ui.form.*` in `annotate` blocks of your own `.as` file, imported once before the types are used.                                                          |
+| 3   | SAP CAP's checks and handlers still run on every write; their `400` messages reach the form fields they name ([errors.md](errors.md)).                                                                                                                              |
+| 4   | Draft-enabled entities (`@odata.draft.enabled`) save like any other on OData v4: the write runs SAP CAP's draft steps; no `IsActiveEntity`, business key only. Prefer update to replace (`PUT` fails under `cds.odata.put_as_replace`). See [drafts.md](drafts.md). |
+| 5   | Browser app in production: same origin as the service. SAP CAP serves the built page from `app/`; use hash routes (no server fallback). Login = the browser's session (each user's own).                                                                            |
+| 6   | Keep every screen URL in one module (`urls`). Step 2 changes only that module; the Moost server's URLs then survive step 3 unchanged.                                                                                                                               |
 
 ## Step 2: Moost server in front of SAP CAP
 
@@ -100,6 +100,7 @@ Never write the model from scratch: copy `src/generated/catalog.as` (only the se
 - **Search:** a full-text index matches whole words of its own fields only, unlike SAP CAP's `$search` (part of a word, every text field, the author's name). SQLite as the example has it: no stemming without `@db.index.fulltext.language`, a word start only as `word*` (the box adds no `*`). Part of a word, SQLite only: `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` with `@db.index.fulltext.language "english"` on the index (3+ characters, no stemming; the example doesn't). Search authors with a filter. Per-database rules: https://db.atscript.dev/search/.
 - **Related sets move together** (no relation across a moved table and an OData set); re-point value helps naming a moved type (`annotate`).
 - **Not OData.** Atscript DB serves its own REST protocol; consumers that need OData (SAP Fiori® elements apps, integrations) keep an OData service.
+- **Drafts:** nothing to remove (the app never saw SAP CAP's drafts). Business drafts become app data: a `status: 'draft' | 'submitted' | 'approved'` field (`@db.default 'draft'`; lists filter on it; `checkWrite` refuses an incomplete `submitted` row) or a requests table holding proposed values until approved. No framework.
 
 | SAP CAP                                          | Atscript                                                                                                                       |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -133,12 +134,13 @@ Drop the runtime when the last set moved: every screen reads an Atscript DB endp
 
 ## References
 
-| Domain      | File                             | When                                                     |
-| ----------- | -------------------------------- | -------------------------------------------------------- |
-| Screens     | [screens.md](screens.md)         | Building the step 1 screens                              |
-| Server      | [server.md](server.md)           | Step 2: the space, controllers whose URLs survive step 3 |
-| Operations  | [operations.md](operations.md)   | Bound actions on either host; the controllers module     |
-| Limitations | [limitations.md](limitations.md) | Drafts, relations across services, what stays in SAP CAP |
+| Domain      | File                             | When                                                       |
+| ----------- | -------------------------------- | ---------------------------------------------------------- |
+| Screens     | [screens.md](screens.md)         | Building the step 1 screens                                |
+| Server      | [server.md](server.md)           | Step 2: the space, controllers whose URLs survive step 3   |
+| Operations  | [operations.md](operations.md)   | Bound actions on either host; the controllers module       |
+| Drafts      | [drafts.md](drafts.md)           | `@odata.draft.enabled` entities: writes, conflicts, limits |
+| Limitations | [limitations.md](limitations.md) | Relations across services, what stays in SAP CAP           |
 
 ## See also
 

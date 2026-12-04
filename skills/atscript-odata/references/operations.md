@@ -43,12 +43,12 @@ Calls: `client.action("ReleaseOrder", [{ OrderId: "1" }], { Note: "ok" })` (db-c
 
 ## Mapping
 
-| Service                                                                | Generated                                                                                     |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| v4 bound to an entity; v2 `sap:action-for` whose params cover the key  | `<Set>Base.op_<Name>` at `actions/<Name>`, `@DbActionRows()` or `@DbActionIDs()` (rows level) |
-| v4 bound to the collection; v2 `sap:action-for` not covering the key   | `@InputForm` only (table level)                                                               |
-| unbound import                                                         | `<Service>OperationsBase.op_<Name>` at `<Name>`, `@Body()` params                             |
-| draft lifecycle; `Core.OperationAvailable` false; `operations.exclude` | nothing                                                                                       |
+| Service                                                                                                          | Generated                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| v4 bound to an entity; v2 `sap:action-for` whose params cover the key                                            | `<Set>Base.op_<Name>` at `actions/<Name>`, `@DbActionRows()` or `@DbActionIDs()` (rows level) |
+| v4 bound to the collection; v2 `sap:action-for` not covering the key                                             | `@InputForm` only (table level)                                                               |
+| unbound import                                                                                                   | `<Service>OperationsBase.op_<Name>` at `<Name>`, `@Body()` params                             |
+| draft lifecycle (writes run them: [drafts.md](drafts.md)); `Core.OperationAvailable` false; `operations.exclude` | nothing                                                                                       |
 
 `<Name>` = local name (v2: import name). Set base extends `ODataReadableController`, or `ODataTableController` for `controllers.writable` sets.
 

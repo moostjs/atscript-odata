@@ -37,6 +37,7 @@ Edit forms: build with `createFormDef(deserializeServedType(meta.type), { mode: 
 - `insertedId`: from the returned entity, else `Location` / `OData-EntityId`, else the row's key.
 - `insert(row, { returning: true })` (browser) answers the returned entity; server: controller's `returnRepresentation()`.
 - Update/replace of a missing entity: `{ matchedCount: 0 }` (or `404` with a token).
+- Draft-enabled v4 set (RAP, SAP CAP `@odata.draft.enabled`): same calls and answers, the write runs the draft steps; one row at a time, never in a `$batch` ([drafts.md](drafts.md)).
 - v4: a type in an inheritance hierarchy (base type, or derived types) is sent with `"@odata.type": "#Ns.Type"` on create, update, replace and deep-insert rows (some services refuse it otherwise); v2 never.
 - **Array insert = one `$batch`, a changeset per row, not atomic**: rows after a refused one still run. Rows refused → error with the first refused row's status/code, message `"k of N rows were created; the row at [i] failed"`, refused rows' entries at `[i].field` / `[i]`, `{ path: "[j]", code: "INSERTED", params: { insertedId } }` per created row (all refused: first row's message, no `INSERTED`). Both hosts alike. `batch: false` (space, registration, browser per call) → one `POST` per row, same answers. One row = plain `POST`, its own error. An array insert can't join `createBatch()` (`TypeError`).
 - Server array update/replace stops at the first refused row and names no row.
@@ -60,7 +61,7 @@ A row as read can be written back unchanged (with `unwritable: "reject"`: withou
 | What                                                    | Browser client                                                | Server                                                    |
 | ------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
 | write the set does not allow                            | `400` `NOT_SUPPORTED` (same body as the server)               | `400` `NOT_SUPPORTED`                                     |
-| any write to a draft-enabled set                        | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                     |
+| any write to an OData v2 draft-enabled set              | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                     |
 | any write to a set reached only via navigation          | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                     |
 | payload the type rejects                                | `ClientValidationError`, by field                             | `400` with field paths                                    |
 | value in a `@db.rel.store` navigation                   | `NAV_STORE_WRITE`                                             | `NAV_STORE_WRITE`                                         |
@@ -96,11 +97,11 @@ Transport fetches a token with `HEAD` on the service root before the first unsaf
 
 ## Rules
 
-| #   | Rule                                                                                                                                                                                                                                                                                                                                               |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Carry `__etag` into updates; read by key before editing ([invariants.md](invariants.md) #9).                                                                                                                                                                                                                                                       |
-| 2   | Array and nested writes are not atomic ([invariants.md](invariants.md) #10).                                                                                                                                                                                                                                                                       |
-| 3   | Not possible: writes by filter (`updateMany`, `replaceMany`, `deleteMany`), transactions, server deep insert, draft editing, actions. Server nested writes (one write per row) need `@db.depth.limit` raised on the type (an `annotate`; generated types have `0` → `400` `DEPTH_EXCEEDED`), see [relations.md](relations.md#relations-in-writes). |
+| #   | Rule                                                                                                                                                                                                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Carry `__etag` into updates; read by key before editing ([invariants.md](invariants.md) #9).                                                                                                                                                                                                                                                           |
+| 2   | Array and nested writes are not atomic ([invariants.md](invariants.md) #10).                                                                                                                                                                                                                                                                           |
+| 3   | Not possible: writes by filter (`updateMany`, `replaceMany`, `deleteMany`), transactions, server deep insert, long-lived drafts, actions. Server nested writes (one write per row) need `@db.depth.limit` raised on the type (an `annotate`; generated types have `0` → `400` `DEPTH_EXCEEDED`), see [relations.md](relations.md#relations-in-writes). |
 
 ## Key imports
 
