@@ -102,7 +102,10 @@ does not start.
   `Error` before any request, a fault of the server's build (moost-db answers `500`); the
   controller bases of `@atscript/moost-odata` answer it `404` first.
 - **Other options** of the live form: the transport options of `@atscript/odata`, `copies`
-  (`annotate X as Y` copies that annotate properties), `name`, `sessions`, `logger`, `onClose`.
+  (`annotate X as Y` copies that annotate properties), `name`, `sessions`, `logger`, `onClose`,
+  and `unwritable` (Atscript DB's: `"strip"`, the default, drops a create-only property from an
+  update or replace and an update-only one from a create; `"reject"` refuses such a write,
+  `FIELD_NOT_WRITABLE`).
   `search: false` is for an OData v4 service that refuses `$search` and declares nothing: its
   sets are then searchable only where the metadata declares it, a `SearchRestrictions` record
   (`/meta` and
@@ -289,11 +292,15 @@ Every write addresses one entity by its key, as OData writes it:
 - **The inserted key** is the one the service reports (from the returned entity, else from the
   `Location` / `OData-EntityId` header), else the one the row carried. A key the service computes
   (`Core.Computed`, v2 `StoreGeneratedPattern="Identity"`, `sap:creatable="false"` with
-  `sap:updatable="false"`) is never sent.
-- **What the service maintains is not sent**: computed properties in any write, immutable ones in
-  an update or replace, update-only ones in a create. They are left out of the request, so a row
-  that was read can be written back as it is. An update made only of such properties sends
-  nothing and reports `modifiedCount: 0`.
+  `sap:updatable="false"`, or a lone `sap:creatable="false"`: no create sets it) is never sent.
+- **What the service maintains is not sent**: computed properties in any write, create-only ones
+  (`@db.writable.create`) in an update or replace, update-only ones (`@db.writable.update`) in a
+  create. Atscript DB drops the flagged ones before the adapter (or refuses the write under
+  `unwritable: "reject"`), the adapter the rest, so a row that was read can be written back as it
+  is (under `"reject"`, without its create-only properties). An update made only of such
+  properties sends nothing and reports `modifiedCount: 0`, unless it carries the row's version
+  token: Atscript DB then takes the empty rest for a versioned touch and refuses it
+  (`NOT_SUPPORTED`).
 - **What the service computes** (`Core.Computed`, `StoreGeneratedPattern`, v2 `sap:creatable` and
   `sap:updatable` false) carries `@db.default.store` in the generated type when it is a scalar:
   the service fills it, so the table layer's insert validation does not demand it and an insert

@@ -294,7 +294,7 @@ Before any request, a write is checked the way `Client` and moost-db check it:
   a value in a navigation without one (`@db.rel.store`) is refused by the validation
   (`NAV_STORE_WRITE`), as on the server.
 
-Properties the service maintains are left out of the request: computed ones always, immutable
+Properties the service maintains are left out of the request: computed ones always, create-only
 ones in an update or replace, update-only ones in an insert. A computed scalar carries
 `@db.default.store` next to its `@meta.readonly` in the generated type, so an atscript-ui form
 shows it read-only, and it and the preflight let an insert leave it out although the type requires
@@ -304,9 +304,13 @@ form and the preflight do not demand it, an insert without it leaves it to the s
 that gives it sends it. A number an SAP service declares `Nullable="false"` (not a key, a
 foreign key, a computed or a `Mandatory` property, nor one the entity set requires on create)
 carries `@db.default.store` without `@meta.readonly`: a form and the preflight let an insert
-leave it out, SAP stores 0, and a value given is sent. Immutable and update-only properties carry
-no annotation: a form offers them in both modes, and a change the service would refuse is
-dropped.
+leave it out, SAP stores 0, and a value given is sent. A property set on create only
+(`Core.Immutable`, a lone v2 `sap:updatable="false"`) carries `@db.writable.create`, one never set
+on create (a lone v2 `sap:creatable="false"`) `@db.writable.update`: a create form shows an
+update-only property read-only and never sends it, an edit form a create-only one, and a replace
+need not carry a create-only one. The client refuses neither: one given where it may not be
+written is left out of the request without notice. A key no create sets is the service's, as a
+computed key is.
 
 ### Concurrency: the version token
 

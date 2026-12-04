@@ -487,7 +487,14 @@ The write endpoints are moost-db's, over the writes of [`@atscript/db-odata`](ht
   `cuid`) carries `@db.default.uuid`: the table layer generates one and sends it, as it sends one
   given. A number an SAP service declares `Nullable="false"` (not a key, a foreign key, a
   computed or a `Mandatory` property, nor one the entity set requires on create) carries
-  `@db.default.store` and stays writable: a create may leave it out, and SAP stores 0.
+  `@db.default.store` and stays writable: a create may leave it out, and SAP stores 0. A key no
+  create sets (a lone v2 `sap:creatable="false"`) is a computed key.
+- **Set on create only, never set on create.** `Core.Immutable` or a lone v2
+  `sap:updatable="false"` becomes `@db.writable.create`, a lone v2 `sap:creatable="false"`
+  `@db.writable.update`. Atscript DB drops such a property from a write that may not set it (an
+  atscript-ui form never sends it there), and a replace need not carry a create-only one. Create
+  the space with `unwritable: "reject"` to answer such a write `400` `FIELD_NOT_WRITABLE`
+  instead.
 - **An array `POST`** goes out as one `$batch`, each row in a changeset of its own: not atomic,
   the rows after a refused one still run. When rows are refused it answers the first refused row's
   status and code, every refused row's entries at that row (`[1].City`) and an `INSERTED` entry
