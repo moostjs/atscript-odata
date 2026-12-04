@@ -18,8 +18,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { ODataClient } from "../index";
 import {
   empty,
+  fixture,
   gateway,
   GATEWAY_ROOT,
+  gatewayModel,
   json,
   northwindV2,
   NORTHWIND_V2,
@@ -151,6 +153,27 @@ describe("atscript-ui forms over the client", () => {
     expect(getFormValidator(createFormDef(types.Order!))({ data })).toEqual({});
     expect(await client.insert(data)).toEqual({ insertedId: "4500000007" });
     expect(JSON.parse(net.calls[1]!.body!)).toEqual({ CustomerId: "C1", Country: "DE" });
+  });
+
+  it('does the same for a key no create sets (a lone sap:creatable="false"): the service assigns it', async () => {
+    const model = gatewayModel();
+    const key = model.entityTypes["ZDEMO_ORDERS_SRV.Order"]!.properties.OrderId!;
+    Object.assign(key, { computed: false, updateOnly: true });
+    const service = fixture(model, GATEWAY_ROOT, [
+      token("T"),
+      json({ d: orderWire("4500000007") }, { status: 201 }),
+    ]);
+    const client = new ODataClient({
+      service: service.service,
+      entitySet: "OrderSet",
+      type: service.types.Order!,
+    });
+    const def = createFormDef(deserializeServedType((await client.meta()).type));
+    const data = { CustomerId: "C1", Country: "DE" };
+    expect(getFormValidator(def)({ data })).toEqual({});
+    expect(fieldsOf(def, readOnly)).toContain("OrderId");
+    expect(await client.insert({ ...data, OrderId: "mine" })).toEqual({ insertedId: "4500000007" });
+    expect(JSON.parse(service.net.calls[1]!.body!)).toEqual(data);
   });
 
   it("sends an edit form's patch as the canonical form does: one → getPatch → update", async () => {

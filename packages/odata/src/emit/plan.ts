@@ -912,8 +912,11 @@ class Planner {
     // `sap:field-control`) is UI state per entity: neither applied nor listed, as the layout
     // annotations.
     const control = prop.fieldControl?.static;
-    const required = control === "Mandatory" && !prop.computed;
-    if (prop.computed) annotations.push(annotate("meta.readonly"));
+    // A key no create sets (a lone v2 `sap:creatable="false"`): the service assigns it, and no
+    // update changes a key, so it is the service's as a computed key is.
+    const computed = prop.computed || (isKey && prop.updateOnly);
+    const required = control === "Mandatory" && !computed;
+    if (computed) annotations.push(annotate("meta.readonly"));
     if (required && single && isText(scalar)) annotations.push(annotate("meta.required"));
     // The write lifecycle (atscript-db 0.1.213): a property a create sets and no update changes
     // (`Core.Immutable`, a lone v2 `sap:updatable="false"`) is `@db.writable.create`, one a create
@@ -923,7 +926,7 @@ class Planner {
     // update changes a key). A complex type's member sits inside the table's object, where
     // atscript-db takes neither: listed.
     const writable =
-      prop.computed || isKey
+      computed || isKey
         ? undefined
         : prop.immutable
           ? "create"
@@ -972,7 +975,7 @@ class Planner {
       node.kind === "entity" &&
       !prop.nullable &&
       !isKey &&
-      !prop.computed &&
+      !computed &&
       !required &&
       !fk &&
       writable !== "update" &&
@@ -980,7 +983,7 @@ class Planner {
       scalar !== undefined &&
       NUMBER_EDM.has(scalar.edm);
     if (single && !element.complex) {
-      if (prop.computed || sapInitial) annotations.push(annotate("db.default.store"));
+      if (computed || sapInitial) annotations.push(annotate("db.default.store"));
       else if (prop.computedDefault && scalar?.edm === "Guid") {
         annotations.push(annotate("db.default.uuid"));
       }
@@ -998,9 +1001,9 @@ class Planner {
     // still validates a read-only field, and a pick may fill it with a longer text than the
     // service declares (the engine drops it from writes either way). The type stays.
     if (scalar) {
-      for (const fact of scalarFacts(scalar, !prop.computed)) itemFact(fact.name, fact.annotation);
+      for (const fact of scalarFacts(scalar, !computed)) itemFact(fact.name, fact.annotation);
     }
-    if (!prop.computed) {
+    if (!computed) {
       const bounds = boundFacts(scalar, prop);
       for (const fact of bounds.facts) itemFact(fact.name, fact.annotation);
       for (const { what, why } of bounds.unapplied) skip("annotation", what, why);

@@ -560,6 +560,27 @@ describe("planService: the write lifecycle (create only, update only)", () => {
     expect(plan.skipped).toEqual([]);
   });
 
+  it('takes a key no create sets (a lone v2 sap:creatable="false") as a computed key: the service assigns it', () => {
+    const keyed = (Id: PropertyModel) =>
+      planOf({
+        entityTypes: [entity("Thing", ["Id"], [Id, prop("Name")])],
+        sets: [entitySet("Things", "Thing")],
+      });
+    const plan = keyed(prop("Id", "String", { updateOnly: true, maxLength: 10 }));
+    const id = member(plan, "Thing", "Id");
+    expect(written(id.annotations)).toEqual(["meta.id", "meta.readonly", "db.default.store"]);
+    expect(id).toEqual(
+      member(keyed(prop("Id", "String", { computed: true, maxLength: 10 })), "Thing", "Id"),
+    );
+    // The types built at runtime from the same plan carry it.
+    const thing = buildTypes(plan).Thing!;
+    const meta = (
+      thing.type as { props: Map<string, { metadata: Map<string, unknown> }> }
+    ).props.get("Id")!.metadata;
+    expect(meta.get("db.default.store")).toBe(true);
+    expect(meta.has("db.writable.update")).toBe(false);
+  });
+
   it("lists a complex type's member: the flags apply to a top-level field of a table only", () => {
     const plan = planOf(parts());
     expect(written(member(plan, "Place", "Floor").annotations)).toEqual([]);
