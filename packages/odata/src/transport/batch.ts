@@ -550,7 +550,8 @@ function asODataError(transport: BatchTransport, error: unknown): ODataError {
 /**
  * The error with some of its fields changed.
  *
- * @internal Also the operation runner, for the one error of a changeset.
+ * @internal Also the operation runner, for the one error of a changeset, and the draft writes, for
+ * the retargeted messages of an activation.
  */
 export function copyError(error: ODataError, changes: Partial<ODataErrorInit>): ODataError {
   return new ODataError({

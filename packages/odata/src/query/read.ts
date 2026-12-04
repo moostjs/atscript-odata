@@ -1,5 +1,6 @@
 import { ODataValueError } from "../codec/errors";
 import { encodePathSegment, formatKey } from "../codec/key";
+import { DRAFT_KEY } from "../draft/members";
 import type { EntitySetModel, ServiceModel } from "../edm/model";
 import { own } from "../edm/names";
 import type { ExpandSpec, ODataRequest, OrderBySpec, ProtocolContext, ReadSpec } from "../protocol";
@@ -299,9 +300,6 @@ function keyPredicate(key: Record<string, unknown>, scope: Scope, env: QueryEnv)
     });
   }
 }
-
-/** The key property that tells the active entity of a draft-enabled set from its draft. */
-const DRAFT_KEY = "IsActiveEntity";
 
 /** Whether a filter compares `name` of the entities read, in any of its branches. */
 function compares(filter: unknown, name: string): boolean {

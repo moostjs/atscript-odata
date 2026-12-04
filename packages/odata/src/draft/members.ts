@@ -1,3 +1,4 @@
+import { structuredMembers } from "../codec/types";
 import type { OperationModel, ServiceModel } from "../edm/model";
 import { own, typeChain } from "../edm/names";
 
@@ -21,8 +22,8 @@ export const ACTIVE_KEY_VALUES: Readonly<Record<string, unknown>> = {
   DraftUUID: "00000000-0000-0000-0000-000000000000",
 };
 
-/** The properties of a draft-enabled entity type that are draft machinery. */
-const DRAFT_PROPERTIES: ReadonlySet<string> = new Set([
+/** The properties and navigations of a draft-enabled entity type that are draft machinery. */
+const DRAFT_MEMBERS: ReadonlySet<string> = new Set([
   "IsActiveEntity",
   "HasActiveEntity",
   "HasDraftEntity",
@@ -41,18 +42,13 @@ const DRAFT_PROPERTIES: ReadonlySet<string> = new Set([
   "Activation_ac",
   "Preparation_ac",
   "Validation_ac",
-]);
-
-/** The navigations of a draft-enabled entity type that are draft machinery. */
-const DRAFT_NAVIGATIONS: ReadonlySet<string> = new Set([
+  // Navigations.
   "DraftAdministrativeData",
   "SiblingEntity",
 ]);
 
 /** The draft machinery of one draft-enabled entity type. */
 export interface DraftMembers {
-  /** Qualified name of the entity type. */
-  type: string;
   /** Its properties and navigations that are draft machinery, as the type has them. */
   hidden: ReadonlySet<string>;
   /** Its key without the draft parts: the key an app knows, in key order. */
@@ -62,19 +58,6 @@ export interface DraftMembers {
 }
 
 const memo = new WeakMap<ServiceModel, Map<string, DraftMembers>>();
-
-/** The members of an entity type and its base types. */
-function membersOf(model: ServiceModel, name: string) {
-  const chain = typeChain(model.entityTypes, name);
-  // The type's own key, else the nearest base type's (the chain starts at the root).
-  const key = chain.map((type) => type.key).findLast((names) => names.length > 0) ?? [];
-  const names = new Set<string>();
-  for (const type of chain) {
-    for (const name of Object.keys(type.properties)) names.add(name);
-    for (const name of Object.keys(type.navigations)) names.add(name);
-  }
-  return { key, names };
-}
 
 /**
  * The draft-enabled entity types of a model: the types of the entity sets a `Common.DraftRoot` or
@@ -86,13 +69,15 @@ function draftTypes(model: ServiceModel): Map<string, DraftMembers> {
   types = new Map();
   for (const set of Object.values(model.entitySets)) {
     if (!set.capabilities.draft || types.has(set.entityType)) continue;
-    const { key, names } = membersOf(model, set.entityType);
-    if (!key.includes(DRAFT_KEY)) continue;
+    const members = structuredMembers(set.entityType, "entity", model);
+    if (!members?.key.includes(DRAFT_KEY)) continue;
+    const { key, properties, navigations } = members;
     const hidden = new Set(
-      [...names].filter((name) => DRAFT_PROPERTIES.has(name) || DRAFT_NAVIGATIONS.has(name)),
+      [...Object.keys(properties), ...Object.keys(navigations)].filter((name) =>
+        DRAFT_MEMBERS.has(name),
+      ),
     );
     types.set(set.entityType, {
-      type: set.entityType,
       hidden,
       key: key.filter((name) => !Object.hasOwn(ACTIVE_KEY_VALUES, name)),
       draftKey: key.filter((name) => Object.hasOwn(ACTIVE_KEY_VALUES, name)),
@@ -116,7 +101,7 @@ export function isDraftMember(model: ServiceModel, entityType: string, name: str
 // Operations
 
 /** The SAP draft suffixes of the lifecycle operations of a draft-enabled entity type. */
-const DRAFT_SUFFIX = /(Edit|Activate|Preparation|Validation|Resume)$/;
+const DRAFT_SUFFIX = /(Edit|Activate|Preparation|Validation)$/;
 /** RAP's draft resume, which the services' draft records do not name. */
 const RESUME_SUFFIX = /Resume$/;
 

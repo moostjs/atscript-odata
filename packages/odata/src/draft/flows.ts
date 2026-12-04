@@ -7,7 +7,11 @@ import { readWriteResponse } from "../write/response";
 import { draftLocked, isDraftConflict, retargeted } from "./conflicts";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
 import { appKey, draftKey } from "./keys";
-import { readAdministration, type DraftLeftoverStrategy } from "./leftovers";
+import {
+  readAdministration,
+  type DraftAdministration,
+  type DraftLeftoverStrategy,
+} from "./leftovers";
 import { DRAFT_KEY } from "./members";
 import * as steps from "./steps";
 
@@ -43,12 +47,9 @@ export interface DraftFlowContext extends steps.StepContext {
   onDiscardFailure(error: unknown): void;
 }
 
+/** The descriptor of the draft root whose draft carries the write. */
 function rootOf(context: DraftFlowContext, descriptor: DraftDescriptor): DraftDescriptor {
-  if (descriptor.kind === "root") return descriptor;
-  const root = draftDescriptor(context.model, descriptor.root);
-  if (!root)
-    throw new Error(`${descriptor.set}: its draft root ${descriptor.root} is not draft-enabled`);
-  return root;
+  return descriptor.kind === "root" ? descriptor : draftDescriptor(context.model, descriptor.root)!;
 }
 
 /**
@@ -64,33 +65,38 @@ function answerKey(
   let key: Record<string, unknown> | undefined;
   try {
     const wire = readEntity(response.body, ctx);
-    if (wire) {
-      const found: Record<string, unknown> = {};
-      for (const property of keyProperties(entityType, model)) {
-        const value = wire[property.name];
-        if (value === undefined || value === null) throw new Error("incomplete");
-        found[property.name] = decodeValue(value, property, ctx, model);
-      }
-      key = found;
+    const properties = keyProperties(entityType, model);
+    if (wire && properties.every(({ name }) => wire[name] !== undefined && wire[name] !== null)) {
+      key = Object.fromEntries(
+        properties.map((property) => [
+          property.name,
+          decodeValue(wire[property.name], property, ctx, model),
+        ]),
+      );
     }
   } catch {
-    key = undefined;
+    // A body that tells no key: the headers may.
   }
   const location = response.headers.location || response.headers["odata-entityid"];
   key ??= location ? parseEntityKey(location, entityType, model, ctx) : undefined;
   return key?.[DRAFT_KEY] === false ? key : undefined;
 }
 
-/** Discards the root's draft; a failure is told, never thrown: the write's own error counts. */
+/**
+ * Discards the root's draft; resolves with whether it was. A failure is told, never thrown: the
+ * write's own error counts.
+ */
 async function discard(
   context: DraftFlowContext,
   root: DraftDescriptor,
   draft: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await context.send(steps.discardStep(root, draft, context));
+    return true;
   } catch (error) {
     context.onDiscardFailure(error);
+    return false;
   }
 }
 
@@ -110,26 +116,21 @@ async function sendPastLeftover(
     return await context.send(request);
   } catch (error) {
     if (!isDraftConflict(error)) throw error;
-    let administration;
+    let administration: DraftAdministration | undefined;
     try {
       const answer = await context.send(steps.administrationStep(root, key, context));
       administration = readAdministration(readEntity(answer.body, context.ctx));
     } catch {
-      administration = undefined;
+      // Unread: the strategy judges without it.
     }
     const verdict = context.leftovers.judge(administration, context.now());
     if (!verdict.reclaim) throw draftLocked(error, written, verdict.message);
-    try {
-      await context.send(steps.discardStep(root, draftKey(key), context));
-    } catch (failed) {
-      context.onDiscardFailure(failed);
-      throw draftLocked(error, written);
-    }
-    try {
-      return await context.send(request);
-    } catch (again) {
-      throw isDraftConflict(again) ? draftLocked(again, written) : again;
-    }
+    if (!(await discard(context, root, draftKey(key)))) throw draftLocked(error, written);
+  }
+  try {
+    return await context.send(request);
+  } catch (again) {
+    throw isDraftConflict(again) ? draftLocked(again, written) : again;
   }
 }
 
@@ -202,35 +203,27 @@ async function rootKeyOf(
 ): Promise<Record<string, unknown>> {
   let set = node.set;
   let values = key;
-  for (const [index, hop] of node.route.entries()) {
-    const known = hop.key && Object.values(hop.key).every((name) => values[name] !== undefined);
-    if (hop.key && known) {
-      const from = values;
-      values = Object.fromEntries(Object.entries(hop.key).map(([name, at]) => [name, from[at]]));
-      set = hop.set;
-      continue;
-    }
-    const answer = await context.send(
-      steps.rootKeyStep(set, values, node.route.slice(index), context),
-    );
-    const wire = readEntity(answer.body, context.ctx);
-    const rootType = context.model.entitySets[node.root]!.entityType;
-    if (!wire) {
-      throw new ODataWriteError(
-        "INVALID_KEY",
-        `The ${node.set} row belongs to no ${node.root} row`,
-        {
-          path: node.set,
-        },
-      );
-    }
-    return appKey(
-      context.model,
-      rootType,
-      decodeEntity(wire, rootType, context.model, context.ctx).data,
-    );
+  let index = 0;
+  for (const hop of node.route) {
+    const from = values;
+    if (!hop.key || !Object.values(hop.key).every((at) => from[at] !== undefined)) break;
+    values = Object.fromEntries(Object.entries(hop.key).map(([name, at]) => [name, from[at]]));
+    set = hop.set;
+    index++;
   }
-  return values;
+  if (index === node.route.length) return values;
+  const answer = await context.send(
+    steps.rootKeyStep(set, values, node.route.slice(index), context),
+  );
+  const wire = readEntity(answer.body, context.ctx);
+  if (!wire) {
+    throw new ODataWriteError("INVALID_KEY", `The ${node.set} row belongs to no ${node.root} row`, {
+      path: node.set,
+    });
+  }
+  const rootType = context.model.entitySets[node.root]!.entityType;
+  const { data } = decodeEntity(wire, rootType, context.model, context.ctx);
+  return appKey(context.model, rootType, data);
 }
 
 /** The parent's app key from a new node row's own foreign key. */
@@ -284,7 +277,7 @@ export async function draftCreate(
   const parent = draftDescriptor(context.model, descriptor.parent!.set)!;
   // The payload is checked before any call.
   steps.createChildStep(descriptor, draftKey(parentKey), data, context);
-  const rootKey = parent.kind === "root" ? parentKey : await rootKeyOf(context, parent, parentKey);
+  const rootKey = await rootKeyOf(context, parent, parentKey);
   const draft = await edit(context, root, rootKey, "*", descriptor.set);
   return onDraft(context, root, draft, async () => {
     const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);

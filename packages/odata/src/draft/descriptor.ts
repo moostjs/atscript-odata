@@ -1,6 +1,8 @@
+import { structuredMembers } from "../codec/types";
 import type { EntitySetModel, NavigationModel, OperationModel, ServiceModel } from "../edm/model";
 import { isObject, own, typeChain, VOCABULARY } from "../edm/names";
 import { answersTo } from "../edm/operations";
+import type { EntitySetDescription, EntitySetWrite } from "../query/describe";
 import { DRAFT_KEY, draftMembers, isDraftMember } from "./members";
 
 /**
@@ -8,9 +10,6 @@ import { DRAFT_KEY, draftMembers, isDraftMember } from "./members";
  * derived from the service model (`Common.DraftRoot` / `Common.DraftNode`, the draft actions, the
  * navigations). The only place that reads the draft annotations.
  */
-
-/** A write an app makes, by the names `writeRefusal` gives them. */
-export type DraftWrite = "insert" | "update" | "delete";
 
 /**
  * Where the draft protocol comes from, as far as the metadata tells: `rap` an SAP service on
@@ -79,7 +78,7 @@ export interface DraftDescriptor {
    */
   insertable?: boolean;
   /** The writes the draft steps cannot carry, each with why. */
-  refused: Partial<Record<DraftWrite, string>>;
+  refused: Partial<Record<EntitySetWrite, string>>;
 }
 
 const DRAFT_ROOT = `@${VOCABULARY.Common}.DraftRoot`;
@@ -107,7 +106,7 @@ export function draftDescriptor(
 }
 
 /** Every write refused, for the same reason. */
-const all = (why: string): Partial<Record<DraftWrite, string>> => ({
+const all = (why: string): DraftDescriptor["refused"] => ({
   insert: why,
   update: why,
   delete: why,
@@ -115,75 +114,65 @@ const all = (why: string): Partial<Record<DraftWrite, string>> => ({
 
 function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
   const kind = set.capabilities.draft!;
-  const base = { set: set.name, entityType: set.entityType, kind, route: [] as DraftHop[] };
-  const root = kind === "root" ? set : undefined;
-  const actions = root && rootActions(model, root);
-  const flavour = flavourOf(model, actions);
+  // A root's actions are read also where its writes are refused: `isDraftAction` keeps them.
+  const actions = kind === "root" ? rootActions(model, set) : undefined;
   const descriptor: DraftDescriptor = {
-    ...base,
-    flavour,
+    set: set.name,
+    entityType: set.entityType,
+    kind,
+    flavour: flavourOf(model, actions),
     root: set.name,
     ...(actions ? { actions } : {}),
+    route: [],
     refused: {},
   };
+  const refuse = (refused: DraftDescriptor["refused"]) => Object.assign(descriptor, { refused });
 
-  const members = draftMembers(model, set.entityType);
-  if (model.version === "v2") {
-    descriptor.refused = all(
-      "OData v2 draft writes are not supported yet: a v2 draft has a key of its own, which only the service's answer tells",
-    );
-    return descriptor;
-  }
-  if (!members) {
-    descriptor.refused = all(
-      `its key has no ${DRAFT_KEY}, which tells a draft from its active entity`,
-    );
-    return descriptor;
-  }
-  if (members.draftKey.some((name) => name !== DRAFT_KEY)) {
-    descriptor.refused = all(
-      `its draft has a key of its own (${members.draftKey.join(", ")}), which only the service's answer tells; not supported yet`,
-    );
-    return descriptor;
-  }
-
-  if (root) {
-    const record = own(root.annotations, DRAFT_ROOT);
+  const unkeyed = keyRefusal(model, set);
+  if (unkeyed !== undefined) return refuse(all(unkeyed));
+  if (kind === "root") {
     if (!actions) {
       const why = "its draft root declares no Edit action or no activation action";
-      descriptor.refused = { insert: why, update: why };
-    } else if (isObject(record) && record.NewAction !== undefined) {
-      descriptor.refused = {
-        insert: "the service creates its drafts through a NewAction, which is not supported",
-      };
+      return refuse({ insert: why, update: why });
     }
-    return descriptor;
+    const record = own(set.annotations, DRAFT_ROOT);
+    return isObject(record) && record.NewAction !== undefined
+      ? refuse({
+          insert: "the service creates its drafts through a NewAction, which is not supported",
+        })
+      : descriptor;
   }
 
   // A node: its route to the root, whose draft carries every write of the node.
   const route = routeToRoot(model, set);
-  if (!route) {
-    descriptor.refused = all("no navigation leads from it to its draft root");
-    return descriptor;
-  }
+  if (!route) return refuse(all("no navigation leads from it to its draft root"));
+  // The route ends at a draft root, which always has a descriptor.
+  const root = draftDescriptor(model, route.at(-1)!.set)!;
   descriptor.route = route;
-  descriptor.root = route.at(-1)!.set;
-  const rootDescriptor = draftDescriptor(model, descriptor.root);
-  if (rootDescriptor?.actions) descriptor.actions = rootDescriptor.actions;
-  descriptor.flavour = flavourOf(model, rootDescriptor?.actions);
-  const rootRefusal = rootDescriptor?.refused.update;
-  if (rootRefusal !== undefined) {
-    descriptor.refused = all(`its draft root ${descriptor.root} cannot be edited: ${rootRefusal}`);
-    return descriptor;
+  descriptor.root = root.set;
+  descriptor.flavour = root.flavour;
+  if (root.actions) descriptor.actions = root.actions;
+  if (root.refused.update !== undefined) {
+    return refuse(all(`its draft root ${root.set} cannot be edited: ${root.refused.update}`));
   }
   const parent = parentOf(model, set);
-  if (typeof parent === "string") {
-    descriptor.refused = { insert: parent };
-  } else {
-    descriptor.parent = parent;
-    descriptor.insertable = navigationInsertable(model, parent);
-  }
+  if (typeof parent === "string") return refuse({ insert: parent });
+  descriptor.parent = parent;
+  descriptor.insertable = navigationInsertable(model, parent);
   return descriptor;
+}
+
+/** Why the draft of a set cannot be addressed by the key the steps know; `undefined` when it can. */
+function keyRefusal(model: ServiceModel, set: EntitySetModel): string | undefined {
+  if (model.version === "v2") {
+    return "OData v2 draft writes are not supported yet: a v2 draft has a key of its own, which only the service's answer tells";
+  }
+  const members = draftMembers(model, set.entityType);
+  if (!members) return `its key has no ${DRAFT_KEY}, which tells a draft from its active entity`;
+  if (members.draftKey.some((name) => name !== DRAFT_KEY)) {
+    return `its draft has a key of its own (${members.draftKey.join(", ")}), which only the service's answer tells; not supported yet`;
+  }
+  return undefined;
 }
 
 function flavourOf(model: ServiceModel, actions: DraftActions | undefined): DraftFlavour {
@@ -252,9 +241,20 @@ function targetSet(
 
 /** The navigations of a set's entity type and its base types, draft machinery left out. */
 function navigationsOf(model: ServiceModel, set: EntitySetModel): NavigationModel[] {
-  return typeChain(model.entityTypes, set.entityType)
-    .flatMap((type) => Object.values(type.navigations))
-    .filter((navigation) => !isDraftMember(model, set.entityType, navigation.name));
+  const navigations = structuredMembers(set.entityType, "entity", model)?.navigations ?? {};
+  return Object.values(navigations).filter(
+    (navigation) => !isDraftMember(model, set.entityType, navigation.name),
+  );
+}
+
+/** The app key of the entity type, where `pairs` (by its key properties) name the whole of it. */
+function heldKey(
+  model: ServiceModel,
+  entityType: string,
+  pairs: Record<string, string>,
+): readonly string[] | undefined {
+  const key = draftMembers(model, entityType)?.key ?? [];
+  return key.length > 0 && key.every((name) => own(pairs, name) !== undefined) ? key : undefined;
 }
 
 /**
@@ -266,15 +266,13 @@ function constraintKey(
   navigation: NavigationModel,
   target: EntitySetModel,
 ): Record<string, string> | undefined {
-  const key = draftMembers(model, target.entityType)?.key ?? [];
+  if (navigation.dependent !== "local") return undefined;
   const pairs: Record<string, string> = {};
-  for (const constraint of navigation.constraints) {
-    if (navigation.dependent === "local")
-      pairs[constraint.referencedProperty] = constraint.property;
+  for (const { property, referencedProperty } of navigation.constraints) {
+    pairs[referencedProperty] = property;
   }
-  return key.length > 0 && key.every((name) => own(pairs, name) !== undefined)
-    ? Object.fromEntries(key.map((name) => [name, pairs[name]!]))
-    : undefined;
+  const key = heldKey(model, target.entityType, pairs);
+  return key && Object.fromEntries(key.map((name) => [name, pairs[name]!]));
 }
 
 /** The shortest chain of to-one navigations from a node through draft-enabled sets to a root. */
@@ -335,15 +333,14 @@ function parentOf(model: ServiceModel, node: EntitySetModel): DraftParent | stri
     const key = constraintKey(model, nav, set);
     if (key) return { set: set.name, navigation: navigation.name, key };
   }
-  const parentKey = draftMembers(model, set.entityType)?.key ?? [];
-  const pairs: Record<string, string> = {};
   if (navigation.dependent === "target") {
-    for (const constraint of navigation.constraints) {
-      pairs[constraint.property] = constraint.referencedProperty;
+    const pairs: Record<string, string> = {};
+    for (const { property, referencedProperty } of navigation.constraints) {
+      pairs[property] = referencedProperty;
     }
-  }
-  if (parentKey.length > 0 && parentKey.every((name) => own(pairs, name) !== undefined)) {
-    return { set: set.name, navigation: navigation.name, key: pairs };
+    if (heldKey(model, set.entityType, pairs)) {
+      return { set: set.name, navigation: navigation.name, key: pairs };
+    }
   }
   return `its rows name their parent in ${set.name} by no foreign key the metadata declares`;
 }
@@ -367,12 +364,7 @@ function navigationInsertable(model: ServiceModel, parent: DraftParent): boolean
 }
 
 /** The facts of a draft-enabled set that `writeRefusal` judges its writes by. */
-export interface DraftWriteFacts {
-  /** The writes its draft steps cannot carry, each with why. */
-  draftRefused?: Partial<Record<DraftWrite, string>>;
-  /** A node: whether its parent's navigation takes new rows, in place of its own `insertable`. */
-  insertable?: boolean;
-}
+export type DraftWriteFacts = Partial<Pick<EntitySetDescription, "draftRefused" | "insertable">>;
 
 /** {@link DraftWriteFacts} of an entity set; empty for one that is not draft-enabled. */
 export function draftWriteFacts(model: ServiceModel, entitySet: string): DraftWriteFacts {

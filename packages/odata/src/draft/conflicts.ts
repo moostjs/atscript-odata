@@ -1,8 +1,9 @@
+import { structuredMembers } from "../codec/types";
 import type { ServiceModel } from "../edm/model";
-import { typeChain } from "../edm/names";
 import type { ODataMessage } from "../protocol";
 import { hasMessageTarget } from "../service/messages";
-import { isODataError, ODataError } from "../transport/errors";
+import { copyError } from "../transport/batch";
+import { isODataError, type ODataError } from "../transport/errors";
 import { ODataWriteError } from "../write/errors";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
 
@@ -69,18 +70,18 @@ function relativeTarget(
   navigations: ReadonlySet<string>,
 ): string | undefined {
   if (!hasMessageTarget(target)) return target;
+  if (!down) return undefined;
   const segments = target.trim().replace(/^\/+/, "").split("/");
+  // The first segment without its key predicate (`_Items(…)`).
+  const first = () => segments[0]?.replace(/\(.*\)$/, "");
   if (segments[0] === "$Parameter") segments.shift();
   if (segments[0] !== undefined && [binding, "_it", "in"].includes(segments[0])) segments.shift();
-  if (!down) return undefined;
   for (const navigation of down) {
-    if (segments[0]?.replace(/\(.*\)$/, "") !== navigation) return undefined;
+    if (first() !== navigation) return undefined;
     segments.shift();
   }
-  if (segments.length === 0) return undefined;
   // A field of the row, not one of a related row further down.
-  const first = segments[0]!;
-  return navigations.has(first.replace(/\(.*\)$/, "")) ? undefined : segments.join("/");
+  return segments.length === 0 || navigations.has(first()!) ? undefined : segments.join("/");
 }
 
 /**
@@ -92,40 +93,19 @@ export function retargeted(error: unknown, model: ServiceModel, written: DraftDe
   const binding = written.actions?.bindingParameter;
   const down = pathFromRoot(model, written);
   const navigations = new Set(
-    typeChain(model.entityTypes, written.entityType).flatMap((type) =>
-      Object.keys(type.navigations),
-    ),
+    Object.keys(structuredMembers(written.entityType, "entity", model)?.navigations ?? {}),
   );
   const relative = (target: string | undefined) =>
     relativeTarget(target, binding, down, navigations);
-  const details = error.details.map((detail): ODataMessage => {
-    const moved: ODataMessage = { ...detail };
-    const target = relative(detail.target);
-    if (target === undefined) delete moved.target;
-    else moved.target = target;
-    if (detail.additionalTargets) {
-      const others = detail.additionalTargets
-        .map(relative)
-        .filter((other): other is string => other !== undefined);
-      if (others.length > 0) moved.additionalTargets = others;
-      else delete moved.additionalTargets;
-    }
+  const details = error.details.map(({ target, additionalTargets, ...detail }): ODataMessage => {
+    const moved: ODataMessage = detail;
+    const to = relative(target);
+    if (to !== undefined) moved.target = to;
+    const others = (additionalTargets ?? [])
+      .map(relative)
+      .filter((other): other is string => other !== undefined);
+    if (others.length > 0) moved.additionalTargets = others;
     return moved;
   });
-  return new ODataError({
-    kind: error.kind,
-    message: error.message,
-    status: error.status,
-    request: error.request,
-    ...(error.code === undefined ? {} : { code: error.code }),
-    ...(relative(error.target) === undefined ? {} : { target: relative(error.target) }),
-    ...(error.severity === undefined ? {} : { severity: error.severity }),
-    details,
-    body: error.body,
-    headers: error.headers,
-    ...(error.hint ? { hint: error.hint } : {}),
-    ...(error.changeset ? { changeset: error.changeset } : {}),
-    ...(error.contentId === undefined ? {} : { contentId: error.contentId }),
-    ...(error.cause === undefined ? {} : { cause: error.cause }),
-  });
+  return copyError(error, { target: relative(error.target), details });
 }

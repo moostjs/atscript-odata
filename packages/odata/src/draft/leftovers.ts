@@ -66,7 +66,7 @@ export function leftoverStrategy(policy: DraftLeftovers = "report"): DraftLeftov
   return policy === "reclaim" ? reclaim : report;
 }
 
-/** Reads a decoded `DraftAdministrativeData` row; `undefined` when it is none. */
+/** Reads a `DraftAdministrativeData` row, as sent or decoded; `undefined` when it is none. */
 export function readAdministration(row: unknown): DraftAdministration | undefined {
   if (!isObject(row) || typeof row.DraftIsCreatedByMe !== "boolean") return undefined;
   const administration: DraftAdministration = { createdByMe: row.DraftIsCreatedByMe };

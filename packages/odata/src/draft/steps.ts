@@ -8,13 +8,12 @@ import { writeEnv } from "../write/options";
 import { entityPayload } from "../write/payload";
 import { entityPath, openCollection } from "../write/target";
 import type { DraftActions, DraftDescriptor, DraftHop } from "./descriptor";
-import { activeKey } from "./keys";
 import { draftMembers } from "./members";
 
 /**
  * The requests of the draft steps, built on the engine's own builders (`planOperation`, the
- * entity builders). They send nothing. A key passed here is a wire key: `activeKey` addresses the
- * active entity, `draftKey` (or the key the service's answer gave) the draft.
+ * entity builders). They send nothing. An app key addresses the active entity (the key builders
+ * fill in `IsActiveEntity=true`); `draftKey` (or the key the service's answer gave) the draft.
  */
 
 /** What every step is built for: the service model and the protocol. */
@@ -29,6 +28,12 @@ function actionsOf(descriptor: DraftDescriptor): DraftActions {
     throw new Error(`${descriptor.root} declares no draft actions`);
   }
   return descriptor.actions;
+}
+
+/** The path of an entity of `set`, built without the set's write rules. */
+function pathOf(set: string, key: Record<string, unknown>, { model, ctx }: StepContext): string {
+  const env = writeEnv(model, ctx);
+  return entityPath(openCollection(set, env), key, env);
 }
 
 /**
@@ -47,8 +52,8 @@ export function editStep(
     {
       operation: actions.edit,
       ...(actions.preserveChanges ? { parameters: { PreserveChanges: true } } : {}),
-      bound: { entitySet: root.root, key: activeKey(model, root.entityType, key) },
-      ...(etag === undefined ? {} : { etag }),
+      bound: { entitySet: root.root, key },
+      etag,
     },
     model,
     ctx,
@@ -56,7 +61,7 @@ export function editStep(
 }
 
 /** A draft action bound to the root's draft (Prepare, Activate, Discard), `If-Match: *`. */
-function onDraft(
+function actionOnDraft(
   root: DraftDescriptor,
   operation: string,
   draft: Record<string, unknown>,
@@ -76,7 +81,7 @@ export function prepareStep(
   context: StepContext,
 ): OperationPlan | undefined {
   const { prepare } = actionsOf(root);
-  return prepare === undefined ? undefined : onDraft(root, prepare, draft, context);
+  return prepare === undefined ? undefined : actionOnDraft(root, prepare, draft, context);
 }
 
 /** `ActivationAction` on the root's draft: its answer is the active entity. */
@@ -85,7 +90,7 @@ export function activateStep(
   draft: Record<string, unknown>,
   context: StepContext,
 ): OperationPlan {
-  return onDraft(root, actionsOf(root).activate, draft, context);
+  return actionOnDraft(root, actionsOf(root).activate, draft, context);
 }
 
 /**
@@ -99,10 +104,12 @@ export function discardStep(
   context: StepContext,
 ): ODataRequest {
   const { discard } = actionsOf(root);
-  if (discard !== undefined) return onDraft(root, discard, draft, context).request;
-  const env = writeEnv(context.model, context.ctx);
-  const path = entityPath(openCollection(root.root, env), draft, env);
-  return { method: "DELETE", path, headers: { "If-Match": "*" } };
+  if (discard !== undefined) return actionOnDraft(root, discard, draft, context).request;
+  return {
+    method: "DELETE",
+    path: pathOf(root.root, draft, context),
+    headers: { "If-Match": "*" },
+  };
 }
 
 /** `PATCH` (update) or `PUT` (replace) of a draft, `If-Match: *`. */
@@ -135,16 +142,16 @@ export function createChildStep(
   node: DraftDescriptor,
   parentDraft: Record<string, unknown>,
   data: Record<string, unknown>,
-  { model, ctx }: StepContext,
+  context: StepContext,
 ): WritePlan {
   const parent = node.parent;
   if (!parent) throw new Error(`${node.set} has no parent its rows are created under`);
-  const env = writeEnv(model, ctx);
+  const env = writeEnv(context.model, context.ctx);
   const foreign = new Set(Object.values(parent.key));
   const row = Object.fromEntries(Object.entries(data).filter(([name]) => !foreign.has(name)));
   const dropped: string[] = [];
   const body = entityPayload(row, node.entityType, "create", env, "", dropped);
-  const path = `${entityPath(openCollection(parent.set, env), parentDraft, env)}/${encodePathSegment(parent.navigation)}`;
+  const path = `${pathOf(parent.set, parentDraft, context)}/${encodePathSegment(parent.navigation)}`;
   return {
     request: { method: "POST", path, body },
     target: { entityType: node.entityType, entitySet: node.set },
@@ -162,8 +169,7 @@ export function deleteStep(
   etag: string | undefined,
   { model, ctx }: StepContext,
 ): ODataRequest {
-  return planDelete({ entitySet: set, key, ...(etag === undefined ? {} : { etag }) }, model, ctx)
-    .request;
+  return planDelete({ entitySet: set, key, etag }, model, ctx).request;
 }
 
 /**
@@ -174,11 +180,9 @@ export function rootKeyStep(
   set: string,
   key: Record<string, unknown>,
   hops: readonly DraftHop[],
-  { model, ctx }: StepContext,
+  context: StepContext,
 ): ODataRequest {
-  const env = writeEnv(model, ctx);
-  const collection = openCollection(set, env);
-  const from = activeKey(model, collection.set.entityType, key);
+  const { model } = context;
   const last = hops.at(-1);
   const rootType = last ? model.entitySets[last.set]?.entityType : undefined;
   const select = (rootType === undefined ? undefined : draftMembers(model, rootType)?.key) ?? [];
@@ -190,7 +194,7 @@ export function rootKeyStep(
   const navigations = hops.map((hop) => encodePathSegment(hop.navigation)).join("/");
   return {
     method: "GET",
-    path: `${entityPath(collection, from, env)}/${navigations}`,
+    path: `${pathOf(set, key, context)}/${navigations}`,
     query: [["$select", select.join(",")]],
   };
 }
@@ -199,10 +203,7 @@ export function rootKeyStep(
 export function administrationStep(
   root: DraftDescriptor,
   key: Record<string, unknown>,
-  { model, ctx }: StepContext,
+  context: StepContext,
 ): ODataRequest {
-  const env = writeEnv(model, ctx);
-  const collection = openCollection(root.root, env);
-  const path = entityPath(collection, activeKey(model, root.entityType, key), env);
-  return { method: "GET", path: `${path}/DraftAdministrativeData` };
+  return { method: "GET", path: `${pathOf(root.root, key, context)}/DraftAdministrativeData` };
 }
