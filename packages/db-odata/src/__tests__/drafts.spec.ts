@@ -1,0 +1,163 @@
+import { readFileSync } from "node:fs";
+
+import {
+  buildServiceTypes,
+  metadataDigest,
+  parseMetadata,
+  pruneModel,
+  type ServiceModel,
+} from "@atscript/odata";
+import { DbError } from "@atscript/db";
+import { describe, expect, it } from "vite-plus/test";
+
+import { createODataSpace } from "../index";
+import {
+  HOST,
+  json,
+  noContent,
+  rejection,
+  scriptedFetch,
+  text,
+  type ScriptedFetch,
+} from "./helpers";
+
+const XML = readFileSync(
+  new URL(
+    "../../../odata/src/__tests__/fixtures/metadata/drafts-rap-v4-synthetic.xml",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const ROOT = `${HOST}/sap/opu/odata4/sap/zui_projects/0001`;
+const NS = "com.sap.gateway.srvd.zui_projects.v0001";
+const PROJECT = "11111111-1111-4111-8111-111111111111";
+const ACTIVE = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=true)`;
+const DRAFT = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=false)`;
+
+/** The model module the generator writes (pruned), and its types. */
+function saved(): { model: ServiceModel; types: Record<string, unknown> } {
+  const model: ServiceModel = {
+    ...pruneModel(parseMetadata(XML), { entitySets: ["Projects", "Tasks"] }),
+    build: { service: "projects", metadata: metadataDigest(XML), valueHelps: {} },
+  };
+  return { model, types: buildServiceTypes(model, { service: "projects" }).types };
+}
+
+const project = (active: boolean, name = "Lab") => ({
+  "@odata.etag": 'W/"1"',
+  ProjectUUID: PROJECT,
+  ProjectName: name,
+  IsActiveEntity: active,
+  HasActiveEntity: !active,
+  HasDraftEntity: false,
+});
+const token = () => new Response(null, { status: 200, headers: { "x-csrf-token": "T" } });
+const xml = () => text(XML, { headers: { "content-type": "application/xml" } });
+const exists = (status = 409) =>
+  json({ error: { code: "RAP/101", message: "Project Lab already has a draft" } }, { status });
+const administration = (minutesAgo: number) =>
+  json({
+    DraftIsCreatedByMe: true,
+    LastChangeDateTime: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    InProcessByUser: "TECH",
+  });
+
+async function live(net: ScriptedFetch) {
+  const { model, types } = saved();
+  const space = createODataSpace({ baseUrl: ROOT, fetch: net.fetch, model, types });
+  await space.connect();
+  return {
+    projects: space.getTable(types.ProjectsType as never),
+    tasks: space.getTable(types.TasksType as never),
+  };
+}
+
+const sent = (net: ScriptedFetch) =>
+  net.calls.map((call, i) => `${call.method} ${net.urls()[i]}`).slice(1);
+
+describe("a Moost server's writes to a draft-enabled set", () => {
+  it("reclaims an own draft older than ten minutes, and saves", async () => {
+    const net = scriptedFetch(
+      ROOT,
+      xml(),
+      json(project(true)),
+      token(),
+      exists(),
+      administration(11),
+      noContent(),
+      json(project(false)),
+      json(project(false, "New")),
+      noContent(),
+      json(project(true, "New")),
+    );
+    const { projects } = await live(net);
+    const result = await projects.updateOne({ ProjectUUID: PROJECT, ProjectName: "New" } as never);
+    expect(result).toMatchObject({ matchedCount: 1, modifiedCount: 1 });
+    expect(sent(net)).toEqual([
+      `GET ${ACTIVE}`,
+      "HEAD ",
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `GET ${ACTIVE}/DraftAdministrativeData`,
+      `POST ${DRAFT}/${NS}.Discard`,
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ]);
+    // The token read first goes with the Edit.
+    expect(net.calls[3]!.headers["if-match"]).toBe('W/"1"');
+  });
+
+  it("answers a young own draft as a conflict with the service's message, and discards nothing", async () => {
+    const net = scriptedFetch(
+      ROOT,
+      xml(),
+      json(project(true)),
+      token(),
+      exists(),
+      administration(3),
+    );
+    const { projects } = await live(net);
+    const error = await rejection(() =>
+      projects.updateOne({ ProjectUUID: PROJECT, ProjectName: "New" } as never),
+    );
+    expect(error).toBeInstanceOf(DbError);
+    expect(error).toMatchObject({
+      code: "CONFLICT",
+      message: "Project Lab already has a draft",
+      errors: [{ path: "", message: "Project Lab already has a draft", code: "RAP/101" }],
+    });
+    expect(sent(net).some((line) => line.includes("Discard"))).toBe(false);
+  });
+
+  it("inserts the rows of one call one after the other, never in a $batch", async () => {
+    const task = (id: string) => ({
+      TaskUUID: id,
+      ProjectUUID: PROJECT,
+      Title: "T",
+      IsActiveEntity: false,
+    });
+    const one = "22222222-2222-4222-8222-222222222221";
+    const two = "22222222-2222-4222-8222-222222222222";
+    const row = (ids: string) => [
+      json(project(false)),
+      json(task(ids), { status: 201 }),
+      noContent(),
+      json(project(true)),
+    ];
+    const net = scriptedFetch(ROOT, xml(), token(), ...row(one), ...row(two));
+    const { tasks } = await live(net);
+    const result = await tasks.insertMany([
+      { ProjectUUID: PROJECT, Title: "A", Done: false },
+      { ProjectUUID: PROJECT, Title: "B", Done: false },
+    ] as never);
+    expect(result).toEqual({ insertedCount: 2, insertedIds: [one, two] });
+    const steps = [
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `POST ${DRAFT}/_Tasks`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ];
+    expect(sent(net)).toEqual(["HEAD ", ...steps, ...steps]);
+  });
+});
