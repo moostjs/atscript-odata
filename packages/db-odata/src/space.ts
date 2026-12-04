@@ -32,8 +32,10 @@ import { refusalIn } from "./refusals";
 import { ODataAdapter, sendInit, type ODataAdapterOptions } from "./odata-adapter";
 import { sessionKeeper, type ODataSessionOptions } from "./sessions";
 
-interface SpaceOptions
-  extends Pick<ODataAdapterOptions, "init">, Pick<TDbSpaceOptions, "logger" | "onClose"> {
+/** The options of atscript-db's `DbSpace` an OData space takes. */
+type DbSpaceOptions = Pick<TDbSpaceOptions, "logger" | "onClose" | "unwritable">;
+
+interface SpaceOptions extends Pick<ODataAdapterOptions, "init">, DbSpaceOptions {
   /**
    * The sessions the space keeps with the service, one per credential the calls send (see
    * `sessionKeeper`): `ttl` and `max`, or `false` for none (every call stateless; writes to an SAP
@@ -85,7 +87,7 @@ export class ODataSpace extends DbSpace {
 
   constructor(
     adapterFactory: () => ODataAdapter,
-    options: Pick<TDbSpaceOptions, "logger" | "onClose">,
+    options: DbSpaceOptions,
     from: {
       source?: ODataSource;
       fixed?: ODataService;
@@ -234,10 +236,15 @@ export class ODataSpace extends DbSpace {
  * session the space keeps for the credentials it sends, and, when the models name the language
  * they were saved in, with that language as `Accept-Language` (unless `init` names one), so
  * labels and data texts come in one language.
+ *
+ * `unwritable` is atscript-db's: what a write does with a property it may not set, a create-only
+ * one (`@db.writable.create`) in an update or replace, an update-only one (`@db.writable.update`)
+ * in a create. `"strip"` (the default) drops it and writes the rest; `"reject"` refuses the write
+ * with `FIELD_NOT_WRITABLE` (Moost DB answers `400`), one entry per property.
  */
 export function createODataSpace(options: ODataSpaceOptions): ODataSpace {
-  const { logger, onClose, sessions, init: own } = options;
-  const space = { logger, onClose } as Pick<TDbSpaceOptions, "logger" | "onClose">;
+  const { logger, onClose, unwritable, sessions, init: own } = options;
+  const space: DbSpaceOptions = { logger, onClose, unwritable };
   if ("service" in options && options.service) {
     // Whatever headers of its own the engine sends, sessions follow the credentials of `init`.
     const keep = sessions === false ? undefined : sessionKeeper(sessions ?? {}, false);
@@ -255,6 +262,7 @@ export function createODataSpace(options: ODataSpaceOptions): ODataSpace {
   const {
     logger: _logger,
     onClose: _onClose,
+    unwritable: _unwritable,
     sessions: _sessions,
     init: _init,
     onDrift,
