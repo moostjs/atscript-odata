@@ -289,7 +289,8 @@ export function insertedIdOf(
 
 /**
  * The key a created entity has when the service does not tell it: the key of the payload, when
- * every key property is in it and none of them is filled in by the service (`computed`).
+ * every key property is in it and none of them is assigned by the service (`computed`, or
+ * `updateOnly`: a key no create sets).
  */
 export function payloadKey(
   row: Record<string, unknown>,
@@ -299,7 +300,8 @@ export function payloadKey(
   const key: Record<string, unknown> = {};
   for (const name of members.key) {
     const value = row[name];
-    if (value === undefined || value === null || own(members.properties, name)?.computed) {
+    const property = own(members.properties, name);
+    if (value === undefined || value === null || property?.computed || property?.updateOnly) {
       return undefined;
     }
     key[name] = value;

@@ -161,12 +161,15 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
  * - `type`: serialized by `serializeMetaType` of `@atscript/db/meta`, the code moost-db serves
  *   `/meta` with, so the two are byte-identical for the same type. A property the service
  *   computes (`Core.Computed`, v2 `sap:creatable` and `sap:updatable` false, a store-generated
- *   column) carries `@meta.readonly` and, when it is a scalar, `@db.default.store` from the
- *   generator: forms show it read-only, and they and the insert preflight let an insert leave it
- *   out although the type requires it (a key the service assigns). A number an SAP service
- *   declares `Nullable="false"`, other than a key, a foreign key, a `Mandatory` one or one the
- *   entity set requires on create, carries `@db.default.store` alone: it stays writable (no
- *   `readOnly` in `fields`), and an insert may leave it out, which the service stores as 0.
+ *   column, and a key no create sets: a lone v2 `sap:creatable="false"`) carries `@meta.readonly`
+ *   and, when it is a scalar, `@db.default.store` from the generator: forms show it read-only, and
+ *   they and the insert preflight let an insert leave it out although the type requires it (a key
+ *   the service assigns). A number an SAP service declares `Nullable="false"`, other than a key, a
+ *   foreign key, a `Mandatory` one or one the entity set requires on create, carries
+ *   `@db.default.store` without `@meta.readonly`: it stays writable (no `readOnly` in `fields`),
+ *   and an insert may leave it out, which the service stores as 0. A property set on create only
+ *   or never on create carries `@db.writable.create` / `.update`, which forms read; `fields` marks
+ *   neither, as moost-db does.
  * - `fields`: one entry per scalar or collection leaf of the type, nested objects flattened with
  *   `.`; navigations and nested-object parents are not listed. `sortable` / `filterable` are the
  *   entity set's capabilities. `filterOps` is present where a filterable field accepts less than

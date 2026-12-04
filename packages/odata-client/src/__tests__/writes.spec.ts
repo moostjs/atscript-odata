@@ -571,6 +571,22 @@ describe("a key the service generates, other than a GUID", () => {
   });
 });
 
+describe('a key no create sets (a lone v2 sap:creatable="false")', () => {
+  it("is never taken from the payload: the service assigns it", async () => {
+    const assigned = gatewayModel();
+    const key = assigned.entityTypes["ZDEMO_ORDERS_SRV.Order"]!.properties.OrderId!;
+    Object.assign(key, { computed: false, updateOnly: true });
+    // The service answers without the entity, its key or a Location.
+    const fx = fixture(assigned, GATEWAY_ROOT, [token("T"), empty(204)]);
+    const client = clientOf(fx, "OrderSet", "Order");
+
+    const result = await client.insert({ OrderId: "mine", CustomerId: "C1" });
+
+    expect(result.insertedId).toBeUndefined();
+    expect(bodyOf(fx.net.calls[1])).toEqual({ CustomerId: "C1" });
+  });
+});
+
 describe('a number an SAP service declares Nullable="false"', () => {
   const ROOT = "/sap/opu/odata/sap/ZDEMO_ITEMS_SRV";
   /** A Gateway v2 item: SAP stores 0 for a number a create leaves out. */
