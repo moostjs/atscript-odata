@@ -82,6 +82,8 @@ provideDbSpace(space, "roastery");
 
 With `ODATA_USER` set, the server calls the service with basic auth, as `ODATA_USER` with `ODATA_PASSWORD`: the service sees that one user, never the people using the page. `"roastery"` is the `@db.space` the generated types carry. See [The space](/guide/server#the-space) and [Credentials and Sessions](/guide/credentials-sessions).
 
+An order's café is set only when the order is placed, as in the [browser app](./browser#from-metadata-to-types): the order's page shows it read-only and never sends it, and the space would drop it from an update anyway, since `unwritable` defaults to `"strip"`. See [What the service maintains](/guide/writes#what-the-service-maintains-is-not-sent).
+
 ## The controllers
 
 [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts) declares a controller per entity set the page writes. Coffees and Orders extend their generated bases, Cafés and OrderItems `ODataTableController`, and the unbound operations get one of their own:

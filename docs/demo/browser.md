@@ -66,6 +66,8 @@ odataPlugin({
 
 `src/generated/` then holds `roastery.xml`, the language it was read in (`roastery.value-helps.json`), `roastery.as` (an interface per entity set and code list, with labels, value helps and texts) and `roastery.model.gen.ts` (the service model and the operation handles). See [Generating Models](/guide/generating-models).
 
+The service sets an order's café only when the order is placed (`Core.Immutable`), so `roastery.as` marks `cafe_ID` `@db.writable.create`: a [new order](https://browser.demo.odata.atscript.dev/orders/new) lets you pick the café, and an order's page shows it read-only and leaves it out of the save. See [What the service maintains](/guide/writes#what-the-service-maintains-is-not-sent).
+
 ## Your UI hints
 
 What the service does not say, the app adds in [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as): column widths, the form grid, hidden fields and custom cells. The coffee's ID column draws the bag:
