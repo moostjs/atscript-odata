@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with BOPF drafts, RAP on OData v2, and SAP CAP served through its OData v2 adapter. The app saves like it does anywhere else; the library runs the service's draft steps inside that one save, as on OData v4.
+
+### Added
+
+- An insert, update, replace or delete of a draft-enabled OData v2 set runs the service's draft steps: Edit, `MERGE` (or `PUT`) of the draft, Preparation, Activation; an insert `POST`s a new draft, a root's delete is a plain `DELETE`. The draft actions are the function imports the set's draft record names, called with every key property in the URL.
+- A draft with a key of its own (SAP Gateway's BOPF drafts mint a `DraftUUID`; the saved row carries the zero one) is addressed by the key the service's answer to Edit or `POST` names. A child row's draft, and a leftover draft to discard, is found through its saved row's `SiblingEntity`, as SAP's own v2 apps find it. The same holds for the OData v4 sets whose key has a `DraftUUID`.
+- An activation message with an absolute OData v2 target (`/OrderSet(…)/Field`, `/OrderItemSet(…)/Field`) arrives at the written row's field.
+- Child rows with no navigation back to their parent, where the parent's referential constraint names it by the row's own key, and the one child row a parent holds (a to-one composition: changed and deleted, not created) are written through their root's draft.
+
+### Changed
+
+- Every OData v2 draft import (Edit, Preparation, Activation, a DiscardAction) declares `Content-Type: application/json`, under the `sap` dialect too, as SAP's own v2 apps send them. Without it SAP CAP's v2 adapter drops `PreserveChanges`, and an Edit took over another user's expired draft. Other v2 function imports are sent as before.
+- A step on an OData v2 draft carries `If-Match: *` only where the set declares a version token, as SAP's own v2 apps send it; deleting a draft always does. OData v4 is unchanged.
+- **Generated models leave out the draft machinery's own types and sets (regenerate):** `DraftAdministrativeData` (and `I_DraftAdministrativeData`) and the type of SAP CAP's draft messages. A selection that names such a set lists it as skipped.
+- A draft-enabled set whose draft actions take a parameter the draft steps cannot fill refuses its inserts and updates with the reason.
+
+### Fixed
+
+- A Moost server reclaims an old own draft on OData v2 too: the draft's last change in OData v2's `/Date(…)/` form is read.
+
 ## 0.0.13 (2026-12-05)
 
 Writes to draft-enabled sets work on OData v4. A service with drafts (SAP RAP v4, or SAP CAP's `@odata.draft.enabled`) takes writes only through its draft steps, so the library runs them inside one ordinary save: Edit, the change on the draft, Prepare, Activate. The app saves like it does anywhere else and never sees a draft: the generated types, `/meta` and the rows carry no `IsActiveEntity` or other draft field, and the key is the business key. SAP CAP is verified against SAP CAP 10.2.2 (a replace of a draft fails there when the service sets `put_as_replace`, which SAP CAP's own `PUT` on a draft does not survive; an update works); RAP v4 is built to SAP's documented draft protocol and to what SAP's own clients (the UI5 V4 model, Fiori elements) send, and tested against SAP's Fiori mock server with RAP-shaped metadata, not against a live RAP system. OData v2 draft sets stay read-only. See [Draft-enabled Sets](https://odata.atscript.dev/guide/drafts).
