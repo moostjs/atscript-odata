@@ -39,7 +39,7 @@ The command fills in `${PORT:-4004}` itself, in any shell, so it finds SAP CAP w
 odataPlugin({ services: [{ name: "catalog", metadata: "generated/catalog.xml" }] }),
 ```
 
-Each build writes [`src/generated/catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/src/generated/catalog.as) and `catalog.model.gen.ts`. Never edit them: after a change to the service, run `pnpm generate` again. See [Generating Models](/guide/generating-models).
+Each build writes [`src/generated/catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/src/generated/catalog.as), an [Atscript model](/guide/atscript-primer#atscript) with an interface per entity set, and `catalog.model.gen.ts`. Never edit them: after a change to the service, run `pnpm generate` again. See [Generating Models](/guide/generating-models).
 
 ## What the generated types carry {#what-the-generated-types-carry}
 
@@ -86,7 +86,15 @@ export interface Books {
 }
 ```
 
-So the form shows the labels, starts with the defaults, asks for the title and the price (`@mandatory`), checks the stock's range, and offers an author picker and a genre dropdown (`ValueListWithFixedValues`). `cuid` lets a new book leave out its `ID`, and `@odata.etag` refuses a save over someone else's change.
+- [`@meta.label`](/guide/annotations#meta-label): the labels in the table and the form, from `@title`.
+- [`@meta.required`](/guide/annotations#meta-required) and no `?`: `@mandatory` makes the title required, and not blank. The price, without `?`, is required too.
+- [`@expect.maxLength 111`](/guide/annotations#expect-maxlength): `String(111)`.
+- [`@meta.default '0'`](/guide/annotations#meta-default): a new book's form starts at the default.
+- [`@expect.min`](/guide/annotations#expect-min) and [`@expect.max`](/guide/annotations#expect-max): the stock's `@assert.range`, checked in the form.
+- [`@ui.valueHelp Genres, 'code'`](/guide/annotations#ui-valuehelp) with its [columns](/guide/annotations#ui-valuehelp-column) and [`@ui.type 'select'`](/guide/annotations#ui-type): a genre dropdown, from the value list and `ValueListWithFixedValues`. The author gets a picker the same way.
+- [`@db.rel.FK`](/guide/annotations#db-rel-fk): `genre_code` holds a genre's key (`Genres.code`), from the association.
+
+`cuid` lets a new book leave out its `ID` ([`@db.default.uuid`](/guide/annotations#db-default-uuid)), and `@odata.etag` gives the type a version token ([`@db.column.version.token`](/guide/annotations#db-column-version-token)), which refuses a save over someone else's change.
 
 The names of the author and the genre come from SAP CAP's usual texts, read through the association. The book's own key has a text too, its title:
 
@@ -97,28 +105,28 @@ author     @title: 'Author' @Common: { Text: author.name, TextArrangement: #Text
 genre      @title: 'Genre'  @Common: { Text: genre.name, TextArrangement: #TextOnly, ValueListWithFixedValues };
 ```
 
-The generator makes `name` the dictionary label of `Authors` and `Genres` (`@ui.dict.label 'text'`), so Atscript UI shows a name wherever a code shows: in the table, the filter chips and the form. It reads the names of the codes on the screen with one lookup per dictionary and page. See [Texts through a navigation](/guide/value-helps#texts-through-a-navigation).
+The generator makes `name` the dictionary label of `Authors` and `Genres` ([`@ui.dict.label 'text'`](/guide/annotations#ui-dict-label)), so Atscript UI shows a name wherever a code shows: in the table, the filter chips and the form. It reads the names of the codes on the screen with one lookup per dictionary and page. See [Texts through a navigation](/guide/value-helps#texts-through-a-navigation).
 
-The book's text, `ID @Common.Text: title`, makes `title` the dictionary label of `Books` (`@ui.dict.label` on `title`, and `@ui.valueLabel 'title'` on `ID`). So an action names the books it runs on by their titles: the Restock dialog shows the title, then the book's key, `Persuasion (b7e2d4a0-5c1f-4e8b-8a10-000000000003)`. See [Dictionary labels](/guide/value-helps#dictionary-labels).
+The book's text, `ID @Common.Text: title`, makes `title` the dictionary label of `Books` (`@ui.dict.label` on `title`, and [`@ui.valueLabel 'title'`](/guide/annotations#ui-valuelabel) on `ID`). So an action names the books it runs on by their titles: the Restock dialog shows the title, then the book's key, `Persuasion (b7e2d4a0-5c1f-4e8b-8a10-000000000003)`. See [Dictionary labels](/guide/value-helps#dictionary-labels).
 
 ::: details Everything the generator reads from an SAP CAP service
 | In your `.cds` model | In the generated `.as` |
 | ----------------------------------------- | -------------------------------------------------------------------------- |
-| entities exposed by the service | one interface per entity set, with `@db.table` |
-| `key` elements | `@meta.id` |
-| `cuid` keys | `@db.default.uuid`: a create may leave the key out |
-| `@title`, `@Common.Label` | `@meta.label` |
-| `@description`, doc comments | `@meta.description`, unless there is a quick info (`@Common.QuickInfo`) |
-| `String(n)`, `Decimal(p,s)` | `@expect.maxLength`, `@db.column.precision` |
-| `@mandatory` | a required field (no `?`); a text also `@meta.required` |
-| `@assert.range` on an integer or `Double` | `@expect.min`, `@expect.max` |
+| entities exposed by the service | one interface per entity set, with [`@db.table`](/guide/annotations#db-table) |
+| `key` elements | [`@meta.id`](/guide/annotations#meta-id) |
+| `cuid` keys | [`@db.default.uuid`](/guide/annotations#db-default-uuid): a create may leave the key out |
+| `@title`, `@Common.Label` | [`@meta.label`](/guide/annotations#meta-label) |
+| `@description`, doc comments | [`@meta.description`](/guide/annotations#meta-description), unless there is a quick info (`@Common.QuickInfo`) |
+| `String(n)`, `Decimal(p,s)` | [`@expect.maxLength`](/guide/annotations#expect-maxlength), [`@db.column.precision`](/guide/annotations#db-column-precision) |
+| `@mandatory` | a required field (no `?`); a text also [`@meta.required`](/guide/annotations#meta-required) |
+| `@assert.range` on an integer or `Double` | [`@expect.min`](/guide/annotations#expect-min), [`@expect.max`](/guide/annotations#expect-max) |
 | `@assert.range` on a `Decimal` or `Int64` | listed in the trailer: Atscript checks the bounds of numbers only |
-| `@Common.IsDigitSequence` | `@expect.pattern '^\d*$'` on a text: digits only, or empty |
-| `@UI.MultiLineText` | `@ui.form.type 'textarea'`: a multi-line input in the form |
-| `@readonly` elements, `@Core.Computed` | `@meta.readonly`, with `@db.default.store` on a scalar |
-| `managed` (`createdAt`, `createdBy`, …) | read-only fields the service fills (`@meta.readonly`, `@db.default.store`); `createdBy` and `modifiedBy` also get `@meta.description "User's unique ID"`, from SAP CAP's `User` type |
-| `@Common.ValueList` | `@ui.valueHelp` with fills and columns ([Value Helps](/guide/value-helps)) |
-| `@Common.Text` with `@UI.TextArrangement` | `@ui.valueLabel`; the text of a single key, or a foreign key's through its association (`author.name`): `@ui.dict.label` on the target ([Value Helps](/guide/value-helps#texts-through-a-navigation)) |
+| `@Common.IsDigitSequence` | [`@expect.pattern '^\d*$'`](/guide/annotations#expect-pattern) on a text: digits only, or empty |
+| `@UI.MultiLineText` | [`@ui.form.type 'textarea'`](/guide/annotations#ui-form-type): a multi-line input in the form |
+| `@readonly` elements, `@Core.Computed` | [`@meta.readonly`](/guide/annotations#meta-readonly), with [`@db.default.store`](/guide/annotations#db-default-store) on a scalar |
+| `managed` (`createdAt`, `createdBy`, …) | read-only fields the service fills ([`@meta.readonly`](/guide/annotations#meta-readonly), [`@db.default.store`](/guide/annotations#db-default-store)); `createdBy` and `modifiedBy` also get [`@meta.description "User's unique ID"`](/guide/annotations#meta-description), from SAP CAP's `User` type |
+| `@Common.ValueList` | [`@ui.valueHelp`](/guide/annotations#ui-valuehelp) with fills and columns ([Value Helps](/guide/value-helps)) |
+| `@Common.Text` with `@UI.TextArrangement` | [`@ui.valueLabel`](/guide/annotations#ui-valuelabel); the text of a single key, or a foreign key's through its association (`author.name`): [`@ui.dict.label`](/guide/annotations#ui-dict-label) on the target ([Value Helps](/guide/value-helps#texts-through-a-navigation)) |
 | associations and compositions | relations, loaded with `$with` ([Relations](/guide/relations)) |
 | `@odata.etag` | the version token `__etag` ([Writes](/guide/writes#version-tokens)) |
 
@@ -141,7 +149,7 @@ The form shows the message under the field it names ([Messages by field](/guide/
 
 ## Your own UI hints over the generated types {#your-ui-hints}
 
-The generated file is overwritten, so your hints go into `annotate` blocks in [`src/models/catalog.ui.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/src/models/catalog.ui.as):
+The generated file is overwritten, so your hints go into [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it) in [`src/models/catalog.ui.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/src/models/catalog.ui.as):
 
 ```atscript
 annotate Books {
@@ -149,10 +157,13 @@ annotate Books {
     @ui.table.width '28ch'
     title
 
-    @expect.message 'Enter a price' // a missing price in plain words: SAP CAP's @mandatory made it required
+    @expect.message 'Enter a price'
     price
 }
 ```
+
+- [`@ui.table.width '28ch'`](/guide/annotations#ui-table-width): a wider title column.
+- [`@expect.message`](/guide/annotations#expect-message): a missing price in plain words. SAP CAP's `@mandatory` made the price required, and the validator's own message reads too technical.
 
 SAP Fiori® elements annotations (`@UI.LineItem`, …) aren't read: you lay out the screens here. `src/api.ts` imports this file before the types are used ([Enrich the generated types](/guide/generating-models#enrich-the-generated-types)).
 

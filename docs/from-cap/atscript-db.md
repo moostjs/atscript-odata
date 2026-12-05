@@ -4,7 +4,7 @@ outline: deep
 
 # 3. Replace SAP CAP with Atscript DB
 
-The same page at the same URLs as [step 2](./moost-server), with no SAP® CAP behind them. The books, authors and genres become tables of your own in SQLite, through [Atscript DB](https://db.atscript.dev), served by Moost controllers. SAP CAP's rule and action become controller code, and no `@sap/*` package is left.
+The same page at the same URLs as [step 2](./moost-server), with no SAP® CAP behind them. The books, authors and genres become tables of your own in SQLite, through [Atscript DB](https://db.atscript.dev), served by [Moost](/guide/atscript-primer#moost) controllers. SAP CAP's rule and action become controller code, and no `@sap/*` package is left.
 
 ```text:no-line-numbers
  step 2:  browser ──► /api/catalog/Books ──► ODataTableController ──► SAP CAP ──► database
@@ -34,7 +34,7 @@ pnpm build && pnpm start   # the built server on :3000
 
 ## Turning the generated types into tables of your own {#the-model}
 
-You don't write the model from scratch. Step 2's generated [`catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.as) already has the keys, labels, lengths, precision, required fields, ranges, dictionary labels, descriptions, value helps, relations and the action's parameters. Copy it and change a few lines:
+You don't write the model from scratch. Step 2's generated [Atscript model](/guide/atscript-primer#atscript), [`catalog.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.as) already has the keys, labels, lengths, precision, required fields, ranges, dictionary labels, descriptions, value helps, relations and the action's parameters. Copy it and change a few lines:
 
 ```bash
 cp 2_atscript_moost/src/generated/catalog.as 3_atscript_full/src/models/bookshop.as
@@ -51,7 +51,7 @@ In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/
  @meta.label 'Book'
 ```
 
-The same on Authors and Genres. `@db.space 'catalog'` named step 2's OData service; without it, the tables join Atscript DB's default space.
+The same on Authors and Genres. [`@db.space 'catalog'`](/guide/annotations#db-space) named step 2's OData service; without it, the tables join Atscript DB's default space.
 
 ### Audit fields that Atscript DB fills {#audit-fields}
 
@@ -64,7 +64,7 @@ The same on Authors and Genres. `@db.space 'catalog'` named step 2's OData servi
 +    createdAt?: number.timestamp.created // was: string.isoDate
 ```
 
-The same for `modifiedAt` (`number.timestamp.updated`), and `@db.default.store` goes from `createdBy` and `modifiedBy` too. It meant "the service fills it". Now Atscript DB sets the times by their types, and nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)).
+The same for `modifiedAt` (`number.timestamp.updated`), and `@db.default.store` goes from `createdBy` and `modifiedBy` too. It meant "the service fills it" ([`@db.default.store`](/guide/annotations#db-default-store)). Now Atscript DB sets the times by their types: `number.timestamp.created` on insert, `number.timestamp.updated` on every update. Nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)). [`@ui.form.hidden`](/guide/annotations#ui-form-hidden) keeps the four fields out of the form.
 
 ### An integer version instead of SAP CAP's ETag {#the-version}
 
@@ -76,7 +76,7 @@ The same for `modifiedAt` (`number.timestamp.updated`), and `@db.default.store` 
 +    version: number.int // was: __etag: string
 ```
 
-Atscript DB counts the writes, and the form still refuses to save over someone else's change ([versioning](https://db.atscript.dev/api/versioning)).
+[`@db.column.version`](/guide/annotations#db-column-version) stays, now on a number: Atscript DB counts the writes, and the form still refuses to save over someone else's change. [`@db.column.version.token`](/guide/annotations#db-column-version-token) goes, since there is no service handing out ETags ([versioning](https://db.atscript.dev/api/versioning)).
 
 ### Defaults that the database fills {#defaults}
 
@@ -86,7 +86,7 @@ Atscript DB counts the writes, and the form still refuses to save over someone e
      @expect.min 0
 ```
 
-And `@db.default 'EUR'` on `currency`. `@meta.default` stays, so the form still starts with it ([defaults](https://db.atscript.dev/api/defaults)).
+And `@db.default 'EUR'` on `currency`. [`@db.default`](/guide/annotations#db-default) is what an insert stores when it leaves the field out, which the service did before. [`@meta.default`](/guide/annotations#meta-default) stays, so the form still starts with it ([defaults](https://db.atscript.dev/api/defaults)).
 
 ### A full-text index for the search box {#full-text-index}
 
@@ -98,11 +98,11 @@ And `@db.default 'EUR'` on `currency`. `@meta.default` stays, so the form still 
      title: string
 ```
 
-The search box sends `$search`. Atscript DB looks the words up in this index, which `asc db sync` creates in SQLite (FTS5) and SQLite keeps up to date on every write. The books' `/meta` says they can be searched, and the search box shows.
+The search box sends `$search`. Atscript DB looks the words up in this index, [`@db.index.fulltext`](/guide/annotations#db-index-fulltext), which `asc db sync` creates in SQLite (FTS5) and SQLite keeps up to date on every write. The books' `/meta` says they can be searched, and the search box shows.
 
 **The box finds less than SAP CAP's did.** SAP CAP's `$search` matched part of a word, in any case, across the book's text fields and the author's name: `Emm` found Emma, and `austen` found Austen's three books. A full-text index matches words, and only in the fields it holds:
 
-- **On SQLite, as the example has it,** the box finds whole words of the title, in any case, best match first: `emma` and `Pride and` find their books. `Emm` finds nothing unless you type `Emm*`: a trailing `*` matches the start of a word, and the box doesn't add one. `austen` finds nothing, because author names aren't in the index; the Author filter finds an author's books. Words aren't stemmed either (`prejudices` misses Prejudice): `@db.index.fulltext.language "english"` on the table turns that on.
+- **On SQLite, as the example has it,** the box finds whole words of the title, in any case, best match first: `emma` and `Pride and` find their books. `Emm` finds nothing unless you type `Emm*`: a trailing `*` matches the start of a word, and the box doesn't add one. `austen` finds nothing, because author names aren't in the index; the Author filter finds an author's books. Words aren't stemmed either (`prejudices` misses Prejudice): [`@db.index.fulltext.language "english"`](/guide/annotations#db-index-fulltext-language) on the table turns that on.
 - **For part of a word on SQLite,** its built-in `trigram` tokenizer finds it from three characters on (`Emm` finds Emma), without stemming: give the index a language and map that language to it, `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` ([tokenizers](https://db.atscript.dev/adapters/sqlite#fulltext-trigram)). It's SQLite only, and the example doesn't use it.
 - **PostgreSQL, MySQL and MongoDB** match words their own way too: PostgreSQL and MongoDB stem English words and skip stop words by default, MySQL skips stop words and words under three letters, and MongoDB's Atlas Search, an index of its own, can match the start of a word. The details for each database: [full-text search](https://db.atscript.dev/search/).
 
@@ -114,18 +114,18 @@ The search box sends `$search`. Atscript DB looks the words up in this index, wh
      price: decimal
 ```
 
-Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file they can't edit. This file is yours, so the hints sit in it: the form leaves out the key and the audit fields, the widths of the title and the names, the author picker's single column, and the message for a missing price. Step 3 has no `catalog.ui.as`.
+Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file they can't edit. This file is yours, so the hints sit in it: the form leaves out the key and the audit fields, the widths of the title and the names ([`@ui.table.width`](/guide/annotations#ui-table-width)), the author picker's single column, and the message for a missing price ([`@expect.message`](/guide/annotations#expect-message)). Step 3 has no `catalog.ui.as`.
 
 ### What stays as generated in the copy {#what-stays}
 
-Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The descriptions of `createdBy` and `modifiedBy` stay (`@meta.description "User's unique ID"`, from SAP CAP's `User` type). So do the dictionary labels (`@ui.dict.label`): on the names, from SAP CAP's `author.name` and `genre.name`, so the page still shows names for the codes; and on `title`, from `ID @Common.Text: title`, so the Restock dialog still names a book by its title, then its key. Keep the field names: screens, saved table presets and filters refer to them.
+Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The descriptions of `createdBy` and `modifiedBy` stay (`@meta.description "User's unique ID"`, from SAP CAP's `User` type). So do the dictionary labels ([`@ui.dict.label`](/guide/annotations#ui-dict-label)): on the names, from SAP CAP's `author.name` and `genre.name`, so the page still shows names for the codes; and on `title`, from `ID @Common.Text: title`, so the Restock dialog still names a book by its title, then its key. Keep the field names: screens, saved table presets and filters refer to them.
 
 ### What else your own copy may need {#more-to-change}
 
 ::: details Changes the bookshop didn't need
 
-- **`@db.rel.store` navigations** have no foreign key in the `$metadata`: turn them into foreign-key relations ([relations](https://db.atscript.dev/relations/)).
-- **`@odata.*` lines**, such as `@odata.valueHelpService`: remove them. Only the OData hosts read them.
+- **[`@db.rel.store`](/guide/annotations#db-rel-store) navigations** have no foreign key in the `$metadata`: turn them into foreign-key relations ([relations](https://db.atscript.dev/relations/)).
+- **`@odata.*` lines**, such as [`@odata.valueHelpService`](/guide/annotations#odata-valuehelpservice): remove them. Only the OData hosts read them.
 - **What the `$metadata` doesn't carry**: other `@assert.*` checks, `@assert.unique`, the bounds in the [trailer](/guide/generating-models#the-trailer-what-the-types-cannot-express). Add them as annotations or controller rules; the [concept map](./concepts) pairs them.
 - **Another database or several:** name a [space](https://db.atscript.dev/sync/model-manifest#multi-database-apps-db-space) of your own instead of the default one.
   :::
@@ -138,7 +138,7 @@ Everything else: keys, labels, lengths, precision, required fields, ranges, rela
 db: { adapter: "@atscript/db-sqlite", connection: () => process.env.DB_FILE ?? "./bookshop.db" },
 ```
 
-`pnpm db:sync` runs `asc db sync`, which creates the tables and later applies what changed (`--dry-run` to preview, `--safe` to skip destructive steps). It takes the place of `cds deploy` ([schema sync](https://db.atscript.dev/sync/)). The server opens the same file in [`src/server/db.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/db.ts):
+`pnpm db:sync` runs `asc db sync`, Atscript's command that compares the models with the database: it creates the tables and later applies what changed (`--dry-run` to preview, `--safe` to skip destructive steps). It takes the place of `cds deploy` ([schema sync](https://db.atscript.dev/sync/)). The server opens the same file in [`src/server/db.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/db.ts):
 
 ```ts
 export const db = createAdapter(process.env.DB_FILE ?? "./bookshop.db");
@@ -173,11 +173,11 @@ Nothing moves the rows for you. The example fills empty tables in one of two way
 
 ### Using the database SAP CAP already uses {#existing-database}
 
-With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and columns as SAP CAP did with `@db.table` and `@db.column`: the qualified entity name with underscores (`my_bookshop_Books`), and `<association>_<key>` for a foreign key (`author_ID`). Then check with `asc db sync --dry-run` that the plan changes nothing you don't want changed.
+With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and columns as SAP CAP did with [`@db.table`](/guide/annotations#db-table) and [`@db.column`](/guide/annotations#db-column): the qualified entity name with underscores (`my_bookshop_Books`), and `<association>_<key>` for a foreign key (`author_ID`). Then check with `asc db sync --dry-run` that the plan changes nothing you don't want changed.
 
 ## The controllers at the same URLs {#serve-it-with-moost}
 
-[`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/controllers.ts) has one controller per table, at step 2's paths:
+[`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/server/controllers.ts) has one controller per table, at step 2's paths. The decorators are step 2's; only the base classes change, to Moost DB's own `AsDbController` (read and write) and `AsDbReadableController` (read only):
 
 ```ts
 /** Books, read and written. The page reads the names for the author and genre codes from Authors and Genres, whose
@@ -264,18 +264,23 @@ async restock(
 }
 ```
 
+- **`@Post("actions/restock")`**: the HTTP route the action is called at.
+- **`@DbAction("restock", { … })`**: makes the method a db action, listed in the books' `/meta`, so Atscript UI shows a Restock button. `requiredFields` loads `stock` with each row.
+- **`@DbActionRows()`**: the selected books, loaded for the method; a deleted one comes as `undefined`.
+- **`@InputForm(BooksRestockParams)`**: the action's form; Atscript UI asks for the quantity, and the server validates it.
+
 Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock past 9999, checking every book before changing any. The page shows the same Restock button, and its dialog names the book by its title: `Emma (b7e2d4a0-…)` ([actions](https://db.atscript.dev/http/actions)).
 
 ### Where the other SAP CAP handlers go {#other-handlers}
 
-| SAP CAP                                       | Moost DB                                                                     |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `before('CREATE' \| 'UPDATE', …)` on the body | `onWrite(action, data)`: change the body, or return an `HttpError` to refuse |
-| a rule over the stored rows                   | `checkWrite(ctx)`: after the write, inside its transaction                   |
-| checks before the write, in the transaction   | `guardWrite(ctx)`                                                            |
-| `before('READ', …)` restricting rows          | `transformFilter(filter)`                                                    |
-| actions and functions                         | db actions (`@DbAction`) or endpoints of your own                            |
-| `@requires`, `@restrict`                      | [Aooth](https://aooth.moost.org): `@ArbacResource`, `@ArbacAction`           |
+| SAP CAP                                       | Moost DB                                                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `before('CREATE' \| 'UPDATE', …)` on the body | `onWrite(action, data)`: change the body, or return an `HttpError` to refuse                               |
+| a rule over the stored rows                   | `checkWrite(ctx)`: after the write, inside its transaction                                                 |
+| checks before the write, in the transaction   | `guardWrite(ctx)`                                                                                          |
+| `before('READ', …)` restricting rows          | `transformFilter(filter)`                                                                                  |
+| actions and functions                         | db actions (`@DbAction`) or endpoints of your own                                                          |
+| `@requires`, `@restrict`                      | [Aooth](https://aooth.moost.org) roles and privileges on the controllers: `@ArbacResource`, `@ArbacAction` |
 
 [Moost DB customization](https://db.atscript.dev/http/customization) lists every hook.
 
@@ -290,7 +295,7 @@ If your business really works with drafts (a long form filled in over days, work
 export interface Order {
     // …
     @meta.label 'Status'
-    @db.default 'draft'
+    @db.default 'draft'       // a new order starts as a draft
     status: 'draft' | 'submitted' | 'approved'
 }
 ```

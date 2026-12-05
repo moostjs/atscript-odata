@@ -4,7 +4,7 @@ outline: deep
 
 # 2. A Moost server in front of SAP CAP
 
-The same SAP® CAP project and the same page as [step 1](./browser-app). The page now talks only to a [Moost](https://moost.org) server of yours, at `/api/catalog/<EntitySet>`. The server calls SAP CAP as one technical user. Your users and rules go there, and step 3 keeps its URLs.
+The same SAP® CAP project and the same page as [step 1](./browser-app). The page now talks only to a [Moost](https://moost.org) server of yours, at `/api/catalog/<EntitySet>`. Moost is a TypeScript server framework built on classes and decorators ([in short](/guide/atscript-primer#moost)). The server calls SAP CAP as one technical user. Your users and rules go there, and step 3 keeps its URLs.
 
 ```text:no-line-numbers
  browser ──REST /api/catalog/Books──► Moost server ──OData /odata/v4/catalog──► SAP CAP ──► database
@@ -26,7 +26,7 @@ In development, `@moostjs/vite` runs the server inside Vite and passes it every 
 
 ## The SAP CAP service as an Atscript DB space {#the-space}
 
-[`src/server/space.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/space.ts) makes each entity set a table the controllers serve:
+A space is Atscript DB's set of tables over one data source. [`src/server/space.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/space.ts) makes one over SAP CAP's service, a table per entity set, for the controllers to serve:
 
 ```ts
 import "../models/catalog.ui.as"; // the app's annotate blocks, before the types are used: /meta serves them to the page
@@ -41,7 +41,7 @@ export const space = createODataSpace({
 provideDbSpace(space, "catalog"); // the generated types carry @db.space 'catalog'
 ```
 
-The generated types and your hints are step 1's, unchanged. See [The space](/guide/server#the-space).
+`provideDbSpace` registers the space under the name the generated types carry in [`@db.space`](/guide/annotations#db-space), so each controller finds its table by its type. The generated types and your hints are step 1's, unchanged. See [The space](/guide/server#the-space).
 
 ## The controllers, with a generated base for Books {#the-generated-controllers}
 
@@ -51,7 +51,7 @@ One line in [`atscript.config.ts`](https://github.com/moostjs/atscript-odata-fro
 controllers: { writable: ["Books"] },
 ```
 
-[`catalog.controllers.gen.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.controllers.gen.ts) then has `BooksBase`, with `restock` as a db action that calls the service with each book's ETag. [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/controllers.ts) uses it:
+[`catalog.controllers.gen.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/generated/catalog.controllers.gen.ts) then has `BooksBase`, with `restock` as a db action: an action Moost DB serves on the table's rows, which Atscript UI shows as a button. It calls the service with each book's ETag. [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/controllers.ts) uses it:
 
 ```ts
 @TableController(catalog.Books, "api/catalog/Books")
@@ -65,6 +65,9 @@ export class AuthorsController extends ODataReadableController<typeof catalog.Au
 @ReadableController(catalog.Genres, "api/catalog/Genres")
 export class GenresController extends ODataReadableController<typeof catalog.Genres> {}
 ```
+
+- **`@TableController(type, path)`** is Moost DB's decorator: it serves the type's table at that path, read and write, as REST endpoints (`/query`, `/pages`, `/one`, `/meta` and the writes), which Atscript UI calls.
+- **`@ReadableController`** serves the reads only. With `ODataReadableController`, Atscript OData's base class, the table is the entity set.
 
 The page shows the same Restock button as in step 1, now read from the books' `/meta`. Its dialog still names the book by its title, then its key (`Emma (b7e2d4a0-…)`). The page reads the authors' and genres' names from the other two URLs, one query per dictionary and page. [`src/server/main.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/2_atscript_moost/src/server/main.ts) reads SAP CAP's `$metadata` (`space.connect()`, retried while SAP CAP starts), then registers the controllers and calls `app.init()`. See [The controllers module](/guide/operations#the-controllers-module) and [Connecting](/guide/server#connecting).
 

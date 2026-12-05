@@ -12,7 +12,7 @@ Our reasons are in [Why Atscript OData](/guide/why), next to [when SAP's own too
 
 Your SAP CAP service already publishes its model. SAP CAP writes most of your `.cds` model into the service's `$metadata`: entities, keys, labels, lengths, value lists, associations and actions.
 
-Atscript OData turns that `$metadata` into Atscript types, a `.as` file. [Atscript UI](https://ui.atscript.dev) builds its tables, forms and pickers from those types, and they type your own calls too.
+Atscript OData turns that `$metadata` into Atscript types, a [`.as` file](/guide/atscript-primer#atscript): an interface per entity set, with your labels, lengths and value lists as annotations. [Atscript UI](https://ui.atscript.dev) builds its tables, forms and pickers from those types, and they type your own calls too.
 
 Then the backend changes under the page, one step at a time:
 
@@ -50,7 +50,7 @@ Your SAP CAP project stays as it is. You add a Vue page next to it, typed from t
 
 1. Add Atscript's plugins to the project, with the OData plugin pointing at a saved `$metadata` ([`atscript.config.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/atscript.config.ts)).
 2. With SAP CAP running, save its `$metadata` with `atscript-odata fetch`, and commit it (`pnpm generate` in the example). Each build turns it into `src/generated/catalog.as`. Never edit that file: fetch again when the service changes.
-3. Put your own UI hints, like a column's width or a friendlier message, in `annotate` blocks of a `.as` file of yours ([`catalog.ui.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/src/models/catalog.ui.as)).
+3. Put your own UI hints, like a column's width or a friendlier message, in [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it) of a `.as` file of yours ([`catalog.ui.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/1_atscript_spa/src/models/catalog.ui.as)).
 4. Build the screens with Atscript UI. Each table or form takes a URL from `src/api.ts`, the only file that knows where the data is.
 5. Build the page into `app/`. SAP CAP serves that folder at its root, so the page and the service share one origin: no proxy, no CORS. In development, Vite passes `/odata` on to SAP CAP.
 
@@ -80,7 +80,7 @@ export const urls = {
 
 ### Step 2: a Moost server in front of SAP CAP {#step-2}
 
-The same SAP CAP project and the same page. The page now talks to a server of yours, built with [Moost](https://moost.org), a Node.js framework. The server calls SAP CAP as one technical user.
+The same SAP CAP project and the same page. The page now talks to a server of yours, built with [Moost](https://moost.org), a TypeScript server framework of classes and decorators ([in short](/guide/atscript-primer#moost)). The server calls SAP CAP as one technical user.
 
 **What you do:**
 
@@ -93,6 +93,8 @@ The new URLs, from [`controllers.ts`](https://github.com/moostjs/atscript-odata-
 
 ```ts
 // src/server/controllers.ts
+// serve Books at /api/catalog/Books; the generated
+// BooksBase brings the restock action
 @TableController(catalog.Books, "api/catalog/Books")
 export class BooksController extends BooksBase {}
 
@@ -131,10 +133,10 @@ You don't write the model from scratch. The `.as` file generated in steps 1 and 
    - defaults that the database fills;
    - a full-text index for the search box;
    - the UI hints, moved in from `catalog.ui.as`.
-2. Swap the OData plugin for a `db` entry in `atscript.config.ts`, and create the tables with `asc db sync`. It takes the place of `cds deploy`.
+2. Swap the OData plugin for a `db` entry in `atscript.config.ts`, and create the tables with `asc db sync`, which compares the models with the database and applies the difference. It takes the place of `cds deploy`.
 3. Copy the data. Nothing moves the rows for you: the example loads SAP CAP's `db/data/*.csv`, or copies the rows of a running SAP CAP service with a one-off script.
 4. Serve the tables with Atscript DB controllers at step 2's paths.
-5. Move SAP CAP's handlers into controller hooks: the "one title per author" rule into `checkWrite`, the `managed` audit fields into `onWrite`, and `restock` into a db action.
+5. Move SAP CAP's handlers into controller hooks, the methods Moost DB calls around each read and write: the "one title per author" rule into `checkWrite`, the `managed` audit fields into `onWrite`, and `restock` into a db action.
 6. Drop `@sap/*`, the `.cds` files and `srv/`.
 
 Two of the changes, from [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as):
@@ -149,6 +151,9 @@ export interface Books {
     // was: @db.column.version.token
     version: number.int // was: __etag: string
 ```
+
+- [`@db.space`](/guide/annotations#db-space) named the OData service. Without it, the tables join Atscript DB's default space, your own database.
+- [`@db.column.version`](/guide/annotations#db-column-version) now marks a number that Atscript DB counts up on every write. SAP CAP's ETag needed [`@db.column.version.token`](/guide/annotations#db-column-version-token), a token the service hands out.
 
 **What you get:** no SAP CAP runtime and no `@sap/*` package, and the page is step 2's, file for file. The database is yours: SQLite here, while PostgreSQL, MySQL and MongoDB work the same way. `asc db sync` applies your schema changes, with `--dry-run` to preview them.
 

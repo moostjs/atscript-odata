@@ -4,65 +4,65 @@ outline: deep
 
 # Concept Map: SAP CAP to Atscript
 
-This page maps what you write in the SAP® Cloud Application Programming Model (SAP CAP) to the Atscript way of doing the same thing, with links to where each Atscript side is documented. The two are separate tools with their own building blocks: each row pairs things that do the same job. In the [example repo](/from-cap/#the-example-repo), [step 3](./atscript-db#the-model) shows them together in one model, a copy of the file generated in steps 1 and 2.
+This page maps what you write in the SAP® Cloud Application Programming Model (SAP CAP) to the [Atscript](/guide/atscript-primer) way of doing the same thing, with links to where each Atscript side is documented. The two are separate tools with their own building blocks: each row pairs things that do the same job. In the [example repo](/from-cap/#the-example-repo), [step 3](./atscript-db#the-model) shows them together in one model, a copy of the file generated in steps 1 and 2.
 
 ## SAP CAP concepts and their Atscript counterparts {#the-table}
 
-| SAP CAP                                                     | Atscript                                                                                                                               |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity Books { … }`                                        | `interface Books` with `@db.table`                                                                                                     |
-| `key ID`                                                    | `@meta.id`                                                                                                                             |
-| `cuid`                                                      | `@meta.id` with `@db.default.uuid` on an `ID: string.uuid`                                                                             |
-| `managed` (`createdAt`, `modifiedAt`)                       | `number.timestamp.created`, `number.timestamp.updated`                                                                                 |
-| `managed` (`createdBy`, `modifiedBy`)                       | set in the controller's `onWrite` hook                                                                                                 |
-| `String(111)`                                               | `string` with `@expect.maxLength 111`                                                                                                  |
-| `Decimal(9,2)`                                              | `decimal` with `@db.column.precision 9, 2`                                                                                             |
-| `Integer`                                                   | `number.int`                                                                                                                           |
-| `status : String default 'new'`                             | `@db.default 'new'`                                                                                                                    |
-| `enum { … }`                                                | a union of literals: `'new' \| 'done'`                                                                                                 |
-| `Association to Authors`                                    | `@db.rel.FK` on the foreign key + `@db.rel.to` on the navigation                                                                       |
-| `Association to many Books on books.author = $self`         | `@db.rel.from` on the navigation                                                                                                       |
-| `Composition of many Items`                                 | `@db.rel.from`, with `@db.rel.onDelete 'cascade'` on the child's foreign key                                                           |
-| `@title`, `@Common.Label`                                   | `@meta.label`                                                                                                                          |
-| `@description`, doc comments                                | `@meta.description`                                                                                                                    |
-| `@mandatory`                                                | a field without `?`; on a text also `@meta.required`                                                                                   |
-| `@assert.range`                                             | `@expect.min` / `@expect.max`                                                                                                          |
-| `@assert.format`                                            | `@expect.pattern`                                                                                                                      |
-| `@readonly` on an element                                   | `@meta.readonly`                                                                                                                       |
-| `@readonly` on an entity                                    | serve it with a `@ReadableController`                                                                                                  |
-| `@assert.unique`                                            | `@db.index.unique`                                                                                                                     |
-| `@odata.etag`                                               | `@db.column.version`                                                                                                                   |
-| `as projection on`, `as select from`                        | `@db.view`, `@db.view.for`                                                                                                             |
-| a projection the app reads and writes (its read model)      | `@db.view.writable` on a view that `extends` the table                                                                                 |
-| a `virtual` element filled in an `after('READ', …)` handler | a `@db.compute.host` field of a view, filled in the controller's `computeHost`                                                         |
-| `@Common.ValueList`                                         | `@ui.valueHelp` (or a foreign key: its target becomes the picker)                                                                      |
-| `@Common.Text`, `@UI.TextArrangement`                       | `@ui.valueLabel`; the text of a single key, or a foreign key's through its association (`author.name`): `@ui.dict.label` on the target |
-| `@UI.LineItem`, `@UI.FieldGroup`                            | `@ui.table.*`, `@ui.form.*`                                                                                                            |
-| `service CatalogService { … }`                              | Moost controllers: `@TableController`, `@ReadableController`                                                                           |
-| `srv.before(…)`, `srv.on(…)`                                | controller hooks: `onWrite`, `transformFilter`, `guardWrite`, `checkWrite`                                                             |
-| `@restrict`, `@requires`                                    | Aooth: `@ArbacResource`, `@ArbacAction`                                                                                                |
-| `cds deploy`                                                | `asc db sync`                                                                                                                          |
-| `@odata.draft.enabled`                                      | nothing: drafts your business works with are app data, such as a status field ([Drafts](./atscript-db#drafts))                         |
-| `SELECT.from(Books).where(…)` (CQL)                         | `table.findMany({ filter, controls })`                                                                                                 |
+| SAP CAP                                                     | Atscript                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity Books { … }`                                        | `interface Books` with [`@db.table`](/guide/annotations#db-table)                                                                                                                                              |
+| `key ID`                                                    | [`@meta.id`](/guide/annotations#meta-id)                                                                                                                                                                       |
+| `cuid`                                                      | [`@meta.id`](/guide/annotations#meta-id) with [`@db.default.uuid`](/guide/annotations#db-default-uuid) on an `ID: string.uuid`                                                                                 |
+| `managed` (`createdAt`, `modifiedAt`)                       | `number.timestamp.created`, `number.timestamp.updated`                                                                                                                                                         |
+| `managed` (`createdBy`, `modifiedBy`)                       | set in the controller's `onWrite` hook                                                                                                                                                                         |
+| `String(111)`                                               | `string` with [`@expect.maxLength 111`](/guide/annotations#expect-maxlength)                                                                                                                                   |
+| `Decimal(9,2)`                                              | `decimal` with [`@db.column.precision 9, 2`](/guide/annotations#db-column-precision)                                                                                                                           |
+| `Integer`                                                   | `number.int`                                                                                                                                                                                                   |
+| `status : String default 'new'`                             | [`@db.default 'new'`](/guide/annotations#db-default)                                                                                                                                                           |
+| `enum { … }`                                                | a union of literals: `'new' \| 'done'`                                                                                                                                                                         |
+| `Association to Authors`                                    | [`@db.rel.FK`](/guide/annotations#db-rel-fk) on the foreign key + [`@db.rel.to`](/guide/annotations#db-rel-to) on the navigation                                                                               |
+| `Association to many Books on books.author = $self`         | [`@db.rel.from`](/guide/annotations#db-rel-from) on the navigation                                                                                                                                             |
+| `Composition of many Items`                                 | [`@db.rel.from`](/guide/annotations#db-rel-from), with [`@db.rel.onDelete 'cascade'`](/guide/annotations#db-rel-ondelete) on the child's foreign key                                                           |
+| `@title`, `@Common.Label`                                   | [`@meta.label`](/guide/annotations#meta-label)                                                                                                                                                                 |
+| `@description`, doc comments                                | [`@meta.description`](/guide/annotations#meta-description)                                                                                                                                                     |
+| `@mandatory`                                                | a field without `?`; on a text also [`@meta.required`](/guide/annotations#meta-required)                                                                                                                       |
+| `@assert.range`                                             | [`@expect.min`](/guide/annotations#expect-min) / [`@expect.max`](/guide/annotations#expect-max)                                                                                                                |
+| `@assert.format`                                            | [`@expect.pattern`](/guide/annotations#expect-pattern)                                                                                                                                                         |
+| `@readonly` on an element                                   | [`@meta.readonly`](/guide/annotations#meta-readonly)                                                                                                                                                           |
+| `@readonly` on an entity                                    | serve it with a `@ReadableController`                                                                                                                                                                          |
+| `@assert.unique`                                            | [`@db.index.unique`](/guide/annotations#db-index-unique)                                                                                                                                                       |
+| `@odata.etag`                                               | [`@db.column.version`](/guide/annotations#db-column-version)                                                                                                                                                   |
+| `as projection on`, `as select from`                        | [`@db.view`](/guide/annotations#db-view), [`@db.view.for`](/guide/annotations#db-view-for)                                                                                                                     |
+| a projection the app reads and writes (its read model)      | [`@db.view.writable`](/guide/annotations#db-view-writable) on a view that `extends` the table                                                                                                                  |
+| a `virtual` element filled in an `after('READ', …)` handler | a [`@db.compute.host`](/guide/annotations#db-compute-host) field of a view, filled in the controller's `computeHost`                                                                                           |
+| `@Common.ValueList`                                         | [`@ui.valueHelp`](/guide/annotations#ui-valuehelp) (or a foreign key: its target becomes the picker)                                                                                                           |
+| `@Common.Text`, `@UI.TextArrangement`                       | [`@ui.valueLabel`](/guide/annotations#ui-valuelabel); the text of a single key, or a foreign key's through its association (`author.name`): [`@ui.dict.label`](/guide/annotations#ui-dict-label) on the target |
+| `@UI.LineItem`, `@UI.FieldGroup`                            | [`@ui.table.*`](/guide/annotations#ui-tables), [`@ui.form.*`](/guide/annotations#ui-forms)                                                                                                                     |
+| `service CatalogService { … }`                              | [Moost](/guide/atscript-primer#moost) controllers: `@TableController` (read and write), `@ReadableController` (read only)                                                                                      |
+| `srv.before(…)`, `srv.on(…)`                                | controller hooks: `onWrite`, `transformFilter`, `guardWrite`, `checkWrite`                                                                                                                                     |
+| `@restrict`, `@requires`                                    | [Aooth](#authorization): `@ArbacResource`, `@ArbacAction`                                                                                                                                                      |
+| `cds deploy`                                                | [`asc db sync`](#deployment)                                                                                                                                                                                   |
+| `@odata.draft.enabled`                                      | nothing: drafts your business works with are app data, such as a status field ([Drafts](./atscript-db#drafts))                                                                                                 |
+| `SELECT.from(Books).where(…)` (CQL)                         | `table.findMany({ filter, controls })`                                                                                                                                                                         |
 
 ## Model
 
 In Atscript, an entity is an exported interface with `@db.table`; its fields carry the database, validation and UI annotations together. What the SAP CAP aspects `cuid` and `managed` add is written as field types and annotations:
 
 ```atscript
-@db.table 'books'
+@db.table 'books'             // entity Books
 export interface Book {
-    @meta.id
-    @db.default.uuid
+    @meta.id                  // key
+    @db.default.uuid          // cuid: a new row gets a UUID
     ID: string.uuid
 
-    @meta.label 'Title'
-    @meta.required
-    @expect.maxLength 111
+    @meta.label 'Title'       // @title
+    @meta.required            // @mandatory: not blank
+    @expect.maxLength 111     // String(111)
     title: string
 
-    createdAt?: number.timestamp.created
-    modifiedAt?: number.timestamp.updated
+    createdAt?: number.timestamp.created  // managed
+    modifiedAt?: number.timestamp.updated // managed
 }
 ```
 
@@ -82,7 +82,7 @@ author_ID?: Author.ID     // the foreign key, typed as the target's key
 author?: Author           // the navigation to the principal
 ```
 
-The other side lists the dependents with `@db.rel.from` (`books?: Book[]`). A composition maps to the same `@db.rel.from` with `@db.rel.onDelete 'cascade'` on the child's foreign key, so deleting the parent deletes its children. Related rows are loaded with `$with`, and written together with deep inserts and patches. See [Atscript DB relations](https://db.atscript.dev/relations/).
+The other side lists the dependents with [`@db.rel.from`](/guide/annotations#db-rel-from) (`books?: Book[]`). A composition maps to the same `@db.rel.from` with [`@db.rel.onDelete 'cascade'`](/guide/annotations#db-rel-ondelete) on the child's foreign key, so deleting the parent deletes its children. Related rows are loaded with `$with`, and written together with deep inserts and patches. See [Atscript DB relations](https://db.atscript.dev/relations/).
 
 ## Validation
 
@@ -99,7 +99,7 @@ A projection that a service reads and writes, with `virtual` elements its handle
 The `@UI` vocabulary describes SAP Fiori® elements floorplans; Atscript UI reads annotations of its own from the `.as` model:
 
 - labels and descriptions: `@meta.label`, `@meta.description`;
-- table columns and their order: `@ui.table.*`; form fields, order, groups and placeholders: `@ui.form.*`;
+- table columns and their order: [`@ui.table.*`](/guide/annotations#ui-tables); form fields, order, groups and placeholders: [`@ui.form.*`](/guide/annotations#ui-forms);
 - value helps: `@ui.valueHelp` with `.fill` and `.column`, and every foreign key; texts next to codes: `@ui.valueLabel`; the text of a dictionary's rows, which every code bound to it shows and a picker lists a row by: `@ui.dict.label`; fixed values: `@ui.type 'select'`.
 
 See [Atscript UI form annotations](https://ui.atscript.dev/forms/annotations) and [table annotations](https://ui.atscript.dev/tables/annotations).
@@ -108,13 +108,13 @@ See [Atscript UI form annotations](https://ui.atscript.dev/forms/annotations) an
 
 An SAP CAP service exposes entities over OData. In Atscript each table gets a Moost controller, which serves the REST protocol of Atscript DB (`/query`, `/pages`, `/one`, `/meta` and the writes); Atscript UI and `@atscript/db-client` speak it. Handlers become overrides on the controller class:
 
-| SAP CAP handler                                | Moost DB hook                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `before('CREATE' \| 'UPDATE', …)`              | `onWrite(action, data)`: change or reject the body                                 |
-| `before('READ', …)` adding a where             | `transformFilter(filter)`: scope the rows                                          |
-| `after('READ', …)` filling a `virtual` element | `computeHost(rows, ctx)` on a view that declares the field with `@db.compute.host` |
-| validation inside the transaction              | `guardWrite(ctx)` before the write, `checkWrite(ctx)` after it                     |
-| `on('someAction', …)`                          | a db action (`@DbAction`) on the controller, or an endpoint of your own            |
+| SAP CAP handler                                | Moost DB hook                                                                                                        |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `before('CREATE' \| 'UPDATE', …)`              | `onWrite(action, data)`: change or reject the body                                                                   |
+| `before('READ', …)` adding a where             | `transformFilter(filter)`: scope the rows                                                                            |
+| `after('READ', …)` filling a `virtual` element | `computeHost(rows, ctx)` on a view that declares the field with `@db.compute.host`                                   |
+| validation inside the transaction              | `guardWrite(ctx)` before the write, `checkWrite(ctx)` after it                                                       |
+| `on('someAction', …)`                          | a db action (`@DbAction`): a controller method Atscript UI shows as a button on the rows; or an endpoint of your own |
 
 See [Moost DB customization](https://db.atscript.dev/http/customization) and [actions](https://db.atscript.dev/http/actions).
 
