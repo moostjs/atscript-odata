@@ -20,6 +20,7 @@ Writes to draft-enabled sets work on OData v4. A service with drafts (SAP RAP v4
 - Rows decoded from a draft-enabled set no longer carry the draft machinery, on the engine's own API too.
 - RAP's `SAP__Messages` (the property `Common.Messages` names) is the service's: read-only, and optional in the types, so an insert no longer demands it. A computed collection or complex value is optional in the types.
 - OData v2 draft sets keep refusing every write (`400` `NOT_SUPPORTED`), with the reason in the message.
+- An OData v4 create answered with its key alone (`204` and a `Location`, as a new node row of a draft-enabled set is) is read once after the save when a row is asked for: the browser client's `insert(row, { returning: true })` now answers with the row, where it had none. This holds for any set, draft-enabled or not.
 
 ## 0.0.12 (2026-12-04)
 
