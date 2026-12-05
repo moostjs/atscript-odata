@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with BOPF drafts, RAP on OData v2, and SAP CAP served through its OData v2 adapter. The app saves like it does anywhere else; the library runs the service's draft steps inside that one save, as on OData v4.
+Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with BOPF drafts, RAP on OData v2, and SAP CAP served through its OData v2 adapter. The app saves like it does anywhere else; the library runs the service's draft steps inside that one save, as on OData v4. Ecosystem round 29 (performance only): Atscript 0.2.36, Atscript DB 0.1.215, Atscript UI 0.1.212, Moost 0.7.15 and Wooks 0.8.10; uniqu stays.
 
 ### Added
 
@@ -21,6 +21,10 @@ Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with B
 ### Fixed
 
 - A Moost server reclaims an old own draft on OData v2 too: the draft's last change in OData v2's `/Date(…)/` form is read.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript 0.2.36 (`@atscript/core`, `@atscript/typescript`), Atscript DB 0.1.215 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.212 (`@atscript/ui`), Moost 0.7.15 (`moost`, `@moostjs/event-http`) and Wooks 0.8.10 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`): the round Atscript UI 0.1.212 belongs to. uniqu 0.4.0 (`@uniqu/core`) stays. Build your models with `unplugin-atscript` 0.2.36.
 
 ## 0.0.13 (2026-12-05)
 

@@ -49,8 +49,8 @@ pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
   moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body
 ```
 
-Needs `@atscript/db` and `@atscript/moost-db` 0.1.213 or newer, `@atscript/typescript` 0.2.35 or
-newer, `@uniqu/core` 0.4.0 or newer, Moost 0.7.14 or newer and Wooks 0.8.9 or newer.
+Needs `@atscript/db` and `@atscript/moost-db` 0.1.215 or newer, `@atscript/typescript` 0.2.36 or
+newer, `@uniqu/core` 0.4.0 or newer, Moost 0.7.15 or newer and Wooks 0.8.10 or newer.
 
 The models come from the generator of `@atscript/odata`: see the
 [installation guide](https://odata.atscript.dev/guide/installation). Every export is documented in the

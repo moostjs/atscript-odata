@@ -4,23 +4,23 @@ packages:
 
 # What the repo develops and tests against (devDependencies): the latest ecosystem round.
 catalog:
-  "@atscript/core": ^0.2.35
-  "@atscript/db": ^0.1.214
-  "@atscript/db-client": ^0.1.214
-  "@atscript/moost-db": ^0.1.214
-  "@atscript/typescript": ^0.2.35
-  "@atscript/ui": ^0.1.211
-  "@atscript/ui-table": ^0.1.211
-  "@moostjs/event-http": ^0.7.14
+  "@atscript/core": ^0.2.36
+  "@atscript/db": ^0.1.215
+  "@atscript/db-client": ^0.1.215
+  "@atscript/moost-db": ^0.1.215
+  "@atscript/typescript": ^0.2.36
+  "@atscript/ui": ^0.1.212
+  "@atscript/ui-table": ^0.1.212
+  "@moostjs/event-http": ^0.7.15
   "@types/node": ^24
   "@uniqu/core": ^0.4.2
   "@uniqu/url": ^0.4.2
-  "@wooksjs/event-core": ^0.8.9
-  "@wooksjs/event-http": ^0.8.9
-  "@wooksjs/http-body": ^0.8.9
-  "moost": ^0.7.14
+  "@wooksjs/event-core": ^0.8.10
+  "@wooksjs/event-http": ^0.8.10
+  "@wooksjs/http-body": ^0.8.10
+  "moost": ^0.7.15
   typescript: ^5
-  unplugin-atscript: ^0.2.35
+  unplugin-atscript: ^0.2.36
   vite: npm:@voidzero-dev/vite-plus-core@0.1.14
   vite-plus: 0.1.14
   vitest: npm:@voidzero-dev/vite-plus-test@0.1.14
@@ -29,18 +29,18 @@ catalogs:
   # The published peer floors (peerDependencies: "catalog:peer"): the oldest release the code
   # needs. Raise one only for a feature or fix the packages rely on, not with every round.
   peer:
-    "@atscript/core": ^0.2.35
-    "@atscript/db": ^0.1.213
-    "@atscript/db-client": ^0.1.213
-    "@atscript/moost-db": ^0.1.213
-    "@atscript/typescript": ^0.2.35
-    "@atscript/ui": ^0.1.210
-    "@moostjs/event-http": ^0.7.14
+    "@atscript/core": ^0.2.36
+    "@atscript/db": ^0.1.215
+    "@atscript/db-client": ^0.1.215
+    "@atscript/moost-db": ^0.1.215
+    "@atscript/typescript": ^0.2.36
+    "@atscript/ui": ^0.1.212
+    "@moostjs/event-http": ^0.7.15
     "@uniqu/core": ^0.4.0
-    "@wooksjs/event-core": ^0.8.9
-    "@wooksjs/event-http": ^0.8.9
-    "@wooksjs/http-body": ^0.8.9
-    "moost": ^0.7.14
+    "@wooksjs/event-core": ^0.8.10
+    "@wooksjs/event-http": ^0.8.10
+    "@wooksjs/http-body": ^0.8.10
+    "moost": ^0.7.15
 
 catalogMode: prefer
 
