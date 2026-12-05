@@ -358,6 +358,20 @@ describe("draft flows on OData v2: SADL nodes", () => {
     ]);
   });
 
+  it("a stop's key without the part its route reads (LegNo): MISSING_KEY, nothing sent", async () => {
+    const flow = fakeFlow(SADL, []);
+    const error = await rejection(() =>
+      draftRemove(
+        flow.context,
+        descriptor("ZC_VoyageStopTP"),
+        { VoyageID: ID, StopNo: "0001" },
+        undefined,
+      ),
+    );
+    expect(error).toMatchObject({ code: "MISSING_KEY", property: "LegNo" });
+    expect(flow.sent).toEqual([]);
+  });
+
   it("updates a voyage's one note through the voyage's draft", async () => {
     const flow = fakeFlow(SADL, [
       ok(voyage(false)),

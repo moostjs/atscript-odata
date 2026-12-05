@@ -1,4 +1,4 @@
-import { decodeEntity, decodeValue, keyProperties, readEntity } from "../codec";
+import { decodeEntity, decodeValue, keyProperties, ODataValueError, readEntity } from "../codec";
 import type { ODataMessage, ODataRequest, ODataResponse } from "../protocol";
 import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
 import { ODataWriteError } from "../write/errors";
@@ -334,7 +334,14 @@ async function rootKeyOf(
   let index = 0;
   for (const hop of node.route) {
     const from = values;
-    if (!hop.key || !Object.values(hop.key).every((at) => from[at] !== undefined)) break;
+    const missing = Object.values(hop.key ?? {}).find((at) => from[at] === undefined);
+    // A hop without a navigation is read from the node's own key: a part of it was not given.
+    if (hop.navigation === undefined && missing !== undefined) {
+      throw new ODataValueError("MISSING_KEY", `Key property "${missing}" is not provided`, {
+        property: missing,
+      });
+    }
+    if (!hop.key || missing !== undefined) break;
     values = Object.fromEntries(Object.entries(hop.key).map(([name, at]) => [name, from[at]]));
     set = hop.set;
     index++;
