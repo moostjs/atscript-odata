@@ -85,7 +85,7 @@ describe("draft descriptor", () => {
       update: "its draft root declares no Edit action or no activation action",
     });
     expect(draftDescriptor(draftsV4(), "NoteItems")?.refused.update).toBe(
-      "no navigation leads from it to its draft root",
+      "no navigation leads from it to its draft root through Notes",
     );
     // A NewAction: drafts are created through it, which is not supported; Edit works.
     const newAction = changed(cap(), (m) => {
@@ -129,6 +129,36 @@ describe("draft descriptor", () => {
       refused: {
         insert: "its rows name their parent in Boards by no foreign key the metadata declares",
       },
+    });
+  });
+
+  it("routes a node along its composition parents, never by an association to another root", () => {
+    // Cards gets a to-one navigation to Labels (another draft root), declared first.
+    const associated = changed(cap(), (m) => {
+      const cards = m.entityTypes["BoardService.Cards"]!;
+      const label = { ...cards.navigations.board!, name: "label", target: "BoardService.Labels" };
+      label.constraints = [];
+      delete (label as { partner?: string }).partner;
+      cards.navigations = { label, ...cards.navigations };
+      m.entitySets.Cards!.navigationBindings = {
+        label: "Labels",
+        ...m.entitySets.Cards!.navigationBindings,
+      };
+    });
+    expect(draftDescriptor(associated, "Cards")).toMatchObject({
+      root: "Boards",
+      route: [{ navigation: "board", set: "Boards", key: { ID: "board_ID" } }],
+      refused: {},
+    });
+    // A node whose rows belong to no draft-enabled set's composition: refused, with why.
+    const orphan = changed(cap(), (m) => {
+      delete m.entityTypes["BoardService.Boards"]!.navigations.cards;
+      delete m.entitySets.Boards!.navigationBindings.cards;
+    });
+    expect(draftDescriptor(orphan, "Cards")?.refused).toEqual({
+      insert: "it is the composition child of no draft-enabled set",
+      update: "it is the composition child of no draft-enabled set",
+      delete: "it is the composition child of no draft-enabled set",
     });
   });
 

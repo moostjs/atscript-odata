@@ -35,7 +35,7 @@ export interface DraftActions {
   bindingParameter?: string;
 }
 
-/** One step from a node towards its root: a to-one navigation to another draft-enabled set. */
+/** One step from a node towards its root: its to-one navigation back to its composition parent. */
 export interface DraftHop {
   navigation: string;
   /** The draft-enabled entity set the navigation leads to. */
@@ -67,7 +67,7 @@ export interface DraftDescriptor {
   root: string;
   /** The draft actions of the root; absent where the root declares no Edit or no activation. */
   actions?: DraftActions;
-  /** For a node: the to-one navigations from it to its root, in order. Empty for a root. */
+  /** For a node: the navigations from it up its composition parents to its root. Empty for a root. */
   route: DraftHop[];
   /** For a node: where its new rows are posted. */
   parent?: DraftParent;
@@ -83,7 +83,7 @@ export interface DraftDescriptor {
 
 const DRAFT_ROOT = `@${VOCABULARY.Common}.DraftRoot`;
 const NAVIGATION_RESTRICTIONS = `@${VOCABULARY.Capabilities}.NavigationRestrictions`;
-/** How far a node may be from its root. */
+/** How far a node may be from its root, in composition levels. */
 const MAX_DEPTH = 5;
 
 const memo = new WeakMap<ServiceModel, Map<string, DraftDescriptor | undefined>>();
@@ -143,9 +143,10 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
       : descriptor;
   }
 
-  // A node: its route to the root, whose draft carries every write of the node.
+  // A node: its route to the root along its composition parents; the root's draft carries every
+  // write of the node.
   const route = routeToRoot(model, set);
-  if (!route) return refuse(all("no navigation leads from it to its draft root"));
+  if (typeof route === "string") return refuse(all(route));
   // The route ends at a draft root, which always has a descriptor.
   const root = draftDescriptor(model, route.at(-1)!.set)!;
   descriptor.route = route;
@@ -275,74 +276,107 @@ function constraintKey(
   return key && Object.fromEntries(key.map((name) => [name, pairs[name]!]));
 }
 
-/** The shortest chain of to-one navigations from a node through draft-enabled sets to a root. */
-function routeToRoot(model: ServiceModel, node: EntitySetModel): DraftHop[] | undefined {
-  let paths: { at: EntitySetModel; hops: DraftHop[] }[] = [{ at: node, hops: [] }];
-  const seen = new Set([node.name]);
-  for (let depth = 0; depth < MAX_DEPTH && paths.length > 0; depth++) {
-    const next: typeof paths = [];
-    for (const { at, hops } of paths) {
-      for (const navigation of navigationsOf(model, at)) {
-        if (navigation.collection) continue;
-        const target = targetSet(model, at, navigation);
-        if (!target?.capabilities.draft || seen.has(target.name)) continue;
-        const key = constraintKey(model, navigation, target);
-        const hop: DraftHop = {
-          navigation: navigation.name,
-          set: target.name,
-          ...(key ? { key } : {}),
-        };
-        if (target.capabilities.draft === "root") return [...hops, hop];
-        next.push({ at: target, hops: [...hops, hop] });
-      }
+/** A composition parent of a node: a draft-enabled set whose collection navigation holds its rows. */
+interface ParentLink {
+  set: EntitySetModel;
+  /** The parent's collection navigation to the node's set. */
+  navigation: NavigationModel;
+  /** The node's to-one navigation back to the parent (the partner first). */
+  back?: NavigationModel;
+  /** The parent's app key by the node's own properties, its foreign key (parent → node property). */
+  key?: Record<string, string>;
+}
+
+/** The composition parents of a node, in model order. */
+function parentLinks(model: ServiceModel, node: EntitySetModel): ParentLink[] {
+  const links: ParentLink[] = [];
+  for (const set of Object.values(model.entitySets)) {
+    if (!set.capabilities.draft) continue;
+    for (const navigation of navigationsOf(model, set)) {
+      if (!navigation.collection || targetSet(model, set, navigation)?.name !== node.name) continue;
+      const backs = navigationsOf(model, node)
+        .filter((nav) => !nav.collection && targetSet(model, node, nav)?.name === set.name)
+        .toSorted(
+          (a, b) => Number(b.name === navigation.partner) - Number(a.name === navigation.partner),
+        );
+      const link: ParentLink = { set, navigation };
+      if (backs[0]) link.back = backs[0];
+      const key = foreignKey(model, set, navigation, backs);
+      if (key) link.key = key;
+      links.push(link);
     }
-    for (const { at } of next) seen.add(at.name);
-    paths = next;
   }
-  return undefined;
+  return links;
+}
+
+/**
+ * The parent's app key by a node's own properties: a back navigation's referential constraint,
+ * else the parent side's own constraint.
+ */
+function foreignKey(
+  model: ServiceModel,
+  parent: EntitySetModel,
+  navigation: NavigationModel,
+  backs: readonly NavigationModel[],
+): Record<string, string> | undefined {
+  for (const back of backs) {
+    const key = constraintKey(model, back, parent);
+    if (key) return key;
+  }
+  if (navigation.dependent !== "target") return undefined;
+  const pairs: Record<string, string> = {};
+  for (const { property, referencedProperty } of navigation.constraints) {
+    pairs[property] = referencedProperty;
+  }
+  return heldKey(model, parent.entityType, pairs) ? pairs : undefined;
+}
+
+/**
+ * The route from a node to its draft root along the composition parent chain: each hop the
+ * node's to-one navigation back to its parent. Another to-one navigation (an association to
+ * another draft root) is never taken. Why there is none, where there is none.
+ */
+function routeToRoot(
+  model: ServiceModel,
+  node: EntitySetModel,
+  seen: ReadonlySet<string> = new Set(),
+): DraftHop[] | string {
+  const links = parentLinks(model, node);
+  if (links.length === 0) return "it is the composition child of no draft-enabled set";
+  if (seen.size >= MAX_DEPTH || seen.has(node.name)) {
+    return "its composition parents lead to no draft root";
+  }
+  const routes: DraftHop[][] = [];
+  for (const { set, back, key } of links) {
+    if (!back) continue;
+    const hop: DraftHop = { navigation: back.name, set: set.name, ...(key ? { key } : {}) };
+    const rest =
+      set.capabilities.draft === "root"
+        ? []
+        : routeToRoot(model, set, new Set([...seen, node.name]));
+    if (Array.isArray(rest)) routes.push([hop, ...rest]);
+  }
+  const parents = links.map(({ set }) => set.name).join(", ");
+  if (routes.length === 0)
+    return `no navigation leads from it to its draft root through ${parents}`;
+  const roots = [...new Set(routes.map((route) => route.at(-1)!.set))];
+  if (roots.length > 1)
+    return `its composition parents belong to several draft roots (${roots.join(", ")})`;
+  return routes[0]!;
 }
 
 /** Where a node's rows are created, or why that cannot be told. */
 function parentOf(model: ServiceModel, node: EntitySetModel): DraftParent | string {
-  const candidates: { set: EntitySetModel; navigation: NavigationModel }[] = [];
-  for (const set of Object.values(model.entitySets)) {
-    if (!set.capabilities.draft) continue;
-    for (const navigation of navigationsOf(model, set)) {
-      if (navigation.collection && targetSet(model, set, navigation)?.name === node.name) {
-        candidates.push({ set, navigation });
-      }
-    }
-  }
-  if (candidates.length === 0) {
-    return "no draft-enabled set has a collection navigation to it, through which its rows are created";
-  }
-  if (candidates.length > 1) {
-    const names = candidates.map(({ set, navigation }) => `${set.name}/${navigation.name}`);
+  const links = parentLinks(model, node);
+  if (links.length > 1) {
+    const names = links.map(({ set, navigation }) => `${set.name}/${navigation.name}`);
     return `its rows are created through one of several navigations (${names.join(", ")}), which cannot be told apart`;
   }
-  const [{ set, navigation }] = candidates as [(typeof candidates)[number]];
-  // The node's foreign key to the parent: the partner's constraint, any to-one navigation's to the
-  // parent, else the parent side's own.
-  const back = navigationsOf(model, node).filter(
-    (nav) => !nav.collection && targetSet(model, node, nav)?.name === set.name,
-  );
-  back.sort(
-    (a, b) => Number(b.name === navigation.partner) - Number(a.name === navigation.partner),
-  );
-  for (const nav of back) {
-    const key = constraintKey(model, nav, set);
-    if (key) return { set: set.name, navigation: navigation.name, key };
+  const [link] = links;
+  if (!link?.key) {
+    return `its rows name their parent in ${link?.set.name} by no foreign key the metadata declares`;
   }
-  if (navigation.dependent === "target") {
-    const pairs: Record<string, string> = {};
-    for (const { property, referencedProperty } of navigation.constraints) {
-      pairs[property] = referencedProperty;
-    }
-    if (heldKey(model, set.entityType, pairs)) {
-      return { set: set.name, navigation: navigation.name, key: pairs };
-    }
-  }
-  return `its rows name their parent in ${set.name} by no foreign key the metadata declares`;
+  return { set: link.set.name, navigation: link.navigation.name, key: link.key };
 }
 
 /** Whether the parent's `Capabilities.NavigationRestrictions` let rows be created through the navigation. */
