@@ -327,7 +327,7 @@ Every write addresses one entity by its key, as OData writes it:
   as for every write.
 - **Field operators** (`$inc`, `$mul`) and an integer version (`$cas` with a number) are refused:
   OData has neither. A version token is compared (see [ETags](#etags-the-version-token)).
-- **Draft-enabled sets.** On OData v4 a write runs the service's draft steps inside one save
+- **Draft-enabled sets.** On OData v4 and v2 a write runs the service's draft steps inside one save
   (Edit, the change, Prepare, Activate; a child row's through its root's draft), and the draft is
   discarded if a step fails. Someone else's draft or lock is a `DbError` `CONFLICT` (`409`) with
   the service's message, and their draft is never touched. An own draft left by a write that
@@ -382,26 +382,26 @@ column (a versioned touch).
 
 ### Errors
 
-| Situation                                                                                                              | Error                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| a read OData cannot express, or the service metadata forbids                                                           | `DbError` `INVALID_QUERY` with the path                                                        |
-| a filter or sort of a relation on OData v2                                                                             | `DbError` `NOT_SUPPORTED` with the relation's path                                             |
-| the service answers `400`                                                                                              | `DbError` `INVALID_QUERY` with its messages, by field (see below)                              |
-| a read needs more pages than the engine follows                                                                        | `DbError` `INVALID_QUERY` on `$limit`                                                          |
-| a write the entity set does not allow, an OData v2 draft-enabled set, a write by filter or not by key, field operators | `ODataNotSupportedError`: a `DbError` `NOT_SUPPORTED`                                          |
-| a draft or a lock of the service blocks a write to a draft-enabled set                                                 | `DbError` `CONFLICT`, the service's message and code                                           |
-| a grouped read the entity set cannot answer (see [Aggregation](#aggregation))                                          | `ODataNotSupportedError` for `aggregate`: a `DbError` `NOT_SUPPORTED`                          |
-| a payload the engine refuses (unknown property, bad value)                                                             | `DbError` `INVALID_QUERY`, entry `code` of the engine (`UNKNOWN_PROPERTY`, `INVALID_VALUE`, …) |
-| the service answers `412` to a write with the caller's token                                                           | not an error: nothing matched (moost-db answers `409` with the current token)                  |
-| the service answers `412` on each of three attempts (changed since the ETag was read)                                  | `DbError` `SERIALIZATION_FAILURE` (retryable)                                                  |
-| the service answers `409`                                                                                              | `DbError` `CONFLICT` with its messages, by field (see below)                                   |
-| a write by key answers `404`                                                                                           | not an error: nothing matched                                                                  |
-| the service answers `501` (not implemented: a method, function or query option)                                        | `DbError` `NOT_SUPPORTED` with its messages, by field                                          |
-| the service answers another `5xx`, `401`, `403`, `428` or another status, a collection read `404`, no usable answer    | `DbError` `STORE_FAILED`                                                                       |
-| a write without credentials, or with `sessions: false`, fails its CSRF check                                           | `DbError` `STORE_FAILED`, the `cause`'s `hint` `"session-required"`                            |
-| the service's gateway answers `504`, or the call is aborted or times out                                               | `DbError` `STORE_TIMEOUT`                                                                      |
-| the service answers `429`                                                                                              | `DbError` `STORE_THROTTLED`, `params.retryAfter` (seconds) when it named a wait                |
-| a call of a table whose entity set the live service no longer has                                                      | a plain `Error`, before any request                                                            |
+| Situation                                                                                                                 | Error                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| a read OData cannot express, or the service metadata forbids                                                              | `DbError` `INVALID_QUERY` with the path                                                        |
+| a filter or sort of a relation on OData v2                                                                                | `DbError` `NOT_SUPPORTED` with the relation's path                                             |
+| the service answers `400`                                                                                                 | `DbError` `INVALID_QUERY` with its messages, by field (see below)                              |
+| a read needs more pages than the engine follows                                                                           | `DbError` `INVALID_QUERY` on `$limit`                                                          |
+| a write the entity set does not allow (or its draft steps cannot carry), a write by filter or not by key, field operators | `ODataNotSupportedError`: a `DbError` `NOT_SUPPORTED`                                          |
+| a draft or a lock of the service blocks a write to a draft-enabled set                                                    | `DbError` `CONFLICT`, the service's message and code                                           |
+| a grouped read the entity set cannot answer (see [Aggregation](#aggregation))                                             | `ODataNotSupportedError` for `aggregate`: a `DbError` `NOT_SUPPORTED`                          |
+| a payload the engine refuses (unknown property, bad value)                                                                | `DbError` `INVALID_QUERY`, entry `code` of the engine (`UNKNOWN_PROPERTY`, `INVALID_VALUE`, …) |
+| the service answers `412` to a write with the caller's token                                                              | not an error: nothing matched (moost-db answers `409` with the current token)                  |
+| the service answers `412` on each of three attempts (changed since the ETag was read)                                     | `DbError` `SERIALIZATION_FAILURE` (retryable)                                                  |
+| the service answers `409`                                                                                                 | `DbError` `CONFLICT` with its messages, by field (see below)                                   |
+| a write by key answers `404`                                                                                              | not an error: nothing matched                                                                  |
+| the service answers `501` (not implemented: a method, function or query option)                                           | `DbError` `NOT_SUPPORTED` with its messages, by field                                          |
+| the service answers another `5xx`, `401`, `403`, `428` or another status, a collection read `404`, no usable answer       | `DbError` `STORE_FAILED`                                                                       |
+| a write without credentials, or with `sessions: false`, fails its CSRF check                                              | `DbError` `STORE_FAILED`, the `cause`'s `hint` `"session-required"`                            |
+| the service's gateway answers `504`, or the call is aborted or times out                                                  | `DbError` `STORE_TIMEOUT`                                                                      |
+| the service answers `429`                                                                                                 | `DbError` `STORE_THROTTLED`, `params.retryAfter` (seconds) when it named a wait                |
+| a call of a table whose entity set the live service no longer has                                                         | a plain `Error`, before any request                                                            |
 
 The original error is the `cause`. `@atscript/moost-db` answers a `DbError` `INVALID_QUERY` or
 `NOT_SUPPORTED` with `400`, `CONFLICT` with `409`, `SERIALIZATION_FAILURE` with `503`, and the

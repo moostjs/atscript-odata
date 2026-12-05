@@ -239,7 +239,7 @@ The registration's `language` (from the models, or given) is the language the `$
 `meta()` answers what a Moost DB `/meta` answers for the same set: `crud` lists the reads and exactly the writes the set allows, `actions` the operations bound to it, every field carries the sort and filter capabilities and filter operators the service declares, `versionColumn` names the version token, `relations` the navigations the service expands, and aggregation facts where the set declares `$apply`. Atscript UI hides what a set cannot do from that.
 
 - **Row order.** A sort gets the key properties it leaves out appended in the direction of its last key; `pages()` without a sort and without a search is ordered by the key. Consecutive pages neither overlap nor skip rows, as far as the set can sort by its key.
-- **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) show their saved rows only, never a draft. On OData v4 a write runs the service's draft steps inside one save, and an own draft left in another app is a conflict; on OData v2 such sets take no write (see [Draft-enabled Sets](./drafts)).
+- **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) show their saved rows only, never a draft. A write runs the service's draft steps inside one save, on OData v4 and v2, and an own draft left in another app is a conflict (see [Draft-enabled Sets](./drafts)).
 - **Paging links** of the service are followed inside one read up to the asked limit; a read that would need more pages than `maxPages` (default 100) fails rather than return part of the rows.
 
 ## Views and computed columns {#computed-columns}

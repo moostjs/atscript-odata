@@ -85,7 +85,7 @@ Start small, and go further when you need to:
 
 ## Drafts without a draft feature {#drafts}
 
-Some services take changes only through drafts, as RAP and SAP CAP's `@odata.draft.enabled` do. On OData v4, Atscript OData runs their draft steps inside one ordinary save, so your app writes to them like to any other set and never sees a draft ([Draft-enabled Sets](./drafts)).
+Some services take changes only through drafts, as RAP, SAP Gateway's BOPF drafts and SAP CAP's `@odata.draft.enabled` do. Atscript OData runs their draft steps inside one ordinary save, on OData v4 and v2, so your app writes to them like to any other set and never sees a draft ([Draft-enabled Sets](./drafts)).
 
 Atscript itself has no draft feature, on purpose:
 
@@ -126,8 +126,8 @@ Stay with SAP's tools when:
 ## What's missing today {#where-it-stands-today}
 
 - **It's a preview.** The OData packages are 0.0.x; their APIs may still change.
-- **No long-lived drafts, no floorplans,** no launchpad shell. OData v2 draft-enabled sets are read-only for now.
-- **Drafts on RAP** are built to SAP's documented protocol and tested on SAP's Fiori mock server, not yet on a live RAP system ([how it was tested](./drafts#verification)).
+- **No long-lived drafts, no floorplans,** no launchpad shell.
+- **Drafts on RAP and on SAP Gateway's BOPF drafts** are built to SAP's documented protocol and SAP's own clients, and tested on SAP's Fiori mock server, not yet on a live system ([how it was tested](./drafts#verification)).
 - **No benchmarks** against UI5, so no speed claims.
 - **The live demo runs on a mock server,** SAP's open-source [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core), not a real SAP system ([The service](/demo/#the-service)).
 

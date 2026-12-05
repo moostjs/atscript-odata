@@ -141,8 +141,8 @@ additions:
   entity set allows (insertable, updatable, deletable), so atscript-ui shows no button that cannot
   work. Another write is refused before any request with moost-db's `400` `NOT_SUPPORTED`, naming
   why. A set that takes no write at all (not insertable, updatable or deletable; reached only
-  through a navigation; draft-enabled on OData v2; the parameters of a parameterized view) is served the same
-  way: reads work, every write answers `400`. An `ODataReadableController` has no write routes:
+  through a navigation; the parameters of a parameterized view) is served the same way: reads
+  work, every write answers `400`. An `ODataReadableController` has no write routes:
   a write answers `404`.
 - **A set the live service no longer has**: the server still starts, and every endpoint of its
   controller, `/meta` included, answers moost-db's `404` `NOT_FOUND`, from `prepareRequest` (an
@@ -502,7 +502,7 @@ The write endpoints are moost-db's, over the writes of [`@atscript/db-odata`](ht
   row, and its error names no row yet.
 - **Partial array operators** (`$insert`, `$upsert`, `$update`, `$remove`) are applied by the
   table layer: it reads the entity and writes the whole array back, last-write-wins.
-- **Draft-enabled sets** take their writes on OData v4: the service's draft steps run inside each
+- **Draft-enabled sets** take their writes on OData v4 and v2: the service's draft steps run inside each
   save, and someone else's draft or lock answers `409` `CONFLICT`
   ([Draft-enabled Sets](https://odata.atscript.dev/guide/drafts)).
 - **Not possible:** writes by filter, `$inc` / `$mul`, deep insert (the table layer writes nested

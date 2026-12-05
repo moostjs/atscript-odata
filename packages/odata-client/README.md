@@ -157,10 +157,10 @@ by the key. Consecutive pages therefore neither overlap nor skip rows.
 
 A draft-enabled entity set (`Common.DraftRoot` / `Common.DraftNode`) shows its saved rows only,
 never a draft, and its key is the business key: the generated types carry no `IsActiveEntity` or
-other draft field. On OData v4 a write to it runs the service's draft steps inside one save
+other draft field. A write to it runs the service's draft steps inside one save, on OData v4 and v2
 (Edit, the change, Prepare, Activate; the draft is discarded if a step fails), never inside a
 `$batch`. Someone else's draft or lock, and the user's own unsaved draft in another app, is a
-`ClientError` 409 `CONFLICT`. OData v2 draft-enabled sets take no write yet. See
+`ClientError` 409 `CONFLICT`. See
 [Draft-enabled Sets](https://odata.atscript.dev/guide/drafts).
 
 The metadata advertises exactly that: `crud` lists the reads the entity set supports and the
@@ -284,7 +284,8 @@ server answers it, carries an `INSERTED` entry (`params.insertedId`) for each ro
 Before any request, a write is checked the way `Client` and moost-db check it:
 
 - a write the entity set does not allow (not insertable, updatable or deletable, reached only
-  through a navigation, draft-enabled on OData v2, the parameters of a parameterized view) is a `ClientError`
+  through a navigation, the parameters of a parameterized view, or one the draft steps of a
+  draft-enabled set cannot carry) is a `ClientError`
   400 `NOT_SUPPORTED`, the body a Moost server answers for it. The rule is `writeRefusal` of
   `@atscript/odata`, which the server follows too, so `crud` in the metadata of both lists the
   same writes;

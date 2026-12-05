@@ -81,7 +81,7 @@ Facts that come up with SAP services:
 - **Mandatory filters** (`sap:requires-filter`, `RequiresFilter`) are advisory: reads are sent without them, and a service that insists answers `400` with its message.
 - **Counts in `$apply`** are not offered: SAP services answer them with `501` (see [Aggregation](./aggregation#functions)).
 - **Optimistic concurrency declared without properties** gives no version token on an SAP service, whose entities carry no ETag then.
-- **Drafts**: draft-enabled sets show their saved rows only. On OData v4 (RAP) a write runs the service's draft steps inside one save; on OData v2 they take no write (see [Draft-enabled Sets](./drafts)).
+- **Drafts**: draft-enabled sets show their saved rows only. A write runs the service's draft steps inside one save, on OData v4 (RAP) and v2 (BOPF drafts, RAP on v2); the v2 draft steps declare a JSON content type under either preset (see [Draft-enabled Sets](./drafts#odata-v2)).
 
 ## See also
 

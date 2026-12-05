@@ -1722,7 +1722,7 @@ A write or operation call cannot be turned into a request: the model refuses it 
 | `OPERATION_GONE`          | The live service no longer has the operation the build was made for (a refusal of a source created with `verdicts`).                                                                                                                                           |
 | `CHANGESET_WITHOUT_BATCH` | An operation called on several rows as one changeset (`changeSet`) with no `$batch` to send it in (`batch: false`, a service without `$batch`): one call after the other cannot be applied all or none. [`dbFailureOf`](#dbfailureof) answers `NOT_SUPPORTED`. |
 
-Of a write to a draft-enabled set ([Draft-enabled Sets](/guide/drafts)): `DRAFT_NOT_SUPPORTED`, the draft steps cannot carry the write (OData v2, a root created only through a NewAction, a child row with no way to its root), thrown before any request; `DRAFT_LOCKED`, a draft or lock of the service blocks the write (someone else's, or an own one the host does not discard), with the service's message (the browser client's for an own draft) and the service's answer as its `cause`.
+Of a write to a draft-enabled set ([Draft-enabled Sets](/guide/drafts)): `DRAFT_NOT_SUPPORTED`, the draft steps cannot carry the write (a root created only through a NewAction, a child row with no way to its root), thrown before any request; `DRAFT_LOCKED`, a draft or lock of the service blocks the write (someone else's, or an own one the host does not discard), with the service's message (the browser client's for an own draft) and the service's answer as its `cause`.
 
 ### `ODataServiceError`
 

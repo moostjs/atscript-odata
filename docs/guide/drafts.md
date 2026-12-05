@@ -4,7 +4,7 @@ outline: deep
 
 # Draft-enabled Sets
 
-Some services take changes only through drafts: a RAP service of an SAP® system, or an SAP CAP service with `@odata.draft.enabled`, marks such entity sets `Common.DraftRoot` and `Common.DraftNode`. On OData v4, Atscript OData writes to them like to any other set: insert, update, replace and delete, on the roots and on their child rows. Your code has no draft in it.
+Some services take changes only through drafts: a RAP service of an SAP® system, an SAP Gateway service with BOPF drafts, or an SAP CAP service with `@odata.draft.enabled`, marks such entity sets `Common.DraftRoot` and `Common.DraftNode`. Atscript OData writes to them like to any other set, on OData v4 and v2: insert, update, replace and delete, on the roots and on their child rows. Your code has no draft in it.
 
 ```ts
 const orders = odata.client(sales.Order); // OrderSet is draft-enabled on the service
@@ -46,6 +46,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 - **A child row's root** is found from the row, up its composition parents to the root (never through an association to another record).
 - **A new child row names its parent** through its foreign key (an item's `OrderId`): the row is created through that parent's draft.
 - **A root's version token** goes with Edit as `If-Match`, so a stale one is caught as on any set ([Version tokens](./writes#version-tokens)). A child row's write gets no version check (see [Limits](#limits)).
+- **OData v2** sends the same steps in v2's own way: see [OData v2 draft sets](#odata-v2).
 
 ## Conflicts and errors {#conflicts}
 
@@ -70,25 +71,42 @@ Until a leftover is discarded, the service's own rules apply: SAP Fiori users ca
 
 ## Limits {#limits}
 
-- **No version check on child rows.** A child-row write opens its root's draft with `If-Match: *`: the caller's token is the child row's, not the root's.
+- **No version check on child rows.** A child-row write opens its root's draft with `If-Match: *` (on OData v2, with none where the root declares no version token): the caller's token is the child row's, not the root's.
+- **One more read for a child row on OData v2.** Its draft is found through `SiblingEntity` first.
 - **Writes run one after another.** Several rows in one call (an array insert) go one by one, and a draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, so it isn't atomic with the other writes in that batch. One engine also saves the writes of one record one after the other, so a double-click doesn't meet its own draft.
 - **Several servers, one technical user.** Two Moost server instances that share the service's user and save the same record at the same time can still meet each other's draft: the second gets a conflict, or, more than 10 minutes into the first save, could discard its draft. Such a save fails with the service's error; nothing is written half.
 - **No long-lived drafts.** Editing across requests, autosave, resuming later and shared work in progress are your app's design, not the library's ([drafts as app data](/from-cap/atscript-db#drafts)).
-- **Some sets stay read-only:** roots the service creates only through a NewAction (their inserts), child rows with no way to their root, and inserts of child rows without a foreign key to their parent. Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
-- **Replace on SAP CAP.** A replace (`PUT`) on an SAP CAP draft set fails when the service turns on `cds.odata.put_as_replace` (SAP CAP answers `500`). Use update there.
+- **Some writes stay refused:** inserts of roots the service creates only through a NewAction; child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
+- **SAP CAP over OData v2: no child-row inserts.** Its v2 metadata names no foreign key from a child row to its parent, so child rows can be changed and deleted there, not created. On OData v4 they can.
+- **A new child row's key** comes from the service's answer. Where the service numbers the row only when the draft is saved, the insert answers no key.
+- **Warnings don't stop a save.** They come back with the result as its messages; no one is asked to confirm them.
+- **Replace on SAP CAP.** A replace (`PUT`) on an SAP CAP draft set fails when the service turns on `cds.odata.put_as_replace` (SAP CAP answers `500`), on v4 and v2. Use update there. On other services a replace on a draft is untested.
 
 ## OData v2 draft sets {#odata-v2}
 
-Draft-enabled sets of OData v2 services (SAP Gateway's BOPF drafts, RAP on OData v2) are still read-only: every write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` lists none. Their generated models already leave the draft fields out. Support for v2 is planned.
+SAP Gateway's BOPF drafts, RAP on OData v2 and SAP CAP served as OData v2 take the same writes, with the same answers. On the wire, v2 differs in a few ways, all handled for you:
+
+```text:no-line-numbers
+POST  OrderSetEdit?OrderId='4500000001'&DraftUUID=guid'00000000-0000-0000-0000-000000000000'&IsActiveEntity=true&PreserveChanges=true
+MERGE OrderSet(OrderId='4500000001',DraftUUID=guid'<the draft's>',IsActiveEntity=false)
+POST  OrderSetPreparation?OrderId='4500000001'&DraftUUID=guid'<the draft's>'&IsActiveEntity=false
+POST  OrderSetActivation?OrderId='4500000001'&DraftUUID=guid'<the draft's>'&IsActiveEntity=false
+```
+
+- **A draft can have a key of its own.** On BOPF drafts the draft gets a new `DraftUUID`, and the saved row carries the zero one. The draft's key is taken from the service's answer to Edit or to the `POST` of a new row. A child row's draft is found through its saved row's `SiblingEntity`, as SAP's own v2 apps find it.
+- **The draft actions are function imports** named in the service's draft record, called with every key property in the URL. They declare `Content-Type: application/json`, as SAP's own v2 apps send them: SAP CAP's v2 adapter reads their parameters only then.
+- **`If-Match: *`** goes with a step on the draft only where the set declares a version token; deleting a draft always sends it.
+- **Your app's key** is still the business key: the `DraftUUID` and `IsActiveEntity` are added by the library, never by you.
 
 ## How it was tested {#verification}
 
-- **SAP CAP (OData v4)** and **SAP's Fiori mock server** ([`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core)) with RAP-shaped metadata, through the browser client and the Moost server.
-- **RAP** is built to SAP's documented draft protocol and to what SAP's own clients (the UI5 OData V4 model, SAP Fiori elements) send, but it hasn't run on a live RAP system yet. If a save behaves differently on yours, please [open an issue](https://github.com/moostjs/atscript-odata/issues).
+- **SAP CAP**, on OData v4 and through its OData v2 adapter, through the engine, the browser client and the Moost server.
+- **SAP's Fiori mock server** ([`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core)) with RAP-shaped OData v4 metadata, and with BOPF-shaped OData v2 metadata whose draft steps answer as SAP's own v2 mock does (a new `DraftUUID` on Edit).
+- **RAP, BOPF drafts and RAP on OData v2** are built to SAP's documented draft protocol and to what SAP's own clients send (the UI5 OData V4 and V2 models, SAP Fiori elements), but they haven't run on a live system yet. If a save behaves differently on yours, please [open an issue](https://github.com/moostjs/atscript-odata/issues).
 
 ## Upgrading {#upgrading}
 
-Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `IsActiveEntity`, `HasActiveEntity`, `HasDraftEntity` and the other draft fields, and the `DraftAdministrativeData` and `SiblingEntity` relations. Their key changes to the business key alone (`ID`, not `ID` and `IsActiveEntity`). Drop `IsActiveEntity` from your keys and filters.
+Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `IsActiveEntity`, `HasActiveEntity`, `HasDraftEntity`, `DraftUUID` and the other draft fields, and the `DraftAdministrativeData` and `SiblingEntity` relations. Their key changes to the business key alone (`ID`, not `ID` and `IsActiveEntity`). Drop `IsActiveEntity` from your keys and filters. The draft machinery's own types and sets (`DraftAdministrativeData`, `I_DraftAdministrativeData`, the type of SAP CAP's draft messages) are no longer generated either.
 
 ## DOs and DON'Ts
 
@@ -96,6 +114,7 @@ Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `I
 - Carry the row's `__etag` into a root's updates — a child row's write has no version check either way.
 - Show a `409` `CONFLICT` as "someone is editing this record" — don't retry it in a loop: the draft belongs to someone.
 - Give a new child row its parent's foreign key — the insert goes through that parent's draft.
+- Serve SAP CAP as OData v4 where you can — its v2 adapter's metadata lets child rows be changed but not created.
 - Use update rather than replace on SAP CAP draft sets — a `PUT` fails under `put_as_replace`.
 - Model the drafts your business works with as app data — not as service drafts kept open ([how](/from-cap/atscript-db#drafts)).
 

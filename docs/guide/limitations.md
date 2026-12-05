@@ -8,11 +8,7 @@ Where OData and Atscript disagree, the limitation is explicit: an operation that
 
 ## Not supported yet
 
-Planned.
-
-- **Writes to OData v2 draft-enabled sets** (SAP® Gateway's BOPF drafts, RAP on OData v2). They are read for their saved rows, and every write is refused before any request, `400` `NOT_SUPPORTED` on both hosts with the reason (the engine's refusal, `ODataWriteError` `DRAFT_NOT_SUPPORTED`, is the error's `cause`); `crud` lists none. OData v4 draft-enabled sets take writes: see [Draft-enabled Sets](./drafts).
-
-Also on the list for later, without a date: JSON `$batch`, OData v2 analytical services, parameterized entity sets, OData deep insert through the server, value lists from OData v2 annotation documents, singletons and media streams.
+On the list for later, without a date: JSON `$batch`, OData v2 analytical services, parameterized entity sets, OData deep insert through the server, value lists from OData v2 annotation documents, singletons and media streams.
 
 ## By design
 
@@ -29,8 +25,8 @@ Also on the list for later, without a date: JSON `$batch`, OData v2 analytical s
 
 **Draft-enabled sets**
 
-- **No version check on a child row's write**, **one row at a time** and never in a `$batch` changeset, **no long-lived drafts** (editing across requests, autosave, resume), a few sets that stay read-only, and no replace on SAP CAP under `cds.odata.put_as_replace`. See [Limits](./drafts#limits).
-- **RAP drafts** are built to SAP's documented protocol and tested on SAP's Fiori mock server, not yet on a live RAP system ([How it was tested](./drafts#verification)).
+- **No version check on a child row's write**, **one row at a time** and never in a `$batch` changeset, **no long-lived drafts** (editing across requests, autosave, resume), a few writes that stay refused (on SAP CAP over OData v2, child-row inserts), warnings that don't stop a save, and no replace on SAP CAP under `cds.odata.put_as_replace`. See [Limits](./drafts#limits).
+- **Drafts on RAP and on SAP® Gateway's BOPF drafts** (OData v4 and v2) are built to SAP's documented protocol and SAP's own clients, and tested on SAP's Fiori mock server, not yet on a live system ([How it was tested](./drafts#verification)).
 
 **`$batch`**
 

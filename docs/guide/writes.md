@@ -31,7 +31,7 @@ await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that re
 - **An array write is not a transaction**: when a row fails, the rows before it stay written, and for an insert the rows after it too (see [Several rows at once](#several-rows-at-once)). On the server an array update or replace names no row yet.
 - **OData v2 `MERGE`** goes out as the real verb. Behind a proxy that refuses it, create the service with `merge: "tunnel"` (`POST` with `X-HTTP-Method: MERGE`).
 
-On a draft-enabled OData v4 set (RAP, SAP® CAP's `@odata.draft.enabled`), each of these writes runs the service's draft steps inside one save, and answers the same. See [Draft-enabled Sets](./drafts).
+On a draft-enabled set (RAP, SAP® Gateway's BOPF drafts, SAP CAP's `@odata.draft.enabled`; OData v4 and v2), each of these writes runs the service's draft steps inside one save, and answers the same. See [Draft-enabled Sets](./drafts).
 
 ## Several rows at once
 
@@ -102,7 +102,7 @@ On OData v4, an entity of a type that takes part in inheritance (it has a base t
 | What                                                                                     | Browser client                                            | Server                                                                                                                                    |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | A write the set does not allow (not insertable, updatable, deletable)                    | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
-| Any write to an OData v2 draft-enabled set, or one the draft steps cannot carry          | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
+| A write to a draft-enabled set the draft steps cannot carry                              | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
 | Any write to a set reached only through a navigation                                     | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
 | A payload the type rejects                                                               | `ClientValidationError`, by field                         | `400` with the field paths                                                                                                                |
 | A value in a `@db.rel.store` navigation                                                  | `NAV_STORE_WRITE`                                         | `NAV_STORE_WRITE`                                                                                                                         |
@@ -181,7 +181,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 - Field operators (`$inc`, `$mul`) and integer versions.
 - Transactions: multi-row and nested writes cannot roll back.
 - OData deep insert on the server (nested rows are written one by one, and only as deep as the type's `@db.depth.limit`, which a generated type leaves at `0`: raise it in an `annotate` file, see [Relations in writes](./relations#relations-in-writes)).
-- Long-lived drafts: a write to a draft-enabled set is one save, and no draft stays open ([Draft-enabled Sets](./drafts#limits)). OData v2 draft-enabled sets are read-only for now.
+- Long-lived drafts: a write to a draft-enabled set is one save, and no draft stays open ([Draft-enabled Sets](./drafts#limits)).
 
 ## DOs and DON'Ts
 

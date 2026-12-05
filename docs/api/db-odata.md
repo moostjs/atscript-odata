@@ -129,7 +129,7 @@ class ODataNotSupportedError extends DbError {
 }
 ```
 
-An operation the adapter refuses before any request: one OData cannot express (a write by filter, a field operator, a grouped read `$apply` has no form for), or one the service model does not allow (a write to a set that is not insertable, updatable or deletable, or one the draft steps of a draft-enabled set cannot carry, as every write on OData v2). A `DbError` with code `NOT_SUPPORTED`, which moost-db answers `400`. Its one entry has no `params`, as Moost DB's own `NOT_SUPPORTED`, and is coded `NOT_SUPPORTED`, or as the browser client codes the same refusal (`entry`): a field operator `UNSUPPORTED_FIELD_OPERATOR` at its field, a version number `CAS_NOT_SUPPORTED` at `$cas`. The browser client answers a write the set does not allow, and a grouped read it cannot answer, with the same entry ([`dbFailureOf`](./odata#dbfailureof)).
+An operation the adapter refuses before any request: one OData cannot express (a write by filter, a field operator, a grouped read `$apply` has no form for), or one the service model does not allow (a write to a set that is not insertable, updatable or deletable, or one the draft steps of a draft-enabled set cannot carry, such as a child row with no way to its root). A `DbError` with code `NOT_SUPPORTED`, which moost-db answers `400`. Its one entry has no `params`, as Moost DB's own `NOT_SUPPORTED`, and is coded `NOT_SUPPORTED`, or as the browser client codes the same refusal (`entry`): a field operator `UNSUPPORTED_FIELD_OPERATOR` at its field, a version number `CAS_NOT_SUPPORTED` at `$cas`. The browser client answers a write the set does not allow, and a grouped read it cannot answer, with the same entry ([`dbFailureOf`](./odata#dbfailureof)).
 
 ## Functions
 
