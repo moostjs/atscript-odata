@@ -12,6 +12,8 @@
   - ZC_VoyageNoteTP: the one note of a voyage (to_Note, to-one).
   - ZC_CrewTP: a root keyed (CrewUUID, IsActiveEntity) with ActiveUUID; its Preparation import
     has a hashed name.
+  - ZC_CrewMemberTP: a node under it keyed (MemberUUID, IsActiveEntity) with ActiveUUID: a draft
+    row has a UUID of its own, which the saved row does not keep.
 -->
 <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
     xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
@@ -109,6 +111,20 @@
         <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" sap:label="Is active" sap:creatable="false" sap:updatable="false"/>
         <NavigationProperty Name="DraftAdministrativeData" Relationship="ZVOYAGE_SRV.assoc_CrewAdmin" FromRole="FromRole_assoc_CrewAdmin" ToRole="ToRole_assoc_CrewAdmin"/>
         <NavigationProperty Name="SiblingEntity" Relationship="ZVOYAGE_SRV.assoc_CrewSibling" FromRole="FromRole_assoc_CrewSibling" ToRole="ToRole_assoc_CrewSibling"/>
+        <NavigationProperty Name="to_Member" Relationship="ZVOYAGE_SRV.assoc_CrewMember" FromRole="FromRole_assoc_CrewMember" ToRole="ToRole_assoc_CrewMember"/>
+      </EntityType>
+      <EntityType Name="ZC_CrewMemberTPType" sap:label="Crew Member" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="MemberUUID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="MemberUUID" Type="Edm.Guid" Nullable="false" sap:label="Member Key" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="ActiveUUID" Type="Edm.Guid" sap:label="Active Key" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="CrewUUID" Type="Edm.Guid" sap:label="Crew Key" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="MemberName" Type="Edm.String" MaxLength="40" sap:label="Name"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" sap:label="Is active" sap:creatable="false" sap:updatable="false"/>
+        <NavigationProperty Name="SiblingEntity" Relationship="ZVOYAGE_SRV.assoc_MemberSibling" FromRole="FromRole_assoc_MemberSibling" ToRole="ToRole_assoc_MemberSibling"/>
+        <NavigationProperty Name="to_Crew" Relationship="ZVOYAGE_SRV.assoc_MemberCrew" FromRole="FromRole_assoc_MemberCrew" ToRole="ToRole_assoc_MemberCrew"/>
       </EntityType>
       <EntityType Name="I_DraftAdministrativeDataType" sap:label="Draft Administration Data" sap:content-version="1">
         <Key>
@@ -221,12 +237,35 @@
         <End Type="ZVOYAGE_SRV.ZC_CrewTPType" Multiplicity="1" Role="FromRole_assoc_CrewSibling"/>
         <End Type="ZVOYAGE_SRV.ZC_CrewTPType" Multiplicity="0..1" Role="ToRole_assoc_CrewSibling"/>
       </Association>
+      <Association Name="assoc_CrewMember" sap:content-version="1">
+        <End Type="ZVOYAGE_SRV.ZC_CrewTPType" Multiplicity="1" Role="FromRole_assoc_CrewMember">
+          <OnDelete Action="Cascade"/>
+        </End>
+        <End Type="ZVOYAGE_SRV.ZC_CrewMemberTPType" Multiplicity="*" Role="ToRole_assoc_CrewMember"/>
+      </Association>
+      <Association Name="assoc_MemberSibling" sap:content-version="1">
+        <End Type="ZVOYAGE_SRV.ZC_CrewMemberTPType" Multiplicity="1" Role="FromRole_assoc_MemberSibling"/>
+        <End Type="ZVOYAGE_SRV.ZC_CrewMemberTPType" Multiplicity="0..1" Role="ToRole_assoc_MemberSibling"/>
+      </Association>
+      <Association Name="assoc_MemberCrew" sap:content-version="1">
+        <End Type="ZVOYAGE_SRV.ZC_CrewMemberTPType" Multiplicity="*" Role="FromRole_assoc_MemberCrew"/>
+        <End Type="ZVOYAGE_SRV.ZC_CrewTPType" Multiplicity="1" Role="ToRole_assoc_MemberCrew"/>
+        <ReferentialConstraint>
+          <Principal Role="ToRole_assoc_MemberCrew">
+            <PropertyRef Name="CrewUUID"/>
+          </Principal>
+          <Dependent Role="FromRole_assoc_MemberCrew">
+            <PropertyRef Name="CrewUUID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
       <EntityContainer Name="ZVOYAGE_SRV_Entities" m:IsDefaultEntityContainer="true" sap:message-scope-supported="true" sap:supported-formats="atom json xlsx">
         <EntitySet Name="ZC_VoyageTP" EntityType="ZVOYAGE_SRV.ZC_VoyageTPType" sap:content-version="1"/>
         <EntitySet Name="ZC_VoyageLegTP" EntityType="ZVOYAGE_SRV.ZC_VoyageLegTPType" sap:content-version="1"/>
         <EntitySet Name="ZC_VoyageStopTP" EntityType="ZVOYAGE_SRV.ZC_VoyageStopTPType" sap:content-version="1"/>
         <EntitySet Name="ZC_VoyageNoteTP" EntityType="ZVOYAGE_SRV.ZC_VoyageNoteTPType" sap:content-version="1"/>
         <EntitySet Name="ZC_CrewTP" EntityType="ZVOYAGE_SRV.ZC_CrewTPType" sap:content-version="1"/>
+        <EntitySet Name="ZC_CrewMemberTP" EntityType="ZVOYAGE_SRV.ZC_CrewMemberTPType" sap:content-version="1"/>
         <EntitySet Name="I_DraftAdministrativeData" EntityType="ZVOYAGE_SRV.I_DraftAdministrativeDataType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:addressable="false" sap:content-version="1"/>
         <AssociationSet Name="assoc_VoyageAdmin" Association="ZVOYAGE_SRV.assoc_VoyageAdmin" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
           <End EntitySet="ZC_VoyageTP" Role="FromRole_assoc_VoyageAdmin"/>
@@ -275,6 +314,18 @@
         <AssociationSet Name="assoc_CrewSibling" Association="ZVOYAGE_SRV.assoc_CrewSibling" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
           <End EntitySet="ZC_CrewTP" Role="FromRole_assoc_CrewSibling"/>
           <End EntitySet="ZC_CrewTP" Role="ToRole_assoc_CrewSibling"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_CrewMember" Association="ZVOYAGE_SRV.assoc_CrewMember" sap:content-version="1">
+          <End EntitySet="ZC_CrewTP" Role="FromRole_assoc_CrewMember"/>
+          <End EntitySet="ZC_CrewMemberTP" Role="ToRole_assoc_CrewMember"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_MemberSibling" Association="ZVOYAGE_SRV.assoc_MemberSibling" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_CrewMemberTP" Role="FromRole_assoc_MemberSibling"/>
+          <End EntitySet="ZC_CrewMemberTP" Role="ToRole_assoc_MemberSibling"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_MemberCrew" Association="ZVOYAGE_SRV.assoc_MemberCrew" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_CrewMemberTP" Role="FromRole_assoc_MemberCrew"/>
+          <End EntitySet="ZC_CrewTP" Role="ToRole_assoc_MemberCrew"/>
         </AssociationSet>
         <FunctionImport Name="ZC_VoyageTPEdit" ReturnType="ZVOYAGE_SRV.ZC_VoyageTPType" EntitySet="ZC_VoyageTP" m:HttpMethod="POST" sap:action-for="ZVOYAGE_SRV.ZC_VoyageTPType" sap:applicable-path="Edit_ac">
           <Parameter Name="VoyageID" Type="Edm.String" Mode="In" MaxLength="10" sap:label="Voyage"/>
@@ -382,6 +433,11 @@
             <PropertyValue Property="EditAction" String="ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_CrewTPEdit"/>
             <PropertyValue Property="PreparationAction" String="ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/C0FFEE1234567890ABCDEF0123Preparation"/>
           </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_CrewMemberTP" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Common.DraftNode">
+          <Record/>
         </Annotation>
       </Annotations>
     </Schema>

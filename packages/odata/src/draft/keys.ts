@@ -3,6 +3,9 @@ import type { ServiceModel } from "../edm/model";
 import type { DraftDescriptor } from "./descriptor";
 import { ACTIVE_KEY_VALUES, DRAFT_KEY, draftMembers } from "./members";
 
+/** SADL's member naming the saved row's UUID on a type whose draft rows have a UUID of their own. */
+const ACTIVE_UUID = "ActiveUUID";
+
 /**
  * The key an app knows and the key on the wire. An app knows the business key alone
  * (`ContactId`); the service keys every row of a draft-enabled set with `IsActiveEntity` too, and
@@ -59,12 +62,15 @@ const unassigned = (value: unknown) =>
  * The app key of a row a draft holds; `undefined` while a part the service assigns (a computed,
  * create-less or defaulted key property) is still empty there (`''`, zeros, the zero GUID): it
  * gets its value when the draft is activated, and a key with the empty one would name no row.
+ * Also `undefined` on a type whose draft rows have a UUID of their own (SADL's `ActiveUUID`
+ * shape): the draft's key is not the saved row's.
  */
 export function assignedKey(
   model: ServiceModel,
   entityType: string,
   key: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
+  if (draftMembers(model, entityType)?.hidden.has(ACTIVE_UUID)) return undefined;
   const app = appKey(model, entityType, key);
   const properties = structuredMembers(entityType, "entity", model)?.properties ?? {};
   const empty = Object.keys(app).some((name) => {

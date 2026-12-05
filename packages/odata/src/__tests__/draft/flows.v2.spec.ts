@@ -401,6 +401,33 @@ describe("draft flows on OData v2: SADL nodes", () => {
     expect(error).toMatchObject({ status: 400, target: "Port" });
     expect(flow.sent.at(-1)).toBe(DISCARD);
   });
+
+  it("inserts a crew member (ActiveUUID shape): no key, the draft row's UUID is not the saved row's", async () => {
+    const CREW = "88888888-8888-4888-8888-888888888888";
+    const DRAFT_MEMBER = "99999999-9999-4999-8999-999999999999";
+    const flow = fakeFlow(SADL, [
+      ok({ d: { CrewUUID: D, ActiveUUID: CREW, IsActiveEntity: false, CrewName: "Blue" } }),
+      ok(
+        { d: { MemberUUID: DRAFT_MEMBER, ActiveUUID: null, CrewUUID: D, IsActiveEntity: false } },
+        {},
+        201,
+      ),
+      ok({ d: { CrewUUID: D, IsActiveEntity: false } }),
+      ok({ d: { CrewUUID: CREW, IsActiveEntity: true, CrewName: "Blue" } }),
+    ]);
+    const result = await draftCreate(flow.context, descriptor("ZC_CrewMemberTP"), {
+      CrewUUID: CREW,
+      MemberName: "Ishmael",
+    });
+    expect(flow.sent).toEqual([
+      `POST ZC_CrewTPEdit?CrewUUID=guid'${CREW}'&IsActiveEntity=true&PreserveChanges=true`,
+      `POST ZC_CrewTP(CrewUUID=guid'${D}',IsActiveEntity=false)/to_Member {"MemberName":"Ishmael"}`,
+      `POST C0FFEE1234567890ABCDEF0123Preparation?CrewUUID=guid'${D}'&IsActiveEntity=false`,
+      `POST ZC_CrewTPActivation?CrewUUID=guid'${D}'&IsActiveEntity=false`,
+    ]);
+    expect(result).not.toHaveProperty("key");
+    flow.done();
+  });
 });
 
 describe("draft flows on OData v2: leftovers", () => {

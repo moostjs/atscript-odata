@@ -97,5 +97,11 @@ describe("draft keys", () => {
       assignedKey(sadl(), stops, { ...draft, VoyageID: "1", LegNo: "0010", StopNo: "0000" }),
     ).toEqual({ VoyageID: "1", LegNo: "0010", StopNo: "0000" });
     expect(assignedKey(sadl(), "ZVOYAGE_SRV.ZC_CrewTPType", { CrewUUID: ZERO })).toBeUndefined();
+    // SADL's ActiveUUID shape: a draft row's UUID is its own, never the saved row's key.
+    const members = "ZVOYAGE_SRV.ZC_CrewMemberTPType";
+    const member = "77777777-7777-4777-8777-777777777777";
+    expect(
+      assignedKey(sadl(), members, { MemberUUID: member, IsActiveEntity: false }),
+    ).toBeUndefined();
   });
 });

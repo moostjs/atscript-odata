@@ -78,7 +78,7 @@ Until a leftover is discarded, the service's own rules apply: SAP Fiori users ca
 - **No long-lived drafts.** Editing across requests, autosave, resuming later and shared work in progress are your app's design, not the library's ([drafts as app data](/from-cap/atscript-db#drafts)).
 - **Some writes stay refused:** inserts of roots the service creates only through a NewAction; child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
 - **SAP CAP over OData v2: no child-row inserts.** Its v2 metadata names no foreign key from a child row to its parent, so child rows can be changed and deleted there, not created. On OData v4 they can.
-- **A new child row's key** comes from the service's answer. Where the service numbers the row only when the draft is saved, the insert answers no key.
+- **A new child row's key** comes from the service's answer. Where the service numbers the row only when the draft is saved, or gives a draft row a UUID of its own (SAP Gateway's `ActiveUUID` shape), the insert answers no key.
 - **Warnings don't stop a save.** They come back with the result as its messages; no one is asked to confirm them.
 - **Replace on SAP CAP.** A replace (`PUT`) on an SAP CAP draft set fails when the service turns on `cds.odata.put_as_replace` (SAP CAP answers `500`), on v4 and v2. Use update there. On other services a replace on a draft is untested.
 
