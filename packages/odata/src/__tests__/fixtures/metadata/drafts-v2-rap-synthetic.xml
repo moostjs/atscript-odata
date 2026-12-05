@@ -8,6 +8,8 @@
     (v4-style, inside a v2 document) declares its ETag.
   - ZC_KiteLineTP: a node keyed (LineUUID, IsActiveEntity), with no ETag.
   - Its Prepare import is gated by Prepare_ac (sap:applicable-path), RAP's name for it.
+  - Its record names a copy among its AdditionalNewActions (ZC_KiteTPCopy, gated by Copy_ac);
+    ZC_KiteTPFly is a business action (gated by Fly_ac).
 -->
 <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
     xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
@@ -30,6 +32,8 @@
         </Key>
         <Property Name="Edit_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
         <Property Name="Prepare_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
+        <Property Name="Copy_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
+        <Property Name="Fly_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
         <Property Name="KiteUUID" Type="Edm.Guid" Nullable="false" sap:label="Kite UUID" sap:creatable="false" sap:updatable="false"/>
         <Property Name="KiteName" Type="Edm.String" MaxLength="40" sap:label="Name"/>
         <Property Name="Colour" Type="Edm.String" MaxLength="20" sap:label="Colour"/>
@@ -153,11 +157,24 @@
           <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
           <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
         </FunctionImport>
+        <FunctionImport Name="ZC_KiteTPCopy" ReturnType="cds_zui_kites.ZC_KiteTPType" EntitySet="ZC_KiteTP" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType" sap:applicable-path="Copy_ac">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+        </FunctionImport>
+        <FunctionImport Name="ZC_KiteTPFly" ReturnType="cds_zui_kites.ZC_KiteTPType" EntitySet="ZC_KiteTP" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType" sap:applicable-path="Fly_ac" sap:label="Fly">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+        </FunctionImport>
       </EntityContainer>
       <Annotations Target="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTP" xmlns="http://docs.oasis-open.org/odata/ns/edm">
         <Annotation Term="Common.DraftRoot">
           <Record>
             <PropertyValue Property="ActivationAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPActivate"/>
+            <PropertyValue Property="AdditionalNewActions">
+              <Collection>
+                <String>cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPCopy</String>
+              </Collection>
+            </PropertyValue>
             <PropertyValue Property="DiscardAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPDiscard"/>
             <PropertyValue Property="EditAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPEdit"/>
             <PropertyValue Property="PreparationAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPPrepare"/>

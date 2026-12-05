@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { draftMembers, isDraftMember } from "../../draft";
-import { own } from "../../edm/names";
+import { own, VOCABULARY } from "../../edm/names";
 import { pruneModel } from "../../emit/prune-model";
 import { draftsV4, featuresV4 } from "../codec/helpers";
 import { cap, changed, rap, rapV2, sadl, NS } from "./helpers";
@@ -59,10 +59,27 @@ describe("draft members", () => {
     }
     // ZC_VoyageTPActivate is a business action beside the record's ZC_VoyageTPActivation.
     expect(isDraftMember(sadl(), voyages, "Activate_ac")).toBe(false);
-    // A model pruned for shipping hides the same properties: it keeps the root's records and
-    // draft actions (it leaves the DraftAdministrativeData navigation out with its type).
+    // A copy the record names among its AdditionalNewActions (a collection), as RAP on v2 does;
+    // ZC_KiteTPFly is a business action.
+    expect(isDraftMember(rapV2(), kites, "Copy_ac")).toBe(true);
+    expect(isDraftMember(rapV2(), kites, "Fly_ac")).toBe(false);
+    // The same import named as the record's CopyAction, NewAction or ResumeAction.
+    for (const member of ["CopyAction", "NewAction", "ResumeAction"]) {
+      const named = changed(rapV2(), (m) => {
+        const record = m.entitySets.ZC_KiteTP!.annotations[
+          `@${VOCABULARY.Common}.DraftRoot`
+        ] as Record<string, unknown>;
+        delete record.AdditionalNewActions;
+        record[member] = "cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPCopy";
+      });
+      expect(isDraftMember(named, kites, "Copy_ac"), member).toBe(true);
+    }
+    // A model pruned for shipping hides the same properties: it keeps the root's records, its
+    // draft actions and the copy, whose gate only the import tells (it leaves the
+    // DraftAdministrativeData navigation out with its type).
     for (const [full, set, type, gate] of [
       [rapV2(), "ZC_KiteLineTP", kites, "Prepare_ac"],
+      [rapV2(), "ZC_KiteLineTP", kites, "Copy_ac"],
       [sadl(), "ZC_VoyageStopTP", voyages, "Edit_ac"],
       [sadl(), "ZC_VoyageStopTP", "ZVOYAGE_SRV.ZC_VoyageLegTPType", "Preparation_ac"],
     ] as const) {

@@ -105,8 +105,11 @@ describe("what an app sees of a draft-enabled set", () => {
       const text = printAs(planService(model, { service: "svc" }));
       expect(text).toContain(`export interface ${kept} `);
       // `DraftAdministrativeData` (SAP CAP), `I_DraftAdministrativeDataType` (RAP, SADL), and
-      // the type of SAP CAP's `DraftMessages`; the gates of the draft steps (RAP v2's `Prepare_ac`).
-      expect(text).not.toMatch(/DraftAdministrativeData|DRAFT_|DraftUUID|Prepare_ac|Edit_ac/);
+      // the type of SAP CAP's `DraftMessages`; the gates of the draft steps (RAP v2's `Prepare_ac`,
+      // its copy's `Copy_ac`).
+      expect(text).not.toMatch(
+        /DraftAdministrativeData|DRAFT_|DraftUUID|Prepare_ac|Edit_ac|Copy_ac/,
+      );
       // The draft operations' own types: RAP-on-v2's Prepare and Discard return, SADL's Validation.
       expect(text).not.toMatch(/DummyFunctionImportResult|DraftValidationResult/);
       // Nor does a model shipped without a selection hold them.
@@ -134,6 +137,7 @@ describe("what an app sees of a draft-enabled set", () => {
     );
     // A business action's gate is a field as any other.
     expect(printAs(planService(sadl(), { service: "svc" }))).toMatch(/Activate_ac\?: boolean/);
+    expect(printAs(planService(rapV2(), { service: "svc" }))).toMatch(/Fly_ac\?: boolean/);
     // Named in a selection, a set of them is not generated either: the report says why.
     const asked = planService(sadl(), {
       service: "svc",
@@ -168,7 +172,8 @@ describe("what an app sees of a draft-enabled set", () => {
         .operations.map((op) => op.localName)
         .toSorted(),
     ).toEqual(["Activate", "Discard", "Edit", "Prepare"]);
-    // OData v2: the imports its draft records name with their container, a dummy return left out.
+    // OData v2: the imports its draft records name with their container, a dummy return left out;
+    // the copy, whose gate (Copy_ac) only it tells to be draft machinery; the business action.
     expect(
       pruneModel(rapV2(), { entitySets: ["ZC_KiteLineTP"] }).operations.map((op) => [
         op.name,
@@ -179,6 +184,8 @@ describe("what an app sees of a draft-enabled set", () => {
       ["ZC_KiteTPActivate", "cds_zui_kites.ZC_KiteTPType"],
       ["ZC_KiteTPPrepare", undefined],
       ["ZC_KiteTPDiscard", undefined],
+      ["ZC_KiteTPCopy", "cds_zui_kites.ZC_KiteTPType"],
+      ["ZC_KiteTPFly", "cds_zui_kites.ZC_KiteTPType"],
     ]);
   });
 

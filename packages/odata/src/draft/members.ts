@@ -48,7 +48,10 @@ const DRAFT_MEMBERS: ReadonlySet<string> = new Set([
   "SiblingEntity",
 ]);
 
-/** The draft record terms, and their members that name a draft step's operation. */
+/**
+ * The draft record terms, and their members that name a draft step's operation (one name, or a
+ * collection of them: `AdditionalNewActions`).
+ */
 const DRAFT_RECORDS = [`@${VOCABULARY.Common}.DraftRoot`, `@${VOCABULARY.Common}.DraftNode`];
 const RECORD_STEPS = [
   "EditAction",
@@ -56,12 +59,16 @@ const RECORD_STEPS = [
   "ActivationAction",
   "ValidationFunction",
   "DiscardAction",
+  "CopyAction",
+  "NewAction",
+  "AdditionalNewActions",
+  "ResumeAction",
 ];
 
 /**
  * The properties that gate the draft steps a set's draft record names: their v2
- * `sap:applicable-path` (`Edit_ac`, RAP's `Prepare_ac`). A business operation's gate stays
- * (`Activate_ac` of an `…Activate` beside SADL's `…Activation`).
+ * `sap:applicable-path` (`Edit_ac`, RAP's `Prepare_ac`, a copy's `Copy_ac`). A business
+ * operation's gate stays (`Activate_ac` of an `…Activate` beside SADL's `…Activation`).
  */
 function recordGates(model: ServiceModel, set: EntitySetModel): string[] {
   const chain = new Set(typeChain(model.entityTypes, set.entityType).map((type) => type.name));
@@ -70,14 +77,16 @@ function recordGates(model: ServiceModel, set: EntitySetModel): string[] {
     const record = own(set.annotations, term);
     if (!isObject(record)) continue;
     for (const member of RECORD_STEPS) {
-      const reference = record[member];
-      if (typeof reference !== "string") continue;
-      // `Ns.Container/Import`, `Ns.Action(Ns.Type)`.
-      const name = reference.replace(/\(.*\)$/, "").replace(/^.*\//, "");
-      for (const operation of model.operations) {
-        const gate = operation.available;
-        const bound = operation.binding && chain.has(operation.binding.type.name);
-        if (gate && !gate.includes(".") && bound && answersTo(operation, name)) gates.push(gate);
+      const value = record[member];
+      for (const reference of Array.isArray(value) ? value : [value]) {
+        if (typeof reference !== "string") continue;
+        // `Ns.Container/Import`, `Ns.Action(Ns.Type)`.
+        const name = reference.replace(/\(.*\)$/, "").replace(/^.*\//, "");
+        for (const operation of model.operations) {
+          const gate = operation.available;
+          const bound = operation.binding && chain.has(operation.binding.type.name);
+          if (gate && !gate.includes(".") && bound && answersTo(operation, name)) gates.push(gate);
+        }
       }
     }
   }
@@ -139,6 +148,22 @@ export function draftMembers(model: ServiceModel, entityType: string): DraftMemb
 /** Whether member `name` of the entity type is draft machinery, which an app never sees. */
 export function isDraftMember(model: ServiceModel, entityType: string, name: string): boolean {
   return draftTypes(model).get(entityType)?.hidden.has(name) === true;
+}
+
+/**
+ * Whether a draft operation alone tells that its gate is draft machinery: a gate no fixed name
+ * covers (a copy's `Copy_ac`). A model pruned for shipping keeps such an operation, so that it
+ * hides the same gate.
+ */
+export function gatesDraftMember(model: ServiceModel, operation: OperationModel): boolean {
+  const gate = operation.available;
+  return (
+    operation.draft === true &&
+    typeof gate === "string" &&
+    !DRAFT_MEMBERS.has(gate) &&
+    operation.binding !== undefined &&
+    isDraftMember(model, operation.binding.type.name, gate)
+  );
 }
 
 /**

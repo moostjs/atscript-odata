@@ -106,7 +106,7 @@ POST  OrderSetActivation?OrderId='4500000001'&DraftUUID=guid'<the draft's>'&IsAc
 
 ## Upgrading {#upgrading}
 
-Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `IsActiveEntity`, `HasActiveEntity`, `HasDraftEntity`, `DraftUUID` and the other draft fields, and the `DraftAdministrativeData` and `SiblingEntity` relations. Their key changes to the business key alone (`ID`, not `ID` and `IsActiveEntity`). Drop `IsActiveEntity` from your keys and filters. The draft machinery's own types and sets (`DraftAdministrativeData`, `I_DraftAdministrativeData`, the type of SAP CAP's draft messages, types only the draft actions return) and the OData v2 fields that gate the draft actions (`Edit_ac`, RAP's `Prepare_ac`) are no longer generated either.
+Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `IsActiveEntity`, `HasActiveEntity`, `HasDraftEntity`, `DraftUUID` and the other draft fields, and the `DraftAdministrativeData` and `SiblingEntity` relations. Their key changes to the business key alone (`ID`, not `ID` and `IsActiveEntity`). Drop `IsActiveEntity` from your keys and filters. The draft machinery's own types and sets (`DraftAdministrativeData`, `I_DraftAdministrativeData`, the type of SAP CAP's draft messages, types only the draft actions return) and the OData v2 fields that gate the draft actions (`Edit_ac`, RAP's `Prepare_ac`, a draft copy's `Copy_ac`) are no longer generated either.
 
 ## DOs and DON'Ts
 

@@ -1,4 +1,5 @@
 import { draftAnnotations, isDraftAction } from "../draft/descriptor";
+import { gatesDraftMember } from "../draft/members";
 import { bindingOf, operationName, sameBinding } from "../edm/operations";
 import type {
   ComplexTypeModel,
@@ -56,7 +57,8 @@ interface Coverage {
  *
  * The operations are those `planService` selects (`ServicePlan.operations`): none
  * `operations.exclude` names, none it lists as skipped. Of the draft lifecycle operations, which
- * are never generated, only the actions the draft steps of a kept draft root call stay, and of
+ * are never generated, only the actions the draft steps of a kept draft root call stay, and those
+ * whose gate (`sap:applicable-path`) only they tell to be draft machinery (a copy's), and of
  * the raw annotations only those of a draft-enabled set that the draft steps read (`DraftRoot`,
  * `NavigationRestrictions`). A property whose complex or enumeration type is left out (the
  * draft machinery's `DraftMessages`) is left out too.
@@ -138,9 +140,11 @@ export function pruneByPlan(
       ) ?? false
     );
   };
-  // The draft steps' actions of a kept root: bound to a kept type.
+  // The draft steps' actions of a kept root, and a draft operation whose gate it alone tells to be
+  // draft machinery (a copy's `Copy_ac`): bound to a kept type.
   const draftAction = (op: OperationModel) =>
-    isDraftAction(model, op) && covers("entityTypes", op.binding!.type.name);
+    (isDraftAction(model, op) || gatesDraftMember(model, op)) &&
+    covers("entityTypes", op.binding!.type.name);
   const operation = (op: OperationModel): OperationModel | undefined => {
     const chosen = selected(op);
     if (!chosen && !draftAction(op)) return undefined;
