@@ -1,6 +1,7 @@
 import { structuredMembers } from "../codec/types";
-import type { OperationModel, ServiceModel } from "../edm/model";
-import { own, typeChain } from "../edm/names";
+import type { EntitySetModel, OperationModel, ServiceModel } from "../edm/model";
+import { isObject, own, typeChain, VOCABULARY } from "../edm/names";
+import { answersTo } from "../edm/operations";
 
 /**
  * Which members of a draft-enabled entity type are the service's draft machinery: the parts of
@@ -37,15 +38,51 @@ const DRAFT_MEMBERS: ReadonlySet<string> = new Set([
   // `DraftAdministrativeData`.
   "DraftMessages",
   "DraftAdministrativeData_DraftUUID",
-  // OData v2: whether a draft operation can be called on the entity.
-  "Edit_ac",
-  "Activation_ac",
+  // OData v2: whether a node's Preparation or a Validation can be called on the entity, which a
+  // model pruned for shipping cannot tell from the operations (it keeps neither). The gates of
+  // the other draft operations come from the set's record (see `recordGates`).
   "Preparation_ac",
   "Validation_ac",
   // Navigations.
   "DraftAdministrativeData",
   "SiblingEntity",
 ]);
+
+/** The draft record terms, and their members that name a draft step's operation. */
+const DRAFT_RECORDS = [`@${VOCABULARY.Common}.DraftRoot`, `@${VOCABULARY.Common}.DraftNode`];
+const RECORD_STEPS = [
+  "EditAction",
+  "PreparationAction",
+  "ActivationAction",
+  "ValidationFunction",
+  "DiscardAction",
+];
+
+/**
+ * The properties that gate the draft steps a set's draft record names: their v2
+ * `sap:applicable-path` (`Edit_ac`, RAP's `Prepare_ac`). A business operation's gate stays
+ * (`Activate_ac` of an `…Activate` beside SADL's `…Activation`).
+ */
+function recordGates(model: ServiceModel, set: EntitySetModel): string[] {
+  const chain = new Set(typeChain(model.entityTypes, set.entityType).map((type) => type.name));
+  const gates: string[] = [];
+  for (const term of DRAFT_RECORDS) {
+    const record = own(set.annotations, term);
+    if (!isObject(record)) continue;
+    for (const member of RECORD_STEPS) {
+      const reference = record[member];
+      if (typeof reference !== "string") continue;
+      // `Ns.Container/Import`, `Ns.Action(Ns.Type)`.
+      const name = reference.replace(/\(.*\)$/, "").replace(/^.*\//, "");
+      for (const operation of model.operations) {
+        const gate = operation.available;
+        const bound = operation.binding && chain.has(operation.binding.type.name);
+        if (gate && !gate.includes(".") && bound && answersTo(operation, name)) gates.push(gate);
+      }
+    }
+  }
+  return gates;
+}
 
 /** The draft machinery of one draft-enabled entity type. */
 export interface DraftMembers {
@@ -67,17 +104,24 @@ function draftTypes(model: ServiceModel): Map<string, DraftMembers> {
   let types = memo.get(model);
   if (types) return types;
   types = new Map();
+  // The gates of the draft steps the records of a type's sets name.
+  const gates = new Map<string, Set<string>>();
   for (const set of Object.values(model.entitySets)) {
-    if (!set.capabilities.draft || types.has(set.entityType)) continue;
-    const members = structuredMembers(set.entityType, "entity", model);
+    if (!set.capabilities.draft) continue;
+    const ofType = gates.get(set.entityType) ?? new Set();
+    for (const gate of recordGates(model, set)) ofType.add(gate);
+    gates.set(set.entityType, ofType);
+  }
+  for (const [entityType, gated] of gates) {
+    const members = structuredMembers(entityType, "entity", model);
     if (!members?.key.includes(DRAFT_KEY)) continue;
     const { key, properties, navigations } = members;
     const hidden = new Set(
-      [...Object.keys(properties), ...Object.keys(navigations)].filter((name) =>
-        DRAFT_MEMBERS.has(name),
+      [...Object.keys(properties), ...Object.keys(navigations)].filter(
+        (name) => DRAFT_MEMBERS.has(name) || (gated.has(name) && own(properties, name)),
       ),
     );
-    types.set(set.entityType, {
+    types.set(entityType, {
       hidden,
       key: key.filter((name) => !Object.hasOwn(ACTIVE_KEY_VALUES, name)),
       draftKey: key.filter((name) => Object.hasOwn(ACTIVE_KEY_VALUES, name)),

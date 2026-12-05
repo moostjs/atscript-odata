@@ -5,7 +5,8 @@
   invented.
 
   - ZC_VoyageTP: a draft root keyed (VoyageID, DraftUUID, IsActiveEntity), its VoyageID late
-    numbered (assigned by the service); its draft records name the imports with their container.
+    numbered (assigned by the service); its draft records name the imports with their container;
+    ZC_VoyageTPActivate beside its ZC_VoyageTPActivation is a business action (gated by Activate_ac).
   - ZC_VoyageLegTP: a node under it (to_Leg / to_Voyage), its LegNo assigned by the service.
   - ZC_VoyageStopTP: a node under the legs with no navigation back; the legs' own constraint
     holds its parent key.
@@ -36,6 +37,7 @@
         <Property Name="Edit_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
         <Property Name="Preparation_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
         <Property Name="Validation_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
+        <Property Name="Activate_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
         <Property Name="VoyageID" Type="Edm.String" Nullable="false" MaxLength="10" sap:display-format="UpperCase" sap:label="Voyage" sap:creatable="false" sap:updatable="false"/>
         <Property Name="Title" Type="Edm.String" MaxLength="40" sap:label="Title"/>
         <Property Name="Captain" Type="Edm.String" MaxLength="40" sap:label="Captain"/>
@@ -349,6 +351,11 @@
           <Parameter Name="DraftUUID" Type="Edm.Guid" Mode="In" sap:label="Key"/>
           <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
           <Parameter Name="SideEffectsQualifier" Type="Edm.String" Mode="In" Nullable="true" sap:label="SideEffectsQualifier"/>
+        </FunctionImport>
+        <FunctionImport Name="ZC_VoyageTPActivate" ReturnType="ZVOYAGE_SRV.ZC_VoyageTPType" EntitySet="ZC_VoyageTP" m:HttpMethod="POST" sap:action-for="ZVOYAGE_SRV.ZC_VoyageTPType" sap:applicable-path="Activate_ac" sap:label="Set Sail">
+          <Parameter Name="VoyageID" Type="Edm.String" Mode="In" MaxLength="10" sap:label="Voyage"/>
+          <Parameter Name="DraftUUID" Type="Edm.Guid" Mode="In" sap:label="Key"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
         </FunctionImport>
         <FunctionImport Name="ZC_VoyageLegTPPreparation" ReturnType="ZVOYAGE_SRV.ZC_VoyageLegTPType" EntitySet="ZC_VoyageLegTP" m:HttpMethod="POST" sap:action-for="ZVOYAGE_SRV.ZC_VoyageLegTPType" sap:applicable-path="Preparation_ac">
           <Parameter Name="VoyageID" Type="Edm.String" Mode="In" MaxLength="10" sap:label="Voyage"/>

@@ -105,9 +105,11 @@ describe("what an app sees of a draft-enabled set", () => {
       const text = printAs(planService(model, { service: "svc" }));
       expect(text).toContain(`export interface ${kept} `);
       // `DraftAdministrativeData` (SAP CAP), `I_DraftAdministrativeDataType` (RAP, SADL), and
-      // the type of SAP CAP's `DraftMessages`.
-      expect(text).not.toMatch(/DraftAdministrativeData|DRAFT_|DraftUUID/);
+      // the type of SAP CAP's `DraftMessages`; the gates of the draft steps (RAP v2's `Prepare_ac`).
+      expect(text).not.toMatch(/DraftAdministrativeData|DRAFT_|DraftUUID|Prepare_ac|Edit_ac/);
     }
+    // A business action's gate is a field as any other.
+    expect(printAs(planService(sadl(), { service: "svc" }))).toMatch(/Activate_ac\?: boolean/);
     // Named in a selection, a set of them is not generated either: the report says why.
     const asked = planService(sadl(), {
       service: "svc",

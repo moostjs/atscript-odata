@@ -7,6 +7,7 @@
     sharing KiteUUID; its draft record names a DiscardAction; Core.OptimisticConcurrency
     (v4-style, inside a v2 document) declares its ETag.
   - ZC_KiteLineTP: a node keyed (LineUUID, IsActiveEntity), with no ETag.
+  - Its Prepare import is gated by Prepare_ac (sap:applicable-path), RAP's name for it.
 -->
 <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
     xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
@@ -28,6 +29,7 @@
           <PropertyRef Name="IsActiveEntity"/>
         </Key>
         <Property Name="Edit_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
+        <Property Name="Prepare_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
         <Property Name="KiteUUID" Type="Edm.Guid" Nullable="false" sap:label="Kite UUID" sap:creatable="false" sap:updatable="false"/>
         <Property Name="KiteName" Type="Edm.String" MaxLength="40" sap:label="Name"/>
         <Property Name="Colour" Type="Edm.String" MaxLength="20" sap:label="Colour"/>
@@ -139,7 +141,7 @@
           <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
           <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
         </FunctionImport>
-        <FunctionImport Name="ZC_KiteTPPrepare" ReturnType="cds_zui_kites.DummyFunctionImportResult" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType">
+        <FunctionImport Name="ZC_KiteTPPrepare" ReturnType="cds_zui_kites.DummyFunctionImportResult" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType" sap:applicable-path="Prepare_ac">
           <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
           <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
         </FunctionImport>

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { draftMembers, isDraftMember } from "../../draft";
+import { own } from "../../edm/names";
+import { pruneModel } from "../../emit/prune-model";
 import { draftsV4, featuresV4 } from "../codec/helpers";
-import { cap, changed, rap, NS } from "./helpers";
+import { cap, changed, rap, rapV2, sadl, NS } from "./helpers";
 
 describe("draft members", () => {
   it("lists the draft machinery a RAP type has, and its app key", () => {
@@ -44,5 +46,33 @@ describe("draft members", () => {
     expect(draftMembers(draftsV4(), "demo.notes.v1.Note")?.key).toEqual(["ID"]);
     // A draft-enabled set whose key has no IsActiveEntity: nothing is draft machinery.
     expect(draftMembers(featuresV4(), "demo.shop.v1.Order")).toBeUndefined();
+  });
+
+  it("hides the gates of the draft steps a record names (v2 sap:applicable-path), never a business action's", () => {
+    // RAP on v2 gates its Prepare with Prepare_ac; SADL its steps with Edit_ac, Activation_ac, ….
+    const kites = "cds_zui_kites.ZC_KiteTPType";
+    expect(isDraftMember(rapV2(), kites, "Prepare_ac")).toBe(true);
+    expect(isDraftMember(rapV2(), kites, "Edit_ac")).toBe(true);
+    const voyages = "ZVOYAGE_SRV.ZC_VoyageTPType";
+    for (const gate of ["Edit_ac", "Activation_ac", "Preparation_ac", "Validation_ac"]) {
+      expect(isDraftMember(sadl(), voyages, gate), gate).toBe(true);
+    }
+    // ZC_VoyageTPActivate is a business action beside the record's ZC_VoyageTPActivation.
+    expect(isDraftMember(sadl(), voyages, "Activate_ac")).toBe(false);
+    // A model pruned for shipping hides the same properties: it keeps the root's records and
+    // draft actions (it leaves the DraftAdministrativeData navigation out with its type).
+    for (const [full, set, type, gate] of [
+      [rapV2(), "ZC_KiteLineTP", kites, "Prepare_ac"],
+      [sadl(), "ZC_VoyageStopTP", voyages, "Edit_ac"],
+      [sadl(), "ZC_VoyageStopTP", "ZVOYAGE_SRV.ZC_VoyageLegTPType", "Preparation_ac"],
+    ] as const) {
+      const pruned = pruneModel(full, { entitySets: [set] });
+      const properties = (model: typeof full) =>
+        [...draftMembers(model, type)!.hidden]
+          .filter((name) => own(model.entityTypes[type]!.properties, name))
+          .toSorted();
+      expect(properties(pruned)).toEqual(properties(full));
+      expect(properties(pruned)).toContain(gate);
+    }
   });
 });
