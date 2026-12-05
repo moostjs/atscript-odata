@@ -38,22 +38,20 @@ function pathOf(set: string, key: Record<string, unknown>, { model, ctx }: StepC
 }
 
 /**
- * A draft step's call of an OData v2 function import (`POST`, its parameters in the URL, no
- * body) declares `Content-Type: application/json`, under every dialect, as SAP's own v2
- * DraftController sends it: SAP CAP's v2 adapter reads the URL parameters only then, and without
- * `PreserveChanges` an Edit takes over another user's expired draft.
+ * The protocol of a draft step's call: an OData v2 function import (`POST`, its parameters in the
+ * URL, no body) declares `Content-Type: application/json` under every dialect
+ * (`v2OperationContentType`), as SAP's own v2 DraftController sends it: SAP CAP's v2 adapter
+ * reads the URL parameters only then, and without `PreserveChanges` an Edit takes over another
+ * user's expired draft.
  */
-function declaredJson(plan: OperationPlan): OperationPlan {
-  const { request } = plan;
-  if (request.method === "GET" || request.body !== undefined) return plan;
-  request.headers = { ...request.headers, "Content-Type": "application/json" };
-  return plan;
+function declaringJson(ctx: ProtocolContext): ProtocolContext {
+  return { ...ctx, dialect: { ...ctx.dialect, v2OperationContentType: true } };
 }
 
 /**
  * `Edit` on the root's active entity: `PreserveChanges=true` where the action declares it (an
  * existing draft is then reported, never overwritten), and `If-Match` the caller's version token
- * (`*` for a node's write, whose token is not the root's).
+ * (the root's `draftMatch` for a node's write, whose token is not the root's).
  */
 export function editStep(
   root: DraftDescriptor,
@@ -62,17 +60,15 @@ export function editStep(
   { model, ctx }: StepContext,
 ): OperationPlan {
   const actions = actionsOf(root);
-  return declaredJson(
-    planOperation(
-      {
-        operation: actions.edit,
-        ...(actions.preserveChanges ? { parameters: { PreserveChanges: true } } : {}),
-        bound: { entitySet: root.root, key },
-        etag,
-      },
-      model,
-      ctx,
-    ),
+  return planOperation(
+    {
+      operation: actions.edit,
+      ...(actions.preserveChanges ? { parameters: { PreserveChanges: true } } : {}),
+      bound: { entitySet: root.root, key },
+      etag,
+    },
+    model,
+    declaringJson(ctx),
   );
 }
 
@@ -86,12 +82,10 @@ function actionOnDraft(
   draft: Record<string, unknown>,
   { model, ctx }: StepContext,
 ): OperationPlan {
-  return declaredJson(
-    planOperation(
-      { operation, bound: { entitySet: root.root, key: draft }, etag: root.draftMatch },
-      model,
-      ctx,
-    ),
+  return planOperation(
+    { operation, bound: { entitySet: root.root, key: draft }, etag: root.draftMatch },
+    model,
+    declaringJson(ctx),
   );
 }
 
@@ -207,12 +201,7 @@ export function rootKeyStep(
   const last = hops.at(-1);
   const rootType = last ? model.entitySets[last.set]?.entityType : undefined;
   const select = (rootType === undefined ? undefined : draftMembers(model, rootType)?.key) ?? [];
-  if (!last || select.length === 0) {
-    throw new ODataWriteError("INVALID_BINDING", `${set} has no way to its draft root`, {
-      path: set,
-    });
-  }
-  if (hops.some((hop) => hop.navigation === undefined)) {
+  if (select.length === 0 || hops.some((hop) => hop.navigation === undefined)) {
     throw new ODataWriteError("INVALID_BINDING", `${set} has no way to its draft root`, {
       path: set,
     });
