@@ -55,26 +55,24 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 | Someone else has a draft or a lock on the record | `409` `CONFLICT` with the service's message; its entry has the service's code, else `DRAFT_LOCKED`. Their draft is never touched. |
 | The row changed since the caller's version token | `409` `VERSION_MISMATCH`, as on any set                                                                                           |
 | Activate (or Prepare) refuses the save           | the service's messages at their fields, as any `400` ([Messages by field](./errors#messages-by-field))                            |
-| Your own unsaved draft of the record             | see [Leftover drafts](#leftover-drafts)                                                                                           |
+| Your own draft of the record                     | discarded, and the save goes through: see [Your own drafts](#own-drafts)                                                          |
 
 On a child row's write, a message about that row's field lands on that field. A message about the root or another row is a message about the written row.
 
-## Leftover drafts {#leftover-drafts}
+## Your own drafts {#own-drafts}
 
-Every failed step discards its draft. Only a save that crashes midway (the process stops, the connection drops between Edit and Activate) can leave one behind, and the service then refuses the next save of that record.
+When the service refuses a save (or a delete) because a draft of the record exists that the same user made, both hosts discard that draft and send the request again, once. You save what you sent, at any age of the draft.
 
-- **On the Moost server** (a live space, `createODataSpace` with the service's URL), the next save or delete of that record discards the server's own leftover once it is more than 10 minutes old, then tries again, once. A younger one is a conflict with the service's message. The service sees only the server's technical user, who works in no other app. A space over an engine your app creates itself keeps that engine's policy: `report` by default, as in the browser.
-- **In the browser**, the user is the person, and their own draft may be unsaved work in an SAP Fiori® app. So it's always a conflict: "You have an unsaved draft of this record in another app."
-- **Another user's draft** is never touched, on either host.
-
-Until a leftover is discarded, the service's own rules apply: SAP Fiori users can take the record over after the lock time, and on SAP CAP 10 other clients' plain writes (without the draft steps) are refused while any draft of the record exists.
+- **That's any own draft:** one a save left behind when it crashed midway, and, in the browser, one the person left open in an SAP Fiori® app. Its unsaved changes are dropped.
+- **Another user's draft** is never touched, on either host, also after its lock has run out: the save is a `409` `CONFLICT` with the service's message.
+- **To keep the person's open work instead**, set `draftLeftovers: "report"` on the service: the browser client's registration, the Moost server's `createODataSpace`, or an engine you create. An own draft is then a conflict: "You have an unsaved draft of this record in another app."
 
 ## Limits {#limits}
 
 - **No version check on child rows.** A child-row write opens its root's draft with `If-Match: *` (on OData v2, with none where the root declares no version token): the caller's token is the child row's, not the root's.
 - **One more read for a child row on OData v2.** Its draft is found through `SiblingEntity` first.
 - **Writes run one after another.** Several rows in one call (an array insert) go one by one, and a draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, so it isn't atomic with the other writes in that batch. One engine also saves the writes of one record one after the other, so a double-click doesn't meet its own draft.
-- **Several servers, one technical user.** Two Moost server instances that share the service's user and save the same record at the same time can still meet each other's draft: the second gets a conflict, or, more than 10 minutes into the first save, could discard its draft. Such a save fails with the service's error; nothing is written half.
+- **Two saves of one record at the same time, by one user** (two Moost server instances sharing the service's user, or two browser tabs): the later one discards the earlier one's draft, and the earlier save fails with the service's error. Nothing is written half. One engine saves the writes of one record one after the other, so this needs two engines.
 - **No long-lived drafts.** Editing across requests, autosave, resuming later and shared work in progress are your app's design, not the library's ([drafts as app data](/from-cap/atscript-db#drafts)).
 - **Some writes stay refused:** inserts of roots the service creates only through a NewAction; child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it); child rows whose composition parents lead to another root than the one they are activated through (`Common.DraftActivationVia`). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
 - **SAP CAP over OData v2: no child-row inserts.** Its v2 metadata names no foreign key from a child row to its parent, so child rows can be changed and deleted there, not created. On OData v4 they can.
@@ -113,6 +111,7 @@ Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `I
 - Write to a draft-enabled set as to any other — don't call Edit or Activate yourself: they aren't generated.
 - Carry the row's `__etag` into a root's updates — a child row's write has no version check either way.
 - Show a `409` `CONFLICT` as "someone is editing this record" — don't retry it in a loop: the draft belongs to someone.
+- Set `draftLeftovers: "report"` where people keep drafts open in SAP Fiori apps and want them kept — by default a save drops the user's own open draft.
 - Give a new child row its parent's foreign key — the insert goes through that parent's draft.
 - Serve SAP CAP as OData v4 where you can — its v2 adapter's metadata lets child rows be changed but not created.
 - Use update rather than replace on SAP CAP draft sets — a `PUT` fails under `put_as_replace`.

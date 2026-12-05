@@ -159,8 +159,9 @@ A draft-enabled entity set (`Common.DraftRoot` / `Common.DraftNode`) shows its s
 never a draft, and its key is the business key: the generated types carry no `IsActiveEntity` or
 other draft field. A write to it runs the service's draft steps inside one save, on OData v4 and v2
 (Edit, the change, Prepare, Activate; the draft is discarded if a step fails), never inside a
-`$batch`. Someone else's draft or lock, and the user's own unsaved draft in another app, is a
-`ClientError` 409 `CONFLICT`. See
+`$batch`. Someone else's draft or lock is a `ClientError` 409 `CONFLICT`. The user's own draft of
+the record (also one left open in an SAP Fiori app) is discarded and the save goes through, unless
+the registration sets `draftLeftovers: "report"`. See
 [Draft-enabled Sets](https://odata.atscript.dev/guide/drafts).
 
 The metadata advertises exactly that: `crud` lists the reads the entity set supports and the

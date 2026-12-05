@@ -820,8 +820,8 @@ interface ODataServiceSettings {
   write?: WriteRequestOptions;
   /** false: an entity set is searchable only where the metadata says so. */
   search?: false;
-  /** An own draft that blocks a draft write: a conflict (report), or discarded when older than ten minutes (reclaim). */
-  draftLeftovers?: "report" | "reclaim";
+  /** An own draft that blocks a draft write: discarded and the request sent again (discard, default), or a conflict (report). */
+  draftLeftovers?: "discard" | "report";
   /** Where the engine logs what it fails no call for (a draft it could not discard). Default console.warn. */
   warn?: (message: string) => void;
 }
@@ -829,7 +829,7 @@ interface ODataServiceSettings {
 
 **`search: false`**: an entity set is searchable only where its metadata says so (a `Capabilities.SearchRestrictions` record whose `Searchable` is not false, v2 `sap:searchable="true"`: `EntitySetCapabilities.searchDeclared`), not by the OData v4 default, which takes every set without `SearchRestrictions` as searchable. For a v4 service that refuses `$search` and declares nothing (Northwind and other services built on WCF Data Services or ASP.NET Web API): the engine's model (`service.model`) then gives such sets `searchable: false`, `/meta` of both hosts says so (Atscript UI shows no search box), and a search is refused before any request (`ODataQueryError` `NOT_SEARCHABLE`). The engines of its value-help services take it too. On v2 it changes nothing: a v2 set is searchable only by `sap:searchable`. A space and a browser registration take it as one of their options.
 
-**`draftLeftovers`**: what a write to a draft-enabled set does when the service refuses its Edit (or a root's `DELETE`) because a draft of the record exists that the caller's user made. `"report"` (the default, the browser client's): a conflict, `ODataWriteError` `DRAFT_LOCKED` with the message "You have an unsaved draft of this record in another app.", since the draft may be the user's unsaved work in an SAP Fiori® app. `"reclaim"` (a Moost server's live space): a draft last changed more than ten minutes ago is the leftover of a write that crashed between its steps; it is discarded and the request sent again, once, and a younger one is a conflict with the service's message. For an engine whose user works in no other app. Another user's draft is always a conflict and never touched. The hosts set it on the engines they create, and their options don't take it; a space or registration over an engine at hand keeps that engine's. See [Leftover drafts](/guide/drafts#leftover-drafts).
+**`draftLeftovers`**: what a write to a draft-enabled set does when the service refuses its Edit (or a root's `DELETE`) because a draft of the record exists that the caller's user made. `"discard"` (the default, on both hosts): the draft is discarded, whatever its age, and the request sent again, once, so the save goes through with what was sent; in the browser that drops the unsaved changes of a draft the person left open in an SAP Fiori® app. `"report"`: a conflict, `ODataWriteError` `DRAFT_LOCKED` with the message "You have an unsaved draft of this record in another app.", for an app that keeps such work. Another user's draft is always a conflict and never touched. The browser client's registration and the Moost server's `createODataSpace` take it too. See [Your own drafts](/guide/drafts#own-drafts).
 
 **`warn`**: where the engine logs what it fails no call for: a draft it could not discard after a failed draft write (the service removes it later). Default `console.warn`; a Moost server's live space passes its logger.
 

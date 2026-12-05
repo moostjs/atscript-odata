@@ -10,8 +10,8 @@ import { isNamedError } from "../codec/errors";
  * - `DRAFT_NOT_SUPPORTED`: the entity set is draft-enabled, and its draft steps cannot carry the
  *   write (a root created through a NewAction, a node with no way to its root)
  * - `DRAFT_LOCKED`: a draft or a lock of the service blocks the write of a draft-enabled set:
- *   another user's draft, or an own one the host does not reclaim. The message is the service's
- *   (or the browser client's for an own draft); its `cause` the service's answer
+ *   another user's draft, or an own one under `draftLeftovers: "report"`. The message is the
+ *   service's (or, for an own draft, its own); its `cause` the service's answer
  * - `UNSUPPORTED_DEEP_UPDATE`: an update or replace payload carries related entities
  * - `UNSUPPORTED_NAVIGATION`: the navigation cannot be written through (one inside a complex
  *   value)

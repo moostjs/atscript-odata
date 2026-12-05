@@ -272,10 +272,7 @@ The options of [`createODataSpace`](#createodataspace): live, or over an engine 
 ### `ODataLiveSpaceOptions`
 
 ```ts
-type ODataLiveSpaceOptions = Omit<
-  ODataSourceOptions,
-  "verdicts" | "batch" | "draftLeftovers" | "warn"
-> &
+type ODataLiveSpaceOptions = Omit<ODataSourceOptions, "verdicts" | "batch" | "warn"> &
   Pick<TDbSpaceOptions, "logger" | "onClose" | "unwritable"> & {
     /** $batch settings: maxParts only (a Moost server never auto-batches); false: no $batch at all. */
     batch?: false | { maxParts?: number };
@@ -286,7 +283,7 @@ type ODataLiveSpaceOptions = Omit<
   };
 ```
 
-A live space: everything [`ODataSourceOptions`](./odata#odatasourceoptions) takes but `verdicts`, which a space always sets (it holds the live service to the build's operations), and the space's own options. It also sets the engine's [`draftLeftovers`](./odata#odataservicesettings) to `"reclaim"` (an own draft left by a crashed write is discarded after ten minutes: [Leftover drafts](/guide/drafts#leftover-drafts)) and its `warn` to the space's logger. Its engine never auto-batches (`batch.auto` is the browser's: see [auto-batching](./odata#odataservicetransportoptions)): every call goes out as the request that made it sends it. A `$batch` goes out only where one table call holds several independent calls: an operation on several rows (`callOperation`).
+A live space: everything [`ODataSourceOptions`](./odata#odatasourceoptions) takes but `verdicts`, which a space always sets (it holds the live service to the build's operations), and the space's own options. It takes the engine's [`draftLeftovers`](./odata#odataservicesettings) (`"discard"` by default, `"report"`: [Your own drafts](/guide/drafts#own-drafts)) and sets its `warn` to the space's logger. Its engine never auto-batches (`batch.auto` is the browser's: see [auto-batching](./odata#odataservicetransportoptions)): every call goes out as the request that made it sends it. A `$batch` goes out only where one table call holds several independent calls: an operation on several rows (`callOperation`).
 
 | Option                                                                                           | Meaning                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -235,16 +235,13 @@ One OData service a client factory serves. An application registers its services
 ### `LiveServiceRegistration`
 
 ```ts
-type LiveServiceRegistration = Omit<
-  ODataSourceOptions,
-  "onDrift" | "verdicts" | "batch" | "draftLeftovers"
-> & {
+type LiveServiceRegistration = Omit<ODataSourceOptions, "onDrift" | "verdicts" | "batch"> & {
   /** $batch settings: maxParts (default 100), auto (default true); false: no $batch unless asked for. */
   batch?: false | ODataSourceOptions["batch"];
 };
 ```
 
-A service read live: [`ODataSourceOptions`](./odata#odatasourceoptions) of `@atscript/odata`, without `onDrift` and `verdicts`; its engine reports an own draft as a conflict ([`draftLeftovers`](./odata#odataservicesettings) `"report"`: [Leftover drafts](/guide/drafts#leftover-drafts)) and auto-batches by default (`batch.auto` of [`ODataServiceTransportOptions`](./odata#odataservicetransportoptions)). The browser runs on whatever the live service has: it computes no drift report and no operation verdicts and logs nothing about a change, and code that names a property or an operation the live service dropped fails at runtime (see [In the browser](/guide/live-metadata#in-the-browser)).
+A service read live: [`ODataSourceOptions`](./odata#odatasourceoptions) of `@atscript/odata`, without `onDrift` and `verdicts`; its [`draftLeftovers`](./odata#odataservicesettings) is `"discard"` unless the registration says `"report"` ([Your own drafts](/guide/drafts#own-drafts)), and it auto-batches by default (`batch.auto` of [`ODataServiceTransportOptions`](./odata#odataservicetransportoptions)). The browser runs on whatever the live service has: it computes no drift report and no operation verdicts and logs nothing about a change, and code that names a property or an operation the live service dropped fails at runtime (see [In the browser](/guide/live-metadata#in-the-browser)).
 
 | Option                                                                               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

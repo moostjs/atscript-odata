@@ -330,9 +330,9 @@ Every write addresses one entity by its key, as OData writes it:
 - **Draft-enabled sets.** On OData v4 and v2 a write runs the service's draft steps inside one save
   (Edit, the change, Prepare, Activate; a child row's through its root's draft), and the draft is
   discarded if a step fails. Someone else's draft or lock is a `DbError` `CONFLICT` (`409`) with
-  the service's message, and their draft is never touched. An own draft left by a write that
-  crashed midway is discarded once it is more than ten minutes old, and the write tried again
-  once. Several rows go one after the other. See
+  the service's message, and their draft is never touched. An own draft of the record is
+  discarded, whatever its age, and the write tried again once (`draftLeftovers: "report"` makes it
+  a conflict instead). Several rows go one after the other. See
   [Draft-enabled Sets](https://odata.atscript.dev/guide/drafts).
 - **What the entity set allows.** A set that is not insertable, updatable or deletable (`sap:creatable`,
   `Capabilities.InsertRestrictions`, …) refuses that write, and a set that is draft-enabled on
