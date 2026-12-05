@@ -74,6 +74,21 @@
   font-weight: 600;
 }
 
+/* A table row a link points to (an entry of Annotations at a Glance) stands out. */
+.vp-doc tr:has(:target) {
+  background-color: var(--vp-c-brand-soft);
+}
+/* Annotations at a Glance: rows read from the top; the reference link stays on one line. */
+.annotations-glossary .vp-doc td {
+  vertical-align: top;
+}
+.annotations-glossary .vp-doc td:last-child {
+  white-space: nowrap;
+}
+.annotations-glossary .vp-doc td > span[id] {
+  scroll-margin-top: calc(var(--vp-nav-height) + 16px);
+}
+
 /* The custom home layout replaces the default hero. */
 .VPHome .VPHero {
   display: none;

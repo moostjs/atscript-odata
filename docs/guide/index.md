@@ -79,6 +79,7 @@ The [Quick Start](./quick-start) walks through it, and through the same screen b
 
 - [Why Atscript OData](./why): the pains we answer, what we don't do, and where it stands today.
 - [Choose Your Path](./choose-your-path): a browser app, your Moost server in front, or a move to Atscript DB, and what changes when you switch.
+- [Atscript and Moost in Five Minutes](./atscript-primer): `.as` files, annotations, `annotate` blocks and Moost, for readers who know OData.
 - [Installation](./installation): the packages of each setup, and the toolchain.
 - [Quick Start](./quick-start): from `$metadata` to a table and a form, in the browser and behind a Moost server.
 - [Demo Apps](/demo/): two apps over one OData v4 service, one per host, with a walkthrough of each repo.
@@ -108,6 +109,7 @@ The [Quick Start](./quick-start) walks through it, and through the same screen b
 
 **Reference**
 
+- [Annotations at a Glance](./annotations): every annotation these docs use, what it does, where it comes from.
 - [Dialects and Vendors](./dialects): the `sap` and `standard` presets, and how a service is recognized.
 - [Limitations](./limitations): what is not supported, by design or not yet.
 

@@ -113,6 +113,8 @@ const atscriptGrammar = {
           },
           end: "(?=$|\\n|\\r|;)",
           patterns: [
+            // An end-of-line comment after an annotation reads as a comment, not as its argument.
+            { include: "#comments" },
             { name: "constant.numeric.atscript", match: "\\b\\d+(\\.\\d+)?\\b" },
             {
               name: "string.quoted.single.atscript",
@@ -191,6 +193,7 @@ const guideSidebar = [
       { text: "Why Atscript OData", link: "/guide/why" },
       { text: "Choose Your Path", link: "/guide/choose-your-path" },
       { text: "Overview", link: "/guide/" },
+      { text: "Atscript and Moost in 5 Minutes", link: "/guide/atscript-primer" },
       { text: "Installation", link: "/guide/installation" },
       { text: "Quick Start", link: "/guide/quick-start" },
       { text: "Demo Apps", link: "/demo/" },
@@ -229,6 +232,7 @@ const guideSidebar = [
   {
     text: "Reference",
     items: [
+      { text: "Annotations at a Glance", link: "/guide/annotations" },
       { text: "Dialects and Vendors", link: "/guide/dialects" },
       { text: "Limitations", link: "/guide/limitations" },
     ],

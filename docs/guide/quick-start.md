@@ -10,6 +10,10 @@ The app is typed at build time and live at runtime: the saved `$metadata` gives 
 
 The service is a synthetic SAP® Gateway v2 service, `ZDEMO_ORDERS_SRV`, with sales orders (`OrderSet`), their items (`OrderItemSet`) and customers (`CustomerSet`). Your own v2 or v4 service works the same way, within the [Limitations](./limitations).
 
+::: tip New to Atscript or Moost?
+[Atscript and Moost in Five Minutes](./atscript-primer) explains `.as` files, annotations, `annotate` blocks and Moost: everything this page builds on.
+:::
+
 ::: info Prerequisites
 A Vue 3 + Vite app with Atscript UI set up as its [quick start](https://ui.atscript.dev/guide/quick-start) describes, and the packages of [Installation](./installation).
 :::
