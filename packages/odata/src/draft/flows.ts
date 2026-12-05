@@ -40,6 +40,11 @@ import * as steps from "./steps";
 export interface DraftFlowContext extends steps.StepContext {
   /** Sends one request of the write. */
   send(request: ODataRequest): Promise<ODataResponse>;
+  /**
+   * Sends a discard: as `send`, but whatever became of the call (its signal aborted, its time
+   * ran out), so no draft is left behind for that.
+   */
+  sendDiscard(request: ODataRequest): Promise<ODataResponse>;
   /** The host's policy about leftover drafts. */
   leftovers: DraftLeftoverStrategy;
   /** The time, in milliseconds since the epoch. */
@@ -93,7 +98,7 @@ async function discard(
   draft: Record<string, unknown>,
 ): Promise<boolean> {
   try {
-    await context.send(steps.discardStep(root, draft, context));
+    await context.sendDiscard(steps.discardStep(root, draft, context));
     return true;
   } catch (error) {
     context.onDiscardFailure(error);

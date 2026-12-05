@@ -66,6 +66,12 @@ export interface DraftWritesOptions {
   warn?: (message: string) => void;
 }
 
+/**
+ * How long a discard may take. It goes out with the call's session and headers but not its
+ * signal: a call that aborted or ran out of time after Edit still leaves no draft behind.
+ */
+const DISCARD_TIMEOUT = 10_000;
+
 /** The draft writes of a service engine with this model and protocol. */
 export function draftWrites(options: DraftWritesOptions): DraftWrites {
   const { model, ctx, send, warn = console.warn } = options;
@@ -94,6 +100,10 @@ export function draftWrites(options: DraftWritesOptions): DraftWrites {
           model,
           ctx,
           send: (request) => send(request, alone),
+          sendDiscard: (request) => {
+            const { signal: _signal, ...rest } = alone;
+            return send(request, { ...rest, signal: AbortSignal.timeout(DISCARD_TIMEOUT) });
+          },
           leftovers,
           now: Date.now,
           onDiscardFailure,

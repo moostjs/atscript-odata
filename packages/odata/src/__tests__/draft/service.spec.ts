@@ -185,6 +185,41 @@ describe("the service engine over a draft-enabled set", () => {
     ]);
   });
 
+  it("discards the draft also when the call's signal aborts after Edit", async () => {
+    const controller = new AbortController();
+    const net = server(ROOT, (request) => {
+      const line = `${request.method} ${request.resource}`;
+      if (line.endsWith(".Edit")) return json(project(false));
+      if (line.startsWith("PATCH")) {
+        // The call's time runs out while the draft is being changed.
+        controller.abort(new Error("time limit"));
+        return json(project(false, "New"));
+      }
+      if (line.endsWith(".Discard")) return new Response(null, { status: 204 });
+      return new Response(`Unexpected ${line}`, { status: 500 });
+    });
+    const warned: string[] = [];
+    const service = createODataService({
+      model: rap(),
+      baseUrl: ROOT,
+      fetch: net.fetch,
+      session: createSession(),
+      warn: (message) => warned.push(message),
+    });
+    const update = service.update(
+      "Projects",
+      { ProjectUUID: PROJECT },
+      { ProjectName: "New" },
+      { signal: controller.signal },
+    );
+    await expect(update).rejects.toMatchObject({ kind: "aborted" });
+    expect(net.log.at(-1)).toBe(`POST ${DRAFT}/${NS}.Discard`);
+    // Its own signal: a time limit, not the call's.
+    expect(net.signals.at(-1)).not.toBe(controller.signal);
+    expect(net.signals.at(-1)?.aborted).toBe(false);
+    expect(warned).toEqual([]);
+  });
+
   it("refuses a write the draft steps cannot carry before any call, also in a batch", async () => {
     const net = server(ROOT, rapService());
     const refusing = createODataService({

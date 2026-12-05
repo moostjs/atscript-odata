@@ -76,19 +76,21 @@ export function fakeFlow(
   const sent: string[] = [];
   const discardFailures: unknown[] = [];
   const script = [...replies];
+  const answer = async (request: ODataRequest): Promise<ODataResponse> => {
+    sent.push(line(request));
+    const reply = script.shift();
+    if (!reply) throw new Error(`Unscripted request: ${line(request)}`);
+    if (reply instanceof ODataError) throw reply;
+    return reply;
+  };
   const context: DraftFlowContext = {
     model: base.model(),
     ctx: base.ctx,
     leftovers: leftoverStrategy(options.leftovers),
     now: () => options.now ?? Date.parse("2026-12-04T12:00:00Z"),
     onDiscardFailure: (error) => discardFailures.push(error),
-    send: async (request) => {
-      sent.push(line(request));
-      const reply = script.shift();
-      if (!reply) throw new Error(`Unscripted request: ${line(request)}`);
-      if (reply instanceof ODataError) throw reply;
-      return reply;
-    },
+    send: async (request) => answer(request),
+    sendDiscard: async (request) => answer(request),
   };
   return {
     context,
