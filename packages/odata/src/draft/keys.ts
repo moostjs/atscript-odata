@@ -57,3 +57,21 @@ export function appKeyNames(
   const members = draftMembers(model, entityType);
   return members ? key.filter((name) => members.key.includes(name)) : [...key];
 }
+
+/**
+ * The URL of an entity of a draft-enabled type with the draft parts left out of its key predicate
+ * (`…/Papers(ID=1,IsActiveEntity=true)` → `…/Papers(ID=1)`): what the app knows of it. Any other
+ * URL as it is.
+ */
+export function appLocation(model: ServiceModel, entityType: string, url: string): string {
+  const members = draftMembers(model, entityType);
+  const cut = url.search(/[?#]/);
+  const path = cut < 0 ? url : url.slice(0, cut);
+  const open = path.lastIndexOf("(");
+  if (!members || open < 0 || !path.endsWith(")")) return url;
+  let predicate = path.slice(open + 1, -1);
+  for (const name of members.draftKey) {
+    predicate = predicate.replace(new RegExp(`(^|,)\\s*${name}=[^,]*`), "");
+  }
+  return `${path.slice(0, open)}(${predicate.replace(/^,/, "")})${cut < 0 ? "" : url.slice(cut)}`;
+}

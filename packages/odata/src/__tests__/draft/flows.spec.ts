@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { draftDescriptor, OWN_DRAFT_MESSAGE } from "../../draft";
 import { draftChange, draftCreate, draftRemove } from "../../draft/flows";
+import type { ODataResponse } from "../../protocol";
 import { ODataError } from "../../transport";
 import { isODataWriteError } from "../../write";
 import { rejection } from "../service/helpers";
@@ -72,6 +73,30 @@ describe("draft flows: a RAP root", () => {
       key: { ProjectUUID: PROJECT },
     });
     flow.done();
+  });
+
+  it("answers the URL and the messages of the saved row as the app knows them", async () => {
+    const activated: ODataResponse = {
+      ...ok(project(PROJECT, true), {
+        location: `Projects(ProjectUUID=${PROJECT},IsActiveEntity=true)`,
+      }),
+      messages: [
+        { message: "Budget is high", severity: "warning", target: "$Parameter/_it/Budget" },
+      ],
+    };
+    const flow = fakeFlow(RAP, [ok(project(PROJECT, false)), ok({}), noContent(), activated]);
+    const result = await draftChange(
+      flow.context,
+      projects(),
+      { ProjectUUID: PROJECT },
+      { Budget: "1" },
+      "update",
+      undefined,
+    );
+    expect(result.location).toBe(`Projects(ProjectUUID=${PROJECT})`);
+    expect(result.messages).toEqual([
+      { message: "Budget is high", severity: "warning", target: "Budget" },
+    ]);
   });
 
   it("replaces with PUT on the draft, and sends nothing when nothing is left to write", async () => {

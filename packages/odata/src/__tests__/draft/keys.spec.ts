@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { formatKey } from "../../codec";
 import { activeKey, appKey, appKeyNames, draftKey } from "../../draft";
+import { appLocation } from "../../draft/keys";
 import { featuresV4, SAP_V4, STD_V4 } from "../codec/helpers";
 import { cap, rap, NS, PROJECT } from "./helpers";
 
@@ -37,6 +38,19 @@ describe("draft keys", () => {
     expect(() => formatKey("demo.shop.v1.Order", {}, featuresV4(), STD_V4)).toThrow(
       /is not provided/,
     );
+  });
+
+  it("takes the draft parts out of a URL's key", () => {
+    const at = `Papers(ID=${PROJECT},IsActiveEntity=true)`;
+    expect(
+      appLocation(rap(), PROJECTS, `../Projects(ProjectUUID=${PROJECT},IsActiveEntity=true)`),
+    ).toBe(`../Projects(ProjectUUID=${PROJECT})`);
+    expect(
+      appLocation(rap(), PROJECTS, `Projects(IsActiveEntity=false,ProjectUUID=${PROJECT})?x=1`),
+    ).toBe(`Projects(ProjectUUID=${PROJECT})?x=1`);
+    // Any other type's URL, or one without a key, as it is.
+    expect(appLocation(cap(), "BoardService.DraftAdministrativeData", at)).toBe(at);
+    expect(appLocation(rap(), PROJECTS, "Projects")).toBe("Projects");
   });
 
   it("takes the draft parts out of a wire key", () => {

@@ -5,7 +5,13 @@ import { ODataWriteError } from "../write/errors";
 import { parseEntityKey } from "../write/location";
 import type { WriteTarget } from "../write/entity";
 import { readWriteResponse } from "../write/response";
-import { draftLocked, isDraftConflict, retargeted, type WrittenRow } from "./conflicts";
+import {
+  draftLocked,
+  isDraftConflict,
+  retargeted,
+  retargetedMessages,
+  type WrittenRow,
+} from "./conflicts";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
 import { appKey, draftKey } from "./keys";
 import {
@@ -215,28 +221,36 @@ async function onDraft<T>(
 function saved(
   context: DraftFlowContext,
   activated: ODataResponse,
+  written: DraftDescriptor,
   target: WriteTarget,
   known?: Record<string, unknown>,
 ): ODataWriteResult {
   const { model, ctx } = context;
+  let result: ODataWriteResult;
   try {
-    return readWriteResponse(activated, target, model, ctx);
+    result = readWriteResponse(activated, target, model, ctx);
   } catch {
-    const result: ODataWriteResult = {};
+    result = {};
     const location = activated.headers.location || activated.headers["odata-entityid"];
     const named = location ? parseEntityKey(location, target.entityType, model, ctx) : undefined;
     const key = known ?? (named && appKey(model, target.entityType, named));
     if (key) result.key = key;
-    return withMessages(result, activated);
   }
+  return withMessages(result, activated, rowOf(context, written, result.key ?? known));
 }
 
-/** The messages of an answer, as a result carries them. */
+/**
+ * The messages of an answer, as a result carries them; those of an activation (`row`) with their
+ * targets taken to the written row, as its errors' are.
+ */
 function withMessages<T extends { messages?: ODataMessage[] }>(
   result: T,
   response: ODataResponse,
+  row?: WrittenRow,
 ): T {
-  if (response.messages) result.messages = response.messages;
+  if (response.messages) {
+    result.messages = row ? retargetedMessages(response.messages, row) : response.messages;
+  }
   return result;
 }
 
@@ -322,7 +336,7 @@ export async function draftCreate(
     const activated = await onDraft(context, root, draft, () =>
       activate(context, root, draft, descriptor),
     );
-    return withDropped(saved(context, activated, planned.target), planned.dropped);
+    return withDropped(saved(context, activated, descriptor, planned.target), planned.dropped);
   }
 
   const parentKey = parentKeyOf(descriptor, data);
@@ -341,7 +355,8 @@ export async function draftCreate(
     });
     const result: ODataWriteResult = {};
     if (key) result.key = appKey(context.model, descriptor.entityType, key);
-    return withDropped(withMessages(result, activated), planned.dropped);
+    const row = rowOf(context, descriptor, result.key);
+    return withDropped(withMessages(result, activated, row), planned.dropped);
   });
 }
 
@@ -367,7 +382,10 @@ export async function draftChange(
         await context.send(steps.changeStep(descriptor.set, draft, data, mode, context).request);
         return activate(context, root, draft, descriptor);
       });
-      return withDropped(saved(context, activated, planned.target, app), planned.dropped);
+      return withDropped(
+        saved(context, activated, descriptor, planned.target, app),
+        planned.dropped,
+      );
     });
   }
   const rootKey = await rootKeyOf(context, descriptor, app);
@@ -377,7 +395,8 @@ export async function draftChange(
       await context.send(planned.request);
       return activate(context, root, draft, descriptor, app);
     });
-    return withDropped(withMessages({}, activated), planned.dropped);
+    const row = rowOf(context, descriptor, app);
+    return withDropped(withMessages({}, activated, row), planned.dropped);
   });
 }
 
@@ -403,6 +422,6 @@ export async function draftRemove(
       await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));
       return activate(context, root, draft, descriptor, app);
     });
-    return withMessages({}, activated);
+    return withMessages({}, activated, rowOf(context, descriptor, app));
   });
 }

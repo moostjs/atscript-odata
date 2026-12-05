@@ -1,5 +1,5 @@
 import { decodeEntity, keyProperties, readEntity } from "../codec";
-import { appKey, appKeyNames } from "../draft/keys";
+import { appKey, appKeyNames, appLocation } from "../draft/keys";
 import type { ServiceModel } from "../edm/model";
 import type { ODataMessage, ODataResponse, ProtocolContext } from "../protocol";
 import type { WriteTarget } from "./entity";
@@ -21,7 +21,10 @@ export interface WriteResult {
    * knows: on a draft-enabled set without `IsActiveEntity`.
    */
   key?: Record<string, unknown>;
-  /** The `Location` header (or `OData-EntityId`): the URL of the created entity. */
+  /**
+   * The `Location` header (or `OData-EntityId`): the URL of the created entity. Of a draft-enabled
+   * set, without the draft parts of its key (`IsActiveEntity`), as the app knows it.
+   */
   location?: string;
   /** Messages the service attached to the answer (`sap-message` / `sap-messages`). */
   messages?: ODataMessage[];
@@ -61,7 +64,8 @@ export function readWriteResponse(
   const result: WriteResult = {};
   const { headers } = response;
   const location = headers.location || headers["odata-entityid"];
-  if (location) result.location = location;
+  // The URL the app knows: a draft-enabled type's without its draft parts.
+  if (location) result.location = appLocation(model, target.entityType, location);
   if (response.messages) result.messages = response.messages;
 
   const wire = readEntity(response.body, ctx);
