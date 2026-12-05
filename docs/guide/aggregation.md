@@ -4,7 +4,7 @@ outline: deep
 
 # Aggregation
 
-Grouped reads of Atscript DB (`$groupBy` with aggregate functions) become one OData v4 `$apply` request, on both hosts, for an entity set the service declares `$apply` for. The browser client's `aggregate()`, a Moost server table's `aggregate()` and Moost DB's `/query?$groupBy=…` send the same request.
+Grouped reads of Atscript DB (`$groupBy` with aggregate functions) become one OData v4 `$apply` request, on both hosts, for an entity set the service declares `$apply` for. The browser client's `aggregate()`, a [Moost server](./atscript-primer#moost) table's `aggregate()` and Moost DB's `/query?$groupBy=…` send the same request.
 
 ```ts
 await odata.client(fin.LineItem).aggregate({

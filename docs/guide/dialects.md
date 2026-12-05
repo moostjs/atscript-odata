@@ -54,7 +54,7 @@ These follow the OData version of the document, whatever the preset:
 
 ## Search on v4 services
 
-OData v4 takes an entity set as searchable unless its `Capabilities.SearchRestrictions` say otherwise, and SAP CAP serves `$search` without declaring it, so a v4 set is searchable by default: `/meta` says `searchable: true` and Atscript UI shows a search box. Some v4 services refuse `$search` all the same and declare nothing (Northwind and other services built on WCF Data Services or ASP.NET Web API answer `400`). For such a service set `search: false` in the space's options or the browser registration:
+OData v4 takes an entity set as searchable unless its `Capabilities.SearchRestrictions` say otherwise, and SAP CAP serves `$search` without declaring it, so a v4 set is searchable by default: `/meta` (a set's description, which Atscript UI reads) says `searchable: true` and Atscript UI shows a search box. Some v4 services refuse `$search` all the same and declare nothing (Northwind and other services built on WCF Data Services or ASP.NET Web API answer `400`). For such a service set `search: false` in the space's options or the browser registration:
 
 ```ts
 createODataSpace({ baseUrl, model, types: northwind, search: false });
@@ -65,18 +65,18 @@ A set is then searchable only where the metadata declares it: a `SearchRestricti
 
 ## Vendors
 
-| Service                 | OData  | Preset     | Notes                                                                                       |
-| ----------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------- |
-| SAP Gateway (SEGW)      | v2     | `sap`      | Value lists in the `$metadata` or in separate annotation documents (the latter not read)    |
-| SAP RAP                 | v4     | `sap`      | Value lists in value-help services (`Common.ValueListReferences`), aggregation via `$apply` |
-| SAP CAP                 | v4, v2 | `standard` | `cuid` keys become `@db.default.uuid`; v2 through SAP CAP's adapter                         |
-| Any other OData service | v2, v4 | `standard` | Northwind, TripPin and the like                                                             |
+| Service                 | OData  | Preset     | Notes                                                                                                |
+| ----------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------- |
+| SAP Gateway (SEGW)      | v2     | `sap`      | Value lists in the `$metadata` or in separate annotation documents (the latter not read)             |
+| SAP RAP                 | v4     | `sap`      | Value lists in value-help services (`Common.ValueListReferences`), aggregation via `$apply`          |
+| SAP CAP                 | v4, v2 | `standard` | `cuid` keys become [`@db.default.uuid`](./annotations#db-default-uuid); v2 through SAP CAP's adapter |
+| Any other OData service | v2, v4 | `standard` | Northwind, TripPin and the like                                                                      |
 
 Facts that come up with SAP services:
 
 - **`sap-client`** goes in the `query` option, so every call carries it, the CSRF fetch and `$metadata` included: `query: { "sap-client": "100" }`.
 - **`sap-language`** of the metadata reads comes from the models' `language` (see [Live Metadata](./live-metadata#the-language)), over one in `query`. A `sap-language` in `query` fixes the language of every data call too.
-- **Sessions**: the CSRF token is bound to the session cookie, so a server needs a session for writes; the space of a Moost server keeps one per credential (see [Writes and Concurrency](./writes#csrf-tokens)).
+- **Sessions**: the CSRF token is bound to the session cookie, so a server needs a session for writes; the space of a [Moost server](./atscript-primer#moost) keeps one per credential (see [Writes and Concurrency](./writes#csrf-tokens)).
 - **Paging**: `sap:pageable="false"` is advisory. `$top` and `$skip` are sent anyway; a service that ignores them on the first page is detected, and the page is cut to its size.
 - **Mandatory filters** (`sap:requires-filter`, `RequiresFilter`) are advisory: reads are sent without them, and a service that insists answers `400` with its message.
 - **Counts in `$apply`** are not offered: SAP services answer them with `501` (see [Aggregation](./aggregation#functions)).

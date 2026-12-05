@@ -4,7 +4,7 @@ outline: deep
 
 # Live Metadata
 
-Typed at build time, live at runtime. The saved `$metadata` gives the `.as` models and the TypeScript types your app is built against. At runtime both hosts read the service's live `$metadata`, value-help documents included, and run on it. The generated module's own classes become the live declarations, so every import of `./odata/sales.as` is live once the host is connected.
+Typed at build time, live at runtime. The saved `$metadata` gives the [`.as` models](./atscript-primer#atscript) and the TypeScript types your app is built against. At runtime both hosts read the service's live `$metadata`, value-help documents included, and run on it. The generated module's own classes become the live declarations, so every import of `./odata/sales.as` is live once the host is connected.
 
 ```ts
 // Browser (src/main.ts): connect, then mount
@@ -15,7 +15,7 @@ await space.connect();
 await app.init();
 ```
 
-[Browser Client](./browser-client#connecting) and [Moost Server](./server#connecting) show the registration and the space these lines connect.
+[Browser Client](./browser-client#connecting) and [Moost Server](./server#connecting) show the registration and the [space](./atscript-primer#moost) these lines connect.
 
 ::: tip See it live
 The [browser app](https://browser.demo.odata.atscript.dev/) reads the live `$metadata` before its first screen, the [Moost server app](https://moost.demo.odata.atscript.dev/) before `app.init()`. Code: [`src/main.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/main.ts); [`src/server/main.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/main.ts).
@@ -88,16 +88,16 @@ The server keeps running on the live model: validation and `/meta` follow it. An
 
 ## Your annotate blocks
 
-[Your `annotate` blocks](./generating-models#enrich-the-generated-types) keep working on the slow path: the host takes the changes they made to the generated classes before it rebuilds them, and writes them on the rebuilt classes again. A change whose property is gone live is dropped; on the Moost server the drift report lists it. Import your annotate files before the host connects, as before the first table, form or space.
+[Your `annotate` blocks](./generating-models#enrich-the-generated-types) keep working on the slow path: the host takes the changes they made to the generated classes before it rebuilds them, and writes them on the rebuilt classes again. A change whose property is gone live is dropped; on the Moost server the drift report lists it. Import your annotate files before the host connects, as before the first table, form or space. An `annotate Order as OrderForm` block is a copy of `Order` with your hints ([how blocks work](./atscript-primer#how-atscript-odata-uses-it)); `copies` is the option that lists such copies.
 
-| Your declaration                                                                                      | On the slow path                                                                    |
-| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `annotate Order { … }`                                                                                | Written on the live `Order` again                                                   |
-| A property typed with a whole declaration (`order: Order`, `items: OrderItem[]`)                      | Follows the live type by itself                                                     |
-| `annotate Order as OrderForm` without property entries                                                | Follows the live `Order` by itself                                                  |
-| `annotate Order as OrderForm` with property entries                                                   | List it in the registration's or the space's `copies: [OrderForm]`, then it follows |
-| A view of it: `@db.view.for Order` and `interface OrderRow extends Order`                             | Follows the live `Order` (below)                                                    |
-| `interface MyOrder extends Order` that is no view, or a property reference (`orderId: Order.OrderId`) | Keeps the saved structure                                                           |
+| Your declaration                                                                                       | On the slow path                                                                    |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `annotate Order { … }`                                                                                 | Written on the live `Order` again                                                   |
+| A property typed with a whole declaration (`order: Order`, `items: OrderItem[]`)                       | Follows the live type by itself                                                     |
+| `annotate Order as OrderForm` without property entries                                                 | Follows the live `Order` by itself                                                  |
+| `annotate Order as OrderForm` with property entries                                                    | List it in the registration's or the space's `copies: [OrderForm]`, then it follows |
+| A view of it: [`@db.view.for Order`](./annotations#db-view-for) and `interface OrderRow extends Order` | Follows the live `Order` (below)                                                    |
+| `interface MyOrder extends Order` that is no view, or a property reference (`orderId: Order.OrderId`)  | Keeps the saved structure                                                           |
 
 **Views.** A view of a generated declaration ([Views and computed columns](./browser-client#computed-columns)) follows its live entity on the slow path: properties only the live service has appear, the ones it dropped go, the inherited fields are the entity set's live fields, and the view's own fields (its host-computed columns) stay. An `annotate` block that changes an inherited field of the view is written on the live field again, so it works the same on both paths. The browser factory does this when it connects or first serves the view; the Moost server when the view is got (`space.getView`, a controller at `app.init()`), so get views after `space.connect()`.
 

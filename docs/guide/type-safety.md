@@ -15,7 +15,7 @@ await odata.call(ops.bestsellers, { params: { weeks: 12 } });
 // Property 'count' is missing in type '{ weeks: number; }' but required in type 'bestsellersParams'
 ```
 
-The examples on this page are the [demo apps'](/demo/) code, over the Roastery service: `roastery` is the generated module `roastery.as`, and `ops` the operation handles of `roastery.model.gen.ts` (see [Generating Models](./generating-models#what-is-generated)).
+The examples on this page are the [demo apps'](/demo/) code, over the Roastery service: `roastery` is the generated module `roastery.as` (an [Atscript model](./atscript-primer#atscript), imported like any module), and `ops` the operation handles of `roastery.model.gen.ts` (see [Generating Models](./generating-models#what-is-generated)).
 
 ## What you pass
 
@@ -46,7 +46,7 @@ const url = odata.urlOf(roastery.Coffee); // the URL Atscript UI components take
 
 ### The write model
 
-A client's second type parameter types its writes (`insert`, `update`, `replace`, `remove`), as db-client's [`Client<T, W>`](https://db.atscript.dev/http/client#write-model). It defaults to db-client's `WriteOf<T>`: for a `@db.view.writable` [view](./browser-client#computed-columns), which reads as the view and writes to its entity set, the entity set's type; for any other type, the type itself. So a view's client needs no type arguments:
+A client's second type parameter types its writes (`insert`, `update`, `replace`, `remove`), as db-client's [`Client<T, W>`](https://db.atscript.dev/http/client#write-model). It defaults to db-client's `WriteOf<T>`: for a [`@db.view.writable`](./annotations#db-view-writable) [view](./browser-client#computed-columns), which reads as the view and writes to its entity set, the entity set's type; for any other type, the type itself. So a view's client needs no type arguments:
 
 ```ts
 import { CoffeeRow } from "./model/coffee-row.as";
@@ -60,7 +60,7 @@ The explicit `odata.client<typeof CoffeeRow, typeof roastery.Coffee>(CoffeeRow)`
 
 ## On Node: a Moost server, a script or a job
 
-In a Moost server, a script or a job, the calls go through the space, typed the same way ([From scripts and jobs](./server#from-scripts-and-jobs)):
+In a [Moost server](./atscript-primer#moost), a script or a job, the calls go through the space (Atscript DB's set of tables over the service), typed the same way ([From scripts and jobs](./server#from-scripts-and-jobs)):
 
 ```ts
 const coffees = await space.getTable(roastery.Coffee).findMany({
@@ -98,7 +98,7 @@ await client(roastery.Order).aggregate({ … }); // checked as in the browser
 await roasteryOps.call(ops.bestsellers, { weeks: 12, count: 5 }); // the parameters, without `params`
 ```
 
-`urlOf` holds only while each controller is mounted at `/api/roastery/<entity set>`, or `/api/roastery/<view name>` for a view, as the demo's are. Without Atscript UI, `new Client<typeof roastery.Order>("/api/roastery/Orders")` is typed the same. See [From a Moost page](./operations#from-a-moost-page).
+`type.metadata` holds a type's annotations at runtime: here its [`@db.table`](./annotations#db-table) or [`@db.view`](./annotations#db-view), the entity set's or the view's name. `urlOf` holds only while each controller is mounted at `/api/roastery/<entity set>`, or `/api/roastery/<view name>` for a view, as the demo's are. Without Atscript UI, `new Client<typeof roastery.Order>("/api/roastery/Orders")` is typed the same. See [From a Moost page](./operations#from-a-moost-page).
 
 ## What is checked
 

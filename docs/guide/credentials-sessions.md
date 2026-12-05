@@ -4,7 +4,7 @@ outline: deep
 
 # Credentials and Sessions
 
-A Moost server authenticates and authorizes its own users, with [Aooth](https://aooth.moost.org) or any other Moost auth. Its connection to the OData service is an integration with a technical user: the service never sees the end users, and the server never passes on the `Authorization` header or the cookies of an incoming request. The space's `init` holds those credentials, and the space keeps the sessions with the service by itself.
+A [Moost server](./atscript-primer#moost) authenticates and authorizes its own users, with [Aooth](https://aooth.moost.org) or any other Moost auth. Its connection to the OData service is an integration with a technical user: the service never sees the end users, and the server never passes on the `Authorization` header or the cookies of an incoming request. The space's `init` holds those credentials, and the space keeps the sessions with the service by itself.
 
 ```ts
 import { createODataSpace } from "@atscript/db-odata";

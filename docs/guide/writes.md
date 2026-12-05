@@ -14,6 +14,8 @@ const row = await orders.one(insertedId); // carries __etag
 await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that read
 ```
 
+`getDefaultClientFactory()` is Atscript UI's client factory: it hands out the client for a URL, the OData client in a browser app, a plain Atscript DB client behind a Moost server ([Quick Start](./quick-start#_4-the-screen)).
+
 ## What each write sends
 
 | Call (browser client / Moost DB endpoint) | OData                                       | Result                                             |
@@ -26,7 +28,7 @@ await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that re
 
 - **By key only.** A patch carries the key properties and the changed members, as an Atscript UI form's `getPatch()` plus the row's key gives it: the key goes into the URL, the rest into the body. There is no write by filter.
 - **The inserted key** is the one the service reports (from the returned entity, else the `Location` / `OData-EntityId` header), else the one the row carried.
-- **`insert(row, { returning: true })`** in the browser client answers the entity the service returned. On a Moost server the controller decides with Moost DB's `returnRepresentation()`.
+- **`insert(row, { returning: true })`** in the browser client answers the entity the service returned. On a [Moost server](./atscript-primer#moost) the controller decides with Moost DB's `returnRepresentation()`.
 - **A missing entity** matches nothing on an update or replace (`{ matchedCount: 0 }`, or `404` with a version token); a delete of one is a `404`.
 - **An array write is not a transaction**: when a row fails, the rows before it stay written, and for an insert the rows after it too (see [Several rows at once](#several-rows-at-once)). On the server an array update or replace names no row yet.
 - **OData v2 `MERGE`** goes out as the real verb. Behind a proxy that refuses it, create the service with `merge: "tunnel"` (`POST` with `X-HTTP-Method: MERGE`).
@@ -82,10 +84,10 @@ Without `$batch` (the space's or the registration's `batch: false`, `{ batch: fa
 
 ## What the service maintains is not sent
 
-- **Computed properties** (`Core.Computed`, v2 `StoreGeneratedPattern`, `sap:creatable` and `sap:updatable` false, and a key a create never sets: an OData v2 `sap:creatable="false"` alone) are never sent. A computed scalar carries `@db.default.store` next to its `@meta.readonly` in the generated type: a create form shows it read-only, and neither the form, the client's preflight nor the server's validation demands it. A key the service assigns comes back in `insertedId`.
-- **A GUID the service fills in when left out** (`Core.ComputedDefaultValue`, SAP CAP's `cuid` keys) carries `@db.default.uuid`: a create without it gets one from the table layer (server) or leaves it to the service (browser), and a given one is sent.
+- **Computed properties** (`Core.Computed`, v2 `StoreGeneratedPattern`, `sap:creatable` and `sap:updatable` false, and a key a create never sets: an OData v2 `sap:creatable="false"` alone) are never sent. A computed scalar carries [`@db.default.store`](./annotations#db-default-store) (the service fills it) next to its [`@meta.readonly`](./annotations#meta-readonly) in the generated type: a create form shows it read-only, and neither the form, the client's preflight nor the server's validation demands it. A key the service assigns comes back in `insertedId`.
+- **A GUID the service fills in when left out** (`Core.ComputedDefaultValue`, SAP CAP's `cuid` keys) carries [`@db.default.uuid`](./annotations#db-default-uuid): a create without it gets one from the table layer (server) or leaves it to the service (browser), and a given one is sent.
 - **A number an SAP service declares `Nullable="false"`** (SAP Gateway, RAP; not a key, a foreign key, a `Mandatory` property or one the entity set requires on create) carries `@db.default.store` without `@meta.readonly`: a create without it leaves it to the service, which stores 0, and a given one is sent. A replace that leaves it out sets it to 0, as a PUT resets what it leaves out. An update still refuses an empty one, as SAP does.
-- **A property set on create only** (`Core.Immutable`, an OData v2 `sap:updatable="false"` alone) carries `@db.writable.create`, **one never set on create** (an OData v2 `sap:creatable="false"` alone) `@db.writable.update`. A create form shows an update-only property read-only and never sends it; an edit form does the same with a create-only one. A replace doesn't need a create-only property, even a non-nullable one: the `PUT` leaves it out and the service keeps its value. A create's `null` for an update-only property counts as not set.
+- **A property set on create only** (`Core.Immutable`, an OData v2 `sap:updatable="false"` alone) carries [`@db.writable.create`](./annotations#db-writable-create), **one never set on create** (an OData v2 `sap:creatable="false"` alone) [`@db.writable.update`](./annotations#db-writable-update). A create form shows an update-only property read-only and never sends it; an edit form does the same with a create-only one. A replace doesn't need a create-only property, even a non-nullable one: the `PUT` leaves it out and the service keeps its value. A create's `null` for an update-only property counts as not set.
   - **Moost server**: Atscript DB drops such a property from a write that may not set it and writes the rest. Create the space with `unwritable: "reject"` to refuse the write instead: `400` `FIELD_NOT_WRITABLE`, one entry per property, with `params: { field, write }` (see Atscript DB's [write lifecycle](https://db.atscript.dev/api/write-lifecycle#unwritable)).
   - **Browser**: the client refuses nothing; the property is left out of the request without notice, as before (the engine's own [`ODataWriteResult`](/api/odata#odatawriteresult) names it in `dropped`).
 
@@ -95,42 +97,42 @@ const space = createODataSpace({ baseUrl, model, types: sales, init, unwritable:
 
 A row that was read can therefore be written back as it is (to a space with `unwritable: "reject"`, without its create-only properties). An update made only of such properties sends nothing and reports `modifiedCount: 0`; on a Moost server, one that also carries the row's version token is refused `400` `NOT_SUPPORTED` instead, as Atscript DB takes what is left after it drops them for a versioned touch (an Atscript UI edit form never sends one).
 
-On OData v4, an entity of a type that takes part in inheritance (it has a base type, or another entity type derives from it) is sent with its type as `@odata.type` (`"#Namespace.Type"`, the entity set's type), in a create, an update, a replace and for each related row of a deep insert: some services refuse such a payload without it ("Type information must be specified for types that take part in inheritance"). A service takes the base type for a row of a derived type too. v2 payloads carry no type.
+On OData v4, an entity of a type that takes part in inheritance (it has a base type, or another entity type derives from it) is sent with its type as `@odata.type`, OData's own type marker in the JSON payload (`"#Namespace.Type"`, the entity set's type), in a create, an update, a replace and for each related row of a deep insert: some services refuse such a payload without it ("Type information must be specified for types that take part in inheritance"). A service takes the base type for a row of a derived type too. v2 payloads carry no type.
 
 ## Refused before any request
 
-| What                                                                                     | Browser client                                            | Server                                                                                                                                    |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| A write the set does not allow (not insertable, updatable, deletable)                    | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
-| A write to a draft-enabled set the draft steps cannot carry                              | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
-| Any write to a set reached only through a navigation                                     | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                     |
-| A payload the type rejects                                                               | `ClientValidationError`, by field                         | `400` with the field paths                                                                                                                |
-| A value in a `@db.rel.store` navigation                                                  | `NAV_STORE_WRITE`                                         | `NAV_STORE_WRITE`                                                                                                                         |
-| `$inc`, `$dec`, `$mul`                                                                   | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_FIELD_OPERATOR` | `400` `NOT_SUPPORTED`, the same entry                                                                                                     |
-| `$insert`, `$update`, `$upsert`, `$remove` on a collection                               | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_ARRAY_OPERATOR` | emulated: read, then write the whole collection                                                                                           |
-| Related entities in an update or replace                                                 | `INVALID_QUERY`, entry `UNSUPPORTED_DEEP_UPDATE`          | split into one write per table                                                                                                            |
-| A `$cas` that is not the set's version token (an integer version, a set without a token) | `400` `NOT_SUPPORTED`, entry `CAS_NOT_SUPPORTED`          | an integer version: the same; a set without a token: `400` `INVALID_QUERY` at `$cas` (Atscript DB: the table has no `@db.column.version`) |
+| What                                                                                     | Browser client                                            | Server                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A write the set does not allow (not insertable, updatable, deletable)                    | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                                                        |
+| A write to a draft-enabled set the draft steps cannot carry                              | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                                                        |
+| Any write to a set reached only through a navigation                                     | `400` `NOT_SUPPORTED`                                     | `400` `NOT_SUPPORTED`                                                                                                                                                        |
+| A payload the type rejects                                                               | `ClientValidationError`, by field                         | `400` with the field paths                                                                                                                                                   |
+| A value in a [`@db.rel.store`](./annotations#db-rel-store) navigation                    | `NAV_STORE_WRITE`                                         | `NAV_STORE_WRITE`                                                                                                                                                            |
+| `$inc`, `$dec`, `$mul`                                                                   | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_FIELD_OPERATOR` | `400` `NOT_SUPPORTED`, the same entry                                                                                                                                        |
+| `$insert`, `$update`, `$upsert`, `$remove` on a collection                               | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_ARRAY_OPERATOR` | emulated: read, then write the whole collection                                                                                                                              |
+| Related entities in an update or replace                                                 | `INVALID_QUERY`, entry `UNSUPPORTED_DEEP_UPDATE`          | split into one write per table                                                                                                                                               |
+| A `$cas` that is not the set's version token (an integer version, a set without a token) | `400` `NOT_SUPPORTED`, entry `CAS_NOT_SUPPORTED`          | an integer version: the same; a set without a token: `400` `INVALID_QUERY` at `$cas` (Atscript DB: the table has no [`@db.column.version`](./annotations#db-column-version)) |
 
 The browser client answers a write the set does not allow with the body a Moost server answers: `400` `NOT_SUPPORTED`, one entry at `""` with the reason ("OrderSet does not allow deleting entities"). It also refuses `onConflict: "ignore"` (`400` `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict`). The rule of which writes a set allows is one function, `writeRefusal` of `@atscript/odata`, used by both hosts on the live `$metadata`: `crud` in the metadata of both lists the same writes, and Atscript UI shows no button that cannot work. A write the live service stopped allowing is refused the same way (see [Moost Server](./server#sets-gone-or-changed-live)).
 
-Collections are written as a whole (a plain array, or `$replace`): OData has no operator for part of one. A complex value in an update on the server replaces the stored value, the members it leaves out sent as `null`, unless the patch uses `@db.patch.strategy "merge"`.
+Collections are written as a whole (a plain array, or `$replace`): OData has no operator for part of one. A complex value in an update on the server replaces the stored value, the members it leaves out sent as `null`, unless the field carries [`@db.patch.strategy "merge"`](./annotations#db-patch-strategy), which keeps the members a patch leaves out.
 
 ## Version tokens
 
 An entity set that declares optimistic concurrency (`Core.OptimisticConcurrency`, or v2 `ConcurrencyMode="Fixed"`) gets a version token in its generated type:
 
 ```atscript
-@db.column.version
-@db.column.version.token
-__etag: string
+@db.column.version          // the row's version,
+@db.column.version.token    // a token the service hands out
+__etag: string              // here: the entity's ETag
 ```
 
-Every row either host reads carries the entity's ETag there, `/meta` names the field `versionColumn`, and it is never sent to the service as data, nor filtered or sorted by.
+Every row either host reads carries the entity's ETag there, `/meta` (a set's description, which Atscript UI reads) names the field `versionColumn`, and it is never sent to the service as data, nor filtered or sorted by.
 
-- **With the token, conflicts are detected.** An update or replace that carries it (the row as read, or `$cas: { __etag }`) is sent with it as `If-Match`, without reading first. If someone changed the entity since, the service answers `412`, and both hosts answer as Moost DB answers a stale version: the entity is read, and the answer is `409` `VERSION_MISMATCH` with its current token in `currentVersion` (db-client's `VersionMismatchError`), or `404` `NOT_FOUND` when it is gone. In an array write, such a row counts `{ matchedCount: 0 }` instead.
+- **With the token, conflicts are detected.** An update or replace that carries it (the row as read, or `$cas: { __etag }`, Atscript DB's compare-and-set) is sent with it as `If-Match`, without reading first. If someone changed the entity since, the service answers `412`, and both hosts answer as Moost DB answers a stale version: the entity is read, and the answer is `409` `VERSION_MISMATCH` with its current token in `currentVersion` (db-client's `VersionMismatchError`), or `404` `NOT_FOUND` when it is gone. In an array write, such a row counts `{ matchedCount: 0 }` instead.
 - **Without it, the last write wins.** An update or replace without the token, and **every delete**, overwrites whatever changed since the caller read the row. The service still requires `If-Match`, so the host reads the entity's current ETag right before the write and sends that, `*` for an entity that comes without one (a `412` to that `*` matches nothing when one more read finds the entity gone; found, the service does not take `*`, and the write fails: `502` `STORE_FAILED` on the server, a `TransportError` in the browser). When the entity changes in the moment between that read and the write (`412`), the host reads it again and sends the write again, three attempts in all; then the answer is `503` `SERIALIZATION_FAILURE`, which a caller may retry. A write to a set that declares no version token reads nothing and is sent once: a `412` (or `428`) to it, which carried no `If-Match`, is a precondition the service demands without declaring it, never a change: the server answers `502` `STORE_FAILED` (entry code `PRECONDITION_REQUIRED`, a message that says so), the browser client the service's own `412` or `428`.
 
-Sets without the declaration have no token and are written without `If-Match`. A token in the row of an insert is not sent. Related rows read through `$with` carry no token.
+Sets without the declaration have no token and are written without `If-Match`. A token in the row of an insert is not sent. Related rows read through `$with` (Atscript DB's way to load related rows, OData's `$expand`) carry no token.
 
 An Atscript UI edit form sends the token of the row it loaded, so its save detects conflicts. Build it with the `versionColumn` of `/meta` and handle the mismatch:
 
@@ -180,7 +182,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 - Writes by filter (`updateMany`, `replaceMany`, `deleteMany`).
 - Field operators (`$inc`, `$mul`) and integer versions.
 - Transactions: multi-row and nested writes cannot roll back.
-- OData deep insert on the server (nested rows are written one by one, and only as deep as the type's `@db.depth.limit`, which a generated type leaves at `0`: raise it in an `annotate` file, see [Relations in writes](./relations#relations-in-writes)).
+- OData deep insert on the server (nested rows are written one by one, and only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit), which a generated type leaves at `0`: raise it in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it), see [Relations in writes](./relations#relations-in-writes)).
 - Long-lived drafts: a write to a draft-enabled set is one save, and no draft stays open ([Draft-enabled Sets](./drafts#limits)).
 
 ## DOs and DON'Ts

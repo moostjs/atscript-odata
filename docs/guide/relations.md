@@ -4,7 +4,7 @@ outline: deep
 
 # Relations
 
-A navigation between two entity sets becomes an Atscript DB relation. Loading it with `$with` sends one OData request with `$expand`, on both hosts, and every row comes back with its related rows under the navigation's name.
+A navigation between two entity sets becomes an Atscript DB relation. Loading it with `$with`, Atscript DB's control for related rows, sends one OData request with `$expand`, on both hosts, and every row comes back with its related rows under the navigation's name.
 
 ```ts
 // Moost server: an Atscript DB table; browser: an ODataClient (query, pages, one)
@@ -29,31 +29,31 @@ The items of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091) i
 
 The generator decides per navigation:
 
-**A foreign-key relation** when the service's referential constraint is a foreign key Atscript DB accepts: it covers the target's whole key, the foreign-key properties are primitive properties of the dependent type with matching types, and neither type takes part in an OData inheritance hierarchy. The properties get `@db.rel.FK`, the navigation `@db.rel.to` (to the principal) or `@db.rel.from` (to the dependents):
+**A foreign-key relation** when the service's referential constraint is a foreign key Atscript DB accepts: it covers the target's whole key, the foreign-key properties are primitive properties of the dependent type with matching types, and neither type takes part in an OData inheritance hierarchy. The properties get [`@db.rel.FK`](./annotations#db-rel-fk), the navigation [`@db.rel.to`](./annotations#db-rel-to) (to the principal) or [`@db.rel.from`](./annotations#db-rel-from) (to the dependents):
 
 ```atscript
 export interface Order {
     // …
     @meta.label 'Items'
-    @db.rel.from
+    @db.rel.from              // the items that point here
     Items?: OrderItem[]
 }
 
 export interface OrderItem {
-    @meta.id
+    @meta.id                  // the key: OrderId and ItemNo
     @meta.label 'Order'
-    @db.rel.FK
-    OrderId: Order.OrderId
+    @db.rel.FK                // a foreign key, typed as
+    OrderId: Order.OrderId    // the order's key
 
     @meta.id
     ItemNo: string
 
-    @db.rel.to
+    @db.rel.to                // the one order it points to
     Order?: Order
 }
 ```
 
-**A relation without a foreign key** (`@db.rel.store`) for every other navigation between two entity sets, the ones without any referential constraint included (the public Northwind v4 and TripPin services declare none). The service correlates the rows when it expands the navigation:
+**A relation without a foreign key** ([`@db.rel.store`](./annotations#db-rel-store)) for every other navigation between two entity sets, the ones without any referential constraint included (the public Northwind v4 and TripPin services declare none). The service correlates the rows when it expands the navigation:
 
 ```atscript
 @db.rel.store
@@ -65,9 +65,9 @@ Supplier?: Supplier
 | `@db.rel.to` / `.from` | yes                | yes                                       | see [below](#relations-in-writes) |
 | `@db.rel.store`        | yes                | no                                        | never: a value is refused         |
 
-A navigation without exactly one target table (to a type no entity set serves, such as a contained one) is not emitted and is listed in the trailer of the `.as` file.
+A navigation without exactly one target table (to a type no entity set serves, such as a contained one) is not emitted and is listed in the trailer of the generated [`.as` file](./atscript-primer#atscript).
 
-`/meta` lists the relations with their `direction`: `to` and `from` over a foreign key, `store` for one without.
+`/meta`, the description of a set that Atscript UI reads, lists the relations with their `direction`: `to` and `from` over a foreign key, `store` for one without.
 
 ## Rules of `$with`
 
@@ -83,14 +83,14 @@ A navigation without exactly one target table (to a type no entity set serves, s
 
 - **A value in a `@db.rel.store` navigation is refused** on every write (`NAV_STORE_WRITE`), on both hosts.
 - **The browser client** creates the related entities of an insert with it, through a navigation with a foreign key, as one OData deep insert. Related entities in an update or replace are refused (`UNSUPPORTED_DEEP_UPDATE`).
-- **The server** splits a nested write into one write per row and entity set, as Atscript DB does on every adapter: no OData deep insert, and no rollback when a later row fails. Atscript DB takes a nested write only as deep as the type's `@db.depth.limit` allows, and a generated type declares none (`0`): an insert with related rows is refused with `400` `DEPTH_EXCEEDED` ("Nested write depth 1 exceeds declared @db.depth.limit 0 at 'Items'") until you raise it in an `annotate` file the server imports:
+- **The server** splits a nested write into one write per row and entity set, as Atscript DB does on every adapter: no OData deep insert, and no rollback when a later row fails. Atscript DB takes a nested write only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit) allows, and a generated type declares none (`0`): an insert with related rows is refused with `400` `DEPTH_EXCEEDED` ("Nested write depth 1 exceeds declared @db.depth.limit 0 at 'Items'") until you raise it in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it) the server imports:
 
 ```atscript
 // src/odata/sales-ui.as
 import { Order } from './sales'
 
-@db.depth.limit 1 // the order and its items, one level down
-annotate Order {}
+@db.depth.limit 1   // the order and its items, one level down
+annotate Order {}   // on Order itself, no field entries
 ```
 
 The browser client needs no limit: its deep insert is one OData request.
@@ -115,7 +115,7 @@ const ordered = await space.getTable(roastery.OrderItem).aggregate({
 });
 ```
 
-A predicate on a to-many navigation is refused with `400` `REL_FILTER_NOT_SUPPORTED`: filter by the foreign key instead, or read the related set first. A dotted path (`{ "Customer.Country": "NO" }`) gets Atscript DB's message that it is a navigation path and to use `{ Customer: { $some: … } }`. Over HTTP, Moost DB answers `$some` in the URL with `RELATION_NOT_FILTERABLE` unless the relation is annotated `@db.rel.filterable` (in an `annotate` block of yours). See [Limitations](./limitations#host-differences).
+A predicate on a to-many navigation is refused with `400` `REL_FILTER_NOT_SUPPORTED`: filter by the foreign key instead, or read the related set first. A dotted path (`{ "Customer.Country": "NO" }`) gets Atscript DB's message that it is a navigation path and to use `{ Customer: { $some: … } }`. Over HTTP, Moost DB answers `$some` in the URL with `RELATION_NOT_FILTERABLE` unless the relation is annotated [`@db.rel.filterable`](./annotations#db-rel-filterable) (in an `annotate` block of yours). See [Limitations](./limitations#host-differences).
 
 ## Entity sets reached only through a navigation
 

@@ -16,7 +16,7 @@ Atscript OData turns the `$metadata` of your OData v2 or v4 service into typed [
 
 You can try everything on this page in the [live demo](https://browser.demo.odata.atscript.dev/): a coffee roaster's back office on a public OData v4 service ([about the demo](/demo/)).
 
-Three things about Atscript's model you can check for yourself: annotations sit on the field they describe ([how](./generating-models#enrich-the-generated-types)), a typo in one is a build error right in your editor ([VS Code](https://atscript.dev/packages/vscode/features)), and the model compiles to the TypeScript types your code imports ([Type Safety](./type-safety)).
+New to Atscript and Moost? [Five minutes](./atscript-primer) gets you through both. Three things about Atscript's model you can check for yourself: annotations sit on the field they describe ([how](./generating-models#enrich-the-generated-types)), a typo in one is a build error right in your editor ([VS Code](https://atscript.dev/packages/vscode/features)), and the model compiles to the TypeScript types your code imports ([Type Safety](./type-safety)).
 
 ## Four pain points in building OData apps {#four-pain-points}
 
@@ -30,7 +30,7 @@ The look follows the same pattern. SAP's UI Theme Designer takes your colours an
 
 ```atscript
 annotate Coffee {
-    @ui.form.component 'tags'
+    @ui.form.component 'tags'   // your own component draws it
     notes
 }
 ```

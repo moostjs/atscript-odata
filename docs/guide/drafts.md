@@ -21,7 +21,7 @@ POST  OrderSet(OrderId='4500000001',IsActiveEntity=false)/<ns>.Prepare
 POST  OrderSet(OrderId='4500000001',IsActiveEntity=false)/<ns>.Activate  the draft becomes the saved row
 ```
 
-If a step fails once the draft exists, the draft is discarded and you get that step's error. The browser client and a Moost server work the same way.
+If a step fails once the draft exists, the draft is discarded and you get that step's error. The browser client and a [Moost server](./atscript-primer#moost) work the same way.
 
 ::: tip See it live
 Orders and their items are draft-enabled on the demo service. Save an [order](https://browser.demo.odata.atscript.dev/orders/1091) in the browser app with the network tab open: the save goes out as Edit, `PATCH`, Prepare and Activate. The app's code has no draft in it. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue).
@@ -29,7 +29,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 
 ## What your app sees {#what-your-app-sees}
 
-- **No draft in the models.** The generated types and `/meta` carry no `IsActiveEntity`, no other draft field, no draft relation and no draft action. The key is the business key: `one()`, `findById()` and a row's URL take it. A filter, sort or selection that names `IsActiveEntity` or another draft field (an untyped call) is refused as an unknown field.
+- **No draft in the models.** The generated types and `/meta` (a set's description, which Atscript UI reads) carry no `IsActiveEntity`, no other draft field, no draft relation and no draft action. The key is the business key: `one()`, `findById()` and a row's URL take it. A filter, sort or selection that names `IsActiveEntity` or another draft field (an untyped call) is refused as an unknown field.
 - **Saved rows only.** Reads and counts never return a draft, yours or anyone's.
 - **The usual writes in `crud`**, so Atscript UI offers New, Edit and Delete as on any other set.
 - **A save's answer.** `insertedId` is the key the service gave the row, also when it numbers rows only on save; an update answers `{ matchedCount: 1, modifiedCount: 1 }`.

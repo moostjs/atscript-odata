@@ -55,6 +55,8 @@ There are three ways to use Atscript OData. Start with the first, and go further
  browser ──REST──► your Moost server ──OData──► your service
 ```
 
+Your server is a [Moost](./atscript-primer#moost) app with one controller per entity set it serves.
+
 **What you get**
 
 - **Your own users and rules.** The server signs in its users, with [Aooth](https://aooth.moost.org) or any Moost auth, and decides who reads and writes what before the service is called ([Your own base class](./server#your-own-base-class)).
@@ -105,7 +107,7 @@ For a service your team owns, you can move its data and logic to [Atscript DB](h
 
 ## Switching to another path {#switching-later}
 
-When you switch from the browser app to a Moost server, or from a Moost server to the open stack, the generated models, your `annotate` blocks and the Atscript UI screens come with you: a table or a form reads whatever URL you give it. The code around them changes in a few places.
+When you switch from the browser app to a Moost server, or from a Moost server to the open stack, the generated models, your [`annotate` blocks](./atscript-primer#how-atscript-odata-uses-it) and the Atscript UI screens come with you: a table or a form reads whatever URL you give it. The code around them changes in a few places.
 
 ### Switching from a browser app to a Moost server
 

@@ -4,7 +4,7 @@ outline: deep
 
 # Operations
 
-The function imports, actions and functions of a service, on both hosts. On a **Moost server**, ask the OData plugin for a **controllers module**: it writes base classes whose methods are Moost DB db actions and routes, one per operation. You extend them, as you extend `ODataReadableController`, and declare, guard and register every controller yourself. In the **browser** there is nothing to declare: the clients of the factory list the operations of their sets as db actions, and `odata.call` calls any operation (see [In the browser](#in-the-browser)).
+The function imports, actions and functions of a service, on both hosts. On a **[Moost server](./atscript-primer#moost)**, ask the OData plugin for a **controllers module**: it writes base classes whose methods are Moost DB db actions and routes, one per operation. A db action is a named operation of a table that `/meta` lists, so Atscript UI shows it as a button on the table's rows or toolbar. You extend them, as you extend `ODataReadableController`, and declare, guard and register every controller yourself. In the **browser** there is nothing to declare: the clients of the [client factory](./browser-client) list the operations of their sets as db actions, and `odata.call` calls any operation (see [In the browser](#in-the-browser)).
 
 ```ts
 // atscript.config.ts
@@ -39,6 +39,8 @@ export class OrderSetController extends OrderSetBase {}
 export class SalesOperations extends SalesOperationsBase {}
 ```
 
+`@TableController` serves a table at a path (see [Moost Server](./server)), Moost's own [`@Controller`](https://moost.org/moost/controllers) a plain set of routes, and [`@Inherit()`](https://moost.org/moost/meta/inherit#controller-inheritance) lets a class take over the routes of the base it extends.
+
 Atscript UI shows the db actions of `OrderSet` as buttons on its table (with a form where the operation takes parameters); `POST /api/sales/ops/GetPrice` calls an unbound one.
 
 ## What becomes what
@@ -50,7 +52,7 @@ Atscript UI shows the db actions of `OrderSet` as buttons on its table (with a f
 | An unbound function import, action import or function import                                                               | A **route** of the service's operations base: `POST`, the parameters as the JSON body, no UI           | `odata.call(ops.GetPrice, { params })`, no UI |
 | A draft lifecycle operation (a write runs it: see [Draft-enabled Sets](./drafts)); one the service marks never available   | Nothing                                                                                                | Nothing                                       |
 
-Each operation has a generated `<Name>Params` interface in the `.as` file, its form (see [Generating Models](./generating-models#operations)), and a typed handle in the model module's `ops`.
+Each operation has a generated `<Name>Params` interface in the [`.as` file](./atscript-primer#atscript), its form (see [Generating Models](./generating-models#operations)), and a typed handle in the model module's `ops`.
 
 ## The controllers module
 
@@ -89,15 +91,19 @@ op_ReleaseOrder(
 }
 ```
 
+- [`@Post`](https://moost.org/webapp/routing#http-method-decorators): Moost's HTTP route of the method.
+- [`@DbAction`](https://db.atscript.dev/http/actions#method-decorators): makes the method a db action, which `/meta` lists with its label and options.
+- [`@DbActionRows()`](https://db.atscript.dev/http/actions#row-injection): hands the method the rows it runs on, read by their ids, with the fields the gate needs.
+
 Everything on it is Moost DB's own action machinery, its options written from the metadata at build:
 
 - **`label`**: the operation's label (`sap:label`, `Common.Label`, or the label of a `UI.DataFieldForAction` naming it), else its name.
 - **The availability gate** of an operation on rows: the service's availability path (v2 `sap:applicable-path`, v4 `Core.OperationAvailable`) as `requiredFields`, and `disabled` where it is `false`. A row it says no to is skipped (`onDisabledRows: "skip"`, as Fiori Elements continues with the applicable rows); `null` is unknown, and the service decides.
 - **`__etag`** among `requiredFields` on a set with a version token, for an operation that writes (a v4 action, a v2 import that is not a `GET`): the row load reads it, and the call sends it as `If-Match`. A function sends `If-Match: *` instead (see below), so its row load does not read it.
-- **`@DbActionIDs()`** in place of `@DbActionRows()` where there is nothing to read: no availability path and no token to send (and on a set whose reads must filter outside its key). The ids are the key alone, and no row is read before the call.
-- **`@InputForm`** where the operation has parameters to fill in: the form is the live `<Name>Params` type. An operation without them opens no dialog.
+- **[`@DbActionIDs()`](https://db.atscript.dev/http/actions#dbactionid-dbactionids)** in place of `@DbActionRows()` where there is nothing to read: no availability path and no token to send (and on a set whose reads must filter outside its key). The ids are the key alone, and no row is read before the call.
+- **[`@InputForm`](https://db.atscript.dev/http/actions#input-form)** where the operation has parameters to fill in: the form is the live `<Name>Params` type. An operation without them opens no dialog.
 - **`queryTarget`** on an operation on rows: Atscript UI's "all matching rows" (see [Several rows](#several-rows)). Not on a set whose reads must filter outside its key.
-- **`@ODataOperation`** marks the method with the operation's handle, and on rows with the grouping it runs several rows by (the build's `UI.DataFieldForAction` grouping, else `isolated`; see [Several rows](#several-rows)).
+- **[`@ODataOperation`](/api/moost-odata#odataoperation)** (ours, not Moost DB's) marks the method with the operation's handle, and on rows with the grouping it runs several rows by (the build's `UI.DataFieldForAction` grouping, else `isolated`; see [Several rows](#several-rows)).
 
 `generateODataModels` lists every db action and route in the result's `controllers`, so a regeneration that adds one shows.
 
@@ -220,7 +226,7 @@ The answer is Moost DB's action target summary, which Atscript UI recognises, wi
 
 ## Overriding
 
-Generated decorators are the build's facts; change them the Moost way, in your subclass:
+Generated decorators are the build's facts; change them the Moost way, in your subclass, where a method's own decorators [override the base's](https://moost.org/moost/meta/inherit#overriding-decorated-methods):
 
 ```ts
 @TableController(sales.Order, "api/sales/OrderSet")
@@ -342,7 +348,7 @@ Each client lists the operations bound to its set's type as db actions, the way 
 | `$actions` on `query()`, `pages()`, `one()` | `$actions` on each row: the row actions the service offers on it                                                                                                                            |
 | `actionOnQuery()`, `countActionTarget()`    | Reject: `ClientError` 400 `NOT_SUPPORTED`                                                                                                                                                   |
 
-- **The label** is the `@meta.label` of the live `<Name>Params` type (the service's label, or yours through `annotate`), else the operation's name.
+- **The label** is the [`@meta.label`](./annotations#meta-label) of the live `<Name>Params` type (the service's label, or yours through an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it)), else the operation's name.
 - **Every set lists its bound operations**, with no step of yours. To keep one out of the app, name it in the plugin's `operations.exclude` (the live selection leaves it out too); to keep it off one screen, use Atscript UI's `:row-actions` policy (`{ exclude: ["ReleaseOrder"] }`, or `include`).
 - **On rows**, `ids` are the rows' keys, as Atscript UI sends them. For an operation that writes (a v4 action, a v2 import that is not a `GET`) on a set with a version token, one read takes the rows' tokens (the key filter, `$select` of the key); a row it does not find is `404` `NOT_FOUND`, as on a Moost server for an action without an availability gate. The call sends the token as `If-Match`; a `412` on it is a `VersionMismatchError` with the entity's current token. A function reads nothing first and sends `If-Match: *` on a set with a version token.
 - **The answer** is the Moost server's: on rows the action target summary with one `value` per row (see [Several rows](#several-rows)), on the table `{ value, message?, messages?, details? }`. Atscript UI shows `message` and refreshes the table.
@@ -420,7 +426,7 @@ On [Orders](https://moost.demo.odata.atscript.dev/orders) in the Moost server ap
 - A set whose reads must filter on a property outside its key (`sap:required-in-filter`, `Capabilities.FilterRestrictions.RequiredProperties`) cannot have its rows read by key: its actions take the ids without a row load, get no availability gate, and read the ETag right before the call.
 - An availability path no row can be checked by (one of a v2 import on the table, one that names no Boolean) is listed in the generation result and not gated.
 - Labels are those of the saved `$metadata`, and few OData v2 imports carry one: the others show their name. Relabel in an override.
-- A set base extends one OData base, so the operations do not combine with an Aooth ARBAC controller class.
+- A set base extends one OData base, so the operations do not combine with an ARBAC controller class of [Aooth](https://aooth.moost.org), the ecosystem's roles-and-privileges library.
 - SAP Gateway on OData v2 refuses a changeset of more than one operation unless the service's DPC redefines `CHANGESET_BEGIN`, so a v2 `changeSet` grouping (an override) can be refused as a whole there: nothing is applied, and the answer is that refusal.
 - Browser: a live-only operation is untyped, and code that calls one the live service dropped fails at runtime. No query targets (`actionOnQuery`). Several rows go out by the live metadata's grouping, which on OData v2 almost never states one: `isolated`, Fiori's default, applies, and nothing in the browser sets another.
 

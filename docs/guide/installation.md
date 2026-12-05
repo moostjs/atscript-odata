@@ -12,14 +12,14 @@ The packages are a preview (0.0.x): their APIs may still change between releases
 
 ## Requirements
 
-- Node.js 22.12 or newer, for the build and for a Moost server.
+- Node.js 22.12 or newer, for the build and for a [Moost server](./atscript-primer#moost).
 - Atscript 0.2.36 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), Atscript DB 0.1.215 or newer (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.212 or newer and uniqu 0.4.0 or newer (`@uniqu/core`). A Moost server needs Moost 0.7.15 and Wooks 0.8.10 or newer. The packages declare these as peer dependencies.
 - An OData v2 or v4 service whose `$metadata` you can read, once to save it and then at runtime: in the browser with the signed-in user, on the server with its technical user.
 - For the browser client: the service reachable from the page's origin, directly or through a proxy. Most SAP® Gateway systems do not allow cross-origin calls.
 
 ## Packages every setup needs {#models-every-setup}
 
-The generated `.as` files use annotations of `@atscript/db` and `@atscript/ui`, so the build needs their plugins next to the OData one:
+The generated [`.as` files](./atscript-primer#atscript) use annotations of `@atscript/db` and `@atscript/ui` (the `@db.*` and `@ui.*` [families](./atscript-primer#families)), so the build needs their plugins next to the OData one:
 
 ```bash
 pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscript/ui @uniqu/core

@@ -4,7 +4,7 @@ outline: deep
 
 # Moost Server
 
-A Moost server re-serves an OData service through the REST controllers of [Atscript DB](https://db.atscript.dev/http/), so the browser sees a plain Atscript DB backend. `@atscript/db-odata` makes each entity set a table; you declare one controller per entity set, exactly as with any Moost DB controller, and `@atscript/moost-odata` gives those controllers their base classes.
+A [Moost server](./atscript-primer#moost) re-serves an OData service through the REST controllers of [Atscript DB](https://db.atscript.dev/http/), so the browser sees a plain Atscript DB backend. `@atscript/db-odata` makes each entity set a table; you declare one controller per entity set, exactly as with any Moost DB controller, and `@atscript/moost-odata` gives those controllers their base classes.
 
 ```ts
 // server/main.ts
@@ -41,6 +41,8 @@ app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
 ```
 
+`@TableController` and `@ReadableController` are Moost DB's decorators: each serves the table of one generated type, here an entity set, at a path, with or without the writes. `provideDbSpace` registers the space under the name the types carry in [`@db.space`](./annotations#db-space), which is how a controller finds its table.
+
 `init` holds the server's own credentials for the service, a technical user: your server authenticates and authorizes its users itself, and the service never sees them. [Credentials and Sessions](./credentials-sessions) covers the strategies and the sessions the space keeps.
 
 Each entity set is then served with the endpoints of Moost DB, the writes only where the controller extends `ODataTableController`:
@@ -56,7 +58,7 @@ PUT    /api/sales/OrderSet
 DELETE /api/sales/OrderSet/4500000001
 ```
 
-The browser uses them through `@atscript/db-client`, which is what Atscript UI does by default: `<AsTableRoot url="/api/sales/OrderSet">` needs no client factory of its own.
+`/meta` describes the set: its fields, labels and what it can do, which Atscript UI builds its tables and forms from. The browser uses the endpoints through `@atscript/db-client`, which is what Atscript UI does by default: `<AsTableRoot url="/api/sales/OrderSet">` needs no client factory of its own.
 
 ## Connecting
 
@@ -70,7 +72,7 @@ The browser uses them through `@atscript/db-client`, which is what Atscript UI d
 
 ## The space
 
-`createODataSpace` returns an `ODataSpace`, an Atscript DB `DbSpace` whose tables are the entity sets of the service. A type reads the entity set its `@db.table` names.
+`createODataSpace` returns an `ODataSpace`, an Atscript DB `DbSpace` whose tables are the entity sets of the service. A type reads the entity set its [`@db.table`](./annotations#db-table) names.
 
 The generated types name their service as their `@db.space` (`@db.space 'sales'`, the plugin's `name`). Register the space under that name with Moost DB's `provideDbSpace(space, "sales")`, and a controller binds by model token, as in any Moost DB app: `@TableController(sales.Order, "api/sales/OrderSet")`. Without a prefix the route is the `@db.table` name, the entity set's (`/OrderSet`). The other binding forms of Moost DB work too: a table of the space (`@TableController(space.getTable(sales.Order), …)`) and a lazy factory (`() => space.getTable(sales.Order)`). See [controller binding](https://db.atscript.dev/http/).
 
@@ -114,7 +116,7 @@ Failures of the service need no base: the adapter reports them as Atscript DB's 
 
 ### Moost DB's own classes and Aooth's ARBAC controllers
 
-The OData bases extend Moost DB's plain classes: they apply no ARBAC row or field scopes. For scopes, declare the OData table's controller with an ARBAC class of Aooth (`AsArbacDbReadableController`, `AsArbacDbController`); it applies them as over any Atscript DB table, without the three additions below.
+The OData bases extend Moost DB's plain classes: they apply no ARBAC row or field scopes. For scopes, declare the OData table's controller with an ARBAC class of [Aooth](https://aooth.moost.org), the ecosystem's library for roles and privileges, whose scopes narrow the rows and fields a role sees (`AsArbacDbReadableController`, `AsArbacDbController`); it applies them as over any Atscript DB table, without the three additions below.
 
 A controller of Moost DB's own classes (`AsDbReadableController`, `AsDbController`) over an OData table works, and so does an ARBAC controller of Aooth: each answers the failures of the service, refused writes and refused reads exactly as the bases do. A class extends one base only, so such a controller goes without the three additions above:
 
@@ -169,7 +171,7 @@ Regenerate the models to build against the live service.
 
 ## Value-help targets
 
-Atscript UI finds the target of a foreign key or of a `@ui.valueHelp` binding through the `db.http.path` of the target type. Moost DB sets it when the application initializes: the URL of the controller that serves the type, the application's `globalPrefix` included, provided exactly one controller serves the type at a path without parameters. `/meta` carries the URL in every reference to the type.
+Atscript UI finds the target of a foreign key or of a [`@ui.valueHelp`](./annotations#ui-valuehelp) binding through the [`db.http.path`](./annotations#db-http-path) of the target type: the URL its picker reads. Moost DB sets it when the application initializes: the URL of the controller that serves the type, the application's `globalPrefix` included, provided exactly one controller serves the type at a path without parameters. `/meta` carries the URL in every reference to the type.
 
 So **a value help appears when its target entity set has a controller**. A reference to a set nobody serves gets no URL, and the field gets no picker; nothing warns. A target several controllers serve is Moost DB's case: it warns, and the remedy is its `canonical: true`.
 
@@ -264,7 +266,7 @@ A value-help set named like a set of the service itself gets an interface with a
 
 ## Your own base class
 
-Hooks shared by the entity sets of a service go into a class of your own between yours and ours. Moost hands routes and constructor injection down only through classes marked `@Inherit()`:
+Hooks, the methods of Moost DB's controllers you override to change a request (`transformFilter` scopes the reads, `onWrite` changes a write), go into a class of your own between yours and ours when the entity sets of a service share them. Moost hands routes and constructor injection down only through classes marked `@Inherit()`:
 
 ```ts
 import type { FilterExpr, TDbWriteAction } from "@atscript/db";
@@ -310,7 +312,7 @@ A column the service does not have goes into a view of the entity set, and the c
 
 ## Views and computed columns {#computed-columns}
 
-An Atscript DB view over an OData table is read through its entity set. `ODataAdapter` has no native views (`supportsNativeViews()` is `false`), so Atscript DB reads a managed view (`@db.view.for`) through its entry table, selecting the view's columns. The view's own columns are then [host-computed fields](https://db.atscript.dev/views/host-computed), which the controller fills after each read, and a [writable view](https://db.atscript.dev/http/writable-views) writes back to the entity set.
+An Atscript DB view over an OData table is read through its entity set. `ODataAdapter` has no native views (`supportsNativeViews()` is `false`), so Atscript DB reads a managed view ([`@db.view.for`](./annotations#db-view-for)) through its entry table, selecting the view's columns. The view's own columns are then [host-computed fields](https://db.atscript.dev/views/host-computed), which the controller fills after each read, and a [writable view](https://db.atscript.dev/http/writable-views) writes back to the entity set.
 
 The [Moost demo](/demo/moost#a-column-the-server-adds) serves its Coffees through `CoffeeRow`, a view that extends the service's `Coffee` with a Sold column (the `.as` file is in [Browser Client](./browser-client#computed-columns); the browser fills the same column itself). The controller binds the view, extends the generated base of the entity set, and implements `computeHost`:
 
@@ -344,17 +346,17 @@ export class CoffeesController extends CoffeesBase {
 }
 ```
 
-- **The combined controller.** `@TableController(View)` over a `@db.view.writable` view reads through the view and writes to its entity set ([Writable Views over HTTP](https://db.atscript.dev/http/writable-views)). Over the generated base of the set (or `ODataTableController<typeof roastery.Coffee>`) it keeps what the OData bases add: `crud` pruned to the writes the set allows, `404` for a set gone live, the refusal of an operation the live service no longer fits, and the generated `@DbAction`s, which run on the view's rows: their identity is the entity set's. A read-only view takes `@ReadableController(View)` over `ODataReadableController`.
-- **`computeHost`** is required once the view declares `@db.compute.host` fields: without it the controller fails to construct. It is typed by the view even over a base typed by the table. When it runs, what `ctx` holds, and what `/meta` lists: [Moost DB's `computeHost`](https://db.atscript.dev/http/customization#computehost).
+- **The combined controller.** `@TableController(View)` over a [`@db.view.writable`](./annotations#db-view-writable) view reads through the view and writes to its entity set ([Writable Views over HTTP](https://db.atscript.dev/http/writable-views)). Over the generated base of the set (or `ODataTableController<typeof roastery.Coffee>`) it keeps what the OData bases add: `crud` pruned to the writes the set allows, `404` for a set gone live, the refusal of an operation the live service no longer fits, and the generated `@DbAction`s (a db action per operation, see [Operations](./operations)), which run on the view's rows: their identity is the entity set's. A read-only view takes `@ReadableController(View)` over `ODataReadableController`.
+- **`computeHost`** is required once the view declares [`@db.compute.host`](./annotations#db-compute-host) fields: without it the controller fails to construct. It is typed by the view even over a base typed by the table. When it runs, what `ctx` holds, and what `/meta` lists: [Moost DB's `computeHost`](https://db.atscript.dev/http/customization#computehost).
 - **The space.** The view carries `@db.space 'roastery'` itself (interface annotations do not travel through `extends`), so the model token binds the space registered with `provideDbSpace(space, "roastery")`. In a script, `space.getView(CoffeeRow)` reads it.
 - **Value helps.** In `valueHelpControllers`' `own`, a controller of a writable view counts as one of its entity set: no read-only controller is made for the set, and Moost DB publishes the view's route as the set's `db.http.path`, so a picker of Coffees opens CoffeeRows. The set then has no route of its own: a page reads Coffees through the view's client, `client(CoffeeRow)`.
 - **Get views after `connect()`**, as model-token controllers do at `app.init()`: on the slow path the view follows the live entity set then (see [Live Metadata](./live-metadata#your-annotate-blocks)). A view got before `connect()` keeps the saved structure.
-- **External views.** `@db.view 'Set'` without `@db.view.for` reads the entity set it names, as a table of the space would.
+- **External views.** [`@db.view 'Set'`](./annotations#db-view) without `@db.view.for` reads the entity set it names, as a table of the space would.
 
 Refused:
 
 - **A host field in a filter, `$sort`, `$groupBy`, `$having` or an aggregate** answers `400` `FIELD_HOST_COMPUTED`: Moost DB's own check, before the service is called.
-- **A managed view that is no projection** (a join, an aggregate, `@db.view.having`, a `@db.compute` column, a renamed field, `@db.view.materialized`) is refused when it is first got (at `app.init()` for its controller), with Atscript DB's message: `View "X": ODataAdapter has no native views, so the view is read through its entry table — that works for projection views only (no joins, aggregates, computed columns or renamed fields): <problem>`. A read-only view may carry a `@db.view.filter`: Atscript DB applies it to the entity set's reads.
+- **A managed view that is no projection** (a join, an aggregate, [`@db.view.having`](./annotations#db-view-having), a [`@db.compute`](./annotations#db-compute) column, a renamed field, [`@db.view.materialized`](./annotations#db-view-materialized)) is refused when it is first got (at `app.init()` for its controller), with Atscript DB's message: `View "X": ODataAdapter has no native views, so the view is read through its entry table — that works for projection views only (no joins, aggregates, computed columns or renamed fields): <problem>`. A read-only view may carry a `@db.view.filter`: Atscript DB applies it to the entity set's reads.
 
 ::: tip See it live
 Sold on [Coffees](https://moost.demo.odata.atscript.dev/coffees) in the Moost server app, the kilograms of the coffee in orders not cancelled, is a host-computed field of `CoffeeRow`, filled in the controller's `computeHost` with one `aggregate()` per page of rows. Code: [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts) and [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/model/coffee-row.as).
@@ -397,7 +399,7 @@ const open = await orders.findMany({
 await orders.updateOne({ OrderId: "4500000001", Status: "R" });
 ```
 
-Every call goes with `init`'s credentials and the session the space keeps for them, as a controller's would; the failures are the same `DbError`s ([Errors](./errors#server-answers)). `space.callOperation()` runs an operation by its handle of `ops`, typed by it; `space.callOperationByName()` one only the live service has (see [Operations](./operations)):
+`findMany` is Atscript DB's read: a filter, then controls for sorting, paging and `$with`, which loads related rows (OData's `$expand`, see [Relations](./relations)). Every call goes with `init`'s credentials and the session the space keeps for them, as a controller's would; the failures are the same `DbError`s ([Errors](./errors#server-answers)). `space.callOperation()` runs an operation by its handle of `ops`, typed by it; `space.callOperationByName()` one only the live service has (see [Operations](./operations)):
 
 ```ts
 import { ops } from "./odata/sales.model.gen";
@@ -413,7 +415,7 @@ What the compiler checks in these calls, and what it does not (a filter on a hos
 
 ## Testing
 
-Wooks keeps one router for the whole process, and every Moost HTTP application registers its routes there unless it is given a `Wooks` instance of its own. A test file that boots a second application at the same paths gets the handlers of the first. Call `clearGlobalWooks()` (from `moost`) before creating each application, or give each its own `Wooks` instance.
+Wooks, the event layer Moost runs on, keeps one router for the whole process, and every Moost HTTP application registers its routes there unless it is given a `Wooks` instance of its own. A test file that boots a second application at the same paths gets the handlers of the first. Call `clearGlobalWooks()` (from `moost`) before creating each application, or give each its own `Wooks` instance.
 
 A generated module holds one live version per process (see [Live Metadata](./live-metadata#limits)): a test that connects it to a mock serving other documents than an earlier test needs a fresh import of the module, as Vitest gives each test file.
 
