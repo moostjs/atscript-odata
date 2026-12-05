@@ -15,13 +15,19 @@ Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with B
 
 - Every OData v2 draft import (Edit, Preparation, Activation, a DiscardAction) declares `Content-Type: application/json`, under the `sap` dialect too, as SAP's own v2 apps send them. Without it SAP CAP's v2 adapter drops `PreserveChanges`, and an Edit took over another user's expired draft. Other v2 function imports are sent as before.
 - A step on an OData v2 draft carries `If-Match: *` only where the set declares a version token, as SAP's own v2 apps send it; deleting a draft always does. OData v4 is unchanged.
-- **Generated models leave out the draft machinery's own types and sets (regenerate):** `DraftAdministrativeData` (and `I_DraftAdministrativeData`) and the type of SAP CAP's draft messages. A selection that names such a set lists it as skipped.
+- **Generated models leave out the draft machinery's own types and sets (regenerate):** `DraftAdministrativeData` (and `I_DraftAdministrativeData`), the type of SAP CAP's draft messages, and the types only the draft operations return or take (RAP-on-v2's `DummyFunctionImportResult` stays where a business action returns it, SAP Gateway's `DraftValidationResult`). A selection that names such a set lists it as skipped. A model module shipped without a selection leaves those complex and enumeration types out too.
+- The property that gates a draft step the set's draft record names (its v2 `sap:applicable-path`, as RAP-on-v2's `Prepare_ac`) is draft machinery: no longer in the generated types, the rows or `/meta`. A business action's gate (an `…Activate_ac` beside SAP Gateway's `…Activation`) stays a field.
+- A draft child row whose route up its composition parents ends at another draft root than the ones its `Common.DraftActivationVia` names is refused with the reason (a name of a set that is no draft root is not read).
 - A draft-enabled set whose draft actions take a parameter the draft steps cannot fill refuses its inserts and updates with the reason.
-- A code the service computes (`@meta.readonly`) with a value help or a foreign key now shows its label (its text, `@ui.valueLabel`) even when a pick would not fill the text: it is in no form, so its text never goes stale. Atscript UI 0.1.212 no longer warns there. Regenerate to get them.
+- A code the service computes (`@meta.readonly`, a key it assigns included) with a value help or a foreign key now shows its label (its text, `@ui.valueLabel`) even when a pick would not fill the text: it is in no form, so its text never goes stale. Atscript UI 0.1.212 no longer warns there. Regenerate to get them.
 
 ### Fixed
 
 - A Moost server reclaims an old own draft on OData v2 too: the draft's last change in OData v2's `/Date(…)/` form is read.
+- A new child row of a draft type whose draft rows have a UUID of their own (SAP Gateway's `ActiveUUID` shape) answers no key, never its draft's.
+- An activation message whose absolute target starts at a set between the draft root and the written row (`/LegSet(…)/to_Stop(…)/Name`) arrives at the field; on an insert whose key the service has yet to assign, a message about another new row no longer lands on the new row's field.
+- An OData v2 draft set that declares optimistic concurrency without naming its properties gets `If-Match: *` on its draft steps.
+- A child row's key that lacks a part its route to the root is read from answers `MISSING_KEY`, as any write's missing key part does.
 
 ### Breaking (preview)
 
