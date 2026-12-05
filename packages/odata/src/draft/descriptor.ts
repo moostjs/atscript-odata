@@ -132,6 +132,9 @@ const all = (why: string): DraftDescriptor["refused"] => ({
   delete: why,
 });
 
+/** A draft with a key of its own, which only `SiblingEntity` finds, on a type without one. */
+const unfindable = (draft: DraftDescriptor) => draft.draftKey === "answered" && !draft.sibling;
+
 function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
   const kind = set.capabilities.draft!;
   // A root's actions are read also where its writes are refused: `isDraftAction` keeps them.
@@ -156,12 +159,10 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
     return refuse(all(`its key has no ${DRAFT_KEY}, which tells a draft from its active entity`));
   }
   if (kind === "root") {
-    if (!actions) {
-      const why = "its draft root declares no Edit action or no activation action";
-      return refuse({ insert: why, update: why });
-    }
-    const unfit = unfillable(model, set, actions);
-    if (unfit !== undefined) return refuse({ insert: unfit, update: unfit });
+    const why = actions
+      ? unfillable(model, set, actions)
+      : "its draft root declares no Edit action or no activation action";
+    if (why !== undefined) return refuse({ insert: why, update: why });
     const record = own(set.annotations, DRAFT_ROOT);
     return isObject(record) && record.NewAction !== undefined
       ? refuse({
@@ -183,29 +184,26 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
   if (root.refused.update !== undefined) {
     return refuse(all(`its draft root ${root.set} cannot be edited: ${root.refused.update}`));
   }
-  // A draft with a key of its own is found through `SiblingEntity` of its active row.
-  const refused: DraftDescriptor["refused"] = {};
-  if (descriptor.draftKey === "answered" && !descriptor.sibling) {
+  const { refused } = descriptor;
+  if (unfindable(descriptor)) {
     const why = "its draft has a key of its own, and its type has no SiblingEntity to find it by";
-    refused.update = why;
-    refused.delete = why;
+    Object.assign(refused, { update: why, delete: why });
   }
   const parent = parentOf(model, set);
-  if (typeof parent === "string") return refuse({ ...refused, insert: parent });
+  if (typeof parent === "string") {
+    refused.insert = parent;
+    return descriptor;
+  }
   const above = draftDescriptor(model, parent.set)!;
-  if (above.kind === "node" && above.draftKey === "answered" && !above.sibling) {
+  if (above.kind === "node" && unfindable(above)) {
     refused.insert = `its parent ${parent.set} has no SiblingEntity to find its draft by`;
   }
   descriptor.parent = parent;
   descriptor.insertable = navigationInsertable(model, parent);
-  return refuse(refused);
+  return descriptor;
 }
 
-/**
- * `same` where the draft is the app key with `IsActiveEntity=false`: OData v4 whose draft key
- * part is `IsActiveEntity` alone. Else (OData v2, a key with `DraftUUID`) only the service's
- * answers tell it.
- */
+/** {@link DraftDescriptor.draftKey} of a set. */
 function draftKeyOf(model: ServiceModel, set: EntitySetModel): DraftDescriptor["draftKey"] {
   const members = draftMembers(model, set.entityType);
   return model.version === "v4" && members?.draftKey.every((name) => name === DRAFT_KEY)
@@ -236,18 +234,18 @@ function unfillable(
     );
     if (!operation) continue;
     const parameters = callableParameters(operation);
-    const missing =
-      model.version === "v2"
-        ? key.filter((part) => !parameters.some((parameter) => parameter.name === part))
-        : [];
-    if (missing.length > 0) {
+    const missing = key.filter((part) => !parameters.some(({ name }) => name === part));
+    if (model.version === "v2" && missing.length > 0) {
       return `its ${operation.localName} takes no parameter for the key property ${missing.join(", ")}`;
     }
-    for (const parameter of parameters) {
-      if (key.includes(parameter.name) || parameter.name === "PreserveChanges") continue;
-      if (!isOptionalParameter(parameter)) {
-        return `its ${operation.localName} needs the parameter ${parameter.name}, which the draft steps cannot fill`;
-      }
+    const unfilled = parameters.find(
+      (parameter) =>
+        !key.includes(parameter.name) &&
+        parameter.name !== "PreserveChanges" &&
+        !isOptionalParameter(parameter),
+    );
+    if (unfilled) {
+      return `its ${operation.localName} needs the parameter ${unfilled.name}, which the draft steps cannot fill`;
     }
   }
   return undefined;
@@ -370,20 +368,21 @@ interface ParentLink {
 
 /**
  * The composition parents of a node, in model order: through a collection navigation; where there
- * is none, through a to-one navigation (`oneRow`).
+ * is none, through a to-one navigation (a 1:1 child).
  */
-function parentLinks(model: ServiceModel, node: EntitySetModel, oneRow = false): ParentLink[] {
+function parentLinks(model: ServiceModel, node: EntitySetModel): ParentLink[] {
   const links: ParentLink[] = [];
+  const oneRow: ParentLink[] = [];
+  const toOne = navigationsOf(model, node).filter((nav) => !nav.collection);
   for (const set of Object.values(model.entitySets)) {
     if (!set.capabilities.draft) continue;
     for (const navigation of navigationsOf(model, set)) {
       // A to-one navigation whose source holds the foreign key is an association to the node,
       // not a composition of it.
-      if (navigation.collection === oneRow || (oneRow && navigation.dependent === "local"))
-        continue;
+      if (!navigation.collection && navigation.dependent === "local") continue;
       if (targetSet(model, set, navigation)?.name !== node.name) continue;
-      const backs = navigationsOf(model, node)
-        .filter((nav) => !nav.collection && targetSet(model, node, nav)?.name === set.name)
+      const backs = toOne
+        .filter((nav) => targetSet(model, node, nav)?.name === set.name)
         .toSorted(
           (a, b) => Number(b.name === navigation.partner) - Number(a.name === navigation.partner),
         );
@@ -391,10 +390,10 @@ function parentLinks(model: ServiceModel, node: EntitySetModel, oneRow = false):
       if (backs[0]) link.back = backs[0];
       const key = foreignKey(model, set, navigation, backs);
       if (key) link.key = key;
-      links.push(link);
+      (navigation.collection ? links : oneRow).push(link);
     }
   }
-  return links.length === 0 && !oneRow ? parentLinks(model, node, true) : links;
+  return links.length > 0 ? links : oneRow;
 }
 
 /**
@@ -470,12 +469,13 @@ function parentOf(model: ServiceModel, node: EntitySetModel): DraftParent | stri
     const names = links.map(({ set, navigation }) => `${set.name}/${navigation.name}`);
     return `its rows are created through one of several navigations (${names.join(", ")}), which cannot be told apart`;
   }
-  const [link] = links;
-  if (link && !link.navigation.collection) {
+  // The route to the root went through the one link.
+  const link = links[0]!;
+  if (!link.navigation.collection) {
     return `it is the one ${node.name} row of its parent in ${link.set.name}, which the service creates`;
   }
-  if (!link?.key) {
-    return `its rows name their parent in ${link?.set.name} by no foreign key the metadata declares`;
+  if (!link.key) {
+    return `its rows name their parent in ${link.set.name} by no foreign key the metadata declares`;
   }
   return { set: link.set.name, navigation: link.navigation.name, key: link.key };
 }
