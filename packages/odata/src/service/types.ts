@@ -423,6 +423,10 @@ export type ODataBatchOperationInit = Omit<ODataOperationInit, "session" | "head
  * failed changeset rejects every call in it with the one error the service answered, with
  * `changeset` set (`ODataError.changeset`).
  *
+ * A write to a draft-enabled set is not part of the all-or-none: its draft steps depend on each
+ * other's answers, so it runs alone once the batch has been answered, after the draft writes
+ * queued before it.
+ *
  * Each method takes what the method of the same name of {@link ODataService} takes, but for the
  * session and the headers, and returns the same promise: it settles once the batch is sent, as
  * the call alone would, with its result or its error. A function (an operation called with

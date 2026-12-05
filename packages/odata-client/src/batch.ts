@@ -46,6 +46,10 @@ export interface ODataClientBatch {
  * rows again and send the batch again; no write is sent again alone, none is a
  * `VersionMismatchError`), any other status what the write alone would get. The engine's error,
  * with its `changeset`, is the `cause`.
+ *
+ * A write to a draft-enabled set is not part of the all-or-none: its draft steps depend on each
+ * other's answers, so it runs alone once the batch has been answered, after the draft writes
+ * queued before it.
  */
 export interface ODataClientChangeset {
   /** The batch the changeset is sent with. */
