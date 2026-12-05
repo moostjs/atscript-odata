@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.14 (2026-12-05)
 
 Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with BOPF drafts, RAP on OData v2, and SAP CAP served through its OData v2 adapter. The app saves like it does anywhere else; the library runs the service's draft steps inside that one save, as on OData v4. Ecosystem round 29 (performance only): Atscript 0.2.36, Atscript DB 0.1.215, Atscript UI 0.1.212, Moost 0.7.15 and Wooks 0.8.10; uniqu stays.
 
