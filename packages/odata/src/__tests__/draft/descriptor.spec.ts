@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { draftDescriptor, draftWriteFacts } from "../../draft";
 import { VOCABULARY } from "../../edm/names";
 import { draftsV4, featuresV4, gatewayV2, model } from "../codec/helpers";
-import { cap, changed, rap, NS } from "./helpers";
+import { cap, capV2, changed, rap, rapV2, sadl, NS } from "./helpers";
 
 describe("draft descriptor", () => {
   it("describes a RAP root: its actions, PreserveChanges, the DiscardAction", () => {
@@ -12,6 +12,9 @@ describe("draft descriptor", () => {
       entityType: `${NS}.ProjectsType`,
       kind: "root",
       flavour: "rap",
+      draftKey: "same",
+      sibling: true,
+      draftMatch: "*",
       root: "Projects",
       actions: {
         edit: `${NS}.Edit`,
@@ -66,16 +69,15 @@ describe("draft descriptor", () => {
   });
 
   it("refuses what the draft steps cannot carry", () => {
-    // OData v2: phase 2.
+    // A draft root without IsActiveEntity in its key, on v2 as on v4.
     const v2 = changed(gatewayV2(), (m) => {
       m.entitySets.OrderSet!.capabilities.draft = "root";
     });
     expect(draftDescriptor(v2, "OrderSet")?.refused).toEqual({
-      insert: expect.stringMatching(/^OData v2 draft writes are not supported yet/),
-      update: expect.stringMatching(/^OData v2/),
-      delete: expect.stringMatching(/^OData v2/),
+      insert: "its key has no IsActiveEntity, which tells a draft from its active entity",
+      update: "its key has no IsActiveEntity, which tells a draft from its active entity",
+      delete: "its key has no IsActiveEntity, which tells a draft from its active entity",
     });
-    // A draft root without IsActiveEntity in its key.
     expect(draftDescriptor(featuresV4(), "Orders")?.refused.update).toMatch(
       /has no IsActiveEntity/,
     );
@@ -162,8 +164,152 @@ describe("draft descriptor", () => {
     });
   });
 
+  it("a draft whose key is its own (DraftUUID, also on v4) is answered by the service", () => {
+    const uuid = changed(rap(), (m) => {
+      const type = m.entityTypes[`${NS}.ProjectsType`]!;
+      type.key.push("DraftUUID");
+      type.properties.DraftUUID = { ...type.properties.ProjectUUID!, name: "DraftUUID" };
+    });
+    expect(draftDescriptor(uuid, "Projects")).toMatchObject({
+      draftKey: "answered",
+      draftMatch: "*",
+      refused: {},
+    });
+  });
+
   it("is undefined for a set that is not draft-enabled", () => {
     expect(draftDescriptor(model("northwind-v4.xml"), "Customers")).toBeUndefined();
     expect(draftWriteFacts(model("northwind-v4.xml"), "Customers")).toEqual({});
+  });
+});
+
+describe("draft descriptor on OData v2", () => {
+  const ROOT_ACTIONS = {
+    edit: "ZC_VoyageTPEdit",
+    preserveChanges: true,
+    activate: "ZC_VoyageTPActivation",
+    prepare: "ZC_VoyageTPPreparation",
+  };
+
+  it("describes a SADL root: the imports its record names with their container, no ETag", () => {
+    expect(draftDescriptor(sadl(), "ZC_VoyageTP")).toEqual({
+      set: "ZC_VoyageTP",
+      entityType: "ZVOYAGE_SRV.ZC_VoyageTPType",
+      kind: "root",
+      flavour: "v2",
+      draftKey: "answered",
+      sibling: true,
+      root: "ZC_VoyageTP",
+      actions: ROOT_ACTIONS,
+      route: [],
+      refused: {},
+    });
+    // A hashed import name resolves through the record; a root keyed by its own UUID (ActiveUUID).
+    expect(draftDescriptor(sadl(), "ZC_CrewTP")).toMatchObject({
+      draftKey: "answered",
+      actions: { prepare: "C0FFEE1234567890ABCDEF0123Preparation" },
+      refused: {},
+    });
+  });
+
+  it("routes SADL nodes: by their navigation back, without one by the parent's constraint, and a 1:1 child", () => {
+    expect(draftDescriptor(sadl(), "ZC_VoyageLegTP")).toMatchObject({
+      kind: "node",
+      root: "ZC_VoyageTP",
+      draftKey: "answered",
+      sibling: true,
+      route: [{ navigation: "to_Voyage", set: "ZC_VoyageTP", key: { VoyageID: "VoyageID" } }],
+      parent: { set: "ZC_VoyageTP", navigation: "to_Leg", key: { VoyageID: "VoyageID" } },
+      insertable: true,
+      refused: {},
+    });
+    // No navigation back to the legs: the legs' constraint names the parent by the stop's key.
+    expect(draftDescriptor(sadl(), "ZC_VoyageStopTP")).toMatchObject({
+      route: [
+        { set: "ZC_VoyageLegTP", key: { VoyageID: "VoyageID", LegNo: "LegNo" } },
+        { navigation: "to_Voyage", set: "ZC_VoyageTP", key: { VoyageID: "VoyageID" } },
+      ],
+      parent: { set: "ZC_VoyageLegTP", navigation: "to_Stop" },
+      refused: {},
+    });
+    expect(draftDescriptor(sadl(), "ZC_VoyageStopTP")!.route[0]!.navigation).toBeUndefined();
+    // The one note of a voyage: changed and deleted through the voyage's draft, created by the service.
+    expect(draftDescriptor(sadl(), "ZC_VoyageNoteTP")).toMatchObject({
+      route: [{ navigation: "to_Voyage", set: "ZC_VoyageTP" }],
+      refused: {
+        insert:
+          "it is the one ZC_VoyageNoteTP row of its parent in ZC_VoyageTP, which the service creates",
+      },
+    });
+    expect(draftDescriptor(sadl(), "ZC_VoyageNoteTP")!.refused.update).toBeUndefined();
+  });
+
+  it("describes RAP on v2: a DiscardAction, an ETag on the root and none on the node", () => {
+    expect(draftDescriptor(rapV2(), "ZC_KiteTP")).toMatchObject({
+      draftKey: "answered",
+      draftMatch: "*",
+      actions: {
+        edit: "ZC_KiteTPEdit",
+        activate: "ZC_KiteTPActivate",
+        prepare: "ZC_KiteTPPrepare",
+        discard: "ZC_KiteTPDiscard",
+      },
+      refused: {},
+    });
+    const lines = draftDescriptor(rapV2(), "ZC_KiteLineTP")!;
+    expect(lines.draftMatch).toBeUndefined();
+    expect(lines).toMatchObject({
+      parent: { set: "ZC_KiteTP", navigation: "to_Line" },
+      refused: {},
+    });
+  });
+
+  it("describes SAP CAP over v2: no foreign key from a card to its board, so no insert of one", () => {
+    expect(draftDescriptor(capV2(), "Boards")).toMatchObject({
+      flavour: "v2",
+      draftKey: "answered",
+      draftMatch: "*",
+      actions: { edit: "Boards_draftEdit", activate: "Boards_draftActivate" },
+      refused: {},
+    });
+    expect(draftDescriptor(capV2(), "Cards")).toMatchObject({
+      route: [{ navigation: "board", set: "Boards" }],
+      refused: {
+        insert: "its rows name their parent in Boards by no foreign key the metadata declares",
+      },
+    });
+  });
+
+  it("refuses a write whose draft cannot be found, or whose imports the steps cannot call", () => {
+    // No SiblingEntity on a node: its draft cannot be found; nor that of a parent under it.
+    const blind = changed(sadl(), (m) => {
+      delete m.entityTypes["ZVOYAGE_SRV.ZC_VoyageLegTPType"]!.navigations.SiblingEntity;
+    });
+    const why = "its draft has a key of its own, and its type has no SiblingEntity to find it by";
+    expect(draftDescriptor(blind, "ZC_VoyageLegTP")?.refused).toEqual({ update: why, delete: why });
+    expect(draftDescriptor(blind, "ZC_VoyageStopTP")?.refused).toEqual({
+      insert: "its parent ZC_VoyageLegTP has no SiblingEntity to find its draft by",
+    });
+    // An import that leaves a key property out, or needs a parameter the steps cannot fill.
+    const keyless = changed(sadl(), (m) => {
+      const edit = m.operations.find((op) => op.name === "ZC_VoyageTPEdit")!;
+      edit.parameters = edit.parameters.filter((parameter) => parameter.name !== "DraftUUID");
+    });
+    expect(draftDescriptor(keyless, "ZC_VoyageTP")?.refused).toEqual({
+      insert: "its ZC_VoyageTPEdit takes no parameter for the key property DraftUUID",
+      update: "its ZC_VoyageTPEdit takes no parameter for the key property DraftUUID",
+    });
+    const demanding = changed(sadl(), (m) => {
+      const activate = m.operations.find((op) => op.name === "ZC_VoyageTPActivation")!;
+      activate.parameters.push({ ...activate.parameters[0]!, name: "Reason", nullable: false });
+    });
+    expect(draftDescriptor(demanding, "ZC_VoyageTP")?.refused.update).toBe(
+      "its ZC_VoyageTPActivation needs the parameter Reason, which the draft steps cannot fill",
+    );
+    // Writable: the facts writeRefusal judges by.
+    expect(draftWriteFacts(sadl(), "ZC_VoyageLegTP")).toEqual({
+      draftRefused: {},
+      insertable: true,
+    });
   });
 });

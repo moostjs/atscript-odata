@@ -1,4 +1,5 @@
 import { encodePathSegment } from "../codec";
+import { structuredMembers } from "../codec/types";
 import type { ServiceModel } from "../edm/model";
 import type { ODataRequest, ProtocolContext } from "../protocol";
 import { planCreate, planDelete, planReplace, planUpdate, type WritePlan } from "../write/entity";
@@ -37,6 +38,19 @@ function pathOf(set: string, key: Record<string, unknown>, { model, ctx }: StepC
 }
 
 /**
+ * A draft step's call of an OData v2 function import (`POST`, its parameters in the URL, no
+ * body) declares `Content-Type: application/json`, under every dialect, as SAP's own v2
+ * DraftController sends it: SAP CAP's v2 adapter reads the URL parameters only then, and without
+ * `PreserveChanges` an Edit takes over another user's expired draft.
+ */
+function declaredJson(plan: OperationPlan): OperationPlan {
+  const { request } = plan;
+  if (request.method === "GET" || request.body !== undefined) return plan;
+  request.headers = { ...request.headers, "Content-Type": "application/json" };
+  return plan;
+}
+
+/**
  * `Edit` on the root's active entity: `PreserveChanges=true` where the action declares it (an
  * existing draft is then reported, never overwritten), and `If-Match` the caller's version token
  * (`*` for a node's write, whose token is not the root's).
@@ -48,29 +62,36 @@ export function editStep(
   { model, ctx }: StepContext,
 ): OperationPlan {
   const actions = actionsOf(root);
-  return planOperation(
-    {
-      operation: actions.edit,
-      ...(actions.preserveChanges ? { parameters: { PreserveChanges: true } } : {}),
-      bound: { entitySet: root.root, key },
-      etag,
-    },
-    model,
-    ctx,
+  return declaredJson(
+    planOperation(
+      {
+        operation: actions.edit,
+        ...(actions.preserveChanges ? { parameters: { PreserveChanges: true } } : {}),
+        bound: { entitySet: root.root, key },
+        etag,
+      },
+      model,
+      ctx,
+    ),
   );
 }
 
-/** A draft action bound to the root's draft (Prepare, Activate, Discard), `If-Match: *`. */
+/**
+ * A draft action bound to the root's draft (Prepare, Activate, Discard), `If-Match` the root's
+ * `draftMatch`.
+ */
 function actionOnDraft(
   root: DraftDescriptor,
   operation: string,
   draft: Record<string, unknown>,
   { model, ctx }: StepContext,
 ): OperationPlan {
-  return planOperation(
-    { operation, bound: { entitySet: root.root, key: draft }, etag: "*" },
-    model,
-    ctx,
+  return declaredJson(
+    planOperation(
+      { operation, bound: { entitySet: root.root, key: draft }, etag: root.draftMatch },
+      model,
+      ctx,
+    ),
   );
 }
 
@@ -95,8 +116,8 @@ export function activateStep(
 
 /**
  * Discards the root's draft: its `DiscardAction` where declared, else `DELETE` on the draft's key
- * (SAP CAP), `If-Match: *`. The `DELETE` is built without the set's write rules: they speak of the
- * active entities.
+ * (SAP CAP, SADL), `If-Match: *`. The `DELETE` is built without the set's write rules: they speak
+ * of the active entities.
  */
 export function discardStep(
   root: DraftDescriptor,
@@ -112,15 +133,15 @@ export function discardStep(
   };
 }
 
-/** `PATCH` (update) or `PUT` (replace) of a draft, `If-Match: *`. */
+/** `PATCH` (`MERGE` on v2: update) or `PUT` (replace) of a draft, `If-Match` the set's `draftMatch`. */
 export function changeStep(
-  set: string,
+  written: DraftDescriptor,
   draft: Record<string, unknown>,
   data: Record<string, unknown>,
   mode: "update" | "replace",
   { model, ctx }: StepContext,
 ): WritePlan {
-  const spec = { entitySet: set, key: draft, data, etag: "*" };
+  const spec = { entitySet: written.set, key: draft, data, etag: written.draftMatch };
   return mode === "replace" ? planReplace(spec, model, ctx) : planUpdate(spec, model, ctx);
 }
 
@@ -191,10 +212,32 @@ export function rootKeyStep(
       path: set,
     });
   }
-  const navigations = hops.map((hop) => encodePathSegment(hop.navigation)).join("/");
+  if (hops.some((hop) => hop.navigation === undefined)) {
+    throw new ODataWriteError("INVALID_BINDING", `${set} has no way to its draft root`, {
+      path: set,
+    });
+  }
+  const navigations = hops.map((hop) => encodePathSegment(hop.navigation!)).join("/");
   return {
     method: "GET",
     path: `${pathOf(set, key, context)}/${navigations}`,
+    query: [["$select", select.join(",")]],
+  };
+}
+
+/**
+ * Reads the draft of an active row by its `SiblingEntity`, where its key is its own (OData v2):
+ * `GET Items(…,IsActiveEntity=true)/SiblingEntity?$select=<its key properties>`.
+ */
+export function siblingStep(
+  written: DraftDescriptor,
+  key: Record<string, unknown>,
+  context: StepContext,
+): ODataRequest {
+  const select = structuredMembers(written.entityType, "entity", context.model)?.key ?? [];
+  return {
+    method: "GET",
+    path: `${pathOf(written.set, key, context)}/SiblingEntity`,
     query: [["$select", select.join(",")]],
   };
 }

@@ -5,7 +5,7 @@ import { sendEach } from "../../service/batch";
 import { createSession } from "../../transport";
 import { server, type Received } from "../batch-server";
 import { json } from "../service/helpers";
-import { changed, NS, PROJECT, rap, TASK } from "./helpers";
+import { changed, NS, PROJECT, rap, sadl, TASK, ZERO } from "./helpers";
 
 const ROOT = "https://sap.example.com/sap/opu/odata4/sap/zui_projects/0001";
 const ACTIVE = `Projects(ProjectUUID=${PROJECT},IsActiveEntity=true)`;
@@ -326,12 +326,11 @@ describe("the service engine over a draft-enabled set", () => {
   it("refuses a write the draft steps cannot carry before any call, also in a batch", async () => {
     const net = server(ROOT, rapService());
     const refusing = createODataService({
+      // An Activate that needs a parameter the draft steps cannot fill.
       model: changed(rap(), (m) => {
-        m.entityTypes[`${NS}.ProjectsType`]!.key.push("DraftUUID");
-        m.entityTypes[`${NS}.ProjectsType`]!.properties.DraftUUID = {
-          ...m.entityTypes[`${NS}.ProjectsType`]!.properties.ProjectUUID!,
-          name: "DraftUUID",
-        };
+        const edit = m.operations.find((op) => op.name === `${NS}.Edit`)!;
+        const activate = m.operations.find((op) => op.name === `${NS}.Activate`)!;
+        activate.parameters.push({ ...edit.parameters[0]!, name: "Reason", nullable: false });
       }),
       baseUrl: ROOT,
       fetch: net.fetch,
@@ -341,5 +340,56 @@ describe("the service engine over a draft-enabled set", () => {
     await expect(refused).rejects.toMatchObject({ code: "DRAFT_NOT_SUPPORTED" });
     await batch.send();
     expect(net.log).toEqual([]);
+  });
+});
+
+describe("the service engine over an OData v2 draft-enabled set (SADL)", () => {
+  const V2_ROOT = "https://sap.example.com/sap/opu/odata/sap/ZVOYAGE_SRV";
+  const D = "11111111-1111-4111-8111-111111111111";
+  const voyage = (active: boolean, VoyageID = "4500000001") => ({
+    d: { VoyageID, DraftUUID: active ? ZERO : D, IsActiveEntity: active, Title: "T" },
+  });
+  /** SADL as SAP's own v2 mock answers: a draft with a DraftUUID of its own, activated to zero. */
+  const sadlService = (request: Received): Response => {
+    const line = `${request.method} ${request.resource}`;
+    if (line.startsWith("POST ZC_VoyageTPEdit?")) return json(voyage(false));
+    if (line === "POST ZC_VoyageTP") return json(voyage(false, ""), { status: 201 });
+    if (line.startsWith("POST ZC_VoyageTPPreparation?")) return json(voyage(false));
+    if (line.startsWith("POST ZC_VoyageTPActivation?")) return json(voyage(true));
+    if (line.startsWith("MERGE ") || line.startsWith("DELETE ")) {
+      return new Response(null, { status: 204 });
+    }
+    return new Response(`Unexpected ${line}`, { status: 500 });
+  };
+
+  it("runs the draft steps under the sap dialect, every draft import declaring JSON", async () => {
+    const net = server(V2_ROOT, sadlService);
+    const service = createODataService({
+      model: sadl(),
+      baseUrl: V2_ROOT,
+      fetch: net.fetch,
+      session: createSession(),
+    });
+    const result = await service.update(
+      "ZC_VoyageTP",
+      { VoyageID: "4500000001" },
+      { Title: "New" },
+    );
+    expect(result.key).toEqual({ VoyageID: "4500000001" });
+    const draft = `VoyageID='4500000001',DraftUUID=guid'${D}',IsActiveEntity=false`;
+    expect(net.log).toEqual([
+      "HEAD ",
+      `POST ZC_VoyageTPEdit?VoyageID='4500000001'&DraftUUID=guid'${ZERO}'&IsActiveEntity=true&PreserveChanges=true`,
+      `MERGE ZC_VoyageTP(${draft})`,
+      `POST ZC_VoyageTPPreparation?${draft.replaceAll(",", "&")}`,
+      `POST ZC_VoyageTPActivation?${draft.replaceAll(",", "&")}`,
+    ]);
+    // Without it SAP CAP's v2 adapter drops PreserveChanges: an Edit would take over another
+    // user's expired draft. SAP's own DraftController sends it on every import.
+    const imports = net.log.flatMap((line, at) => (line.startsWith("POST ") ? [at] : []));
+    for (const at of imports) expect(net.headers[at]!["content-type"]).toBe("application/json");
+    // A plain insert's draft and its key: Activation's.
+    const created = await service.create("ZC_VoyageTP", { Title: "New" });
+    expect(created.key).toEqual({ VoyageID: "4500000001" });
   });
 });

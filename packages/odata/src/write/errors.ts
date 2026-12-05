@@ -8,7 +8,7 @@ import { isNamedError } from "../codec/errors";
  * - `NOT_INSERTABLE`, `NOT_UPDATABLE`, `NOT_DELETABLE`, `NOT_ADDRESSABLE`: the service model says
  *   the entity set does not allow it
  * - `DRAFT_NOT_SUPPORTED`: the entity set is draft-enabled, and its draft steps cannot carry the
- *   write (OData v2, a root created through a NewAction, a node with no way to its root)
+ *   write (a root created through a NewAction, a node with no way to its root)
  * - `DRAFT_LOCKED`: a draft or a lock of the service blocks the write of a draft-enabled set:
  *   another user's draft, or an own one the host does not reclaim. The message is the service's
  *   (or the browser client's for an own draft); its `cause` the service's answer

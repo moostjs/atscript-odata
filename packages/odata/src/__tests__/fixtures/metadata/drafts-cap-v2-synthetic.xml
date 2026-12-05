@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A synthetic SAP CAP service with drafts served as OData v2 by the community v2 adapter, shaped
+  as the adapter writes `@odata.draft.enabled`: a root (Boards, with an ETag) and its composition
+  of cards (Cards). The draft actions are function imports named `<Set>_draft…`, the draft
+  records name them with their container, and a v2 association to a key with IsActiveEntity
+  carries no referential constraint. Every domain name is invented.
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/Common.xml" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Alias="Common" Namespace="com.sap.vocabularies.Common.v1"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1"/>
+  </edmx:Reference>
+  <edmx:DataServices m:DataServiceVersion="2.0">
+    <Schema Namespace="BoardService" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+      <Annotation Term="Core.Links" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Collection>
+          <Record>
+            <PropertyValue Property="rel" String="author"/>
+            <PropertyValue Property="href" String="https://cap.cloud.sap"/>
+          </Record>
+        </Collection>
+      </Annotation>
+      <EntityContainer Name="EntityContainer" m:IsDefaultEntityContainer="true">
+        <EntitySet Name="Boards" EntityType="BoardService.Boards"/>
+        <FunctionImport Name="Boards_draftPrepare" EntitySet="Boards" ReturnType="BoardService.Boards" m:HttpMethod="POST" sap:action-for="BoardService.Boards">
+          <Parameter Name="ID" Type="Edm.Guid" Nullable="false" Mode="In"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" Mode="In"/>
+          <Parameter Name="SideEffectsQualifier" Type="Edm.String" Mode="In" Nullable="true"/>
+        </FunctionImport>
+        <FunctionImport Name="Boards_draftActivate" EntitySet="Boards" ReturnType="BoardService.Boards" m:HttpMethod="POST" sap:action-for="BoardService.Boards">
+          <Parameter Name="ID" Type="Edm.Guid" Nullable="false" Mode="In"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" Mode="In"/>
+        </FunctionImport>
+        <FunctionImport Name="Boards_draftEdit" EntitySet="Boards" ReturnType="BoardService.Boards" m:HttpMethod="POST" sap:action-for="BoardService.Boards">
+          <Parameter Name="ID" Type="Edm.Guid" Nullable="false" Mode="In"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" Mode="In"/>
+          <Parameter Name="PreserveChanges" Type="Edm.Boolean" Mode="In" Nullable="true"/>
+        </FunctionImport>
+        <EntitySet Name="Cards" EntityType="BoardService.Cards"/>
+        <FunctionImport Name="Cards_draftPrepare" EntitySet="Cards" ReturnType="BoardService.Cards" m:HttpMethod="POST" sap:action-for="BoardService.Cards">
+          <Parameter Name="ID" Type="Edm.Guid" Nullable="false" Mode="In"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" Mode="In"/>
+          <Parameter Name="SideEffectsQualifier" Type="Edm.String" Mode="In" Nullable="true"/>
+        </FunctionImport>
+        <EntitySet Name="DraftAdministrativeData" EntityType="BoardService.DraftAdministrativeData"/>
+        <AssociationSet Name="Boards_DraftAdministrativeData" Association="BoardService.Boards_DraftAdministrativeData">
+          <End Role="Boards" EntitySet="Boards"/>
+          <End Role="DraftAdministrativeData" EntitySet="DraftAdministrativeData"/>
+        </AssociationSet>
+        <AssociationSet Name="Boards_SiblingEntity" Association="BoardService.Boards_SiblingEntity">
+          <End Role="Boards" EntitySet="Boards"/>
+          <End Role="Boards1" EntitySet="Boards"/>
+        </AssociationSet>
+        <AssociationSet Name="Cards_board" Association="BoardService.Cards_board">
+          <End Role="Cards" EntitySet="Cards"/>
+          <End Role="Boards" EntitySet="Boards"/>
+        </AssociationSet>
+        <AssociationSet Name="Cards_DraftAdministrativeData" Association="BoardService.Cards_DraftAdministrativeData">
+          <End Role="Cards" EntitySet="Cards"/>
+          <End Role="DraftAdministrativeData" EntitySet="DraftAdministrativeData"/>
+        </AssociationSet>
+        <AssociationSet Name="Cards_SiblingEntity" Association="BoardService.Cards_SiblingEntity">
+          <End Role="Cards" EntitySet="Cards"/>
+          <End Role="Cards1" EntitySet="Cards"/>
+        </AssociationSet>
+      </EntityContainer>
+      <EntityType Name="Boards">
+        <Key>
+          <PropertyRef Name="ID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="title" Type="Edm.String" MaxLength="100"/>
+        <Property Name="modifiedAt" Type="Edm.DateTimeOffset" Precision="7" ConcurrencyMode="Fixed"/>
+        <NavigationProperty Name="cards" Relationship="BoardService.Cards_board" FromRole="Boards" ToRole="Cards"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Relationship="BoardService.Boards_DraftAdministrativeData" FromRole="Boards" ToRole="DraftAdministrativeData"/>
+        <Property Name="DraftAdministrativeData_DraftUUID" Type="Edm.Guid"/>
+        <NavigationProperty Name="SiblingEntity" Relationship="BoardService.Boards_SiblingEntity" FromRole="Boards" ToRole="Boards1"/>
+        <Property Name="DraftMessages" Type="Collection(BoardService.DRAFT_DraftAdministrativeData_DraftMessage)" Nullable="true"/>
+      </EntityType>
+      <EntityType Name="Cards">
+        <Key>
+          <PropertyRef Name="ID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <NavigationProperty Name="board" Relationship="BoardService.Cards_board" FromRole="Cards" ToRole="Boards"/>
+        <Property Name="board_ID" Type="Edm.Guid"/>
+        <Property Name="text" Type="Edm.String" MaxLength="200"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" Nullable="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Relationship="BoardService.Cards_DraftAdministrativeData" FromRole="Cards" ToRole="DraftAdministrativeData"/>
+        <Property Name="DraftAdministrativeData_DraftUUID" Type="Edm.Guid"/>
+        <NavigationProperty Name="SiblingEntity" Relationship="BoardService.Cards_SiblingEntity" FromRole="Cards" ToRole="Cards1"/>
+        <Property Name="DraftMessages" Type="Collection(BoardService.DRAFT_DraftAdministrativeData_DraftMessage)" Nullable="true"/>
+      </EntityType>
+      <EntityType Name="DraftAdministrativeData">
+        <Key>
+          <PropertyRef Name="DraftUUID"/>
+        </Key>
+        <Property Name="DraftUUID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="CreationDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="CreatedByUser" Type="Edm.String" MaxLength="256"/>
+        <Property Name="DraftIsCreatedByMe" Type="Edm.Boolean"/>
+        <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="7"/>
+        <Property Name="LastChangedByUser" Type="Edm.String" MaxLength="256"/>
+        <Property Name="InProcessByUser" Type="Edm.String" MaxLength="256"/>
+        <Property Name="DraftIsProcessedByMe" Type="Edm.Boolean"/>
+      </EntityType>
+      <ComplexType Name="DRAFT_DraftAdministrativeData_DraftMessage">
+        <Property Name="code" Type="Edm.String"/>
+        <Property Name="message" Type="Edm.String"/>
+        <Property Name="target" Type="Edm.String"/>
+        <Property Name="numericSeverity" Type="Edm.Byte"/>
+      </ComplexType>
+      <Association Name="Cards_board">
+        <End Role="Cards" Type="BoardService.Cards" Multiplicity="*"/>
+        <End Role="Boards" Type="BoardService.Boards" Multiplicity="0..1">
+          <OnDelete Action="Cascade"/>
+        </End>
+      </Association>
+      <Association Name="Boards_DraftAdministrativeData">
+        <End Role="Boards" Type="BoardService.Boards" Multiplicity="*"/>
+        <End Role="DraftAdministrativeData" Type="BoardService.DraftAdministrativeData" Multiplicity="0..1"/>
+        <ReferentialConstraint>
+          <Principal Role="DraftAdministrativeData">
+            <PropertyRef Name="DraftUUID"/>
+          </Principal>
+          <Dependent Role="Boards">
+            <PropertyRef Name="DraftAdministrativeData_DraftUUID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <Association Name="Boards_SiblingEntity">
+        <End Role="Boards" Type="BoardService.Boards" Multiplicity="*"/>
+        <End Role="Boards1" Type="BoardService.Boards" Multiplicity="0..1"/>
+      </Association>
+      <Association Name="Cards_DraftAdministrativeData">
+        <End Role="Cards" Type="BoardService.Cards" Multiplicity="*"/>
+        <End Role="DraftAdministrativeData" Type="BoardService.DraftAdministrativeData" Multiplicity="0..1"/>
+        <ReferentialConstraint>
+          <Principal Role="DraftAdministrativeData">
+            <PropertyRef Name="DraftUUID"/>
+          </Principal>
+          <Dependent Role="Cards">
+            <PropertyRef Name="DraftAdministrativeData_DraftUUID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <Association Name="Cards_SiblingEntity">
+        <End Role="Cards" Type="BoardService.Cards" Multiplicity="*"/>
+        <End Role="Cards1" Type="BoardService.Cards" Multiplicity="0..1"/>
+      </Association>
+      <Annotations Target="BoardService.EntityContainer/Boards" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Common.DraftRoot">
+          <Record Type="Common.DraftRootType">
+            <PropertyValue Property="ActivationAction" String="BoardService.EntityContainer/Boards_draftActivate"/>
+            <PropertyValue Property="EditAction" String="BoardService.EntityContainer/Boards_draftEdit"/>
+            <PropertyValue Property="PreparationAction" String="BoardService.EntityContainer/Boards_draftPrepare"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="BoardService.EntityContainer/Cards" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Common.DraftNode">
+          <Record Type="Common.DraftNodeType">
+            <PropertyValue Property="PreparationAction" String="BoardService.EntityContainer/Cards_draftPrepare"/>
+          </Record>
+        </Annotation>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

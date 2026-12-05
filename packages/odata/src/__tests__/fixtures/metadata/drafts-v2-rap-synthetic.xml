@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SYNTHETIC FIXTURE. Hand-written in the shape a SAP RAP business object exposed on OData v2
+  writes its drafts; not taken from any real system. Every name is invented.
+
+  - ZC_KiteTP: a draft root keyed (KiteUUID, IsActiveEntity), the draft and its active row
+    sharing KiteUUID; its draft record names a DiscardAction; Core.OptimisticConcurrency
+    (v4-style, inside a v2 document) declares its ETag.
+  - ZC_KiteLineTP: a node keyed (LineUUID, IsActiveEntity), with no ETag.
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+    xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+    xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:Reference Uri="/sap/opu/odata/iwfnd/catalogservice;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_CAPABILITIES',Version='0001',SAP__Origin='')/$value" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Namespace="Org.OData.Capabilities.V1" Alias="Capabilities"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="/sap/opu/odata/iwfnd/catalogservice;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_COMMON',Version='0001',SAP__Origin='')/$value" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="/sap/opu/odata/iwfnd/catalogservice;v=2/Vocabularies(TechnicalName='%2FIWBEP%2FVOC_CORE',Version='0001',SAP__Origin='')/$value" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Include Namespace="Org.OData.Core.V1" Alias="SAP__core"/>
+  </edmx:Reference>
+  <edmx:DataServices m:DataServiceVersion="2.0">
+    <Schema Namespace="cds_zui_kites" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+      <EntityType Name="ZC_KiteTPType" sap:label="Kite" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="KiteUUID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="Edit_ac" Type="Edm.Boolean" sap:label="Dyn. Action Control" sap:creatable="false" sap:updatable="false" sap:sortable="false" sap:filterable="false"/>
+        <Property Name="KiteUUID" Type="Edm.Guid" Nullable="false" sap:label="Kite UUID" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="KiteName" Type="Edm.String" MaxLength="40" sap:label="Name"/>
+        <Property Name="Colour" Type="Edm.String" MaxLength="20" sap:label="Colour"/>
+        <Property Name="LocalLastChangedAt" Type="Edm.DateTimeOffset" Precision="7" sap:label="Changed On" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" sap:label="Has Draft" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="DraftEntityCreationDateTime" Type="Edm.DateTimeOffset" Precision="7" sap:label="Draft Created On" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="DraftEntityLastChangeDateTime" Type="Edm.DateTimeOffset" Precision="7" sap:label="Draft Last Changed On" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" sap:label="Has active" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" sap:label="Is active" sap:creatable="false" sap:updatable="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Relationship="cds_zui_kites.assoc_KiteAdmin" FromRole="FromRole_assoc_KiteAdmin" ToRole="ToRole_assoc_KiteAdmin"/>
+        <NavigationProperty Name="SiblingEntity" Relationship="cds_zui_kites.assoc_KiteSibling" FromRole="FromRole_assoc_KiteSibling" ToRole="ToRole_assoc_KiteSibling"/>
+        <NavigationProperty Name="to_Line" Relationship="cds_zui_kites.assoc_KiteLine" FromRole="FromRole_assoc_KiteLine" ToRole="ToRole_assoc_KiteLine"/>
+      </EntityType>
+      <EntityType Name="ZC_KiteLineTPType" sap:label="Line" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="LineUUID"/>
+          <PropertyRef Name="IsActiveEntity"/>
+        </Key>
+        <Property Name="LineUUID" Type="Edm.Guid" Nullable="false" sap:label="Line UUID" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="KiteUUID" Type="Edm.Guid" sap:label="Kite UUID" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="Length" Type="Edm.Int32" sap:label="Length"/>
+        <Property Name="HasDraftEntity" Type="Edm.Boolean" sap:label="Has Draft" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="HasActiveEntity" Type="Edm.Boolean" sap:label="Has active" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="IsActiveEntity" Type="Edm.Boolean" Nullable="false" sap:label="Is active" sap:creatable="false" sap:updatable="false"/>
+        <NavigationProperty Name="DraftAdministrativeData" Relationship="cds_zui_kites.assoc_LineAdmin" FromRole="FromRole_assoc_LineAdmin" ToRole="ToRole_assoc_LineAdmin"/>
+        <NavigationProperty Name="SiblingEntity" Relationship="cds_zui_kites.assoc_LineSibling" FromRole="FromRole_assoc_LineSibling" ToRole="ToRole_assoc_LineSibling"/>
+        <NavigationProperty Name="to_Kite" Relationship="cds_zui_kites.assoc_LineKite" FromRole="FromRole_assoc_LineKite" ToRole="ToRole_assoc_LineKite"/>
+      </EntityType>
+      <EntityType Name="I_DraftAdministrativeDataType" sap:label="Draft Administration Data" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="DraftUUID"/>
+          <PropertyRef Name="DraftEntityType"/>
+        </Key>
+        <Property Name="DraftUUID" Type="Edm.Guid" Nullable="false" sap:label="Draft (Technical ID)"/>
+        <Property Name="DraftEntityType" Type="Edm.String" Nullable="false" MaxLength="30" sap:label="Draft Entity ID"/>
+        <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="7" sap:label="Draft Last Changed On"/>
+        <Property Name="InProcessByUser" Type="Edm.String" MaxLength="12" sap:label="Draft In Process By"/>
+        <Property Name="DraftIsCreatedByMe" Type="Edm.Boolean" sap:label="Draft Created By Me"/>
+      </EntityType>
+      <ComplexType Name="DummyFunctionImportResult"/>
+      <Association Name="assoc_KiteAdmin" sap:content-version="1">
+        <End Type="cds_zui_kites.ZC_KiteTPType" Multiplicity="1" Role="FromRole_assoc_KiteAdmin"/>
+        <End Type="cds_zui_kites.I_DraftAdministrativeDataType" Multiplicity="0..1" Role="ToRole_assoc_KiteAdmin"/>
+      </Association>
+      <Association Name="assoc_KiteSibling" sap:content-version="1">
+        <End Type="cds_zui_kites.ZC_KiteTPType" Multiplicity="1" Role="FromRole_assoc_KiteSibling"/>
+        <End Type="cds_zui_kites.ZC_KiteTPType" Multiplicity="0..1" Role="ToRole_assoc_KiteSibling"/>
+      </Association>
+      <Association Name="assoc_KiteLine" sap:content-version="1">
+        <End Type="cds_zui_kites.ZC_KiteTPType" Multiplicity="1" Role="FromRole_assoc_KiteLine">
+          <OnDelete Action="Cascade"/>
+        </End>
+        <End Type="cds_zui_kites.ZC_KiteLineTPType" Multiplicity="*" Role="ToRole_assoc_KiteLine"/>
+      </Association>
+      <Association Name="assoc_LineAdmin" sap:content-version="1">
+        <End Type="cds_zui_kites.ZC_KiteLineTPType" Multiplicity="1" Role="FromRole_assoc_LineAdmin"/>
+        <End Type="cds_zui_kites.I_DraftAdministrativeDataType" Multiplicity="0..1" Role="ToRole_assoc_LineAdmin"/>
+      </Association>
+      <Association Name="assoc_LineSibling" sap:content-version="1">
+        <End Type="cds_zui_kites.ZC_KiteLineTPType" Multiplicity="1" Role="FromRole_assoc_LineSibling"/>
+        <End Type="cds_zui_kites.ZC_KiteLineTPType" Multiplicity="0..1" Role="ToRole_assoc_LineSibling"/>
+      </Association>
+      <Association Name="assoc_LineKite" sap:content-version="1">
+        <End Type="cds_zui_kites.ZC_KiteLineTPType" Multiplicity="*" Role="FromRole_assoc_LineKite"/>
+        <End Type="cds_zui_kites.ZC_KiteTPType" Multiplicity="1" Role="ToRole_assoc_LineKite"/>
+        <ReferentialConstraint>
+          <Principal Role="ToRole_assoc_LineKite">
+            <PropertyRef Name="KiteUUID"/>
+          </Principal>
+          <Dependent Role="FromRole_assoc_LineKite">
+            <PropertyRef Name="KiteUUID"/>
+          </Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <EntityContainer Name="cds_zui_kites_Entities" m:IsDefaultEntityContainer="true" sap:message-scope-supported="true" sap:supported-formats="atom json xlsx">
+        <EntitySet Name="ZC_KiteTP" EntityType="cds_zui_kites.ZC_KiteTPType" sap:content-version="1"/>
+        <EntitySet Name="ZC_KiteLineTP" EntityType="cds_zui_kites.ZC_KiteLineTPType" sap:content-version="1"/>
+        <EntitySet Name="I_DraftAdministrativeData" EntityType="cds_zui_kites.I_DraftAdministrativeDataType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:addressable="false" sap:content-version="1"/>
+        <AssociationSet Name="assoc_KiteAdmin" Association="cds_zui_kites.assoc_KiteAdmin" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_KiteTP" Role="FromRole_assoc_KiteAdmin"/>
+          <End EntitySet="I_DraftAdministrativeData" Role="ToRole_assoc_KiteAdmin"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_KiteSibling" Association="cds_zui_kites.assoc_KiteSibling" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_KiteTP" Role="FromRole_assoc_KiteSibling"/>
+          <End EntitySet="ZC_KiteTP" Role="ToRole_assoc_KiteSibling"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_KiteLine" Association="cds_zui_kites.assoc_KiteLine" sap:content-version="1">
+          <End EntitySet="ZC_KiteTP" Role="FromRole_assoc_KiteLine"/>
+          <End EntitySet="ZC_KiteLineTP" Role="ToRole_assoc_KiteLine"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_LineAdmin" Association="cds_zui_kites.assoc_LineAdmin" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_KiteLineTP" Role="FromRole_assoc_LineAdmin"/>
+          <End EntitySet="I_DraftAdministrativeData" Role="ToRole_assoc_LineAdmin"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_LineSibling" Association="cds_zui_kites.assoc_LineSibling" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_KiteLineTP" Role="FromRole_assoc_LineSibling"/>
+          <End EntitySet="ZC_KiteLineTP" Role="ToRole_assoc_LineSibling"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_LineKite" Association="cds_zui_kites.assoc_LineKite" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ZC_KiteLineTP" Role="FromRole_assoc_LineKite"/>
+          <End EntitySet="ZC_KiteTP" Role="ToRole_assoc_LineKite"/>
+        </AssociationSet>
+        <FunctionImport Name="ZC_KiteTPEdit" ReturnType="cds_zui_kites.ZC_KiteTPType" EntitySet="ZC_KiteTP" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType" sap:applicable-path="Edit_ac">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+          <Parameter Name="PreserveChanges" Type="Edm.Boolean" Mode="In" Nullable="true"/>
+        </FunctionImport>
+        <FunctionImport Name="ZC_KiteTPActivate" ReturnType="cds_zui_kites.ZC_KiteTPType" EntitySet="ZC_KiteTP" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+        </FunctionImport>
+        <FunctionImport Name="ZC_KiteTPPrepare" ReturnType="cds_zui_kites.DummyFunctionImportResult" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+        </FunctionImport>
+        <FunctionImport Name="ZC_KiteTPDiscard" ReturnType="cds_zui_kites.DummyFunctionImportResult" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+        </FunctionImport>
+        <FunctionImport Name="ZC_KiteTPResume" ReturnType="cds_zui_kites.ZC_KiteTPType" EntitySet="ZC_KiteTP" m:HttpMethod="POST" sap:action-for="cds_zui_kites.ZC_KiteTPType">
+          <Parameter Name="KiteUUID" Type="Edm.Guid" Mode="In" sap:label="Kite UUID"/>
+          <Parameter Name="IsActiveEntity" Type="Edm.Boolean" Mode="In" sap:label="Is active"/>
+        </FunctionImport>
+      </EntityContainer>
+      <Annotations Target="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTP" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Common.DraftRoot">
+          <Record>
+            <PropertyValue Property="ActivationAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPActivate"/>
+            <PropertyValue Property="DiscardAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPDiscard"/>
+            <PropertyValue Property="EditAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPEdit"/>
+            <PropertyValue Property="PreparationAction" String="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteTPPrepare"/>
+          </Record>
+        </Annotation>
+        <Annotation Term="SAP__core.OptimisticConcurrency">
+          <Collection>
+            <PropertyPath>LocalLastChangedAt</PropertyPath>
+          </Collection>
+        </Annotation>
+      </Annotations>
+      <Annotations Target="cds_zui_kites.cds_zui_kites_Entities/ZC_KiteLineTP" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <Annotation Term="Common.DraftNode">
+          <Record/>
+        </Annotation>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

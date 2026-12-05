@@ -395,7 +395,8 @@ describe("pruneModel", () => {
   it("keeps the operation fields, so a model module carries them without annotations", () => {
     for (const model of [parseMetadata(V2), parseMetadata(V4)]) {
       const pruned = pruneModel(model);
-      // The model keeps the operations the generator selects: no draft lifecycle operation.
+      // The model keeps the operations the generator selects and, of the draft lifecycle
+      // operations, the actions a root's draft steps call (v2: named with their container).
       const same = pruned.operations.map(
         (op) =>
           model.operations.find(
@@ -404,7 +405,9 @@ describe("pruneModel", () => {
       );
       expect(pruned.operations.length).toBeGreaterThan(2);
       expect(model.operations.some((op) => op.draft)).toBe(true);
-      expect(pruned.operations.some((op) => op.draft)).toBe(false);
+      expect(pruned.operations.filter((op) => op.draft).map((op) => op.name)).toEqual(
+        model.version === "v2" ? ["C_DocEdit", "C_DocActivation", "C_DocPreparation"] : [],
+      );
       expect(pruned.operations.map(fieldsOf)).toEqual(same.map(fieldsOf));
       expect(pruned.operations.map((op) => op.parameters.map((p) => p.optional))).toEqual(
         same.map((op) => op.parameters.map((p) => p.optional)),

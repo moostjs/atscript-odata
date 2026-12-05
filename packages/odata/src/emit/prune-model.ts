@@ -137,10 +137,14 @@ export function pruneByPlan(
     if (!selected(op) && !draftAction(op)) return undefined;
     const types = [op.binding?.type, op.returnType?.type, ...op.parameters.map((p) => p.type)];
     for (const type of types) if (type) seen(type);
-    return withoutAnnotations({
+    const kept = withoutAnnotations({
       ...op,
       parameters: op.parameters.map((p) => withoutAnnotations(p)),
     });
+    // The draft steps never read a draft action's answer as its return type: one the types do
+    // not cover (RAP's `DummyFunctionImportResult` on v2) is left out.
+    if (!selected(op) && op.returnType && !typeKept(op.returnType.type)) delete kept.returnType;
+    return kept;
   };
 
   const pruned: ServiceModel = {

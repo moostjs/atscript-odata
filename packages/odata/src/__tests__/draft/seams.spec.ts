@@ -8,7 +8,7 @@ import { planRead } from "../../query";
 import { allowedWrites, describeEntitySet, writeRefusal } from "../../query/describe";
 import { planOperation } from "../../write";
 import { gatewayV2, SAP_V2, SAP_V4, STD_V4 } from "../codec/helpers";
-import { cap, changed, NS, PROJECT, rap } from "./helpers";
+import { cap, capV2, changed, NS, PROJECT, rap, rapV2, sadl } from "./helpers";
 
 describe("what an app sees of a draft-enabled set", () => {
   it("describes it with the app's key and navigations, and its writes allowed", () => {
@@ -43,7 +43,7 @@ describe("what an app sees of a draft-enabled set", () => {
     });
   });
 
-  it("refuses an OData v2 draft set's writes as before, with why", () => {
+  it("refuses the writes of a draft set whose key has no IsActiveEntity, with why", () => {
     const v2 = changed(gatewayV2(), (m) => {
       m.entitySets.OrderSet!.capabilities.draft = "root";
     });
@@ -51,10 +51,19 @@ describe("what an app sees of a draft-enabled set", () => {
     expect(allowedWrites(set)).toEqual({ insert: false, update: false, delete: false });
     expect(writeRefusal(set, "update")).toMatchObject({
       code: "DRAFT_NOT_SUPPORTED",
-      message: expect.stringMatching(
-        /^OrderSet is draft-enabled, and its draft steps cannot carry changing entities: OData v2 draft writes are not supported yet/,
-      ),
+      message:
+        "OrderSet is draft-enabled, and its draft steps cannot carry changing entities: its key has no IsActiveEntity, which tells a draft from its active entity",
     });
+  });
+
+  it("offers an OData v2 draft set's writes, by the app's key", () => {
+    const set = describeEntitySet(sadl(), "ZC_VoyageTP", SAP_V2);
+    expect(set.key).toEqual(["VoyageID"]);
+    expect(allowedWrites(set)).toEqual({ insert: true, update: true, delete: true });
+    // The one note of a voyage: changed and deleted through the voyage's draft, never created.
+    const notes = describeEntitySet(sadl(), "ZC_VoyageNoteTP", SAP_V2);
+    expect(allowedWrites(notes)).toEqual({ insert: false, update: true, delete: true });
+    expect(writeRefusal(notes, "insert")?.message).toMatch(/which the service creates$/);
   });
 
   it("generates no draft machinery: no draft fields, relations or key parts", () => {
@@ -89,6 +98,9 @@ describe("what an app sees of a draft-enabled set", () => {
     for (const [full, sets] of [
       [rap(), ["Tasks"]],
       [cap(), ["Checks"]],
+      [sadl(), ["ZC_VoyageStopTP", "ZC_VoyageNoteTP"]],
+      [rapV2(), ["ZC_KiteLineTP"]],
+      [capV2(), ["Cards"]],
     ] as const) {
       const pruned = pruneModel(full, { entitySets: [...sets] });
       for (const name of Object.keys(pruned.entitySets)) {
@@ -102,6 +114,18 @@ describe("what an app sees of a draft-enabled set", () => {
         .operations.map((op) => op.localName)
         .toSorted(),
     ).toEqual(["Activate", "Discard", "Edit", "Prepare"]);
+    // OData v2: the imports its draft records name with their container, a dummy return left out.
+    expect(
+      pruneModel(rapV2(), { entitySets: ["ZC_KiteLineTP"] }).operations.map((op) => [
+        op.name,
+        op.returnType?.type.name,
+      ]),
+    ).toEqual([
+      ["ZC_KiteTPEdit", "cds_zui_kites.ZC_KiteTPType"],
+      ["ZC_KiteTPActivate", "cds_zui_kites.ZC_KiteTPType"],
+      ["ZC_KiteTPPrepare", undefined],
+      ["ZC_KiteTPDiscard", undefined],
+    ]);
   });
 
   it("refuses an expansion of the draft machinery, as an unknown navigation", () => {

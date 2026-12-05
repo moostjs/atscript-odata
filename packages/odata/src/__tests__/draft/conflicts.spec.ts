@@ -4,8 +4,9 @@ import { draftDescriptor } from "../../draft";
 import { draftLocked, isDraftConflict, retargeted } from "../../draft/conflicts";
 import { dbFailureOf } from "../../service/db-failure";
 import { isODataWriteError } from "../../write";
-import { CARD, CHECK, cap, rap, refused } from "./helpers";
-import { SAP_V4, STD_V4 } from "../codec/helpers";
+import type { ODataError } from "../../transport";
+import { CARD, CHECK, cap, rap, refused, sadl } from "./helpers";
+import { SAP_V2, SAP_V4, STD_V4 } from "../codec/helpers";
 
 describe("draft conflicts", () => {
   it("tells a draft or lock from other refusals", () => {
@@ -115,5 +116,64 @@ describe("draft conflicts", () => {
     const row = { model: cap(), ctx: STD_V4, descriptor: checks, key: { ID: CHECK } };
     const moved = retargeted(error, row) as typeof error;
     expect(moved.details.map((detail) => detail.target)).toEqual(["label", undefined, "label"]);
+  });
+
+  it("takes OData v2's targets to the row: relative to the draft, or absolute from a set", () => {
+    const draft = `DraftUUID=guid'11111111-1111-4111-8111-111111111111',IsActiveEntity=false`;
+    // A root: relative to the draft the import acts on, or absolute from the root's set.
+    const voyages = draftDescriptor(sadl(), "ZC_VoyageTP")!;
+    const root = { model: sadl(), ctx: SAP_V2, descriptor: voyages, key: { VoyageID: "1" } };
+    const atRoot = retargeted(
+      refused(400, "Multiple errors", {
+        target: "Title",
+        details: [
+          { message: "Absolute", target: `/ZC_VoyageTP(VoyageID='1',${draft})/Captain` },
+          {
+            message: "A leg's",
+            target: `/ZC_VoyageTP(VoyageID='1',${draft})/to_Leg(VoyageID='1',LegNo='0010',${draft})/Port`,
+          },
+        ],
+      }),
+      root,
+    ) as ODataError;
+    expect(atRoot.target).toBe("Title");
+    expect(atRoot.details.map((detail) => detail.target)).toEqual(["Captain", undefined]);
+    // A node: its own set's segment names the row by its key; another leg's is the row's.
+    const legs = draftDescriptor(sadl(), "ZC_VoyageLegTP")!;
+    const row = {
+      model: sadl(),
+      ctx: SAP_V2,
+      descriptor: legs,
+      key: { VoyageID: "1", LegNo: "0010" },
+    };
+    const leg = (no: string) => `/ZC_VoyageLegTP(VoyageID='1',LegNo='${no}',${draft})/Port`;
+    const atNode = retargeted(
+      refused(400, "Multiple errors", {
+        details: [
+          { message: "Mine", target: leg("0010") },
+          { message: "Another leg's", target: leg("0020") },
+          {
+            message: "Down from the root",
+            target: `/ZC_VoyageTP(VoyageID='1',${draft})/to_Leg(VoyageID='1',LegNo='0010',${draft})/Port`,
+          },
+          { message: "The root's field", target: "Title" },
+        ],
+      }),
+      row,
+    ) as ODataError;
+    expect(atNode.details.map((detail) => detail.target)).toEqual([
+      "Port",
+      undefined,
+      "Port",
+      undefined,
+    ]);
+    // The one note of a voyage, which has no parent navigation of its own to come down by.
+    const notes = draftDescriptor(sadl(), "ZC_VoyageNoteTP")!;
+    const note = { model: sadl(), ctx: SAP_V2, descriptor: notes, key: { VoyageID: "1" } };
+    const atNote = retargeted(
+      refused(400, "Text", { target: `/ZC_VoyageNoteTP(VoyageID='1',${draft})/Text` }),
+      note,
+    );
+    expect(atNote).toMatchObject({ target: "Text" });
   });
 });

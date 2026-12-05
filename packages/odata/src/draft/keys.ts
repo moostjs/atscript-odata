@@ -1,4 +1,6 @@
+import { structuredMembers } from "../codec/types";
 import type { ServiceModel } from "../edm/model";
+import type { DraftDescriptor } from "./descriptor";
 import { ACTIVE_KEY_VALUES, DRAFT_KEY, draftMembers } from "./members";
 
 /**
@@ -33,6 +35,44 @@ export function activeKey(
  */
 export function draftKey(key: Record<string, unknown>): Record<string, unknown> {
   return { ...key, [DRAFT_KEY]: false };
+}
+
+/**
+ * The wire key of the draft of a row of the set, where its app key tells it (`draftKey: "same"`);
+ * `undefined` where only the service's answer does.
+ */
+export function derivedDraftKey(
+  descriptor: DraftDescriptor,
+  app: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  return descriptor.draftKey === "same" ? draftKey(app) : undefined;
+}
+
+/** An empty value of a key part, as a service leaves one it has yet to assign. */
+const unassigned = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  value === 0 ||
+  (typeof value === "string" && /^[0-]*$/.test(value));
+
+/**
+ * The app key of a row a draft holds; `undefined` while a part the service assigns (a computed,
+ * create-less or defaulted key property) is still empty there (`''`, zeros, the zero GUID): it
+ * gets its value when the draft is activated, and a key with the empty one would name no row.
+ */
+export function assignedKey(
+  model: ServiceModel,
+  entityType: string,
+  key: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const app = appKey(model, entityType, key);
+  const properties = structuredMembers(entityType, "entity", model)?.properties ?? {};
+  const empty = Object.keys(app).some((name) => {
+    const property = properties[name];
+    const assigned = property?.computed || property?.updateOnly || property?.computedDefault;
+    return assigned === true && unassigned(app[name]);
+  });
+  return empty ? undefined : app;
 }
 
 /** The key an app knows: `key` without the draft parts of a draft-enabled type. */

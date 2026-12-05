@@ -163,14 +163,14 @@ export interface EntitySetDescription {
    * Draft handling is enabled on the set (`Common.DraftRoot` / `Common.DraftNode`). A read lists
    * and addresses the active entities (`IsActiveEntity eq true`, `IsActiveEntity=true` in a key);
    * the draft machinery (`IsActiveEntity`, `DraftAdministrativeData`, …) is no part of `key`,
-   * `navigations` or the decoded rows. A write runs the service's draft steps inside one save
-   * (OData v4), unless `draftRefused` names it.
+   * `navigations` or the decoded rows. A write runs the service's draft steps inside one save,
+   * unless `draftRefused` names it.
    */
   draft?: "root" | "node";
   /**
-   * The writes of a draft-enabled set its draft steps cannot carry, each with why: every write on
-   * OData v2, an insert of a root the service creates through a NewAction, the writes of a node
-   * with no way to its root. Absent on other sets.
+   * The writes of a draft-enabled set its draft steps cannot carry, each with why: an insert of a
+   * root the service creates through a NewAction, the writes of a node with no way to its root,
+   * an insert of a node whose rows name no parent. Absent on other sets.
    */
   draftRefused?: Partial<Record<EntitySetWrite, string>>;
   /**
