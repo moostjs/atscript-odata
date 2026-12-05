@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed (breaking)
+
+- Own drafts are discarded at once on both hosts. When a save (or a delete) of a draft-enabled set meets a draft of the record that the same user made, the draft is discarded, whatever its age, and the request sent again, once: the save goes through with what was sent. That includes, in the browser, a draft the person left open in an SAP Fiori® app, whose unsaved changes are dropped. Another user's draft is still a conflict and never touched.
+- `draftLeftovers` takes `"discard"` (the default) or `"report"` (an own draft is a conflict, "You have an unsaved draft of this record in another app."), on the engine, the Moost server's `createODataSpace` and the browser client's registration. `"reclaim"` and its ten minutes are gone.
+
 ## 0.0.14 (2026-12-05)
 
 Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with BOPF drafts, RAP on OData v2, and SAP CAP served through its OData v2 adapter. The app saves like it does anywhere else; the library runs the service's draft steps inside that one save, as on OData v4. Ecosystem round 29 (performance only): Atscript 0.2.36, Atscript DB 0.1.215, Atscript UI 0.1.212, Moost 0.7.15 and Wooks 0.8.10; uniqu stays.
