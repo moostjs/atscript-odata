@@ -2142,6 +2142,26 @@ describe("planService: texts of codes", () => {
     ]) {
       expect(labels(code)).toEqual(["ui.valueLabel(CurName)"]);
     }
+    // A key no create sets (a lone v2 sap:creatable="false") is the service's too.
+    const assigned = planOf({
+      entityTypes: [
+        entity("Currency", ["Code"], [prop("Code"), prop("Name")]),
+        entity(
+          "Thing",
+          ["Cur"],
+          [
+            prop("Cur", "String", {
+              text: { path: "CurName" },
+              updateOnly: true,
+              valueLists: [valueList("Currencies", [inOut("Cur", "Code")])],
+            }),
+            prop("CurName"),
+          ],
+        ),
+      ],
+      sets: [entitySet("Currencies", "Currency"), entitySet("Things", "Thing")],
+    });
+    expect(labels(assigned)).toEqual(["ui.valueLabel(CurName)"]);
   });
 
   it("lets a pick fill a computed text longer than the service declares, which validates", () => {

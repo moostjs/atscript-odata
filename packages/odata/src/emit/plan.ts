@@ -1060,7 +1060,15 @@ class Planner {
     if (prop.multiLineText && single && isString && !binding) {
       annotations.push(annotate("ui.form.type", "textarea"));
     }
-    const valueLabel = this.planValueLabel(node, prop, element, binding, annotations, valueHelp);
+    const valueLabel = this.planValueLabel(
+      node,
+      prop,
+      computed,
+      element,
+      binding,
+      annotations,
+      valueHelp,
+    );
     if (valueLabel) annotations.push(valueLabel);
     const keyText = this.keyTextOf(node, prop);
     if (keyText) {
@@ -1360,6 +1368,7 @@ class Planner {
   private planValueLabel(
     node: TypeNode,
     prop: PropertyModel,
+    computed: boolean,
     element: Element,
     binding: Binding | undefined,
     annotations: PlanAnnotation[],
@@ -1386,8 +1395,9 @@ class Planner {
       skip("the text is not a text property next to this one");
       return undefined;
     }
-    // A code the service computes is in no form: never picked, its text never goes stale.
-    if (binding && !prop.computed && !valueHelp?.fills.has(text.path)) {
+    // A code the service computes (`@meta.readonly`, a key it assigns included) is in no form:
+    // never picked, its text never goes stale.
+    if (binding && !computed && !valueHelp?.fills.has(text.path)) {
       skip(
         "a pick of the value help does not fill the text, which would then go stale (the value list does not return it)",
       );
