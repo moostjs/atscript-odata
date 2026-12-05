@@ -29,7 +29,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 
 ## What your app sees {#what-your-app-sees}
 
-- **No draft in the models.** The generated types and `/meta` carry no `IsActiveEntity`, no other draft field, no draft relation and no draft action. The key is the business key: `one()`, `findById()` and a row's URL take it.
+- **No draft in the models.** The generated types and `/meta` carry no `IsActiveEntity`, no other draft field, no draft relation and no draft action. The key is the business key: `one()`, `findById()` and a row's URL take it. A filter, sort or selection that names `IsActiveEntity` or another draft field (an untyped call) is refused as an unknown field.
 - **Saved rows only.** Reads and counts never return a draft, yours or anyone's.
 - **The usual writes in `crud`**, so Atscript UI offers New, Edit and Delete as on any other set.
 - **A save's answer.** `insertedId` is the key the service gave the row, also when it numbers rows only on save; an update answers `{ matchedCount: 1, modifiedCount: 1 }`.
@@ -43,7 +43,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 | delete           | `DELETE` of the saved row                                  | Edit of its root, `DELETE` of the row's draft, Prepare and Activate of the root            |
 
 - **Prepare** goes out only where the service declares it.
-- **A child row's root** is found from the row, through its navigation to the root.
+- **A child row's root** is found from the row, up its composition parents to the root (never through an association to another record).
 - **A new child row names its parent** through its foreign key (an item's `OrderId`): the row is created through that parent's draft.
 - **A root's version token** goes with Edit as `If-Match`, so a stale one is caught as on any set ([Version tokens](./writes#version-tokens)). A child row's write gets no version check (see [Limits](#limits)).
 
@@ -62,7 +62,7 @@ On a child row's write, a message about that row's field lands on that field. A 
 
 Every failed step discards its draft. Only a save that crashes midway (the process stops, the connection drops between Edit and Activate) can leave one behind, and the service then refuses the next save of that record.
 
-- **On the Moost server**, the next save or delete of that record discards the server's own leftover once it is more than 10 minutes old, then tries again, once. A younger one is a conflict with the service's message. The service sees only the server's technical user, who works in no other app.
+- **On the Moost server** (a live space, `createODataSpace` with the service's URL), the next save or delete of that record discards the server's own leftover once it is more than 10 minutes old, then tries again, once. A younger one is a conflict with the service's message. The service sees only the server's technical user, who works in no other app. A space over an engine your app creates itself keeps that engine's policy: `report` by default, as in the browser.
 - **In the browser**, the user is the person, and their own draft may be unsaved work in an SAP Fiori® app. So it's always a conflict: "You have an unsaved draft of this record in another app."
 - **Another user's draft** is never touched, on either host.
 
@@ -71,7 +71,8 @@ Until a leftover is discarded, the service's own rules apply: SAP Fiori users ca
 ## Limits {#limits}
 
 - **No version check on child rows.** A child-row write opens its root's draft with `If-Match: *`: the caller's token is the child row's, not the root's.
-- **Writes run one after another.** Several rows in one call (an array insert) go one by one, and a draft write never joins a `$batch` changeset: it runs alone after the batch, so it isn't atomic with the other writes in that batch.
+- **Writes run one after another.** Several rows in one call (an array insert) go one by one, and a draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, so it isn't atomic with the other writes in that batch. One engine also saves the writes of one record one after the other, so a double-click doesn't meet its own draft.
+- **Several servers, one technical user.** Two Moost server instances that share the service's user and save the same record at the same time can still meet each other's draft: the second gets a conflict, or, more than 10 minutes into the first save, could discard its draft. Such a save fails with the service's error; nothing is written half.
 - **No long-lived drafts.** Editing across requests, autosave, resuming later and shared work in progress are your app's design, not the library's ([drafts as app data](/from-cap/atscript-db#drafts)).
 - **Some sets stay read-only:** roots the service creates only through a NewAction (their inserts), child rows with no way to their root, and inserts of child rows without a foreign key to their parent. Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
 - **Replace on SAP CAP.** A replace (`PUT`) on an SAP CAP draft set fails when the service turns on `cds.odata.put_as_replace` (SAP CAP answers `500`). Use update there.
