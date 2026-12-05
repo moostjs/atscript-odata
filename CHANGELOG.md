@@ -17,6 +17,7 @@ Writes to draft-enabled sets work on OData v2 too: SAP® Gateway services with B
 - A step on an OData v2 draft carries `If-Match: *` only where the set declares a version token, as SAP's own v2 apps send it; deleting a draft always does. OData v4 is unchanged.
 - **Generated models leave out the draft machinery's own types and sets (regenerate):** `DraftAdministrativeData` (and `I_DraftAdministrativeData`) and the type of SAP CAP's draft messages. A selection that names such a set lists it as skipped.
 - A draft-enabled set whose draft actions take a parameter the draft steps cannot fill refuses its inserts and updates with the reason.
+- A code the service computes (`@meta.readonly`) with a value help or a foreign key now shows its label (its text, `@ui.valueLabel`) even when a pick would not fill the text: it is in no form, so its text never goes stale. Atscript UI 0.1.212 no longer warns there. Regenerate to get them.
 
 ### Fixed
 

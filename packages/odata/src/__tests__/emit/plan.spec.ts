@@ -2131,6 +2131,17 @@ describe("planService: texts of codes", () => {
     const foreignKey = withText({ text: { path: "CurName" } }, [], true);
     expect(written(member(foreignKey, "Thing", "Cur").annotations)).toContain("db.rel.FK");
     expect(labels(foreignKey)).toEqual([]);
+    // A code the service computes is in no form: never picked, so its text never goes stale.
+    for (const code of [
+      withText({ text: { path: "CurName" }, computed: true }, [], true),
+      withText({
+        text: { path: "CurName" },
+        computed: true,
+        valueLists: [valueList("Currencies", [inOut("Cur", "Code")])],
+      }),
+    ]) {
+      expect(labels(code)).toEqual(["ui.valueLabel(CurName)"]);
+    }
   });
 
   it("lets a pick fill a computed text longer than the service declares, which validates", () => {

@@ -143,8 +143,8 @@ Left out, and listed at the end of the `.as` file:
   path such as `to_Header/Country`), or of another type than the list property, and a constant
   that does not read as a value of the list property's type;
 - `@ui.valueLabel` with a text that is not a string property next to the code, and on a code
-  with a value help or a foreign key whose pick does not fill the text: the text would go stale
-  after a pick.
+  with a value help or a foreign key whose pick does not fill the text, unless the service computes
+  the code: the text would go stale after a pick.
 - a dropdown where the rest of the key is pinned only by a host field or told apart only by
   columns (a dropdown commits a value, not a row, and shows no columns): the field keeps the
   search picker.

@@ -85,7 +85,7 @@ A list flagged as fixed values becomes `@ui.type 'select'`: a dropdown in forms 
 | `TextOnly`            | `@ui.valueLabel 'CustomerName', 'text'`    | text        |
 | `TextSeparate`        | nothing                                    | the code    |
 
-On a code with a value help, `@ui.valueLabel` is written only when a pick fills the text: otherwise the text would go stale after a pick. A code bound to a set whose key has a text still shows that text, as its [dictionary label](#dictionary-labels).
+On a code with a value help, `@ui.valueLabel` is written only when a pick fills the text: otherwise the text would go stale after a pick. A code the service computes (`@meta.readonly`) gets it either way: it is in no form, so it is never picked. A code bound to a set whose key has a text still shows that text, as its [dictionary label](#dictionary-labels).
 
 ::: tip See it live
 The Status filter on [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser app is a checklist of the service's statuses, each with its text. Code: [`src/generated/roastery.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/generated/roastery.as).

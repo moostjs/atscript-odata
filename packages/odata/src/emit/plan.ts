@@ -1386,7 +1386,8 @@ class Planner {
       skip("the text is not a text property next to this one");
       return undefined;
     }
-    if (binding && !valueHelp?.fills.has(text.path)) {
+    // A code the service computes is in no form: never picked, its text never goes stale.
+    if (binding && !prop.computed && !valueHelp?.fills.has(text.path)) {
       skip(
         "a pick of the value help does not fill the text, which would then go stale (the value list does not return it)",
       );
