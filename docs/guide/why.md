@@ -87,6 +87,8 @@ Start small, and go further when you need to:
 
 Some services take changes only through drafts, as RAP, SAP Gateway's BOPF drafts and SAP CAP's `@odata.draft.enabled` do. Atscript OData runs their draft steps inside one ordinary save, on OData v4 and v2, so your app writes to them like to any other set and never sees a draft ([Draft-enabled Sets](./drafts)).
 
+SAP Fiori elements for OData V4 edits through drafts, so on a service without them (many public SAP APIs have none) its Create and Edit take extra work. An Atscript UI app edits such a service directly, and a draft-enabled one too.
+
 Atscript itself has no draft feature, on purpose:
 
 - **Nothing to remove later.** Your code holds no draft concept, so when the backend moves to Atscript DB, the same insert or update goes straight to the database.

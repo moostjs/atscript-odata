@@ -4,7 +4,7 @@ outline: deep
 
 # Draft-enabled Sets
 
-Some services take changes only through drafts: a RAP service of an SAP® system, an SAP Gateway service with BOPF drafts, or an SAP CAP service with `@odata.draft.enabled`, marks such entity sets `Common.DraftRoot` and `Common.DraftNode`. Atscript OData writes to them like to any other set, on OData v4 and v2: insert, update, replace and delete, on the roots and on their child rows. Your code has no draft in it.
+Some services take changes only through drafts: a RAP service of an SAP® system, an SAP Gateway service with BOPF drafts, or an SAP CAP service with `@odata.draft.enabled`, marks such entity sets `Common.DraftRoot` and `Common.DraftNode`. A child row's set without `Common.DraftNode` (the term is deprecated) is recognised too, by its draft key and its way to a draft root. Atscript OData writes to them like to any other set, on OData v4 and v2: insert, update, replace and delete, on the roots and on their child rows. Your code has no draft in it.
 
 ```ts
 const orders = odata.client(sales.Order); // OrderSet is draft-enabled on the service
@@ -43,6 +43,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 | delete           | `DELETE` of the saved row                                  | Edit of its root, `DELETE` of the row's draft, Prepare and Activate of the root            |
 
 - **Prepare** goes out only where the service declares it.
+- **SAP CAP with `cds.fiori.draft_new_action`** (its draft root names a NewAction): a new root is one plain `POST` that saves the row, the service's own checks included; no draft is made. Updates, deletes and child rows go through the draft as above. On OData v2 that root insert stays refused (see [Limits](#limits)).
 - **A child row's root** is found from the row, up its composition parents to the root (never through an association to another record).
 - **A new child row names its parent** through its foreign key (an item's `OrderId`): the row is created through that parent's draft.
 - **A root's version token** goes with Edit as `If-Match`, so a stale one is caught as on any set ([Version tokens](./writes#version-tokens)). A child row's write gets no version check (see [Limits](#limits)).
@@ -74,7 +75,7 @@ When the service refuses a save (or a delete) because a draft of the record exis
 - **Writes run one after another.** Several rows in one call (an array insert) go one by one, and a draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, so it isn't atomic with the other writes in that batch. One engine also saves the writes of one record one after the other, so a double-click doesn't meet its own draft.
 - **Two saves of one record at the same time, by one user** (two Moost server instances sharing the service's user, or two browser tabs): the later one discards the earlier one's draft, and the earlier save fails with the service's error. Nothing is written half. One engine saves the writes of one record one after the other, so this needs two engines.
 - **No long-lived drafts.** Editing across requests, autosave, resuming later and shared work in progress are your app's design, not the library's ([drafts as app data](/from-cap/atscript-db#drafts)).
-- **Some writes stay refused:** inserts of roots the service creates only through a NewAction; child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it); child rows whose composition parents lead to another root than the one they are activated through (`Common.DraftActivationVia`). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
+- **Some writes stay refused:** inserts of roots whose service names a NewAction, except SAP CAP on OData v4 (on v2, its metadata can't be told apart from an SAP system's); child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it); child rows whose composition parents lead to another root than the one they are activated through (`Common.DraftActivationVia`). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
 - **SAP CAP over OData v2: no child-row inserts.** Its v2 metadata names no foreign key from a child row to its parent, so child rows can be changed and deleted there, not created. On OData v4 they can.
 - **A new child row's key** comes from the service's answer. Where the service numbers the row only when the draft is saved, or gives a draft row a UUID of its own (SAP Gateway's `ActiveUUID` shape), the insert answers no key.
 - **Warnings don't stop a save.** They come back with the result as its messages; no one is asked to confirm them.
@@ -98,7 +99,7 @@ POST  OrderSetActivation?OrderId='4500000001'&DraftUUID=guid'<the draft's>'&IsAc
 
 ## How it was tested {#verification}
 
-- **SAP CAP**, on OData v4 and through its OData v2 adapter, through the engine, the browser client and the Moost server.
+- **SAP CAP**, on OData v4 and through its OData v2 adapter, through the engine, the browser client and the Moost server; with `cds.fiori.draft_new_action` through the engine and the Moost server.
 - **SAP's Fiori mock server** ([`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core)) with RAP-shaped OData v4 metadata, and with BOPF-shaped OData v2 metadata whose draft steps answer as SAP's own v2 mock does (a new `DraftUUID` on Edit).
 - **RAP, BOPF drafts and RAP on OData v2** are built to SAP's documented draft protocol and to what SAP's own clients send (the UI5 OData V4 and V2 models, SAP Fiori elements), but they haven't run on a live system yet. If a save behaves differently on yours, please [open an issue](https://github.com/moostjs/atscript-odata/issues).
 
