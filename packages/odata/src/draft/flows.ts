@@ -30,7 +30,8 @@ import * as steps from "./steps";
  *   (v2 `MERGE`) or `PUT` of the draft, Prepare, Activate. Insert: `POST` to the set (a new
  *   draft), Prepare, Activate; the key is read from Activate's answer (late numbering). Where the
  *   `POST` saves the row itself (`DraftDescriptor.insert` `active`), it alone, its answer read as
- *   on a set without drafts. Delete: a plain `DELETE` of the active entity.
+ *   on a set without drafts; an answer that names a draft goes on to Prepare and Activate. Delete:
+ *   a plain `DELETE` of the active entity.
  * - **Node**: Edit of its root (`If-Match` the root's `draftMatch`: the caller's token is the
  *   node's, not the root's), the node's draft changed, created (`POST` to the parent draft's
  *   navigation) or deleted, then Prepare and Activate of the root.
@@ -393,12 +394,14 @@ export async function draftCreate(
   if (descriptor.kind === "root") {
     const planned = steps.createStep(descriptor.set, data, context);
     const created = await context.send(planned.request);
-    if (descriptor.insert === "active") {
+    const draft = answerKey(context, created, descriptor.entityType);
+    if (descriptor.insert === "active" && !draft) {
       // The service saved the row itself: its answer is read as on a set without drafts.
       const { model, ctx } = context;
       return withDropped(readWriteResponse(created, planned.target, model, ctx), planned.dropped);
     }
-    const draft = answerKey(context, created, descriptor.entityType);
+    // A new draft, also where the service declares a NewAction but its POST still drafts (an
+    // older SAP CAP): Prepare and Activate save it.
     if (!draft) {
       throw new Error(
         `${descriptor.set}: the service created a draft and named no key of it; it is left to the service's clean-up`,

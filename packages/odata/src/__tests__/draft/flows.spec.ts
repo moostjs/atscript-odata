@@ -347,6 +347,16 @@ describe("draft flows: a RAP node", () => {
   });
 });
 
+/** SAP CAP's Boards with a NewAction (`cds.fiori.draft_new_action`). */
+const withNew = {
+  ...CAP,
+  model: () =>
+    changed(CAP.model(), (m) => {
+      const record = m.entitySets.Boards!.annotations[`@${VOCABULARY.Common}.DraftRoot`];
+      (record as Record<string, unknown>).NewAction = "BoardService.draftNew";
+    }),
+};
+
 describe("draft flows: SAP CAP", () => {
   it("updates a root, its draft key from Edit's Location, and discards with DELETE", async () => {
     const flow = fakeFlow(CAP, [
@@ -414,14 +424,6 @@ describe("draft flows: SAP CAP", () => {
 
   it("inserts a root with SAP CAP's NewAction in one plain POST; edits still go through the draft", async () => {
     // `cds.fiori.draft_new_action`: a plain POST saves the row, as SAP CAP answers it.
-    const withNew = {
-      ...CAP,
-      model: () =>
-        changed(CAP.model(), (m) => {
-          const record = m.entitySets.Boards!.annotations[`@${VOCABULARY.Common}.DraftRoot`];
-          (record as Record<string, unknown>).NewAction = "BoardService.draftNew";
-        }),
-    };
     const flow = fakeFlow(withNew, [
       ok({ "@odata.etag": 'W/"n"', ID: BOARD, title: "B" }, {}, 201),
       refused(400, "Title not allowed", { target: "title" }),
@@ -456,6 +458,46 @@ describe("draft flows: SAP CAP", () => {
       `POST ${BOARD_DRAFT}/BoardService.draftPrepare [*] {}`,
       `POST ${BOARD_DRAFT}/BoardService.draftActivate [*] {}`,
     ]);
+  });
+
+  it("with a NewAction, saves a POST that answers a draft by Prepare and Activate, and discards it on failure", async () => {
+    // An older SAP CAP declares a NewAction while its plain POST still makes a draft.
+    const root = () => draftDescriptor(withNew.model(), "Boards")!;
+    const draft = { ...board(false), "@odata.etag": 'W/"d"' };
+    const flow = fakeFlow(withNew, [
+      ok(draft, {}, 201),
+      ok(draft),
+      ok({ ...board(true), "@odata.etag": 'W/"a"' }),
+    ]);
+    const result = await draftCreate(flow.context, root(), { title: "B" });
+    expect(flow.sent).toEqual([
+      `POST Boards {"title":"B"}`,
+      `POST ${BOARD_DRAFT}/BoardService.draftPrepare [*] {}`,
+      `POST ${BOARD_DRAFT}/BoardService.draftActivate [*] {}`,
+    ]);
+    expect(result).toEqual({ row: { ID: BOARD, title: "B" }, etag: 'W/"a"', key: { ID: BOARD } });
+    flow.done();
+
+    const failing = fakeFlow(withNew, [
+      ok(draft, {}, 201),
+      ok(draft),
+      refused(400, "Title not allowed", { target: "title" }),
+      noContent(),
+    ]);
+    const error = await rejection(() => draftCreate(failing.context, root(), { title: "x" }));
+    expect(error).toMatchObject({ status: 400 });
+    expect(failing.sent.at(-1)).toBe(`DELETE ${BOARD_DRAFT} [*]`);
+    failing.done();
+
+    // A POST that answers the saved row (SAP CAP 10 names IsActiveEntity true) is read as saved.
+    const saved = fakeFlow(withNew, [ok({ ...board(true), "@odata.etag": 'W/"n"' }, {}, 201)]);
+    expect(await draftCreate(saved.context, root(), { title: "B" })).toEqual({
+      row: { ID: BOARD, title: "B" },
+      etag: 'W/"n"',
+      key: { ID: BOARD },
+    });
+    expect(saved.sent).toEqual([`POST Boards {"title":"B"}`]);
+    saved.done();
   });
 
   it("answers a delete another user's draft blocks as DRAFT_LOCKED", async () => {

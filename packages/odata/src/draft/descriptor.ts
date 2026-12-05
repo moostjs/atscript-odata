@@ -93,7 +93,8 @@ export interface DraftDescriptor {
    * What a `POST` of a new root to its set creates: `draft` a draft, which Prepare and Activate
    * save; `active` the saved row itself, through the service's full save logic, as on a set
    * without drafts (SAP CAP with `cds.fiori.draft_new_action`, whose drafts are created through
-   * a NewAction). A node's rows are created in its root's draft: `draft`.
+   * a NewAction); a `POST` that answers a draft all the same (an older SAP CAP) is prepared and
+   * activated as under `draft`. A node's rows are created in its root's draft: `draft`.
    */
   insert: "draft" | "active";
   /** The draft root's entity set: the set itself for a root. */
@@ -182,7 +183,8 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
     const record = own(set.annotations, DRAFT_ROOT);
     if (!isObject(record) || record.NewAction === undefined) return descriptor;
     // SAP CAP declares a NewAction where a plain `POST` saves the new row itself
-    // (`cds.fiori.draft_new_action`); elsewhere a NewAction is how a new draft is made.
+    // (`cds.fiori.draft_new_action`); elsewhere a NewAction is how a new draft is made. An older
+    // SAP CAP may declare one while its `POST` still drafts: the insert checks the answer.
     if (descriptor.flavour === "cap") {
       descriptor.insert = "active";
       return descriptor;
