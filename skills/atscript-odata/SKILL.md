@@ -4,15 +4,15 @@ description: >-
   Use when an app reads or writes an OData v2/v4 service (SAP S/4HANA®, SAP
   Gateway, RAP, SAP CAP or any other) through Atscript: @atscript/odata,
   @atscript/odata-client, @atscript/db-odata, @atscript/moost-odata. Covers
-  `atscript-odata fetch`, odataPlugin (entitySets), the generated .as / *.model.gen.ts, annotate
-  blocks, live $metadata (drift, copies), connect(),
+  `atscript-odata fetch`, odataPlugin (entitySets), generated .as / *.model.gen.ts, annotate
+  blocks, annotation meanings, live $metadata (drift, copies), connect(),
   createODataClientFactory, createODataSpace,
-  @db.space + provideDbSpace, ODataReadableController / ODataTableController,
+  @db.space + provideDbSpace, ODataReadableController/ODataTableController,
   valueHelpControllers, operations (controllers option, generated bases,
-  odata.call), computed columns (views, computeHost), type safety (odata.client(type),
+  odata.call), computed columns (views, computeHost), type safety (odata.client,
   operationsClient), screens, value helps (@ui.valueHelp,
-  RAP VH services), $with as $expand, writes (__etag, CSRF, draft sets),
-  $batch, $apply, basicAuth / bearerAuth, sessions, STORE_* errors, dialects, limitations,
+  RAP VH sets), $with as $expand, writes (__etag, CSRF, draft sets),
+  $batch, $apply, basicAuth/bearerAuth, sessions, STORE_* errors, dialects, limitations,
   SAP CAP migration, bspApp (BSP deploy). Out of scope: atscript-db (tables, moost-db hooks,
   query syntax), atscript-ui (components), atscript (.as
   syntax, asc).
@@ -151,6 +151,7 @@ Each reference lists the rest of its domain's imports.
 | Invariants            | [invariants.md](references/invariants.md)                                                                                                  | Before any host code; when something "silently" does nothing                                                                                                                                                                                       |
 | Getting started       | [getting-started.md](references/getting-started.md)                                                                                        | Installing, first setup, choosing a path (browser client, Moost server, a move to Atscript DB) and what changes on a switch, the whole path step by step                                                                                           |
 | Generating models     | [generating-models.md](references/generating-models.md)                                                                                    | `atscript-odata fetch`, plugin options, generated files, trailer, `annotate`, runtime mode                                                                                                                                                         |
+| Annotations           | [annotations.md](references/annotations.md)                                                                                                | What an annotation in a generated `.as` file or an `annotate` block means, where it comes from, which library reads it; SAP CAP / OData look-alikes                                                                                                |
 | Live metadata         | [live-metadata.md](references/live-metadata.md)                                                                                            | `connect()`, `language`, fast/slow path, a changed service, server drift report, `copies`, live-type limits                                                                                                                                        |
 | Value helps           | [value-helps.md](references/value-helps.md)                                                                                                | Reading or changing `@ui.valueHelp` / `.fill` / `@ui.valueLabel`, pickers, RAP VH services                                                                                                                                                         |
 | Relations             | [relations.md](references/relations.md)                                                                                                    | Navigations, `$with` / `$expand`, nested writes                                                                                                                                                                                                    |
