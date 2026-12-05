@@ -38,11 +38,11 @@ import * as steps from "./steps";
  * - A failure once a draft exists discards it (the root's `DiscardAction`, else `DELETE` on its
  *   key) and reports the failure; a discard that fails too is handed to `onDiscardFailure`.
  * - An Edit or a root's `DELETE` refused because a draft or a lock exists is judged by the host's
- *   leftover strategy: a conflict (`DRAFT_LOCKED`), or an own leftover discarded and the request
- *   sent again, once.
+ *   strategy: an own draft discarded and the request sent again, once (`discard`, the default),
+ *   else a conflict (`DRAFT_LOCKED`); another user's draft is always a conflict.
  *
  * The draft's key is taken from the service's answer to Edit or `POST` where it gives one. Where
- * none does (a child row's draft, a leftover), it is the business key with `IsActiveEntity=false`
+ * none does (a child row's draft, an own draft to discard), it is the business key with `IsActiveEntity=false`
  * where the descriptor says the key is the same (OData v4), else read from the active row's
  * `SiblingEntity` (OData v2, a key with `DraftUUID`), as SAP's own v2 clients find a draft.
  */
@@ -55,10 +55,8 @@ export interface DraftFlowContext extends steps.StepContext {
    * ran out), so no draft is left behind for that.
    */
   sendDiscard(request: ODataRequest): Promise<ODataResponse>;
-  /** The host's policy about leftover drafts. */
+  /** The host's policy about own drafts. */
   leftovers: DraftLeftoverStrategy;
-  /** The time, in milliseconds since the epoch. */
-  now(): number;
   /** Told about a discard that failed; the write's own error is what the caller gets. */
   onDiscardFailure(error: unknown): void;
   /**
@@ -146,8 +144,8 @@ async function discard(
 
 /**
  * Sends a request on the root's active entity (Edit, a root's `DELETE`). One a draft or lock
- * refuses is judged by the leftover strategy: an own leftover is discarded and the request sent
- * again, once; anything else is `DRAFT_LOCKED`.
+ * refuses is judged by the host's strategy: an own draft is discarded and the request sent again,
+ * once (`discard`); anything else, and a second refusal, is `DRAFT_LOCKED`.
  */
 async function sendPastLeftover(
   context: DraftFlowContext,
@@ -167,10 +165,10 @@ async function sendPastLeftover(
     } catch {
       // Unread: the strategy judges without it.
     }
-    const verdict = context.leftovers.judge(administration, context.now());
-    if (!verdict.reclaim) throw draftLocked(error, written, verdict.message);
-    const leftover = await draftOf(context, root, key).catch(() => undefined);
-    if (!leftover || !(await discard(context, root, leftover))) throw draftLocked(error, written);
+    const verdict = context.leftovers.judge(administration);
+    if (!verdict.discard) throw draftLocked(error, written, verdict.message);
+    const own = await draftOf(context, root, key).catch(() => undefined);
+    if (!own || !(await discard(context, root, own))) throw draftLocked(error, written);
   }
   try {
     return await context.send(request);
@@ -179,7 +177,7 @@ async function sendPastLeftover(
   }
 }
 
-/** Sends Edit of the root's active entity (past an own leftover); resolves with its draft's key. */
+/** Sends Edit of the root's active entity (past an own draft); resolves with its draft's key. */
 async function edit(
   context: DraftFlowContext,
   root: DraftDescriptor,

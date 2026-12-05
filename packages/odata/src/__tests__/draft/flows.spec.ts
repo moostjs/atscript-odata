@@ -427,28 +427,25 @@ describe("draft flows: SAP CAP", () => {
 describe("draft flows: an existing draft", () => {
   const conflict = () =>
     refused(409, "A draft for this entity already exists", { code: "DRAFT_ALREADY_EXISTS" });
-  const administration = (createdByMe: boolean, at: string) =>
-    ok({ DraftIsCreatedByMe: createdByMe, LastChangeDateTime: at, InProcessByUser: "u" });
-  const NOW = Date.parse("2026-12-04T12:00:00Z");
-  const OLD = "2026-12-04T11:49:00Z";
-  const YOUNG = "2026-12-04T11:55:00Z";
+  const administration = (createdByMe: boolean) =>
+    ok({
+      DraftIsCreatedByMe: createdByMe,
+      LastChangeDateTime: "2026-12-04T11:59:00Z",
+      InProcessByUser: "u",
+    });
   const edit = `POST ${BOARD_AT}/BoardService.draftEdit {"PreserveChanges":true}`;
   const admin = `GET ${BOARD_AT}/DraftAdministrativeData`;
 
-  it("on a Moost server, discards an own draft older than ten minutes and edits again once", async () => {
-    const flow = fakeFlow(
-      CAP,
-      [
-        conflict(),
-        administration(true, OLD),
-        noContent(),
-        ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
-        ok({}),
-        ok(board(false)),
-        ok(board(true)),
-      ],
-      { leftovers: "reclaim", now: NOW },
-    );
+  it("discards an own draft, however young, and edits again once: the save goes through (the default)", async () => {
+    const flow = fakeFlow(CAP, [
+      conflict(),
+      administration(true),
+      noContent(),
+      ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
+      ok({}),
+      ok(board(false)),
+      ok(board(true)),
+    ]);
     await draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined);
     expect(flow.sent.slice(0, 5)).toEqual([
       edit,
@@ -460,55 +457,45 @@ describe("draft flows: an existing draft", () => {
     flow.done();
   });
 
-  it("reports a young own draft, another user's, or a second conflict, and discards none", async () => {
-    for (const [replies, message] of [
-      [[conflict(), administration(true, YOUNG)], "A draft for this entity already exists"],
-      [[conflict(), administration(false, OLD)], "A draft for this entity already exists"],
-      [[conflict(), refused(404, "No draft")], "A draft for this entity already exists"],
-      [
-        [conflict(), administration(true, OLD), noContent(), conflict()],
-        "A draft for this entity already exists",
-      ],
+  it("reports another user's draft, an unread one, or a second refusal, and discards no other's", async () => {
+    for (const [replies, discarded] of [
+      [[conflict(), administration(false)], 0],
+      [[conflict(), refused(404, "No draft")], 0],
+      [[conflict(), administration(true), noContent(), conflict()], 1],
     ] as const) {
-      const flow = fakeFlow(CAP, [...replies], { leftovers: "reclaim", now: NOW });
+      const flow = fakeFlow(CAP, [...replies]);
       const error = await rejection(() =>
         draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
       );
       expect(isODataWriteError(error)).toBe(true);
-      expect(error).toMatchObject({ code: "DRAFT_LOCKED", message, path: "Boards" });
+      expect(error).toMatchObject({
+        code: "DRAFT_LOCKED",
+        message: "A draft for this entity already exists",
+        path: "Boards",
+      });
       expect((error as Error).cause).toBeInstanceOf(ODataError);
-      // Only an own old draft is discarded, once.
-      expect(flow.sent.filter((sent) => sent.startsWith("DELETE")).length).toBe(
-        replies.length === 4 ? 1 : 0,
-      );
+      // Only an own draft is discarded, once.
+      expect(flow.sent.filter((sent) => sent.startsWith("DELETE")).length).toBe(discarded);
       flow.done();
     }
   });
 
-  it("deletes past an own leftover on a Moost server: discarded, the DELETE sent again once", async () => {
+  it("deletes past an own draft: discarded, the DELETE sent again once", async () => {
     const remove = `DELETE ${BOARD_AT} [W/"b"]`;
-    const flow = fakeFlow(CAP, [conflict(), administration(true, OLD), noContent(), noContent()], {
-      leftovers: "reclaim",
-      now: NOW,
-    });
+    const flow = fakeFlow(CAP, [conflict(), administration(true), noContent(), noContent()]);
     await draftRemove(flow.context, boards(), { ID: BOARD }, 'W/"b"');
     expect(flow.sent).toEqual([remove, admin, `DELETE ${BOARD_DRAFT} [*]`, remove]);
     flow.done();
-    // A young one, or a second refusal: a conflict; the browser says it is the user's own.
+    // A second refusal: a conflict; under report the user's own draft says so.
     for (const [replies, leftovers, message] of [
       [
-        [conflict(), administration(true, YOUNG)],
-        "reclaim",
+        [conflict(), administration(true), noContent(), conflict()],
+        "discard",
         "A draft for this entity already exists",
       ],
-      [
-        [conflict(), administration(true, OLD), noContent(), conflict()],
-        "reclaim",
-        "A draft for this entity already exists",
-      ],
-      [[conflict(), administration(true, OLD)], "report", OWN_DRAFT_MESSAGE],
+      [[conflict(), administration(true)], "report", OWN_DRAFT_MESSAGE],
     ] as const) {
-      const refusedFlow = fakeFlow(CAP, [...replies], { leftovers, now: NOW });
+      const refusedFlow = fakeFlow(CAP, [...replies], { leftovers });
       const error = await rejection(() =>
         draftRemove(refusedFlow.context, boards(), { ID: BOARD }, 'W/"b"'),
       );
@@ -517,11 +504,8 @@ describe("draft flows: an existing draft", () => {
     }
   });
 
-  it("reports an own draft in the browser with its own message, however old", async () => {
-    const flow = fakeFlow(CAP, [conflict(), administration(true, OLD)], {
-      leftovers: "report",
-      now: NOW,
-    });
+  it("under report, answers an own draft as a conflict with its own message and keeps it", async () => {
+    const flow = fakeFlow(CAP, [conflict(), administration(true)], { leftovers: "report" });
     const error = await rejection(() =>
       draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
     );
@@ -529,11 +513,8 @@ describe("draft flows: an existing draft", () => {
     expect(flow.sent).toEqual([edit, admin]);
   });
 
-  it("reports the conflict when the leftover's discard fails, and tells the host", async () => {
-    const flow = fakeFlow(CAP, [conflict(), administration(true, OLD), refused(500, "No")], {
-      leftovers: "reclaim",
-      now: NOW,
-    });
+  it("reports the conflict when the own draft's discard fails, and tells the host", async () => {
+    const flow = fakeFlow(CAP, [conflict(), administration(true), refused(500, "No")]);
     const error = await rejection(() =>
       draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
     );

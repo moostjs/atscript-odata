@@ -471,33 +471,28 @@ describe("draft flows on OData v2: SADL nodes", () => {
   });
 });
 
-describe("draft flows on OData v2: leftovers", () => {
-  const NOW = Date.parse("2026-12-05T12:00:00Z");
-  const admin = (minutesAgo: number, mine = true) =>
+describe("draft flows on OData v2: own drafts", () => {
+  const admin = (mine = true) =>
     ok({
       d: {
         DraftIsCreatedByMe: mine,
         InProcessByUser: "",
-        LastChangeDateTime: `/Date(${NOW - minutesAgo * 60_000}+0000)/`,
+        LastChangeDateTime: `/Date(${Date.parse("2026-12-05T11:59:00Z")}+0000)/`,
       },
     });
   const locked = () => refused(409, "Voyage is locked by user OTHER");
 
-  it("reclaims an own draft left over ten minutes ago: found by SiblingEntity, discarded, Edit again", async () => {
-    const flow = fakeFlow(
-      SADL,
-      [
-        locked(),
-        admin(11),
-        ok(voyage(false)),
-        noContent(),
-        ok(voyage(false)),
-        noContent(),
-        ok(voyage(false)),
-        ok(voyage(true)),
-      ],
-      { leftovers: "reclaim", now: NOW },
-    );
+  it("discards an own draft, however young: found by SiblingEntity, discarded, Edit again", async () => {
+    const flow = fakeFlow(SADL, [
+      locked(),
+      admin(),
+      ok(voyage(false)),
+      noContent(),
+      ok(voyage(false)),
+      noContent(),
+      ok(voyage(false)),
+      ok(voyage(true)),
+    ]);
     await draftChange(
       flow.context,
       voyages(),
@@ -516,13 +511,13 @@ describe("draft flows on OData v2: leftovers", () => {
     flow.done();
   });
 
-  it("a young own draft, another user's, or one that cannot be found: DRAFT_LOCKED, nothing discarded", async () => {
-    for (const replies of [
-      [locked(), admin(5)],
-      [locked(), admin(60, false)],
-      [locked(), admin(60), noContent()],
-    ]) {
-      const flow = fakeFlow(SADL, replies, { leftovers: "reclaim", now: NOW });
+  it("another user's draft, an own one that cannot be found, or report: DRAFT_LOCKED, nothing discarded", async () => {
+    for (const [replies, leftovers] of [
+      [[locked(), admin(false)], "discard"],
+      [[locked(), admin(), noContent()], "discard"],
+      [[locked(), admin()], "report"],
+    ] as const) {
+      const flow = fakeFlow(SADL, [...replies], { leftovers });
       const error = await rejection(() =>
         draftChange(flow.context, voyages(), { VoyageID: ID }, { Title: "x" }, "update", undefined),
       );
@@ -649,24 +644,17 @@ describe("draft flows on OData v2: RAP and SAP CAP", () => {
     ]);
   });
 
-  it("SAP CAP over v2: a delete past an own leftover draft, found by SiblingEntity", async () => {
-    const NOW = Date.parse("2026-12-05T12:00:00Z");
+  it("SAP CAP over v2: a delete past an own draft, found by SiblingEntity", async () => {
     const boards = draftDescriptor(CAP2.model(), "Boards")!;
     const blocked = () =>
       refused(403, "Draft exists", { code: "DRAFT_ACTIVE_DELETE_FORBIDDEN_DRAFT_EXISTS" });
-    const flow = fakeFlow(
-      CAP2,
-      [
-        blocked(),
-        ok({
-          d: { DraftIsCreatedByMe: true, LastChangeDateTime: `/Date(${NOW - 3_600_000}+0000)/` },
-        }),
-        ok(board(false)),
-        noContent(),
-        noContent(),
-      ],
-      { leftovers: "reclaim", now: NOW },
-    );
+    const flow = fakeFlow(CAP2, [
+      blocked(),
+      ok({ d: { DraftIsCreatedByMe: true } }),
+      ok(board(false)),
+      noContent(),
+      noContent(),
+    ]);
     await draftRemove(flow.context, boards, { ID: BOARD }, 'W/"t"');
     expect(flow.sent).toEqual([
       `DELETE Boards(ID=guid'${BOARD}',IsActiveEntity=true) [W/"t"]`,

@@ -87,7 +87,7 @@ export function line(request: ODataRequest): string {
 export function fakeFlow(
   base: { model: () => ServiceModel; ctx: ProtocolContext },
   replies: FakeReply[],
-  options: { leftovers?: DraftLeftovers; now?: number } = {},
+  options: { leftovers?: DraftLeftovers } = {},
 ): {
   context: DraftFlowContext;
   sent: string[];
@@ -111,7 +111,6 @@ export function fakeFlow(
     model: base.model(),
     ctx: base.ctx,
     leftovers: leftoverStrategy(options.leftovers),
-    now: () => options.now ?? Date.parse("2026-12-04T12:00:00Z"),
     onDiscardFailure: (error) => discardFailures.push(error),
     serialize: (_root, _key, _first, run) => run(),
     send: async (request) => answer(request),

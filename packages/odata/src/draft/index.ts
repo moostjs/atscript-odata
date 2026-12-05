@@ -24,7 +24,6 @@ export {
 export { activeKey, appKey, appKeyNames, draftKey } from "./keys";
 export {
   OWN_DRAFT_MESSAGE,
-  RECLAIM_AFTER,
   leftoverStrategy,
   type DraftLeftoverStrategy,
   type DraftLeftovers,
@@ -63,7 +62,7 @@ export interface DraftWritesOptions {
   send: (request: ODataRequest, init: ODataSendInit) => Promise<ODataResponse>;
   /** The URL of a request, as the engine's transport sends it. */
   url: (request: ODataRequest) => string;
-  /** The host's policy about own leftover drafts; default `report`. */
+  /** The host's policy about own drafts; default `discard`. */
   leftovers?: DraftLeftovers;
   /** Where a discard that failed is logged; default `console.warn`. */
   warn?: (message: string) => void;
@@ -147,7 +146,6 @@ export function draftWrites(options: DraftWritesOptions): DraftWrites {
             return send(request, { ...rest, signal: AbortSignal.timeout(DISCARD_TIMEOUT) });
           },
           leftovers,
-          now: Date.now,
           onDiscardFailure,
           serialize: (root, key, first, steps) => serialize(alone.signal, root, key, first, steps),
         },

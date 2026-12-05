@@ -55,14 +55,18 @@ const token = () => new Response(null, { status: 200, headers: { "x-csrf-token":
 const xml = () => text(XML, { headers: { "content-type": "application/xml" } });
 const exists = (status = 409) =>
   json({ error: { code: "RAP/101", message: "Project Lab already has a draft" } }, { status });
-const administration = (minutesAgo: number) =>
+const administration = (mine = true) =>
   json({
-    DraftIsCreatedByMe: true,
-    LastChangeDateTime: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
-    InProcessByUser: "TECH",
+    DraftIsCreatedByMe: mine,
+    LastChangeDateTime: new Date().toISOString(),
+    InProcessByUser: mine ? "TECH" : "OTHER",
   });
 
-async function live(net: ScriptedFetch, logger?: { warn: (message: string) => void }) {
+async function live(
+  net: ScriptedFetch,
+  logger?: { warn: (message: string) => void },
+  draftLeftovers?: "discard" | "report",
+) {
   const { model, types } = saved();
   const space = createODataSpace({
     baseUrl: ROOT,
@@ -70,6 +74,7 @@ async function live(net: ScriptedFetch, logger?: { warn: (message: string) => vo
     model,
     types,
     ...(logger ? { logger: logger as never } : {}),
+    ...(draftLeftovers ? { draftLeftovers } : {}),
   });
   await space.connect();
   return {
@@ -82,14 +87,14 @@ const sent = (net: ScriptedFetch) =>
   net.calls.map((call, i) => `${call.method} ${net.urls()[i]}`).slice(1);
 
 describe("a Moost server's writes to a draft-enabled set", () => {
-  it("reclaims an own draft older than ten minutes, and saves", async () => {
+  it("discards an own draft, however young, and saves what was sent (the default)", async () => {
     const net = scriptedFetch(
       ROOT,
       xml(),
       json(project(true)),
       token(),
       exists(),
-      administration(11),
+      administration(),
       noContent(),
       json(project(false)),
       json(project(false, "New")),
@@ -114,14 +119,14 @@ describe("a Moost server's writes to a draft-enabled set", () => {
     expect(net.calls[3]!.headers["if-match"]).toBe('W/"1"');
   });
 
-  it("answers a young own draft as a conflict with the service's message, and discards nothing", async () => {
+  it("answers another user's draft as a conflict with the service's message, and discards nothing", async () => {
     const net = scriptedFetch(
       ROOT,
       xml(),
       json(project(true)),
       token(),
       exists(),
-      administration(3),
+      administration(false),
     );
     const { projects } = await live(net);
     const error = await rejection(() =>
@@ -136,14 +141,14 @@ describe("a Moost server's writes to a draft-enabled set", () => {
     expect(sent(net).some((line) => line.includes("Discard"))).toBe(false);
   });
 
-  it("deletes past an own draft left more than ten minutes ago", async () => {
+  it("deletes past an own draft: discarded, the row deleted", async () => {
     const net = scriptedFetch(
       ROOT,
       xml(),
       json(project(true)),
       token(),
       exists(),
-      administration(11),
+      administration(),
       noContent(),
       noContent(),
     );
@@ -157,6 +162,26 @@ describe("a Moost server's writes to a draft-enabled set", () => {
       `POST ${DRAFT}/${NS}.Discard`,
       `DELETE ${ACTIVE}`,
     ]);
+  });
+
+  it("answers an own draft as a conflict that says so under draftLeftovers: report", async () => {
+    const net = scriptedFetch(
+      ROOT,
+      xml(),
+      json(project(true)),
+      token(),
+      exists(),
+      administration(),
+    );
+    const { projects } = await live(net, undefined, "report");
+    const error = await rejection(() =>
+      projects.updateOne({ ProjectUUID: PROJECT, ProjectName: "New" } as never),
+    );
+    expect(error).toMatchObject({
+      code: "CONFLICT",
+      message: "You have an unsaved draft of this record in another app.",
+    });
+    expect(sent(net).some((line) => line.includes("Discard"))).toBe(false);
   });
 
   it("logs a discard that failed to the space's logger, and answers the write's failure", async () => {

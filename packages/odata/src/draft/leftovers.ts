@@ -1,88 +1,58 @@
-import { parseV2Date } from "../codec/temporal";
 import { isObject } from "../edm/names";
 
 /**
- * What a draft write does when the service refuses its Edit because a draft of the row exists
- * already. Another user's draft is never touched: that is someone's unsaved work in another app.
- * An own draft is a leftover only when nobody works on it any more:
+ * What a draft write does when the service refuses its Edit, or a root's `DELETE`, because a
+ * draft of the row exists already. Another user's draft is never touched: that is someone's
+ * unsaved work in another app. An own draft:
  *
- * - `report` (the browser client, where the SAP user is the person, whose own draft may be their
- *   unsaved Fiori work): an own draft is a conflict, "You have an unsaved draft of this record in
- *   another app."
- * - `reclaim` (a Moost server, where the service sees one technical user that never uses Fiori):
- *   an own draft last changed more than {@link RECLAIM_AFTER} ago is a crash's leftover; it is
- *   discarded and the Edit sent again, once. A younger one is a conflict with the service's
- *   message.
+ * - `discard` (the default, on both hosts): it is discarded and the request sent again, once, so
+ *   the save goes through with what was sent (owner, 2026-12-05: "just save what was sent").
+ * - `report`: a conflict, "You have an unsaved draft of this record in another app.", for an app
+ *   that keeps a person's unsaved work in another app (an SAP Fiori app's draft) instead.
  */
-export type DraftLeftovers = "report" | "reclaim";
+export type DraftLeftovers = "discard" | "report";
 
-/** How old an own draft must be before a Moost server (`reclaim`) discards it: ten minutes. */
-export const RECLAIM_AFTER = 10 * 60 * 1000;
-
-/** What the browser client (`report`) says about an own draft. */
+/** What `report` says about an own draft. */
 export const OWN_DRAFT_MESSAGE = "You have an unsaved draft of this record in another app.";
 
 /** What `DraftAdministrativeData` tells about a draft. */
 export interface DraftAdministration {
   /** `DraftIsCreatedByMe`: the user of the call made it. */
   createdByMe: boolean;
-  /** `LastChangeDateTime`, in milliseconds since the epoch; absent when not told. */
-  lastChange?: number;
 }
 
-/** What to do about the draft that blocked an Edit. */
+/** What to do about the draft that blocked the request. */
 export type LeftoverVerdict =
-  /** Discard it and send the Edit again, once. */
-  | { reclaim: true }
+  /** Discard it and send the request again, once. */
+  | { discard: true }
   /** Report a conflict: with `message`, or with the service's own. */
-  | { reclaim: false; message?: string };
+  | { discard: false; message?: string };
 
-/** A host's policy about leftover drafts, as a strategy the draft flows ask. */
+/** A host's policy about own drafts, as a strategy the draft flows ask. */
 export interface DraftLeftoverStrategy {
-  /**
-   * @param administration the draft's administrative data; `undefined` when it could not be read
-   * @param now the time, in milliseconds since the epoch
-   */
-  judge(administration: DraftAdministration | undefined, now: number): LeftoverVerdict;
+  /** @param administration the draft's administrative data; `undefined` when it could not be read */
+  judge(administration: DraftAdministration | undefined): LeftoverVerdict;
 }
 
-const conflict: LeftoverVerdict = { reclaim: false };
+const conflict: LeftoverVerdict = { discard: false };
 
-const report: DraftLeftoverStrategy = {
-  judge: (administration) =>
-    administration?.createdByMe ? { reclaim: false, message: OWN_DRAFT_MESSAGE } : conflict,
+const strategies: Record<DraftLeftovers, DraftLeftoverStrategy> = {
+  discard: {
+    judge: (administration) => (administration?.createdByMe ? { discard: true } : conflict),
+  },
+  report: {
+    judge: (administration) =>
+      administration?.createdByMe ? { discard: false, message: OWN_DRAFT_MESSAGE } : conflict,
+  },
 };
 
-const reclaim: DraftLeftoverStrategy = {
-  judge: (administration, now) =>
-    administration?.createdByMe &&
-    administration.lastChange !== undefined &&
-    now - administration.lastChange > RECLAIM_AFTER
-      ? { reclaim: true }
-      : conflict,
-};
-
-/** The strategy of a host's policy; `report` when it names none. */
-export function leftoverStrategy(policy: DraftLeftovers = "report"): DraftLeftoverStrategy {
-  return policy === "reclaim" ? reclaim : report;
+/** The strategy of a host's policy; `discard` when it names none. */
+export function leftoverStrategy(policy: DraftLeftovers = "discard"): DraftLeftoverStrategy {
+  return strategies[policy];
 }
 
-/**
- * Reads a `DraftAdministrativeData` row, as sent (v4 ISO text, v2 `/Date(…)/`) or decoded;
- * `undefined` when it is none.
- */
+/** Reads a `DraftAdministrativeData` row, as sent or decoded; `undefined` when it is none. */
 export function readAdministration(row: unknown): DraftAdministration | undefined {
   if (!isObject(row) || typeof row.DraftIsCreatedByMe !== "boolean") return undefined;
-  const administration: DraftAdministration = { createdByMe: row.DraftIsCreatedByMe };
-  const changed = row.LastChangeDateTime;
-  const at =
-    typeof changed === "number"
-      ? changed
-      : typeof changed === "string"
-        ? (parseV2Date(changed)?.ms ?? new Date(changed).getTime())
-        : changed instanceof Date
-          ? changed.getTime()
-          : Number.NaN;
-  if (Number.isFinite(at)) administration.lastChange = at;
-  return administration;
+  return { createdByMe: row.DraftIsCreatedByMe };
 }

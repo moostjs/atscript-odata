@@ -2,8 +2,18 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ClientError } from "@atscript/db-client";
 
-import { ODataClient } from "../index";
-import { empty, fixture, json, model, rejection, type Reply } from "./helpers";
+import { createODataClientFactory, ODataClient } from "../index";
+import {
+  empty,
+  fixture,
+  fixtureXml,
+  json,
+  model,
+  rejection,
+  scriptedFetch,
+  text,
+  type Reply,
+} from "./helpers";
 
 const ROOT = "/sap/opu/odata4/sap/zui_projects/0001";
 const NS = "com.sap.gateway.srvd.zui_projects.v0001";
@@ -19,8 +29,11 @@ const project = (active: boolean, name = "Lab") => ({
   HasDraftEntity: false,
 });
 
-function projects(script: Reply[]) {
-  const drafts = fixture(model("drafts-rap-v4-synthetic.xml"), ROOT, script, { csrf: false });
+function projects(script: Reply[], extra: { draftLeftovers?: "discard" | "report" } = {}) {
+  const drafts = fixture(model("drafts-rap-v4-synthetic.xml"), ROOT, script, {
+    csrf: false,
+    ...extra,
+  });
   const client = (entitySet: string, type: string) =>
     new ODataClient({ service: drafts.service, entitySet, type: drafts.types[type]! });
   return {
@@ -82,26 +95,102 @@ describe("the browser client over a draft-enabled set", () => {
     );
   });
 
-  it("reports an own draft as a conflict, whatever its age, and discards nothing", async () => {
+  it("discards an own draft, however young, and saves what was sent (the default)", async () => {
     const { projects: root, net } = projects([
       json({ ...project(true), "@odata.etag": 'W/"1"' }),
       json(
         { error: { code: "RAP/102", message: "Project Lab already has a draft" } },
         { status: 409 },
       ),
-      json({ DraftIsCreatedByMe: true, LastChangeDateTime: "2020-01-01T00:00:00Z" }),
+      json({ DraftIsCreatedByMe: true, LastChangeDateTime: new Date().toISOString() }),
+      empty(),
+      json(project(false)),
+      json(project(false, "New")),
+      empty(),
+      json(project(true, "New")),
+    ]);
+    expect(await root.update({ ProjectUUID: PROJECT, ProjectName: "New" } as never)).toEqual({
+      matchedCount: 1,
+      modifiedCount: 1,
+    });
+    expect(net.calls.map((call) => `${call.method} ${decodeURIComponent(call.url)}`)).toEqual([
+      `GET ${ACTIVE}`,
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `GET ${ACTIVE}/DraftAdministrativeData`,
+      `POST ${DRAFT}/${NS}.Discard`,
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ]);
+  });
+
+  it("keeps another user's draft: a conflict with the service's message", async () => {
+    const { projects: root, net } = projects([
+      json({ ...project(true), "@odata.etag": 'W/"1"' }),
+      json(
+        { error: { code: "RAP/101", message: "Project Lab is locked by OTHER" } },
+        { status: 409 },
+      ),
+      json({ DraftIsCreatedByMe: false }),
     ]);
     const error = await rejection(() =>
       root.update({ ProjectUUID: PROJECT, ProjectName: "New" } as never),
     );
-    expect(error).toBeInstanceOf(ClientError);
     expect(error).toMatchObject({
       status: 409,
-      body: {
-        code: "CONFLICT",
-        message: "You have an unsaved draft of this record in another app.",
-      },
+      body: { code: "CONFLICT", message: "Project Lab is locked by OTHER" },
     });
     expect(net.calls.some((call) => call.url.includes("Discard"))).toBe(false);
+  });
+
+  it("reports an own draft as a conflict under draftLeftovers: report, and discards nothing", async () => {
+    const OWN = "You have an unsaved draft of this record in another app.";
+    const refusal = () =>
+      json(
+        { error: { code: "RAP/102", message: "Project Lab already has a draft" } },
+        { status: 409 },
+      );
+    const { projects: root, net } = projects(
+      [
+        json({ ...project(true), "@odata.etag": 'W/"1"' }),
+        refusal(),
+        json({ DraftIsCreatedByMe: true }),
+      ],
+      { draftLeftovers: "report" },
+    );
+    const error = await rejection(() =>
+      root.update({ ProjectUUID: PROJECT, ProjectName: "New" } as never),
+    );
+    expect(error).toBeInstanceOf(ClientError);
+    expect(error).toMatchObject({ status: 409, body: { code: "CONFLICT", message: OWN } });
+    expect(net.calls.some((call) => call.url.includes("Discard"))).toBe(false);
+
+    // A live registration takes it too.
+    const replies = [
+      text(fixtureXml("drafts-rap-v4-synthetic.xml"), "application/xml"),
+      json({ ...project(true), "@odata.etag": 'W/"1"' }),
+      new Response(null, { status: 200, headers: { "x-csrf-token": "T" } }),
+      refusal(),
+      json({ DraftIsCreatedByMe: true }),
+    ];
+    const live = scriptedFetch(...replies);
+    const factory = createODataClientFactory({
+      services: [
+        {
+          name: "projects",
+          baseUrl: ROOT,
+          fetch: live.fetch,
+          batch: false,
+          draftLeftovers: "report",
+        },
+      ],
+    });
+    await factory.connect();
+    const client = factory("/odata/projects/Projects") as ODataClient;
+    const again = await rejection(() =>
+      client.update({ ProjectUUID: PROJECT, ProjectName: "New" } as never),
+    );
+    expect(again).toMatchObject({ status: 409, body: { code: "CONFLICT", message: OWN } });
   });
 });

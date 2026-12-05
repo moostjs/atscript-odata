@@ -84,19 +84,18 @@ export interface ODataServiceSettings {
    */
   search?: false;
   /**
-   * What a write to a draft-enabled set does when the service refuses its Edit because an own
-   * draft of the row exists (`DraftAdministrativeData/DraftIsCreatedByMe`). Another user's draft is
-   * always a conflict (`ODataWriteError` `DRAFT_LOCKED`, the service's message) and never touched.
+   * What a write to a draft-enabled set does when the service refuses its Edit (or a root's
+   * delete) because an own draft of the row exists (`DraftAdministrativeData/DraftIsCreatedByMe`).
+   * Another user's draft is always a conflict (`ODataWriteError` `DRAFT_LOCKED`, the service's
+   * message) and never touched.
    *
-   * - `report` (default; the browser client's): a conflict, "You have an unsaved draft of this
-   *   record in another app.": the SAP user is the person, and the draft may be their unsaved
-   *   work in a Fiori app.
-   * - `reclaim` (a Moost server's): an own draft last changed more than ten minutes ago is the
-   *   leftover of a write that crashed between its steps; it is discarded and the Edit sent
-   *   again, once. A younger one is a conflict with the service's message. For a server whose
-   *   technical user works in no other app.
+   * - `discard` (default): the own draft is discarded, whatever its age, and the request sent
+   *   again, once: the save goes through with what was sent. In the browser that drops the
+   *   unsaved changes of a draft the person left open in an SAP Fiori app.
+   * - `report`: a conflict, "You have an unsaved draft of this record in another app.", for an
+   *   app that keeps such work instead.
    */
-  draftLeftovers?: "report" | "reclaim";
+  draftLeftovers?: "discard" | "report";
   /**
    * Where the engine logs what it does not fail a call for: a draft it could not discard after a
    * failed draft write (the service removes it later). Default `console.warn`. A Moost server's
