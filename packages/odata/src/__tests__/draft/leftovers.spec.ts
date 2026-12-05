@@ -36,6 +36,13 @@ describe("leftover drafts", () => {
         InProcessByUser: "me",
       }),
     ).toEqual({ createdByMe: true, lastChange: NOW - 3_600_000 });
+    // OData v2 JSON writes the time as `/Date(<ms>[±offset])/`, the ms in UTC.
+    for (const v2 of [`/Date(${NOW - 3_600_000})/`, `/Date(${NOW - 3_600_000}+0000)/`]) {
+      expect(readAdministration({ DraftIsCreatedByMe: true, LastChangeDateTime: v2 })).toEqual({
+        createdByMe: true,
+        lastChange: NOW - 3_600_000,
+      });
+    }
     expect(readAdministration({ DraftIsCreatedByMe: false })).toEqual({ createdByMe: false });
     expect(readAdministration(undefined)).toBeUndefined();
     expect(readAdministration({ DraftUUID: "x" })).toBeUndefined();
