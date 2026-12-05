@@ -3,6 +3,7 @@ import type { ODataMessage, ODataRequest, ODataResponse } from "../protocol";
 import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
 import { ODataWriteError } from "../write/errors";
 import { parseEntityKey } from "../write/location";
+import type { WriteTarget } from "../write/entity";
 import { readWriteResponse } from "../write/response";
 import { draftLocked, isDraftConflict, retargeted, type WrittenRow } from "./conflicts";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
@@ -177,7 +178,10 @@ function rowOf(
   return key ? { model, ctx, descriptor, key } : { model, ctx, descriptor };
 }
 
-/** Runs the steps on a draft that exists; a failure discards it first. */
+/**
+ * Runs the steps on a draft that exists, up to Activate's answer; a failure discards it first.
+ * What follows a successful Activate (reading its answer) is outside: the draft is gone then.
+ */
 async function onDraft<T>(
   context: DraftFlowContext,
   root: DraftDescriptor,
@@ -189,6 +193,30 @@ async function onDraft<T>(
   } catch (error) {
     await discard(context, root, draft);
     throw error;
+  }
+}
+
+/**
+ * What a saved write answers: Activate's answer read (the row, its ETag, its key). An answer that
+ * cannot be read still says the row was saved: the result then holds the key the request knew,
+ * else the one Activate's `Location` names, and nothing is discarded.
+ */
+function saved(
+  context: DraftFlowContext,
+  activated: ODataResponse,
+  target: WriteTarget,
+  known?: Record<string, unknown>,
+): ODataWriteResult {
+  const { model, ctx } = context;
+  try {
+    return readWriteResponse(activated, target, model, ctx);
+  } catch {
+    const result: ODataWriteResult = {};
+    const location = activated.headers.location || activated.headers["odata-entityid"];
+    const named = location ? parseEntityKey(location, target.entityType, model, ctx) : undefined;
+    const key = known ?? (named && appKey(model, target.entityType, named));
+    if (key) result.key = key;
+    return withMessages(result, activated);
   }
 }
 
@@ -280,11 +308,10 @@ export async function draftCreate(
         `${descriptor.set}: the service created a draft and named no key of it; it is left to the service's clean-up`,
       );
     }
-    return onDraft(context, root, draft, async () => {
-      const activated = await activate(context, root, draft, descriptor);
-      const result = readWriteResponse(activated, planned.target, context.model, context.ctx);
-      return withDropped(result, planned.dropped);
-    });
+    const activated = await onDraft(context, root, draft, () =>
+      activate(context, root, draft, descriptor),
+    );
+    return withDropped(saved(context, activated, planned.target), planned.dropped);
   }
 
   const parentKey = parentKeyOf(descriptor, data);
@@ -293,16 +320,16 @@ export async function draftCreate(
   steps.createChildStep(descriptor, draftKey(parentKey), data, context);
   const rootKey = await rootKeyOf(context, parent, parentKey);
   const draft = await edit(context, root, rootKey, "*", descriptor.set);
-  return onDraft(context, root, draft, async () => {
-    const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);
-    const planned = steps.createChildStep(descriptor, parentDraft, data, context);
+  const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);
+  const planned = steps.createChildStep(descriptor, parentDraft, data, context);
+  const { key, activated } = await onDraft(context, root, draft, async () => {
     const created = await context.send(planned.request);
     const key = answerKey(context, created, descriptor.entityType);
-    const activated = await activate(context, root, draft, descriptor, key);
-    const result: ODataWriteResult = {};
-    if (key) result.key = appKey(context.model, descriptor.entityType, key);
-    return withDropped(withMessages(result, activated), planned.dropped);
+    return { key, activated: await activate(context, root, draft, descriptor, key) };
   });
+  const result: ODataWriteResult = {};
+  if (key) result.key = appKey(context.model, descriptor.entityType, key);
+  return withDropped(withMessages(result, activated), planned.dropped);
 }
 
 /** Updates (`update`) or replaces (`replace`) an entity of a draft-enabled set. */
@@ -322,20 +349,19 @@ export async function draftChange(
 
   if (descriptor.kind === "root") {
     const draft = await edit(context, root, app, etag, descriptor.set);
-    return onDraft(context, root, draft, async () => {
+    const activated = await onDraft(context, root, draft, async () => {
       await context.send(steps.changeStep(descriptor.set, draft, data, mode, context).request);
-      const activated = await activate(context, root, draft, descriptor);
-      const result = readWriteResponse(activated, planned.target, context.model, context.ctx);
-      return withDropped(result, planned.dropped);
+      return activate(context, root, draft, descriptor);
     });
+    return withDropped(saved(context, activated, planned.target, app), planned.dropped);
   }
   const rootKey = await rootKeyOf(context, descriptor, app);
   const draft = await edit(context, root, rootKey, "*", descriptor.set);
-  return onDraft(context, root, draft, async () => {
+  const activated = await onDraft(context, root, draft, async () => {
     await context.send(planned.request);
-    const activated = await activate(context, root, draft, descriptor, app);
-    return withDropped(withMessages({}, activated), planned.dropped);
+    return activate(context, root, draft, descriptor, app);
   });
+  return withDropped(withMessages({}, activated), planned.dropped);
 }
 
 /** Deletes an entity of a draft-enabled set. */
@@ -354,8 +380,9 @@ export async function draftRemove(
   const root = rootOf(context, descriptor);
   const rootKey = await rootKeyOf(context, descriptor, app);
   const draft = await edit(context, root, rootKey, "*", descriptor.set);
-  return onDraft(context, root, draft, async () => {
+  const activated = await onDraft(context, root, draft, async () => {
     await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));
-    return withMessages({}, await activate(context, root, draft, descriptor, app));
+    return activate(context, root, draft, descriptor, app);
   });
+  return withMessages({}, activated);
 }

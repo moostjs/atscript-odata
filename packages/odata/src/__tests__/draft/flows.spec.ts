@@ -163,6 +163,33 @@ describe("draft flows: a RAP root", () => {
     expect(insert.sent.at(-1)).toBe(discard);
   });
 
+  it("reports a save whose Activate answer cannot be read, and discards nothing", async () => {
+    // A collection where an entity is due: the answer says nothing readable of the saved row.
+    const unreadable = ok({ value: [] });
+    const flow = fakeFlow(RAP, [ok(project(PROJECT, false)), ok({}), noContent(), unreadable]);
+    const result = await draftChange(
+      flow.context,
+      projects(),
+      { ProjectUUID: PROJECT },
+      { Budget: "1" },
+      "update",
+      undefined,
+    );
+    expect(result).toEqual({ key: { ProjectUUID: PROJECT } });
+    expect(flow.sent.some((line) => line.includes(".Discard"))).toBe(false);
+    flow.done();
+    // An insert reads its key from Activate's Location then.
+    const insert = fakeFlow(RAP, [
+      ok(project(PROJECT, false), { location: DRAFT_AT }, 201),
+      noContent(),
+      ok({ value: [] }, { location: `Projects(ProjectUUID=${NEW},IsActiveEntity=true)` }),
+    ]);
+    expect(await draftCreate(insert.context, projects(), { ProjectName: "Lab" })).toEqual({
+      key: { ProjectUUID: NEW },
+    });
+    insert.done();
+  });
+
   it("reports the failure when the discard fails too, and tells the host", async () => {
     const flow = fakeFlow(RAP, [
       ok(project(PROJECT, false)),
