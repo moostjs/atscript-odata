@@ -133,7 +133,7 @@ export async function sendRead(
 
 /**
  * Runs a call that never joins a batch (a draft write): with the `init` it was given, or, for a
- * call queued in a batch, alone once the batch has gone out (`BatchSlot.alone`).
+ * call queued in a batch, alone once the batch has been answered (`BatchSlot.alone`).
  */
 export function outsideBatch<T>(
   init: ODataSendInit,
@@ -192,7 +192,7 @@ export function createBatch(
   let dispatched!: () => void;
   /**
    * The calls run alone (`BatchSlot.alone`), one after the other in call order; the first waits
-   * for the batch to go out.
+   * until the batch has been answered (or its lone requests have).
    */
   let aloneTurn: Promise<unknown> = new Promise<void>((resolve) => {
     dispatched = resolve;
@@ -344,14 +344,13 @@ export function createBatch(
     if (holds.size > 0 && !signal?.aborted) await released(signal);
     sealed = true;
     sendInit = init;
-    dispatched();
     const sent = groups.filter((group) => group.entries.length > 0);
     if (signal?.aborted) {
       // Nothing goes out: every call rejects as the `$batch` request would.
       const error = aborted({ method: "POST", path: "$batch" }, signal);
       for (const group of sent) for (const entry of group.entries) entry.reject(error);
     } else if (auto && sent.length === 1 && sent[0]!.entries.length === 1) {
-      alone(sent, init);
+      await alone(sent, init);
     } else if (sent.length > 0) {
       const items: ODataBatchItem[] = sent.map((group) => {
         const requests = group.entries.map((entry) => entry.request);
@@ -370,26 +369,32 @@ export function createBatch(
         // No `$batch` endpoint: what every batch of the service goes by, explicit ones too.
         const unsupported = noBatchEndpoint(transport, error);
         if (auto && unsupported) {
-          alone(sent, init);
+          await alone(sent, init);
         } else {
           for (const group of sent) for (const entry of group.entries) entry.reject(error);
         }
       }
     }
+    // The calls that never join a batch (draft writes) start now, in call order.
+    dispatched();
     return Promise.allSettled(calls);
   }
 
-  /** Sends every request of `groups` on its own, as the call would send it without a batch. */
-  function alone(groups: Group[], init: ODataSendInit): void {
-    for (const group of groups) {
-      for (const entry of group.entries) {
+  /**
+   * Sends every request of `groups` on its own, as the call would send it without a batch;
+   * resolves once every one has been answered.
+   */
+  async function alone(groups: Group[], init: ODataSendInit): Promise<void> {
+    const sends = groups.flatMap((group) =>
+      group.entries.map((entry) => {
         const own = entry.signal ? { ...init, signal: entry.signal } : init;
-        sendRead(transport, entry.request, own).then(
+        return sendRead(transport, entry.request, own).then(
           (response) => entry.resolve(response),
           (error: unknown) => entry.reject(error),
         );
-      }
-    }
+      }),
+    );
+    await Promise.all(sends);
   }
 
   return {

@@ -121,6 +121,41 @@ describe("the service engine over a draft-enabled set", () => {
     ]);
   });
 
+  it("starts a draft write of a batch only once the $batch has been answered", async () => {
+    const net = server(ROOT, rapService());
+    const events: string[] = [];
+    const fetch = async (url: string, init: RequestInit) => {
+      const name = `${init.method ?? "GET"} ${decodeURIComponent(url.slice(ROOT.length + 1)).split("?")[0]}`;
+      events.push(`> ${name}`);
+      // The $batch is slow to answer.
+      if (url.includes("$batch")) await new Promise((resolve) => setTimeout(resolve, 20));
+      const response = await net.fetch(url, init);
+      events.push(`< ${name}`);
+      return response;
+    };
+    const service = engine(fetch);
+    const batch = service.batch();
+    void batch.read({ entitySet: "I_DraftAdministrativeData" });
+    const written = batch
+      .changeset()
+      .update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "New" });
+    await batch.send();
+    await written;
+    const answered = events.indexOf("< POST $batch");
+    expect(answered).toBeGreaterThan(-1);
+    expect(events.indexOf(`> POST ${ACTIVE}/${NS}.Edit`)).toBeGreaterThan(answered);
+    // Auto-batched: a lone read goes out alone, and the draft write after its answer.
+    const auto = engine(fetch, true);
+    events.length = 0;
+    await Promise.all([
+      auto.read({ entitySet: "I_DraftAdministrativeData" }),
+      auto.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "Again" }),
+    ]);
+    expect(events.indexOf(`> POST ${ACTIVE}/${NS}.Edit`)).toBeGreaterThan(
+      events.indexOf("< GET I_DraftAdministrativeData"),
+    );
+  });
+
   it("runs the draft writes of one auto-batched pass alone, one after the other", async () => {
     const net = server(ROOT, rapService());
     const service = engine(net.fetch, true);
