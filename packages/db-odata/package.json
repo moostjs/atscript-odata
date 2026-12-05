@@ -1,6 +1,6 @@
 {
   "name": "@atscript/db-odata",
-  "version": "0.0.13",
+  "version": "0.0.14",
   "description": "Atscript DB adapter that uses an OData v2/v4 service as the database.",
   "keywords": [
     "adapter",
