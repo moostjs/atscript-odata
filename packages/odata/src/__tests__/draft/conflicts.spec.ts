@@ -4,7 +4,8 @@ import { draftDescriptor } from "../../draft";
 import { draftLocked, isDraftConflict, retargeted } from "../../draft/conflicts";
 import { dbFailureOf } from "../../service/db-failure";
 import { isODataWriteError } from "../../write";
-import { cap, rap, refused } from "./helpers";
+import { CARD, CHECK, cap, rap, refused } from "./helpers";
+import { SAP_V4, STD_V4 } from "../codec/helpers";
 
 describe("draft conflicts", () => {
   it("tells a draft or lock from other refusals", () => {
@@ -61,7 +62,7 @@ describe("draft conflicts", () => {
         { message: "Check the project", target: "$Parameter/_it" },
       ],
     });
-    const moved = retargeted(error, rap(), projects);
+    const moved = retargeted(error, { model: rap(), ctx: SAP_V4, descriptor: projects });
     expect(moved).toMatchObject({ status: 400, code: "ZPROJECTS/001", target: "ProjectName" });
     expect(dbFailureOf(moved, { model: rap(), entitySet: "Projects" })?.entries).toEqual([
       { path: "ProjectName", message: "Enter a project name.", code: "ZPROJECTS/001" },
@@ -84,17 +85,35 @@ describe("draft conflicts", () => {
         { message: "Text missing", target: "in/cards(ID=1,IsActiveEntity=false)/text" },
       ],
     });
-    const moved = retargeted(error, cap(), checks) as typeof error;
+    const moved = retargeted(error, {
+      model: cap(),
+      ctx: STD_V4,
+      descriptor: checks,
+    }) as typeof error;
     expect(moved.details.map((detail) => detail.target)).toEqual(["label", undefined, undefined]);
     // A complex member keeps its path; anything that is no answer of the service passes.
     const boards = draftDescriptor(cap(), "Boards")!;
-    const nested = retargeted(
-      refused(400, "Bad city", { target: "in/address/city" }),
-      cap(),
-      boards,
-    );
+    const row = { model: cap(), ctx: STD_V4, descriptor: boards };
+    const nested = retargeted(refused(400, "Bad city", { target: "in/address/city" }), row);
     expect(nested).toMatchObject({ target: "address/city" });
     const plain = new Error("x");
-    expect(retargeted(plain, cap(), boards)).toBe(plain);
+    expect(retargeted(plain, row)).toBe(plain);
+  });
+
+  it("makes a message about another child row a message about the written row", () => {
+    const checks = draftDescriptor(cap(), "Checks")!;
+    const at = (check: string) =>
+      `in/cards(ID=${CARD},IsActiveEntity=false)/checks(ID=${check},IsActiveEntity=false)/label`;
+    const other = "99999999-9999-4999-8999-999999999999";
+    const error = refused(400, "Multiple errors", {
+      details: [
+        { message: "Mine", target: at(CHECK) },
+        { message: "Another check's", target: at(other) },
+        { message: "Upper case", target: at(CHECK.toUpperCase()) },
+      ],
+    });
+    const row = { model: cap(), ctx: STD_V4, descriptor: checks, key: { ID: CHECK } };
+    const moved = retargeted(error, row) as typeof error;
+    expect(moved.details.map((detail) => detail.target)).toEqual(["label", undefined, "label"]);
   });
 });

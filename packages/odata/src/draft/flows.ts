@@ -4,7 +4,7 @@ import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
 import { ODataWriteError } from "../write/errors";
 import { parseEntityKey } from "../write/location";
 import { readWriteResponse } from "../write/response";
-import { draftLocked, isDraftConflict, retargeted } from "./conflicts";
+import { draftLocked, isDraftConflict, retargeted, type WrittenRow } from "./conflicts";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
 import { appKey, draftKey } from "./keys";
 import {
@@ -147,20 +147,34 @@ async function edit(
   return answerKey(context, edited, root.entityType) ?? draftKey(key);
 }
 
-/** Prepare (where declared) and Activate of the root's draft; resolves with Activate's answer. */
+/**
+ * Prepare (where declared) and Activate of the root's draft; resolves with Activate's answer.
+ * The messages of a failure are taken to the written row (its app key, where known).
+ */
 async function activate(
   context: DraftFlowContext,
   root: DraftDescriptor,
   draft: Record<string, unknown>,
   written: DraftDescriptor,
+  key?: Record<string, unknown>,
 ): Promise<ODataResponse> {
   try {
     const prepare = steps.prepareStep(root, draft, context);
     if (prepare) await context.send(prepare.request);
     return await context.send(steps.activateStep(root, draft, context).request);
   } catch (error) {
-    throw retargeted(error, context.model, written);
+    throw retargeted(error, rowOf(context, written, key));
   }
+}
+
+/** The written row, for taking messages to it. */
+function rowOf(
+  context: DraftFlowContext,
+  descriptor: DraftDescriptor,
+  key: Record<string, unknown> | undefined,
+): WrittenRow {
+  const { model, ctx } = context;
+  return key ? { model, ctx, descriptor, key } : { model, ctx, descriptor };
 }
 
 /** Runs the steps on a draft that exists; a failure discards it first. */
@@ -284,7 +298,7 @@ export async function draftCreate(
     const planned = steps.createChildStep(descriptor, parentDraft, data, context);
     const created = await context.send(planned.request);
     const key = answerKey(context, created, descriptor.entityType);
-    const activated = await activate(context, root, draft, descriptor);
+    const activated = await activate(context, root, draft, descriptor, key);
     const result: ODataWriteResult = {};
     if (key) result.key = appKey(context.model, descriptor.entityType, key);
     return withDropped(withMessages(result, activated), planned.dropped);
@@ -319,7 +333,7 @@ export async function draftChange(
   const draft = await edit(context, root, rootKey, "*", descriptor.set);
   return onDraft(context, root, draft, async () => {
     await context.send(planned.request);
-    const activated = await activate(context, root, draft, descriptor);
+    const activated = await activate(context, root, draft, descriptor, app);
     return withDropped(withMessages({}, activated), planned.dropped);
   });
 }
@@ -342,6 +356,6 @@ export async function draftRemove(
   const draft = await edit(context, root, rootKey, "*", descriptor.set);
   return onDraft(context, root, draft, async () => {
     await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));
-    return withMessages({}, await activate(context, root, draft, descriptor));
+    return withMessages({}, await activate(context, root, draft, descriptor, app));
   });
 }

@@ -1,11 +1,13 @@
 import { structuredMembers } from "../codec/types";
 import type { ServiceModel } from "../edm/model";
-import type { ODataMessage } from "../protocol";
+import type { ODataMessage, ProtocolContext } from "../protocol";
 import { hasMessageTarget } from "../service/messages";
 import { copyError } from "../transport/batch";
 import { isODataError, type ODataError } from "../transport/errors";
 import { ODataWriteError } from "../write/errors";
+import { parseEntityKey } from "../write/location";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
+import { appKey } from "./keys";
 
 /**
  * What the service's answers to the draft steps mean for the caller: a draft or lock that blocks
@@ -68,6 +70,7 @@ function relativeTarget(
   binding: string | undefined,
   down: readonly string[] | undefined,
   navigations: ReadonlySet<string>,
+  writtenRow: (segment: string) => boolean,
 ): string | undefined {
   if (!hasMessageTarget(target)) return target;
   if (!down) return undefined;
@@ -76,8 +79,10 @@ function relativeTarget(
   const first = () => segments[0]?.replace(/\(.*\)$/, "");
   if (segments[0] === "$Parameter") segments.shift();
   if (segments[0] !== undefined && [binding, "_it", "in"].includes(segments[0])) segments.shift();
-  for (const navigation of down) {
+  for (const [index, navigation] of down.entries()) {
     if (first() !== navigation) return undefined;
+    // The last navigation names the written row by its key: another row's message is the row's.
+    if (index === down.length - 1 && !writtenRow(segments[0]!)) return undefined;
     segments.shift();
   }
   // A field of the row, not one of a related row further down.
@@ -85,20 +90,43 @@ function relativeTarget(
 }
 
 /**
- * The error of a step on the root's draft (Prepare, Activate) with its message targets taken to
- * the row the caller wrote (see {@link relativeTarget}). Any other error is returned as it is.
+ * Whether a target segment (`checks(ID=…,IsActiveEntity=false)`) names the written row: its key
+ * predicate holds the row's app key. A segment without a predicate, or a row whose key is not
+ * known, is taken as the row; a predicate that cannot be read is not.
  */
-export function retargeted(error: unknown, model: ServiceModel, written: DraftDescriptor): unknown {
-  if (!isODataError(error) || error.kind !== "http") return error;
-  const binding = written.actions?.bindingParameter;
-  const down = pathFromRoot(model, written);
-  const navigations = new Set(
-    Object.keys(structuredMembers(written.entityType, "entity", model)?.navigations ?? {}),
+function namesRow(
+  segment: string,
+  written: DraftDescriptor,
+  key: Record<string, unknown> | undefined,
+  { model, ctx }: { model: ServiceModel; ctx: ProtocolContext },
+): boolean {
+  if (!key || !segment.includes("(")) return true;
+  const named = parseEntityKey(segment, written.entityType, model, ctx);
+  if (!named) return false;
+  const app = appKey(model, written.entityType, named);
+  const text = (value: unknown) => String(value).toLowerCase();
+  return Object.entries(appKey(model, written.entityType, key)).every(
+    ([name, value]) => text(app[name]) === text(value),
   );
-  const relative = (target: string | undefined) =>
-    relativeTarget(target, binding, down, navigations);
-  const details = error.details.map(({ target, additionalTargets, ...detail }): ODataMessage => {
-    const moved: ODataMessage = detail;
+}
+
+/** What the targets of a step's messages are taken to: the row the caller wrote, by its app key. */
+export interface WrittenRow {
+  model: ServiceModel;
+  ctx: ProtocolContext;
+  descriptor: DraftDescriptor;
+  /** Its app key, when known (not before the service assigns it). */
+  key?: Record<string, unknown>;
+}
+
+/** The messages of a step on the root's draft with their targets taken to the written row. */
+export function retargetedMessages(
+  messages: readonly ODataMessage[],
+  row: WrittenRow,
+): ODataMessage[] {
+  const relative = relativeTo(row);
+  return messages.map(({ target, additionalTargets, ...message }): ODataMessage => {
+    const moved: ODataMessage = message;
     const to = relative(target);
     if (to !== undefined) moved.target = to;
     const others = (additionalTargets ?? [])
@@ -107,5 +135,27 @@ export function retargeted(error: unknown, model: ServiceModel, written: DraftDe
     if (others.length > 0) moved.additionalTargets = others;
     return moved;
   });
-  return copyError(error, { target: relative(error.target), details });
+}
+
+function relativeTo(row: WrittenRow): (target: string | undefined) => string | undefined {
+  const { model, descriptor } = row;
+  const binding = descriptor.actions?.bindingParameter;
+  const down = pathFromRoot(model, descriptor);
+  const navigations = new Set(
+    Object.keys(structuredMembers(descriptor.entityType, "entity", model)?.navigations ?? {}),
+  );
+  const writtenRow = (segment: string) => namesRow(segment, descriptor, row.key, row);
+  return (target) => relativeTarget(target, binding, down, navigations, writtenRow);
+}
+
+/**
+ * The error of a step on the root's draft (Prepare, Activate) with its message targets taken to
+ * the row the caller wrote (see {@link relativeTarget}). Any other error is returned as it is.
+ */
+export function retargeted(error: unknown, row: WrittenRow): unknown {
+  if (!isODataError(error) || error.kind !== "http") return error;
+  return copyError(error, {
+    target: relativeTo(row)(error.target),
+    details: retargetedMessages(error.details, row),
+  });
 }
