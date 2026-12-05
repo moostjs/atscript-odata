@@ -63,6 +63,25 @@ describe("the browser client over a draft-enabled set", () => {
     ]);
   });
 
+  it("returns a new node row, read once after Activate", async () => {
+    const TASK = "22222222-2222-4222-8222-222222222222";
+    const task = { TaskUUID: TASK, ProjectUUID: PROJECT, Title: "T", Done: false };
+    const { tasks, net } = projects([
+      json(project(false)),
+      json({ ...task, IsActiveEntity: false }, { status: 201 }),
+      empty(),
+      json(project(true)),
+      json({ ...task, IsActiveEntity: true }),
+    ]);
+    const answer = await tasks.insert({ ProjectUUID: PROJECT, Title: "T", Done: false } as never, {
+      returning: true,
+    });
+    expect(answer).toEqual({ insertedId: TASK, row: task });
+    expect(decodeURIComponent(net.calls.at(-1)!.url)).toBe(
+      `${ROOT}/Tasks(TaskUUID=${TASK},IsActiveEntity=true)`,
+    );
+  });
+
   it("reports an own draft as a conflict, whatever its age, and discards nothing", async () => {
     const { projects: root, net } = projects([
       json({ ...project(true), "@odata.etag": 'W/"1"' }),

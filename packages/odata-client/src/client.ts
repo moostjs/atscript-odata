@@ -425,14 +425,23 @@ class ODataEntityClient implements ClientLike<
         );
         if (many) return { insertedCount: 1, insertedIds: [idOf(rows[0]!, created)] };
         const result: Record<string, unknown> = { insertedId: idOf(rows[0]!, created) };
-        if (opts?.returning && created.row) {
+        if (opts?.returning && (created.row || created.key)) {
           // The create stands: a failed read-back (the view's computation) leaves the row out and
-          // is logged, as moost-db's `_readRepresentation` does.
+          // is logged, as moost-db's `_readRepresentation` does. A create answered with its key
+          // alone (a node of a draft-enabled set, saved through its root's draft) is read once.
           try {
-            const [row] = await this.planned(undefined).finish([
-              this.withToken(created.row, created.etag),
-            ]);
-            result.row = row;
+            const read = created.row
+              ? { row: created.row, etag: created.etag }
+              : await this.service.readOne(
+                  { entitySet: this.entitySet, key: created.key! },
+                  this.init(call),
+                );
+            if (read) {
+              const [row] = await this.planned(undefined).finish([
+                this.withToken(read.row, read.etag),
+              ]);
+              result.row = row;
+            }
           } catch (error) {
             console.warn(`insert(…, { returning: true }): the read-back failed: ${String(error)}`);
           }
