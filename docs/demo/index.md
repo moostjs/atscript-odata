@@ -15,7 +15,7 @@ Keep your OData service as it is, and the app is entirely yours, down to its bra
 | Browser client | the OData service, with the browser client            | [Live app](https://browser.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-browser) · [Walkthrough](./browser) |
 | Moost server   | its own Moost server, in REST; the server talks OData | [Live app](https://moost.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-moost) · [Walkthrough](./moost)       |
 
-In both repos, `src/generated/` holds what the tools write from the service's `$metadata` (never edit it), and `src/model/` your `annotate` blocks. The browser app's client factory is `src/odata.ts`; the Moost app has its server in `src/server/` and its page in `src/ui/`.
+In both repos, `src/generated/` holds the `.as` models the tools write from the service's `$metadata` (never edit it), and `src/model/` the app's own [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it). The browser app's client factory is `src/odata.ts`; the Moost app has its [Moost](/guide/atscript-primer#moost) server in `src/server/` and its page in `src/ui/`.
 
 ## Which demo app to read {#which-one-to-read}
 

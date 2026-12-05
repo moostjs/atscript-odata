@@ -63,7 +63,7 @@ export default defineConfig({
 });
 ```
 
-`name` is how your app calls the service; `metadata` is relative to `rootDir`; `language` is the language the file was saved in, which the hosts ask for when they read the live `$metadata`. The example names it for a file saved from a browser (step 1, `sap-language=EN`). A file the CLI saved needs no `language`: the CLI wrote its `--language` next to the file. The generated types use `@db.*` and `@ui.*` annotations, so `dbPlugin()` and `uiPlugin()` stay in the list.
+`name` is how your app calls the service; `metadata` is relative to `rootDir`; `language` is the language the file was saved in, which the hosts ask for when they read the live `$metadata`. The example names it for a file saved from a browser (step 1, `sap-language=EN`). A file the CLI saved needs no `language`: the CLI wrote its `--language` next to the file. The generated types use `@db.*` and `@ui.*` [annotations](./atscript-primer#families), so `dbPlugin()` and `uiPlugin()` stay in the list.
 
 <!-- prettier-ignore -->
 ## 3. Generate the models {#_3-generate}
@@ -81,20 +81,20 @@ Every `asc` run and every bundler build (dev server start included) regenerates 
 // Do not edit: the file is overwritten when the metadata changes.
 // To add labels, validation or UI hints, enrich these types with `annotate` blocks in your own .as files.
 
-@db.table 'OrderSet'
-@db.space 'sales'
-@meta.label 'Sales Order'
+@db.table 'OrderSet'            // the entity set
+@db.space 'sales'               // your name for the service
+@meta.label 'Sales Order'       // the type's label
 export interface Order {
-    @meta.id
-    @meta.label 'Order'
-    @meta.readonly
-    @db.default.store
-    @normalize.uppercase
+    @meta.id                    // the key
+    @meta.label 'Order'         // the field's label
+    @meta.readonly              // the service assigns it,
+    @db.default.store           // so a create can skip it
+    @normalize.uppercase        // upper case only
     OrderId: string
 
     @meta.label 'Customer'
-    @db.writable.create
-    @expect.maxLength 10
+    @db.writable.create         // set on create only
+    @expect.maxLength 10        // the service's MaxLength
     @ui.valueHelp Customer, 'CustomerId', `Country = Order.Country`
     @ui.valueHelp.fill 'CustomerName', 'CustomerName'
     @ui.valueHelp.column 'CustomerId'
@@ -103,21 +103,21 @@ export interface Order {
     CustomerId: string
 
     @meta.label 'Customer Name'
-    @meta.readonly
+    @meta.readonly              // filled by the service
     @db.default.store
     CustomerName?: string
 
     @meta.label 'Net Amount'
-    @db.column.precision 15, 2
-    @db.amount.currency.ref 'Currency'
+    @db.column.precision 15, 2  // 15 digits, 2 decimals
+    @db.amount.currency.ref 'Currency' // the row's currency
     NetAmount?: decimal
 
-    @db.column.version
-    @db.column.version.token
+    @db.column.version          // the version token:
+    @db.column.version.token    // the entity's ETag
     __etag: string
 
     @meta.label 'Items'
-    @db.rel.from
+    @db.rel.from                // the order's items
     Items?: OrderItem[]
 
     // … more properties
@@ -131,7 +131,14 @@ export interface Order {
 // - ZDEMO_ORDERS_SRV.Order/Currency: value list (its mapping is in a separate annotation document)
 ```
 
-`@db.table` is the entity set; `@db.space` is the service's name, which a Moost server registers its space under (step 5b). The key the service assigns is read-only and not required on create (`@db.default.store`). The customer is set on create only (`@db.writable.create`): an edit form shows it read-only. The customer field opens a picker over `CustomerSet`, narrowed by the order's country, and a pick fills the customer's name: `@ui.valueHelp.fill 'CustomerName', 'CustomerName'` writes the picked customer's `CustomerName` into the order's own `CustomerName` (see [Filling other fields](./value-helps#filling-other-fields)). The service declares optimistic concurrency, so the type carries a version token, `__etag`. The comment block at the end lists what the service declares and the types cannot express. [Generating Models](./generating-models) explains each mapping.
+The comments say what each annotation does. The customer's five value-help lines work together:
+
+- [`@ui.valueHelp`](./annotations#ui-valuehelp): the customer field opens a picker over `CustomerSet`, and a pick stores the row's `CustomerId`. In a form, the condition lists only the customers of the order's `Country`.
+- [`@ui.valueHelp.fill`](./annotations#ui-valuehelp-fill): a pick also writes the picked customer's `CustomerName` into the order's own `CustomerName` (see [Filling other fields](./value-helps#filling-other-fields)).
+- [`@ui.valueHelp.column`](./annotations#ui-valuehelp-column): the picker dialog's two columns.
+- [`@ui.valueLabel`](./annotations#ui-valuelabel): table cells and read-only fields show the customer's name with the code.
+
+`@db.space 'sales'` is also the name a Moost server registers the service's space under (step 5b). The comment block at the end lists what the service declares and the types cannot express. [Annotations at a Glance](./annotations) explains every annotation, and [Generating Models](./generating-models#the-as-file) each mapping.
 
 **`src/odata/sales.model.gen.ts`**: the service model the runtime works from, and a record of what it was built from (`model.build`), which the hosts compare the live `$metadata` with:
 
@@ -142,7 +149,7 @@ export const model: ServiceModel = JSON.parse('{"version":"v2", …}');
 export default model;
 ```
 
-Do not edit either file. Labels, validation and UI hints of your own go into `annotate` blocks in your own `.as` files (see [Enrich the generated types](./generating-models#enrich-the-generated-types)).
+Do not edit either file. Labels, validation and UI hints of your own go into [`annotate` blocks](./atscript-primer#how-atscript-odata-uses-it) in your own `.as` files (see [Enrich the generated types](./generating-models#enrich-the-generated-types)).
 
 <!-- prettier-ignore -->
 ## 4. Write one screen for both paths {#_4-the-screen}
@@ -260,7 +267,7 @@ The browser's own session with the service carries the login: a user signed in t
 <!-- prettier-ignore -->
 ## 5b. Connect through a Moost server {#_5b-moost-server}
 
-The browser needs nothing registered: Atscript UI's built-in factory gives every URL a plain Atscript DB client. The server declares one controller per entity set it serves, and reads the live `$metadata` before Moost creates them:
+The browser needs nothing registered: Atscript UI's built-in factory gives every URL a plain Atscript DB client. The server declares one [controller](./atscript-primer#moost) per entity set it serves, and reads the live `$metadata` before Moost creates them:
 
 ```ts
 // server/main.ts
@@ -272,6 +279,7 @@ import { Moost } from "moost";
 import * as sales from "../src/odata/sales.as";
 import { model } from "../src/odata/sales.model.gen";
 
+// the space: an Atscript DB table per entity set
 const space = createODataSpace({
   baseUrl: "https://my-gateway.example.com/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",
   query: { "sap-client": "100" },
@@ -281,6 +289,7 @@ const space = createODataSpace({
 });
 provideDbSpace(space, "sales"); // the types' @db.space
 
+// read and write OrderSet at /api/sales/OrderSet
 @TableController(sales.Order, "api/sales/OrderSet")
 export class OrderSetController extends ODataTableController<typeof sales.Order> {}
 
@@ -301,7 +310,7 @@ await app.init();
 <EntityScreen url="/api/sales/OrderSet" />
 ```
 
-`provideDbSpace` registers the space under the name the generated types carry as `@db.space`, so each controller binds by its model, as in any Moost DB app. Proxy `/api` to the server in development (`"/api": "http://localhost:3000"`). The server calls the service as a technical user, with the credentials in `init`, and keeps the session a write needs by itself; your server authenticates its own users (see [Credentials and Sessions](./credentials-sessions)). The server imports `.as` files the same way the browser does, through [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup) in its build. More in [Moost Server](./server).
+`@TableController` and `@ReadableController` are Moost DB's decorators: each serves one table at its path, for reads and writes or for reads only, and finds the table by the type it names. The `OData…` base classes make that table the entity set, with only the writes the set allows. `provideDbSpace` registers the space under the name the generated types carry as [`@db.space`](./annotations#db-space), so each controller binds by its model, as in any Moost DB app. Proxy `/api` to the server in development (`"/api": "http://localhost:3000"`). The server calls the service as a technical user, with the credentials in `init`, and keeps the session a write needs by itself; your server authenticates its own users (see [Credentials and Sessions](./credentials-sessions)). The server imports `.as` files the same way the browser does, through [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup) in its build. More in [Moost Server](./server).
 
 ## What you have now
 

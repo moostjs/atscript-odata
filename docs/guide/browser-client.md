@@ -29,7 +29,7 @@ setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError);
 ```
 
-`showStartError` stands for your own code: what the page shows when the service cannot be read. A table of `OrderSet` is then `<AsTableRoot url="/odata/sales/OrderSet">`, and every value help that targets an entity set of the service works without further setup.
+`sales` is the generated [`.as` module](./atscript-primer#atscript) and `model` its model module ([Generating Models](./generating-models#what-is-generated)). Atscript UI asks a [client factory](https://ui.atscript.dev/api/ui#client-factory) for the client behind each URL, and `setDefaultClientFactory(odata)` makes the OData factory that source. `showStartError` stands for your own code: what the page shows when the service cannot be read. A table of `OrderSet` is then `<AsTableRoot url="/odata/sales/OrderSet">`, and every value help that targets an entity set of the service works without further setup.
 
 ## Connecting
 
@@ -57,7 +57,7 @@ These URLs are names. Nothing is fetched from them: the client calls the service
 
 ### Typed clients
 
-In code, ask the factory for the client of a generated type instead of spelling a URL. The URL is the one the factory serves the type at, under its registration's name (before a live service is connected, read from the type's own `@db.space`, `@db.table`, and `@odata.valueHelpService` for a set of a value-help service), and the client is typed by the type: a misspelled field in a filter, a selection, a write or a row is a compile error.
+In code, ask the factory for the client of a generated type instead of spelling a URL. The URL is the one the factory serves the type at, under its registration's name (before a live service is connected, read from the type's own [`@db.space`](./annotations#db-space), [`@db.table`](./annotations#db-table), and [`@odata.valueHelpService`](./annotations#odata-valuehelpservice) for a set of a value-help service), and the client is typed by the type: a misspelled field in a filter, a selection, a write or a row is a compile error.
 
 ```ts
 const orders = odata.client(sales.Order); // ODataClient<typeof sales.Order>
@@ -71,21 +71,21 @@ const typed = odata<typeof sales.Order>(url); // the same client from a URL, typ
 
 The second type argument is the write model, as in db-client's [`Client<T, W>`](https://db.atscript.dev/http/client#write-model): `client<T, W>(type)` types the reads by `T` and `insert`, `update`, `replace` and `remove` by `W`, which defaults to db-client's `WriteOf<T>`: the entity set's type for a `@db.view.writable` view, whose writes go to its entity set (see [Typed writes](#reads-and-writes-through-a-view)), the type itself for any other. You rarely pass it.
 
-Once a service is connected, the factory writes each entity set's URL into its type as `db.http.path`. That is how Atscript UI finds the target of a foreign key or a `@ui.valueHelp` binding, in a served type and in a compiled one. So **register the factory and connect before the first table or form**. A type object carries one URL: registering it with a second factory re-points it there.
+Once a service is connected, the factory writes each entity set's URL into its type as [`db.http.path`](./annotations#db-http-path). That is how Atscript UI finds the target of a foreign key or a `@ui.valueHelp` binding, in a served type and in a compiled one. So **register the factory and connect before the first table or form**. A type object carries one URL: registering it with a second factory re-points it there.
 
 ## Registration options
 
-| Option                   | Meaning                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl`, `query`, …    | Where and how the service is called: see [Reaching the service](#reaching-the-service)                                                       |
-| `model`                  | The `model` of the generated model module                                                                                                    |
-| `types`                  | The whole generated module (`import * as sales from "./odata/sales.as"`), imported after your own `annotate` files                           |
-| `name`                   | The service's URL segment. Default: the name the models were generated with                                                                  |
-| `copies`                 | Your `annotate … as` copies that annotate properties (see [Live Metadata](./live-metadata#your-annotate-blocks))                             |
-| `session`                | The session the service's clients make their calls with (see [Sessions and CSRF](#sessions-and-csrf))                                        |
-| `batch`                  | `false` sends every call alone; `{ maxParts }` caps the requests of one `$batch` (default 100). See [Batching](#batching)                    |
-| `search`                 | `false`: a set is searchable only where the metadata declares it (see [Search](./dialects#search-on-v4-services))                            |
-| `language`, `entitySets` | Only without `model`: the language to read the document in, and the entity sets to build (see [Without a build step](#without-a-build-step)) |
+| Option                   | Meaning                                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `baseUrl`, `query`, …    | Where and how the service is called: see [Reaching the service](#reaching-the-service)                                                                             |
+| `model`                  | The `model` of the generated model module                                                                                                                          |
+| `types`                  | The whole generated module (`import * as sales from "./odata/sales.as"`), imported after your own [`annotate`](./atscript-primer#how-atscript-odata-uses-it) files |
+| `name`                   | The service's URL segment. Default: the name the models were generated with                                                                                        |
+| `copies`                 | Your `annotate … as` [copies](./atscript-primer#how-atscript-odata-uses-it) that annotate properties (see [Live Metadata](./live-metadata#your-annotate-blocks))   |
+| `session`                | The session the service's clients make their calls with (see [Sessions and CSRF](#sessions-and-csrf))                                                              |
+| `batch`                  | `false` sends every call alone; `{ maxParts }` caps the requests of one `$batch` (default 100). See [Batching](#batching)                                          |
+| `search`                 | `false`: a set is searchable only where the metadata declares it (see [Search](./dialects#search-on-v4-services))                                                  |
+| `language`, `entitySets` | Only without `model`: the language to read the document in, and the entity sets to build (see [Without a build step](#without-a-build-step))                       |
 
 Signatures are in the [API reference](/api/odata-client#liveserviceregistration).
 
@@ -131,7 +131,7 @@ The app waits for the document before its first screen and cannot import the typ
 
 The browser calls the service at `baseUrl`, so it must be reachable from the page:
 
-- **Same origin.** Serve the app from the system's own web server (for an SAP ABAP system: [Deploy into an SAP system (BSP)](./deploy-bsp)), or put both behind one reverse proxy. In development, proxy the service path in Vite (`server.proxy`), as the [Quick Start](./quick-start#_5a-browser-client) does.
+- **Same origin.** Serve the app from the system's own web server (for an SAP® ABAP® system: [Deploy into an SAP system (BSP)](./deploy-bsp)), or put both behind one reverse proxy. In development, proxy the service path in Vite (`server.proxy`), as the [Quick Start](./quick-start#_5a-browser-client) does.
 - **Cross-origin** needs the service to allow it (CORS), which most SAP® Gateway systems do not. Pass `credentials: "include"` in the registration when it does and the login travels in cookies.
 
 The transport options of a registration:
@@ -236,7 +236,7 @@ The registration's `language` (from the models, or given) is the language the `$
 | `action()`, `availableActions()`, `getActionForm()`          | The operations bound to the set ([Operations](./operations#in-the-browser)) |
 | `actionOnQuery()`, `countActionTarget()`                     | Reject: `ClientError` 400, `NOT_SUPPORTED`                                  |
 
-`meta()` answers what a Moost DB `/meta` answers for the same set: `crud` lists the reads and exactly the writes the set allows, `actions` the operations bound to it, every field carries the sort and filter capabilities and filter operators the service declares, `versionColumn` names the version token, `relations` the navigations the service expands, and aggregation facts where the set declares `$apply`. Atscript UI hides what a set cannot do from that.
+`meta()` answers what a [Moost DB](./atscript-primer#moost) [`/meta`](https://db.atscript.dev/http/crud#get-meta) answers for the same set, the description of a table Atscript UI builds its screens from: `crud` lists the reads and exactly the writes the set allows, `actions` the operations bound to it, every field carries the sort and filter capabilities and filter operators the service declares, `versionColumn` names the version token, `relations` the navigations the service expands, and aggregation facts where the set declares `$apply`. Atscript UI hides what a set cannot do from that.
 
 - **Row order.** A sort gets the key properties it leaves out appended in the direction of its last key; `pages()` without a sort and without a search is ordered by the key. Consecutive pages neither overlap nor skip rows, as far as the set can sort by its key.
 - **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) show their saved rows only, never a draft. A write runs the service's draft steps inside one save, on OData v4 and v2. An own draft of the record, one the person left open in an SAP Fiori® app included, is discarded and the save goes through, unless the registration sets `draftLeftovers: "report"` (see [Your own drafts](./drafts#own-drafts)).
@@ -244,7 +244,7 @@ The registration's `language` (from the models, or given) is the language the `$
 
 ## Views and computed columns {#computed-columns}
 
-A column the service does not have, such as the kilograms of a coffee sold, is a host-computed field of an Atscript DB view: the `.as` model declares it with `@db.compute.host`, and the host that serves the view fills it after each read. In the browser that host is the client factory. Register the computation with `odata.computeHost`, and the view's client reads the entity set, fills the column and writes back to the set. The concepts are Atscript DB's: [Host-Computed Fields](https://db.atscript.dev/views/host-computed) and [Writable Views](https://db.atscript.dev/views/writable-views).
+A column the service does not have, such as the kilograms of a coffee sold, is a host-computed field of an Atscript DB view, an interface that reads another table's rows: the `.as` model declares it with [`@db.compute.host`](./annotations#db-compute-host), and the host that serves the view fills it after each read. In the browser that host is the client factory. Register the computation with `odata.computeHost`, and the view's client reads the entity set, fills the column and writes back to the set. The concepts are Atscript DB's: [Host-Computed Fields](https://db.atscript.dev/views/host-computed) and [Writable Views](https://db.atscript.dev/views/writable-views).
 
 The [browser demo](/demo/browser#a-column-the-page-adds) adds Sold to its Coffees this way:
 
@@ -265,6 +265,12 @@ export interface CoffeeRow extends Coffee {
     soldKg?: number.int
 }
 ```
+
+- [`@db.view 'CoffeeRows'`](./annotations#db-view) and [`@db.view.for Coffee`](./annotations#db-view-for): a view named CoffeeRows that reads the Coffees entity set.
+- [`@db.view.writable`](./annotations#db-view-writable): reads go through the view and writes go to Coffees, which is why it `extends Coffee`.
+- [`@db.space 'roastery'`](./annotations#db-space): the service the view belongs to. A view doesn't take it over from the type it extends.
+- `@db.compute.host 'ID'`: Sold is not in the service. The factory fills it after each read, through the function below, and the read selects each row's `ID` for it.
+- [`@db.unit 'kg'`](./annotations#db-unit), `@meta.label` and `@ui.table.width`: the column is headed Sold, shows kg after the number and starts 11 characters wide.
 
 ```ts
 // src/odata.ts, after the factory
@@ -289,15 +295,17 @@ odata.computeHost(CoffeeRow, async (rows, ctx) => {
 const url = odata.urlOf(CoffeeRow); // "/odata/roastery/CoffeeRows", for <AsTableRoot :url="url">
 ```
 
+The filter and `controls` are Atscript DB's [query syntax](https://db.atscript.dev/http/query-syntax): `$in` matches any of the listed values, `$some` keeps the items whose related order matches, here one not cancelled (`$ne: "X"`), and `$groupBy` with a `sum` adds up the kilograms per coffee ([Aggregation](./aggregation)).
+
 ### Which views
 
 The browser reads a **thin view** only:
 
 - `@db.view.for E`, where `E` is an entity set type of a registered service (not of a value-help service);
 - the view `extends E`, so it has every field of `E` unchanged (`annotate` blocks on inherited fields are fine);
-- every other top-level field is `@db.compute.host` (or `@db.ignore`).
+- every other top-level field is `@db.compute.host` (or [`@db.ignore`](./annotations#db-ignore), a field no read or write includes).
 
-Such a view reads the entity set of `E`. A view that joins (`@db.view.joins`), filters (`@db.view.filter`, `@db.view.having`) or is `@db.view.materialized`, one with a `@db.compute` column, and one that renames or declares again a field of `E` are refused (see [Errors](#view-errors)): serve them from a [Moost server](./server#computed-columns). A thin view without host fields needs no registration.
+Such a view reads the entity set of `E`. A view that joins ([`@db.view.joins`](./annotations#db-view-joins)), filters ([`@db.view.filter`](./annotations#db-view-filter), [`@db.view.having`](./annotations#db-view-having)) or is [`@db.view.materialized`](./annotations#db-view-materialized), one with a [`@db.compute`](./annotations#db-compute) column, and one that renames or declares again a field of `E` are refused (see [Errors](#view-errors)): serve them from a [Moost server](./server#computed-columns). A thin view without host fields needs no registration.
 
 ### The view's URL
 
