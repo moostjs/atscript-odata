@@ -5,6 +5,7 @@
 ### Added
 
 - A draft-enabled set's child rows are recognised without `Common.DraftNode`, which is deprecated and which some services leave out: a set keyed by `IsActiveEntity`, with draft navigations (`SiblingEntity` or `DraftAdministrativeData`), is a draft node when a navigation of a draft root (or of such a node) leads to it, or its `Common.DraftActivationVia` names a draft root. A set that only looks drafted (no `IsActiveEntity` key, no draft navigations) never is one. Its writes then go through its root's draft, as with the term.
+- A build-time model saved by 0.0.15 or earlier recognises child rows without `Common.DraftNode` only after it is regenerated (`asc -f dts`, or your build).
 - SAP CAP with `cds.fiori.draft_new_action`: its draft root names a NewAction, and a plain `POST` to the set saves the new row itself. On OData v4 an insert of such a root is now that one `POST` (the service's own checks run, no draft is made, the key comes from its answer); updates, deletes and child rows still go through the draft. A NewAction anywhere else (an SAP system, SAP CAP on OData v2) still refuses the root's insert with the reason.
 
 ## 0.0.15 (2026-12-05)
