@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { draftMembers, isDraftMember } from "../../draft";
+import { draftDescriptor, draftMembers, draftWriteFacts, isDraftMember } from "../../draft";
+import { parseMetadata } from "../../edm/parse";
+import { readFixture } from "../edm/helpers";
 import { own, VOCABULARY } from "../../edm/names";
 import { pruneModel } from "../../emit/prune-model";
 import { draftsV4, featuresV4 } from "../codec/helpers";
@@ -91,5 +93,84 @@ describe("draft members", () => {
       expect(properties(pruned)).toEqual(properties(full));
       expect(properties(pruned)).toContain(gate);
     }
+  });
+});
+
+/** A fixture whose services leave `Common.DraftNode` out (deprecated, `DraftActivationVia` instead). */
+const withoutDraftNode = (fixture: string) =>
+  parseMetadata(
+    readFixture(fixture).replace(
+      /<Annotation Term="[\w.]*DraftNode"(?:\s*\/>|>[\s\S]*?<\/Annotation>)/g,
+      "",
+    ),
+  );
+
+describe("draft nodes no record names", () => {
+  it("are found by their roots, and written and refused as with Common.DraftNode", () => {
+    for (const fixture of [
+      "drafts-cap-v4-synthetic.xml",
+      "drafts-rap-v4-synthetic.xml",
+      "drafts-v2-sadl-synthetic.xml",
+      "drafts-v2-rap-synthetic.xml",
+      "drafts-cap-v2-synthetic.xml",
+    ]) {
+      const full = parseMetadata(readFixture(fixture));
+      const stripped = withoutDraftNode(fixture);
+      expect(readFixture(fixture)).toMatch(/DraftNode|DraftRoot/);
+      for (const [name, set] of Object.entries(full.entitySets)) {
+        expect(stripped.entitySets[name]!.capabilities.draft, `${fixture} ${name}`).toBe(
+          set.capabilities.draft,
+        );
+        if (!set.capabilities.draft) continue;
+        expect(draftDescriptor(stripped, name), `${fixture} ${name}`).toEqual(
+          draftDescriptor(full, name),
+        );
+        expect(draftWriteFacts(stripped, name)).toEqual(draftWriteFacts(full, name));
+      }
+    }
+    // SAP CAP's lines, two levels down; SADL's legs (DraftActivationVia too), their stops, the one
+    // note of a voyage (a to-one composition) and the crew members.
+    const cap4 = withoutDraftNode("drafts-cap-v4-synthetic.xml");
+    expect([
+      cap4.entitySets.Cards!.capabilities.draft,
+      cap4.entitySets.Checks!.capabilities.draft,
+    ]).toEqual(["node", "node"]);
+    const sadl2 = withoutDraftNode("drafts-v2-sadl-synthetic.xml");
+    for (const name of [
+      "ZC_VoyageLegTP",
+      "ZC_VoyageStopTP",
+      "ZC_VoyageNoteTP",
+      "ZC_CrewMemberTP",
+    ]) {
+      expect(sadl2.entitySets[name]!.capabilities.draft, name).toBe("node");
+    }
+  });
+
+  it("agree between a full model and one pruned for shipping", () => {
+    const stripped = withoutDraftNode("drafts-v2-sadl-synthetic.xml");
+    const pruned = pruneModel(stripped, { entitySets: ["ZC_VoyageStopTP", "ZC_VoyageNoteTP"] });
+    for (const name of Object.keys(pruned.entitySets)) {
+      expect(draftDescriptor(pruned, name), name).toEqual(draftDescriptor(stripped, name));
+    }
+  });
+
+  it("never take a set whose key is not drafted: no IsActiveEntity, or no draft navigation", () => {
+    // Checks loses its draft navigations; Cards stays drafted.
+    const xml = readFixture("drafts-cap-v4-synthetic.xml")
+      .replace(/<Annotation Term="Common\.DraftNode">[\s\S]*?<\/Annotation>/g, "")
+      .replace(
+        /(<EntityType Name="Checks">[\s\S]*?)<NavigationProperty Name="DraftAdministrativeData"[^>]*\/>\s*<NavigationProperty Name="SiblingEntity"[^>]*\/>/,
+        "$1",
+      );
+    const plain = parseMetadata(xml);
+    expect(Object.keys(plain.entityTypes["BoardService.Checks"]!.navigations)).toEqual(["card"]);
+    expect(plain.entitySets.Cards!.capabilities.draft).toBe("node");
+    expect(plain.entitySets.Checks!.capabilities.draft).toBeUndefined();
+    // A set without IsActiveEntity in its key, whatever leads to it: a draft root's non-draft
+    // child (SADL's administrative data is one too).
+    expect(
+      withoutDraftNode("drafts-v2-sadl-synthetic.xml").entitySets.I_DraftAdministrativeData!
+        .capabilities.draft,
+    ).toBeUndefined();
   });
 });

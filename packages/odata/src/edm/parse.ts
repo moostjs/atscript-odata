@@ -1,4 +1,4 @@
-import { isDraftOperation } from "../draft/members";
+import { inferDraftNodes, isDraftOperation } from "../draft/members";
 import type { AssociationSetEntry, ParseContext, ParseWarning } from "./context";
 import { readAnnotations } from "./expression";
 import type {
@@ -383,6 +383,8 @@ function fold(ctx: ParseContext): void {
   const { model } = ctx;
   // Before the value lists: a value list mapping takes its search support from its entity set.
   foldCapabilities(model);
+  // The draft nodes no `Common.DraftNode` names (deprecated): by their draft roots.
+  inferDraftNodes(model);
 
   for (const type of structuredTypes(model)) {
     applyTypeAnnotations(type);

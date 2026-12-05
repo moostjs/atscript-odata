@@ -3,7 +3,14 @@ import type { EntitySetModel, NavigationModel, OperationModel, ServiceModel } fr
 import { isObject, own, typeChain, VOCABULARY } from "../edm/names";
 import { answersTo, callableParameters, isOptionalParameter } from "../edm/operations";
 import type { EntitySetDescription, EntitySetWrite } from "../query/describe";
-import { DRAFT_KEY, draftMembers, isDraftMember } from "./members";
+import {
+  ACTIVATION_VIA,
+  activationVia,
+  DRAFT_KEY,
+  draftMembers,
+  isDraftMember,
+  targetSet,
+} from "./members";
 
 /**
  * The draft descriptor of an entity set: what the draft steps of a write need to know about it,
@@ -100,7 +107,6 @@ export interface DraftDescriptor {
 }
 
 const DRAFT_ROOT = `@${VOCABULARY.Common}.DraftRoot`;
-const ACTIVATION_VIA = `@${VOCABULARY.Common}.DraftActivationVia`;
 const NAVIGATION_RESTRICTIONS = `@${VOCABULARY.Capabilities}.NavigationRestrictions`;
 /** The navigation from a row to its sibling: the draft of an active row, the active of a draft. */
 const SIBLING = "SiblingEntity";
@@ -213,18 +219,6 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
   return descriptor;
 }
 
-/**
- * The draft roots a node is activated through (`Common.DraftActivationVia`, SADL and RAP on v2):
- * the entity sets it names that are draft roots (a name of another set says nothing).
- */
-function activationVia(model: ServiceModel, set: EntitySetModel): string[] {
-  const named = own(set.annotations, ACTIVATION_VIA);
-  return (Array.isArray(named) ? named : [named])
-    .filter((name): name is string => typeof name === "string")
-    .map((name) => name.replace(/^.*\//, ""))
-    .filter((name) => own(model.entitySets, name)?.capabilities.draft === "root");
-}
-
 /** {@link DraftDescriptor.draftKey} of a set. */
 function draftKeyOf(model: ServiceModel, set: EntitySetModel): DraftDescriptor["draftKey"] {
   const members = draftMembers(model, set.entityType);
@@ -328,18 +322,6 @@ function rootActions(model: ServiceModel, root: EntitySetModel): DraftActions | 
   const binding = activate.entitySetPath?.split("/")[0];
   if (binding) actions.bindingParameter = binding;
   return actions;
-}
-
-/** The entity set a navigation of `set` leads to: its binding, else the only set of the type. */
-function targetSet(
-  model: ServiceModel,
-  set: EntitySetModel,
-  navigation: NavigationModel,
-): EntitySetModel | undefined {
-  const bound = own(set.navigationBindings, navigation.name);
-  if (bound !== undefined) return own(model.entitySets, bound);
-  const sets = Object.values(model.entitySets).filter((s) => s.entityType === navigation.target);
-  return sets.length === 1 ? sets[0] : undefined;
 }
 
 /** The navigations of a set's entity type and its base types, draft machinery left out. */

@@ -1,5 +1,11 @@
 import { structuredMembers } from "../codec/types";
-import type { EntitySetModel, OperationModel, ServiceModel, TypeRef } from "../edm/model";
+import type {
+  EntitySetModel,
+  NavigationModel,
+  OperationModel,
+  ServiceModel,
+  TypeRef,
+} from "../edm/model";
 import { isObject, own, typeChain, VOCABULARY } from "../edm/names";
 import { answersTo } from "../edm/operations";
 
@@ -47,6 +53,77 @@ const DRAFT_MEMBERS: ReadonlySet<string> = new Set([
   "DraftAdministrativeData",
   "SiblingEntity",
 ]);
+
+/** The draft roots a node names it is activated through (it replaces `Common.DraftNode`). */
+export const ACTIVATION_VIA = `@${VOCABULARY.Common}.DraftActivationVia`;
+
+/** The entity set a navigation of `set` leads to: its binding, else the only set of the type. */
+export function targetSet(
+  model: ServiceModel,
+  set: EntitySetModel,
+  navigation: NavigationModel,
+): EntitySetModel | undefined {
+  const bound = own(set.navigationBindings, navigation.name);
+  if (bound !== undefined) return own(model.entitySets, bound);
+  const sets = Object.values(model.entitySets).filter((s) => s.entityType === navigation.target);
+  return sets.length === 1 ? sets[0] : undefined;
+}
+
+/**
+ * The draft roots a node is activated through (`Common.DraftActivationVia`, SADL and RAP on v2):
+ * the entity sets it names that are draft roots (a name of another set says nothing).
+ */
+export function activationVia(model: ServiceModel, set: EntitySetModel): string[] {
+  const named = own(set.annotations, ACTIVATION_VIA);
+  return (Array.isArray(named) ? named : [named])
+    .filter((name): name is string => typeof name === "string")
+    .map((name) => name.replace(/^.*\//, ""))
+    .filter((name) => own(model.entitySets, name)?.capabilities.draft === "root");
+}
+
+/**
+ * Marks the draft nodes a service does not annotate: `Common.DraftNode` is deprecated in favour
+ * of `Common.DraftActivationVia`, and a service may leave it out. A set no draft record is on
+ * whose type is drafted (a Boolean `IsActiveEntity` in its key, and the draft navigations:
+ * `SiblingEntity` or `DraftAdministrativeData`) is a node when it names a draft root in its
+ * `Common.DraftActivationVia`, or when a navigation of a draft root or node holds its rows (its
+ * composition parent chain: a collection, or the one row of a to-one composition). A set without `IsActiveEntity` in its key never is one,
+ * nor one whose key only looks drafted (a helper set of a Gateway service without them).
+ * Called once, as the model is read: every reader then goes by `EntitySetCapabilities.draft`.
+ */
+export function inferDraftNodes(model: ServiceModel): void {
+  const sets = Object.values(model.entitySets);
+  const candidate = (set: EntitySetModel) => {
+    if (set.capabilities.draft) return false;
+    const members = structuredMembers(set.entityType, "entity", model);
+    const flag = own(members?.properties, DRAFT_KEY)?.type;
+    return (
+      members?.key.includes(DRAFT_KEY) === true &&
+      flag?.kind === "primitive" &&
+      flag.name === "Boolean" &&
+      ["SiblingEntity", "DraftAdministrativeData"].some((name) => own(members.navigations, name))
+    );
+  };
+  for (const set of sets) {
+    if (candidate(set) && activationVia(model, set).length > 0) set.capabilities.draft = "node";
+  }
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const parent of sets) {
+      if (!parent.capabilities.draft) continue;
+      const navigations = structuredMembers(parent.entityType, "entity", model)?.navigations;
+      for (const navigation of Object.values(navigations ?? {})) {
+        // A to-one navigation whose source holds the foreign key is an association, not a
+        // composition (the one child row a parent holds is one).
+        if (!navigation.collection && navigation.dependent === "local") continue;
+        const child = targetSet(model, parent, navigation);
+        if (!child || !candidate(child)) continue;
+        child.capabilities.draft = "node";
+        grown = true;
+      }
+    }
+  }
+}
 
 /**
  * The draft record terms, and their members that name a draft step's operation (one name, or a
