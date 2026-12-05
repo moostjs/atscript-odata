@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { draftDescriptor, draftWriteFacts } from "../../draft";
+import type { ServiceModel } from "../../edm/model";
+import { pruneModel } from "../../emit/prune-model";
 import { VOCABULARY } from "../../edm/names";
 import { draftsV4, featuresV4, gatewayV2, model } from "../codec/helpers";
 import { cap, capV2, changed, rap, rapV2, sadl, NS } from "./helpers";
+
+/** The model with a root's `Common.DraftRoot` record naming a NewAction. */
+function withNewAction(base: ServiceModel, root: string, action: string): ServiceModel {
+  return changed(base, (m) => {
+    const record = m.entitySets[root]!.annotations[`@${VOCABULARY.Common}.DraftRoot`];
+    (record as Record<string, unknown>).NewAction = action;
+  });
+}
 
 describe("draft descriptor", () => {
   it("describes a RAP root: its actions, PreserveChanges, the DiscardAction", () => {
@@ -15,6 +25,7 @@ describe("draft descriptor", () => {
       draftKey: "same",
       sibling: true,
       draftMatch: "*",
+      insert: "draft",
       root: "Projects",
       actions: {
         edit: `${NS}.Edit`,
@@ -89,17 +100,19 @@ describe("draft descriptor", () => {
     expect(draftDescriptor(draftsV4(), "NoteItems")?.refused.update).toBe(
       "no navigation leads from it to its draft root through Notes",
     );
-    // A NewAction: drafts are created through it, which is not supported; Edit works.
-    const newAction = changed(cap(), (m) => {
-      const record = m.entitySets.Boards!.annotations[`@${VOCABULARY.Common}.DraftRoot`] as Record<
-        string,
-        unknown
-      >;
-      record.NewAction = "BoardService.draftNew";
-    });
-    expect(draftDescriptor(newAction, "Boards")?.refused).toEqual({
-      insert: "the service creates its drafts through a NewAction, which is not supported",
-    });
+    // A NewAction outside SAP CAP: drafts are created through it, which is not supported; Edit works.
+    for (const [base, root, action] of [
+      [rap(), "Projects", `${NS}.New`],
+      [sadl(), "ZC_VoyageTP", "ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_VoyageTPNew"],
+    ] as const) {
+      const newAction = withNewAction(base, root, action);
+      expect(draftDescriptor(newAction, root)).toMatchObject({
+        insert: "draft",
+        refused: {
+          insert: "the service creates its drafts through a NewAction, which is not supported",
+        },
+      });
+    }
     // A parent navigation that takes no new rows.
     const closed = changed(rap(), (m) => {
       const restrictions = m.entitySets.Projects!.annotations[
@@ -108,6 +121,24 @@ describe("draft descriptor", () => {
       restrictions.RestrictedProperties[0]!.InsertRestrictions.Insertable = false;
     });
     expect(draftWriteFacts(closed, "Tasks").insertable).toBe(false);
+  });
+
+  it("takes SAP CAP's NewAction as a POST that saves the row; its nodes and edits keep the draft", () => {
+    // `cds.fiori.draft_new_action`: drafts through `draftNew`, a plain POST saves the row.
+    const newAction = withNewAction(cap(), "Boards", "BoardService.draftNew");
+    expect(draftDescriptor(newAction, "Boards")).toMatchObject({
+      flavour: "cap",
+      insert: "active",
+      actions: { edit: "BoardService.draftEdit", activate: "BoardService.draftActivate" },
+      refused: {},
+    });
+    expect(draftDescriptor(newAction, "Cards")).toMatchObject({ insert: "draft", refused: {} });
+    expect(draftWriteFacts(newAction, "Boards")).toEqual({ draftRefused: {} });
+    // A model pruned for shipping keeps the record: the same.
+    const pruned = pruneModel(newAction, { entitySets: ["Boards"] });
+    expect(draftDescriptor(pruned, "Boards")).toEqual(draftDescriptor(newAction, "Boards"));
+    // Without one, a POST makes a draft.
+    expect(draftDescriptor(cap(), "Boards")?.insert).toBe("draft");
   });
 
   it("refuses a node's insert when its parent cannot be told apart, or its row names none", () => {
@@ -199,6 +230,7 @@ describe("draft descriptor on OData v2", () => {
       flavour: "v2",
       draftKey: "answered",
       sibling: true,
+      insert: "draft",
       root: "ZC_VoyageTP",
       actions: ROOT_ACTIONS,
       route: [],

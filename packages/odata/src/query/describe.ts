@@ -169,7 +169,7 @@ export interface EntitySetDescription {
   draft?: "root" | "node";
   /**
    * The writes of a draft-enabled set its draft steps cannot carry, each with why: an insert of a
-   * root the service creates through a NewAction, the writes of a node with no way to its root,
+   * root the service creates through a NewAction (but SAP CAP's), the writes of a node with no way to its root,
    * an insert of a node whose rows name no parent. Absent on other sets.
    */
   draftRefused?: Partial<Record<EntitySetWrite, string>>;

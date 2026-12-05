@@ -4,12 +4,14 @@ import { draftDescriptor, OWN_DRAFT_MESSAGE } from "../../draft";
 import { draftChange, draftCreate, draftRemove } from "../../draft/flows";
 import type { ODataResponse } from "../../protocol";
 import { ODataError } from "../../transport";
+import { VOCABULARY } from "../../edm/names";
 import { isODataWriteError } from "../../write";
 import { rejection } from "../service/helpers";
 import {
   BOARD,
   CAP,
   CARD,
+  changed,
   CHECK,
   fakeFlow,
   noContent,
@@ -408,6 +410,52 @@ describe("draft flows: SAP CAP", () => {
     );
     expect(flow.sent[0]).toBe(`GET Checks(ID=${CHECK},IsActiveEntity=true)/card/board?$select=ID`);
     expect(flow.sent[2]).toBe(`PATCH Checks(ID=${CHECK},IsActiveEntity=false) [*] {"done":true}`);
+  });
+
+  it("inserts a root with SAP CAP's NewAction in one plain POST; edits still go through the draft", async () => {
+    // `cds.fiori.draft_new_action`: a plain POST saves the row, as SAP CAP answers it.
+    const withNew = {
+      ...CAP,
+      model: () =>
+        changed(CAP.model(), (m) => {
+          const record = m.entitySets.Boards!.annotations[`@${VOCABULARY.Common}.DraftRoot`];
+          (record as Record<string, unknown>).NewAction = "BoardService.draftNew";
+        }),
+    };
+    const flow = fakeFlow(withNew, [
+      ok({ "@odata.etag": 'W/"n"', ID: BOARD, title: "B" }, {}, 201),
+      refused(400, "Title not allowed", { target: "title" }),
+    ]);
+    const root = draftDescriptor(flow.context.model, "Boards")!;
+    const result = await draftCreate(flow.context, root, { title: "B" });
+    expect(result).toEqual({ row: { ID: BOARD, title: "B" }, etag: 'W/"n"', key: { ID: BOARD } });
+    // The service's refusal of the POST as it is: no draft to discard.
+    const error = await rejection(() => draftCreate(flow.context, root, { title: "x" }));
+    expect(error).toMatchObject({ status: 400, target: "title" });
+    expect(flow.sent).toEqual([`POST Boards {"title":"B"}`, `POST Boards {"title":"x"}`]);
+    flow.done();
+
+    const edit = fakeFlow(withNew, [
+      ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
+      ok(board(false)),
+      ok(board(false)),
+      ok(board(true)),
+    ]);
+    const boardsWithNew = draftDescriptor(edit.context.model, "Boards")!;
+    await draftChange(
+      edit.context,
+      boardsWithNew,
+      { ID: BOARD },
+      { title: "C" },
+      "update",
+      undefined,
+    );
+    expect(edit.sent).toEqual([
+      `POST ${BOARD_AT}/BoardService.draftEdit {"PreserveChanges":true}`,
+      `PATCH ${BOARD_DRAFT} [*] {"title":"C"}`,
+      `POST ${BOARD_DRAFT}/BoardService.draftPrepare [*] {}`,
+      `POST ${BOARD_DRAFT}/BoardService.draftActivate [*] {}`,
+    ]);
   });
 
   it("answers a delete another user's draft blocks as DRAFT_LOCKED", async () => {

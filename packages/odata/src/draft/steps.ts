@@ -139,7 +139,10 @@ export function changeStep(
   return mode === "replace" ? planReplace(spec, model, ctx) : planUpdate(spec, model, ctx);
 }
 
-/** `POST` of a new root to its set, without `IsActiveEntity`: the service creates a draft. */
+/**
+ * `POST` of a new root to its set, without `IsActiveEntity`: the service creates a draft, or
+ * saves the row (`DraftDescriptor.insert`).
+ */
 export function createStep(
   set: string,
   data: Record<string, unknown>,

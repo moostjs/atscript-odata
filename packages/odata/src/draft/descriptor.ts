@@ -21,8 +21,9 @@ import {
 /**
  * Where the draft protocol comes from, as far as the metadata tells: `rap` an SAP service on
  * OData v4 (RAP), `cap` SAP CAP (its `draftEdit` / `draftActivate` actions), `v2` any OData v2
- * draft (SADL/BOPF, RAP on v2, SAP CAP over its v2 adapter), `other` the rest. Informational: the
- * steps follow the actions the metadata declares, not the flavour.
+ * draft (SADL/BOPF, RAP on v2, SAP CAP over its v2 adapter), `other` the rest. The steps follow
+ * the actions the metadata declares; the flavour decides only what a NewAction means
+ * (`DraftDescriptor.insert`).
  */
 export type DraftFlavour = "rap" | "cap" | "v2" | "other";
 
@@ -88,6 +89,13 @@ export interface DraftDescriptor {
    * SAP's v2 DraftController sends it. Absent: none.
    */
   draftMatch?: "*";
+  /**
+   * What a `POST` of a new root to its set creates: `draft` a draft, which Prepare and Activate
+   * save; `active` the saved row itself, through the service's full save logic, as on a set
+   * without drafts (SAP CAP with `cds.fiori.draft_new_action`, whose drafts are created through
+   * a NewAction). A node's rows are created in its root's draft: `draft`.
+   */
+  insert: "draft" | "active";
   /** The draft root's entity set: the set itself for a root. */
   root: string;
   /** The draft actions of the root; absent where the root declares no Edit or no activation. */
@@ -155,6 +163,7 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
     sibling:
       own(structuredMembers(set.entityType, "entity", model)?.navigations, SIBLING) !== undefined,
     ...(draftMatchOf(model, set) ? { draftMatch: "*" as const } : {}),
+    insert: "draft",
     root: set.name,
     ...(actions ? { actions } : {}),
     route: [],
@@ -171,11 +180,16 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
       : "its draft root declares no Edit action or no activation action";
     if (why !== undefined) return refuse({ insert: why, update: why });
     const record = own(set.annotations, DRAFT_ROOT);
-    return isObject(record) && record.NewAction !== undefined
-      ? refuse({
-          insert: "the service creates its drafts through a NewAction, which is not supported",
-        })
-      : descriptor;
+    if (!isObject(record) || record.NewAction === undefined) return descriptor;
+    // SAP CAP declares a NewAction where a plain `POST` saves the new row itself
+    // (`cds.fiori.draft_new_action`); elsewhere a NewAction is how a new draft is made.
+    if (descriptor.flavour === "cap") {
+      descriptor.insert = "active";
+      return descriptor;
+    }
+    return refuse({
+      insert: "the service creates its drafts through a NewAction, which is not supported",
+    });
   }
 
   // A node: its route to the root along its composition parents; the root's draft carries every

@@ -28,8 +28,9 @@ import * as steps from "./steps";
  *
  * - **Root**, update or replace: Edit (`PreserveChanges=true`, the caller's `If-Match`), `PATCH`
  *   (v2 `MERGE`) or `PUT` of the draft, Prepare, Activate. Insert: `POST` to the set (a new
- *   draft), Prepare, Activate; the key is read from Activate's answer (late numbering). Delete: a
- *   plain `DELETE` of the active entity.
+ *   draft), Prepare, Activate; the key is read from Activate's answer (late numbering). Where the
+ *   `POST` saves the row itself (`DraftDescriptor.insert` `active`), it alone, its answer read as
+ *   on a set without drafts. Delete: a plain `DELETE` of the active entity.
  * - **Node**: Edit of its root (`If-Match` the root's `draftMatch`: the caller's token is the
  *   node's, not the root's), the node's draft changed, created (`POST` to the parent draft's
  *   navigation) or deleted, then Prepare and Activate of the root.
@@ -392,6 +393,11 @@ export async function draftCreate(
   if (descriptor.kind === "root") {
     const planned = steps.createStep(descriptor.set, data, context);
     const created = await context.send(planned.request);
+    if (descriptor.insert === "active") {
+      // The service saved the row itself: its answer is read as on a set without drafts.
+      const { model, ctx } = context;
+      return withDropped(readWriteResponse(created, planned.target, model, ctx), planned.dropped);
+    }
     const draft = answerKey(context, created, descriptor.entityType);
     if (!draft) {
       throw new Error(
