@@ -1,3 +1,4 @@
+import { parseV2Date } from "../codec/temporal";
 import { isObject } from "../edm/names";
 
 /**
@@ -66,9 +67,6 @@ export function leftoverStrategy(policy: DraftLeftovers = "report"): DraftLeftov
   return policy === "reclaim" ? reclaim : report;
 }
 
-/** OData v2 JSON's date and time: `/Date(<ms since the epoch>[±hhmm])/`, the ms in UTC. */
-const V2_DATE = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/;
-
 /**
  * Reads a `DraftAdministrativeData` row, as sent (v4 ISO text, v2 `/Date(…)/`) or decoded;
  * `undefined` when it is none.
@@ -77,14 +75,14 @@ export function readAdministration(row: unknown): DraftAdministration | undefine
   if (!isObject(row) || typeof row.DraftIsCreatedByMe !== "boolean") return undefined;
   const administration: DraftAdministration = { createdByMe: row.DraftIsCreatedByMe };
   const changed = row.LastChangeDateTime;
-  const v2 = typeof changed === "string" ? V2_DATE.exec(changed) : null;
-  const at = v2
-    ? Number(v2[1])
-    : typeof changed === "number"
+  const at =
+    typeof changed === "number"
       ? changed
-      : typeof changed === "string" || changed instanceof Date
-        ? new Date(changed).getTime()
-        : Number.NaN;
+      : typeof changed === "string"
+        ? (parseV2Date(changed)?.ms ?? new Date(changed).getTime())
+        : changed instanceof Date
+          ? changed.getTime()
+          : Number.NaN;
   if (Number.isFinite(at)) administration.lastChange = at;
   return administration;
 }

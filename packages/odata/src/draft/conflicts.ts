@@ -59,45 +59,6 @@ function pathFromRoot(model: ServiceModel, written: DraftDescriptor): string[] |
 }
 
 /**
- * A message target of a step on the root's draft, taken to the written row: the binding
- * parameter (`$Parameter/_it/`, `in/`) dropped, or on OData v2 a leading segment naming the
- * root's set (`/Orders(…)/`), then the navigations down to the written row's set. A leading
- * segment naming the written row's own set (`/OrderItems(…)/Field`) is the row itself. What is
- * left names a field of that row (`ProjectName`, `Address/City`); a target about anything else
- * (the root's own field on a node's write, another child, the draft as a whole) becomes no
- * target: a message about the row.
- */
-function relativeTarget(
-  target: string | undefined,
-  { binding, rootSet, writtenSet }: { binding?: string; rootSet: string; writtenSet: string },
-  down: readonly string[] | undefined,
-  navigations: ReadonlySet<string>,
-  writtenRow: (segment: string) => boolean,
-): string | undefined {
-  if (!hasMessageTarget(target)) return target;
-  const segments = target.trim().replace(/^\/+/, "").split("/");
-  // The first segment without its key predicate (`_Items(…)`).
-  const first = () => segments[0]?.replace(/\(.*\)$/, "");
-  // A field of the row, not one of a related row further down.
-  const field = () =>
-    segments.length === 0 || navigations.has(first()!) ? undefined : segments.join("/");
-  if (segments[0] === "$Parameter") segments.shift();
-  if (segments[0] !== undefined && [binding, "_it", "in"].includes(segments[0])) segments.shift();
-  else if (writtenSet !== rootSet && first() === writtenSet) {
-    if (!writtenRow(segments.shift()!)) return undefined;
-    return field();
-  } else if (first() === rootSet) segments.shift();
-  if (!down) return undefined;
-  for (const [index, navigation] of down.entries()) {
-    if (first() !== navigation) return undefined;
-    // The last navigation names the written row by its key: another row's message is the row's.
-    if (index === down.length - 1 && !writtenRow(segments[0]!)) return undefined;
-    segments.shift();
-  }
-  return field();
-}
-
-/**
  * Whether a target segment (`checks(ID=…,IsActiveEntity=false)`) names the written row: its key
  * predicate holds the row's app key. A segment without a predicate, or a row whose key is not
  * known, is taken as the row; a predicate that cannot be read is not.
@@ -147,21 +108,49 @@ export function retargetedMessages(
   });
 }
 
+/**
+ * Takes a message target of a step on the root's draft to the written row: the binding
+ * parameter (`$Parameter/_it/`, `in/`) dropped, or on OData v2 a leading segment naming the
+ * root's set (`/Orders(…)/`), then the navigations down to the written row's set. A leading
+ * segment naming the written row's own set (`/OrderItems(…)/Field`) is the row itself. What is
+ * left names a field of that row (`ProjectName`, `Address/City`); a target about anything else
+ * (the root's own field on a node's write, another child, the draft as a whole) becomes no
+ * target: a message about the row.
+ */
 function relativeTo(row: WrittenRow): (target: string | undefined) => string | undefined {
   const { model, descriptor } = row;
   const binding = descriptor.actions?.bindingParameter;
-  const sets = { binding, rootSet: descriptor.root, writtenSet: descriptor.set };
   const down = pathFromRoot(model, descriptor);
   const navigations = new Set(
     Object.keys(structuredMembers(descriptor.entityType, "entity", model)?.navigations ?? {}),
   );
   const writtenRow = (segment: string) => namesRow(segment, descriptor, row.key, row);
-  return (target) => relativeTarget(target, sets, down, navigations, writtenRow);
+  return (target) => {
+    if (!hasMessageTarget(target)) return target;
+    const segments = target.trim().replace(/^\/+/, "").split("/");
+    // The first segment without its key predicate (`_Items(…)`).
+    const first = () => segments[0]?.replace(/\(.*\)$/, "");
+    // A field of the row, not one of a related row further down.
+    const field = () =>
+      segments.length === 0 || navigations.has(first()!) ? undefined : segments.join("/");
+    if (segments[0] === "$Parameter") segments.shift();
+    if (segments[0] !== undefined && [binding, "_it", "in"].includes(segments[0])) segments.shift();
+    else if (first() === descriptor.root) segments.shift();
+    else if (first() === descriptor.set) return writtenRow(segments.shift()!) ? field() : undefined;
+    if (!down) return undefined;
+    for (const [index, navigation] of down.entries()) {
+      if (first() !== navigation) return undefined;
+      // The last navigation names the written row by its key: another row's message is the row's.
+      if (index === down.length - 1 && !writtenRow(segments[0]!)) return undefined;
+      segments.shift();
+    }
+    return field();
+  };
 }
 
 /**
  * The error of a step on the root's draft (Prepare, Activate) with its message targets taken to
- * the row the caller wrote (see {@link relativeTarget}). Any other error is returned as it is.
+ * the row the caller wrote (see {@link relativeTo}). Any other error is returned as it is.
  */
 export function retargeted(error: unknown, row: WrittenRow): unknown {
   if (!isODataError(error) || error.kind !== "http") return error;
