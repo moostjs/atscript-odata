@@ -94,6 +94,34 @@ describe("what an app sees of a draft-enabled set", () => {
     expect(boards).toContain("board_ID");
   });
 
+  it("generates none of the draft machinery's own types, nor their sets", () => {
+    for (const [model, kept] of [
+      [rap(), "ProjectsType"],
+      [cap(), "Boards"],
+      [sadl(), "ZC_VoyageTPType"],
+      [rapV2(), "ZC_KiteTPType"],
+      [capV2(), "Boards"],
+    ] as const) {
+      const text = printAs(planService(model, { service: "svc" }));
+      expect(text).toContain(`export interface ${kept} `);
+      // `DraftAdministrativeData` (SAP CAP), `I_DraftAdministrativeDataType` (RAP, SADL), and
+      // the type of SAP CAP's `DraftMessages`.
+      expect(text).not.toMatch(/DraftAdministrativeData|DRAFT_|DraftUUID/);
+    }
+    // Named in a selection, a set of them is not generated either: the report says why.
+    const asked = planService(sadl(), {
+      service: "svc",
+      entitySets: ["ZC_VoyageTP", "I_DraftAdministrativeData"],
+    });
+    expect(printAs(asked)).not.toMatch(/@db\.table 'I_DraftAdministrativeData'|DataType/);
+    expect(asked.skipped).toContainEqual({
+      kind: "type",
+      where: "I_DraftAdministrativeData",
+      what: "entity set",
+      why: "it holds the draft machinery's records, which an app never sees",
+    });
+  });
+
   it("keeps what the draft steps need in a model pruned for shipping", () => {
     for (const [full, sets] of [
       [rap(), ["Tasks"]],

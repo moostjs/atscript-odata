@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { decodeEntity } from "../../codec";
 import { draftAnnotations } from "../../draft/descriptor";
+import { draftMachineryTypes } from "../../draft/members";
 import type {
   EdmPrimitive,
   EntityTypeModel,
@@ -248,6 +249,9 @@ describe.each(FIXTURES)("pruneModel on %s", (fixture) => {
   const allSets = Object.keys(full.entitySets).filter((name) =>
     Object.hasOwn(full.entityTypes, full.entitySets[name].entityType),
   );
+  // Those a selection generates: none of the draft machinery's.
+  const machinery = draftMachineryTypes(full);
+  const appSets = allSets.filter((name) => !machinery.has(full.entitySets[name].entityType));
 
   it("without the raw annotations, answers every layer like the full model", async () => {
     const pruned = pruneModel(full);
@@ -297,11 +301,11 @@ describe.each(FIXTURES)("pruneModel on %s", (fixture) => {
     expect(danglingReferences(pruned)).toEqual(danglingReferences(full));
   });
 
-  it.runIf(allSets.length > 0)(
+  it.runIf(appSets.length > 0)(
     "limited to entity sets, covers what the types cover and answers alike",
     async () => {
       // The first set alone, then the first and the last together.
-      for (const selection of [[allSets[0]], [allSets[0], allSets.at(-1)!]]) {
+      for (const selection of [[appSets[0]], [appSets[0], appSets.at(-1)!]]) {
         const pruned = pruneModel(full, { entitySets: selection });
         const plan = planService(full, { service: "svc", entitySets: selection });
 

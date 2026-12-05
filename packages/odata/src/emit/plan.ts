@@ -1,6 +1,6 @@
 import { DURATION } from "../codec/temporal";
 import { appKeyNames } from "../draft/keys";
-import { isDraftMember } from "../draft/members";
+import { draftMachineryTypes, isDraftMember } from "../draft/members";
 import type {
   ComplexTypeModel,
   EdmPrimitive,
@@ -129,7 +129,8 @@ interface Recorded {
   item: SkippedItem;
   /**
    * Declarations the item belongs to; none for an item of the service itself; `undefined` for an
-   * operation the selection would have held, which is always listed.
+   * operation the selection would have held, or a draft machinery set it names, which is always
+   * listed.
    */
   owners: string[] | undefined;
 }
@@ -1822,13 +1823,23 @@ class Planner {
   // -------------------------------------------------------------------------------------------
   // Selection
 
-  /** Selects the declarations to emit: all, or those the selected entity sets reference. */
+  /**
+   * Selects the declarations to emit: all, or those the selected entity sets reference. The draft
+   * machinery's own types (`DraftAdministrativeData`, …) and their sets are never selected, like
+   * the draft fields: only another declaration referencing one brings it in.
+   */
   private select(aliases: PlanAlias[], interfaces: PlanInterface[]): void {
     for (const declaration of [...aliases, ...interfaces]) {
       this.declarations.set(declaration.name, declaration);
     }
+    const machinery = draftMachineryTypes(this.model);
+    const ofMachinery = ({ kind, name, valueHelpService }: PlanSource) =>
+      valueHelpService === undefined &&
+      machinery.has((kind === "entitySet" && this.model.entitySets[name]?.entityType) || name);
     if (!this.options.entitySets) {
-      for (const name of this.declarations.keys()) this.included.add(name);
+      for (const [name, declaration] of this.declarations) {
+        if (!ofMachinery(declaration.source)) this.include(name);
+      }
       return;
     }
     for (const name of this.options.entitySets) {
@@ -1838,6 +1849,14 @@ class Planner {
         throw new Error(
           `Entity set "${name}" is not part of service "${this.options.service}". Entity sets: ${known}`,
         );
+      }
+      if (ofMachinery({ kind: "entitySet", name })) {
+        const why = "it holds the draft machinery's records, which an app never sees";
+        this.recorded.push({
+          item: { kind: "type", where: name, what: "entity set", why },
+          owners: undefined,
+        });
+        continue;
       }
       this.include(iface);
     }
