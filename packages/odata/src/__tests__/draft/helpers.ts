@@ -89,7 +89,7 @@ export function fakeFlow(
     leftovers: leftoverStrategy(options.leftovers),
     now: () => options.now ?? Date.parse("2026-12-04T12:00:00Z"),
     onDiscardFailure: (error) => discardFailures.push(error),
-    serialize: (_root, _key, run) => run(),
+    serialize: (_root, _key, _first, run) => run(),
     send: async (request) => answer(request),
     sendDiscard: async (request) => answer(request),
   };

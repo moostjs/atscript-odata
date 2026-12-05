@@ -60,9 +60,15 @@ export interface DraftFlowContext extends steps.StepContext {
   /**
    * Runs the steps on the draft of one root record (from Edit to Activate or the discard) after
    * the ones before them on the same record, so two saves of one row (a double-click) do not
-   * meet each other's draft.
+   * meet each other's draft. `first` is the request they send first: a call whose signal aborts
+   * while it waits for its turn rejects as aborted with it, having sent nothing.
    */
-  serialize<T>(root: string, key: Record<string, unknown>, run: () => Promise<T>): Promise<T>;
+  serialize<T>(
+    root: string,
+    key: Record<string, unknown>,
+    first: ODataRequest,
+    run: () => Promise<T>,
+  ): Promise<T>;
 }
 
 /** The descriptor of the draft root whose draft carries the write. */
@@ -344,7 +350,8 @@ export async function draftCreate(
   // The payload is checked before any call.
   steps.createChildStep(descriptor, draftKey(parentKey), data, context);
   const rootKey = await rootKeyOf(context, parent, parentKey);
-  return context.serialize(root.set, rootKey, async () => {
+  const first = steps.editStep(root, rootKey, "*", context).request;
+  return context.serialize(root.set, rootKey, first, async () => {
     const draft = await edit(context, root, rootKey, "*", descriptor.set);
     const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);
     const planned = steps.createChildStep(descriptor, parentDraft, data, context);
@@ -376,7 +383,8 @@ export async function draftChange(
   if (planned.nothingToSend) return { dropped: planned.dropped, skipped: true };
 
   if (descriptor.kind === "root") {
-    return context.serialize(root.set, app, async () => {
+    const first = steps.editStep(root, app, etag, context).request;
+    return context.serialize(root.set, app, first, async () => {
       const draft = await edit(context, root, app, etag, descriptor.set);
       const activated = await onDraft(context, root, draft, async () => {
         await context.send(steps.changeStep(descriptor.set, draft, data, mode, context).request);
@@ -389,7 +397,8 @@ export async function draftChange(
     });
   }
   const rootKey = await rootKeyOf(context, descriptor, app);
-  return context.serialize(root.set, rootKey, async () => {
+  const first = steps.editStep(root, rootKey, "*", context).request;
+  return context.serialize(root.set, rootKey, first, async () => {
     const draft = await edit(context, root, rootKey, "*", descriptor.set);
     const activated = await onDraft(context, root, draft, async () => {
       await context.send(planned.request);
@@ -410,13 +419,14 @@ export async function draftRemove(
   const app = appKey(context.model, descriptor.entityType, key);
   if (descriptor.kind === "root") {
     const request = steps.deleteStep(descriptor.set, app, etag, context);
-    return context.serialize(descriptor.set, app, async () =>
+    return context.serialize(descriptor.set, app, request, async () =>
       withMessages({}, await sendPastLeftover(context, descriptor, app, request, descriptor.set)),
     );
   }
   const root = rootOf(context, descriptor);
   const rootKey = await rootKeyOf(context, descriptor, app);
-  return context.serialize(root.set, rootKey, async () => {
+  const first = steps.editStep(root, rootKey, "*", context).request;
+  return context.serialize(root.set, rootKey, first, async () => {
     const draft = await edit(context, root, rootKey, "*", descriptor.set);
     const activated = await onDraft(context, root, draft, async () => {
       await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));

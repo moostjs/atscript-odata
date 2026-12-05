@@ -148,7 +148,7 @@ export function httpError(
 /**
  * Wraps what `fetch` or reading the body threw.
  *
- * @internal Also `ODataBatch`, for a queued call whose signal aborts.
+ * @internal Also `ODataBatch` and the draft writes, for a queued call whose signal aborts.
  */
 export function failure(
   cause: unknown,

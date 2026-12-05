@@ -3,6 +3,7 @@ import type { ODataRequest, ODataResponse, ProtocolContext } from "../protocol";
 import { refusalOf, type EntitySetWrite } from "../query/describe";
 import { outsideBatch } from "../service/batch";
 import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
+import { failure } from "../transport/exchange";
 import type { ODataSendInit } from "../transport/types";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
 import { draftChange, draftCreate, draftRemove, type DraftFlowContext } from "./flows";
@@ -60,6 +61,8 @@ export interface DraftWritesOptions {
   ctx: ProtocolContext;
   /** Sends one request, as the engine's transport does. */
   send: (request: ODataRequest, init: ODataSendInit) => Promise<ODataResponse>;
+  /** The URL of a request, as the engine's transport sends it. */
+  url: (request: ODataRequest) => string;
   /** The host's policy about own leftover drafts; default `report`. */
   leftovers?: DraftLeftovers;
   /** Where a discard that failed is logged; default `console.warn`. */
@@ -74,19 +77,45 @@ const DISCARD_TIMEOUT = 10_000;
 
 /** The draft writes of a service engine with this model and protocol. */
 export function draftWrites(options: DraftWritesOptions): DraftWrites {
-  const { model, ctx, send, warn = console.warn } = options;
+  const { model, ctx, send, url, warn = console.warn } = options;
   // The writes of one root record, one after the other (see `DraftFlowContext.serialize`).
   const turns = new Map<string, Promise<unknown>>();
-  function serialize<T>(root: string, key: Record<string, unknown>, run: () => Promise<T>) {
+  function serialize<T>(
+    signal: AbortSignal | undefined,
+    root: string,
+    key: Record<string, unknown>,
+    first: ODataRequest,
+    run: () => Promise<T>,
+  ): Promise<T> {
     const values = Object.keys(key)
       .toSorted()
       .map((name) => [name, String(key[name]).toLowerCase()]);
     const id = `${root}${JSON.stringify(values)}`;
-    const result = (turns.get(id) ?? Promise.resolve()).then(run);
-    const turn = result.catch(() => undefined);
+    const before = turns.get(id) ?? Promise.resolve();
+    const result = waitTurn(before, signal, first).then(run);
+    // The turn ends after the ones before it, also when its write gave up waiting.
+    const turn = before.then(() => result).catch(() => undefined);
     turns.set(id, turn);
     void turn.then(() => turns.get(id) === turn && turns.delete(id));
     return result;
+  }
+  /**
+   * Waits for `before` (which never rejects); a call whose signal aborts first stops waiting and
+   * rejects as aborted, its `first` request never sent.
+   */
+  function waitTurn(
+    before: Promise<unknown>,
+    signal: AbortSignal | undefined,
+    first: ODataRequest,
+  ): Promise<unknown> {
+    if (!signal) return before;
+    return new Promise((resolve, reject) => {
+      const onAbort = (): void =>
+        reject(failure(signal.reason, signal, { method: first.method, url: url(first) }));
+      if (signal.aborted) return onAbort();
+      signal.addEventListener("abort", onAbort, { once: true });
+      void before.then(resolve).finally(() => signal.removeEventListener("abort", onAbort));
+    });
   }
   const leftovers = leftoverStrategy(options.leftovers);
   // A discard that failed: the service's own clean-up removes the draft later.
@@ -120,7 +149,7 @@ export function draftWrites(options: DraftWritesOptions): DraftWrites {
           leftovers,
           now: Date.now,
           onDiscardFailure,
-          serialize,
+          serialize: (root, key, first, steps) => serialize(alone.signal, root, key, first, steps),
         },
         descriptor,
       ),

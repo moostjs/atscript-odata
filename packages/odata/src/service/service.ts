@@ -442,6 +442,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     model,
     ctx: context,
     send: (request, init) => transport.send(request, init),
+    url: (request) => transport.url(request),
     leftovers: options.draftLeftovers,
     warn: options.warn,
   });

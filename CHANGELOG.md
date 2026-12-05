@@ -11,7 +11,7 @@ Writes to draft-enabled sets work on OData v4. A service with drafts (SAP RAP v4
 - A draft or lock that blocks a write (another user's draft, a lock) is `409` `CONFLICT` with the service's message on both hosts (`ODataWriteError` `DRAFT_LOCKED` in the engine). Another user's draft is never touched.
 - An own draft left behind: a Moost server (a live space) discards one last changed more than ten minutes ago and edits (or deletes) again, once; a younger one is a conflict. The browser client reports every own draft as a conflict: "You have an unsaved draft of this record in another app." (`draftLeftovers` of the engine, `"report"` by default.)
 - `warn` (a setting of the engine): where it logs a draft it could not discard after a failed write; `console.warn` by default. A Moost server's live space passes its logger.
-- A draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, and the rows of one call (an insert of several rows) one after the other. One engine saves the writes of one record one after the other, so a double-click does not meet its own draft.
+- A draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, and the rows of one call (an insert of several rows) one after the other. One engine saves the writes of one record one after the other, so a double-click does not meet its own draft; a write waiting for its turn still stops when its signal aborts, having sent nothing.
 - `EntitySetDescription.draftRefused`: the writes of a draft-enabled set its draft steps cannot carry, each with why (every write on OData v2). `writeRefusal` and `allowedWrites` go by it, and refuse every write of a draft-enabled set whose description does not have it.
 
 ### Changed

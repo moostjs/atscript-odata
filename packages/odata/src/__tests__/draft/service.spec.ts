@@ -174,6 +174,56 @@ describe("the service engine over a draft-enabled set", () => {
     ).toEqual([...steps, ...steps].map((entry) => entry.toLowerCase()));
   });
 
+  it("lets a write waiting for its record's turn give up on its own signal, the order kept", async () => {
+    const net = server(ROOT, rapService());
+    let release!: () => void;
+    const hung = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent: string[] = [];
+    const fetch = async (url: string, init: RequestInit) => {
+      const name = `${init.method ?? "GET"} ${decodeURIComponent(url.slice(ROOT.length + 1)).split("?")[0]}`;
+      sent.push(name);
+      // The first write's Edit hangs until released.
+      if (name.endsWith(".Edit") && sent.filter((entry) => entry.endsWith(".Edit")).length === 1)
+        await hung;
+      return net.fetch(url, init);
+    };
+    const service = engine(fetch);
+    const first = service.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "A" });
+    await expect.poll(() => sent.at(-1)).toBe(`POST ${ACTIVE}/${NS}.Edit`);
+    const before = sent.length;
+
+    const started = performance.now();
+    const second = service.update(
+      "Projects",
+      { ProjectUUID: PROJECT },
+      { ProjectName: "B" },
+      { signal: AbortSignal.timeout(100) },
+    );
+    const third = service.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "C" });
+    await expect(second).rejects.toMatchObject({
+      kind: "aborted",
+      request: { method: "POST", url: `${ROOT}/${ACTIVE}/${NS}.Edit` },
+    });
+    const waited = performance.now() - started;
+    expect(waited).toBeGreaterThanOrEqual(90);
+    expect(waited).toBeLessThan(1000);
+    // Nothing went out for the second, and the third still waits for the first.
+    expect(sent.length).toBe(before);
+
+    release();
+    await first;
+    await third;
+    const steps = [
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ];
+    expect(sent.filter((entry) => entry !== "HEAD ")).toEqual([...steps, ...steps]);
+  });
+
   it("runs the draft writes of one auto-batched pass alone, one after the other", async () => {
     const net = server(ROOT, rapService());
     const service = engine(net.fetch, true);
