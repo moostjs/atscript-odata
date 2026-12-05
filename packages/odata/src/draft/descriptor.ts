@@ -233,9 +233,13 @@ function draftKeyOf(model: ServiceModel, set: EntitySetModel): DraftDescriptor["
     : "answered";
 }
 
-/** Whether a step on the set's draft carries `If-Match: *` (see `DraftDescriptor.draftMatch`). */
+/**
+ * Whether a step on the set's draft carries `If-Match: *` (see `DraftDescriptor.draftMatch`): on
+ * v2 where the set declares optimistic concurrency, also without naming its properties, as the
+ * engine takes it on any write.
+ */
 function draftMatchOf(model: ServiceModel, set: EntitySetModel): boolean {
-  return model.version === "v4" || (set.capabilities.optimisticConcurrency?.length ?? 0) > 0;
+  return model.version === "v4" || set.capabilities.optimisticConcurrency !== undefined;
 }
 
 /**

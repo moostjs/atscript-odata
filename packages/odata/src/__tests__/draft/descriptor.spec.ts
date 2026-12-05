@@ -258,6 +258,11 @@ describe("draft descriptor on OData v2", () => {
     });
     const lines = draftDescriptor(rapV2(), "ZC_KiteLineTP")!;
     expect(lines.draftMatch).toBeUndefined();
+    // Declared without naming its properties, as a service that is no SAP one may: still an ETag.
+    const unnamed = changed(capV2(), (m) => {
+      m.entitySets.Boards!.capabilities.optimisticConcurrency = [];
+    });
+    expect(draftDescriptor(unnamed, "Boards")?.draftMatch).toBe("*");
     expect(lines).toMatchObject({
       parent: { set: "ZC_KiteTP", navigation: "to_Line" },
       refused: {},
