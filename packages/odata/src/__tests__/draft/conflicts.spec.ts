@@ -176,4 +176,29 @@ describe("draft conflicts", () => {
     );
     expect(atNote).toMatchObject({ target: "Text" });
   });
+
+  it("walks down from a set between the root and the written row's", () => {
+    const D = "11111111-1111-4111-8111-111111111111";
+    const leg = `/ZC_VoyageLegTP(VoyageID='1',LegNo='0010',DraftUUID=guid'${D}',IsActiveEntity=false)`;
+    const stop = (no: string) =>
+      `to_Stop(VoyageID='1',LegNo='0010',StopNo='${no}',DraftUUID=guid'${D}',IsActiveEntity=false)`;
+    const stops = draftDescriptor(sadl(), "ZC_VoyageStopTP")!;
+    const row = {
+      model: sadl(),
+      ctx: SAP_V2,
+      descriptor: stops,
+      key: { VoyageID: "1", LegNo: "0010", StopNo: "0001" },
+    };
+    const moved = retargeted(
+      refused(400, "Multiple errors", {
+        details: [
+          { message: "Mine", target: `${leg}/${stop("0001")}/Harbour` },
+          { message: "Another stop's", target: `${leg}/${stop("0002")}/Harbour` },
+          { message: "The leg's", target: `${leg}/Port` },
+        ],
+      }),
+      row,
+    ) as ODataError;
+    expect(moved.details.map((detail) => detail.target)).toEqual(["Harbour", undefined, undefined]);
+  });
 });

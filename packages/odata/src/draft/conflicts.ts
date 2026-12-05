@@ -45,17 +45,23 @@ export function draftLocked(
 }
 
 /**
- * The navigations from the root down to the written set: `[]` for the root, `["Items"]` for its
- * child, `["Items", "Lines"]` below; `undefined` where a parent is not known.
+ * The sets from the root down to the written set, and the navigations between them: for a child
+ * of a child, `sets` `[Orders, Items, Lines]` and `down` `["Items", "Lines"]`; `undefined` where a
+ * parent is not known.
  */
-function pathFromRoot(model: ServiceModel, written: DraftDescriptor): string[] | undefined {
-  const path: string[] = [];
+function chainOf(
+  model: ServiceModel,
+  written: DraftDescriptor,
+): { sets: string[]; down: string[] } | undefined {
+  const sets = [written.set];
+  const down: string[] = [];
   for (let at: DraftDescriptor | undefined = written; at && at.kind === "node"; ) {
     if (!at.parent) return undefined;
-    path.unshift(at.parent.navigation);
+    sets.unshift(at.parent.set);
+    down.unshift(at.parent.navigation);
     at = draftDescriptor(model, at.parent.set);
   }
-  return path;
+  return { sets, down };
 }
 
 /**
@@ -111,16 +117,16 @@ export function retargetedMessages(
 /**
  * Takes a message target of a step on the root's draft to the written row: the binding
  * parameter (`$Parameter/_it/`, `in/`) dropped, or on OData v2 a leading segment naming the
- * root's set (`/Orders(…)/`), then the navigations down to the written row's set. A leading
- * segment naming the written row's own set (`/OrderItems(…)/Field`) is the row itself. What is
- * left names a field of that row (`ProjectName`, `Address/City`); a target about anything else
- * (the root's own field on a node's write, another child, the draft as a whole) becomes no
- * target: a message about the row.
+ * root's set (`/Orders(…)/`) or a set between it and the written row's (`/OrderItems(…)/`), then
+ * the navigations down from there to the written row's set. A leading segment naming the written
+ * row's own set (`/OrderItems(…)/Field`) is the row itself. What is left names a field of that
+ * row (`ProjectName`, `Address/City`); a target about anything else (the root's own field on a
+ * node's write, another child, the draft as a whole) becomes no target: a message about the row.
  */
 function relativeTo(row: WrittenRow): (target: string | undefined) => string | undefined {
   const { model, descriptor } = row;
   const binding = descriptor.actions?.bindingParameter;
-  const down = pathFromRoot(model, descriptor);
+  const chain = chainOf(model, descriptor);
   const navigations = new Set(
     Object.keys(structuredMembers(descriptor.entityType, "entity", model)?.navigations ?? {}),
   );
@@ -134,10 +140,21 @@ function relativeTo(row: WrittenRow): (target: string | undefined) => string | u
     const field = () =>
       segments.length === 0 || navigations.has(first()!) ? undefined : segments.join("/");
     if (segments[0] === "$Parameter") segments.shift();
+    // The level of the chain the target starts at: the root's, unless it names a set below it.
+    let from = 0;
     if (segments[0] !== undefined && [binding, "_it", "in"].includes(segments[0])) segments.shift();
     else if (first() === descriptor.root) segments.shift();
     else if (first() === descriptor.set) return writtenRow(segments.shift()!) ? field() : undefined;
-    if (!down) return undefined;
+    else {
+      // A set between the root and the written row's (`/OrderItems(…)/Schedules(…)/Field`).
+      const level = chain?.sets.indexOf(first()!) ?? -1;
+      if (level > 0) {
+        from = level;
+        segments.shift();
+      }
+    }
+    if (!chain) return undefined;
+    const down = chain.down.slice(from);
     for (const [index, navigation] of down.entries()) {
       if (first() !== navigation) return undefined;
       // The last navigation names the written row by its key: another row's message is the row's.
