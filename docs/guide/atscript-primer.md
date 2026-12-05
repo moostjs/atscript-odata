@@ -59,7 +59,7 @@ The first word of an annotation says which library reads it:
 | -------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `@meta.*`      | what a field means: label, description, key, required, read-only, default               | every library                                                     |
 | `@expect.*`    | validation rules                                                                        | Atscript's validator: in forms, before a write, on a Moost server |
-| `@normalize.*` | how input is cleaned up before it is checked                                            | Atscript UI forms, Atscript DB writes                             |
+| `@normalize.*` | how input is cleaned up before it is checked                                            | Atscript UI forms, the Moost validation pipe, Atscript DB writes  |
 | `@ui.*`        | how tables and forms show it: columns, inputs, value helps, your own components         | Atscript UI                                                       |
 | `@db.*`        | how data is read and written: the entity set, keys, relations, write rules, the version | Atscript DB, which Atscript OData maps your service onto          |
 | `@odata.*`     | OData facts that have no counterpart in the other families                              | Atscript OData                                                    |

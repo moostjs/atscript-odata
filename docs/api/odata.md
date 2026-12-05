@@ -2036,6 +2036,8 @@ The `@odata.*` annotations the generated models carry: protocol facts no existin
 | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `@odata.valueHelpService '…'` | interface | The entity set is in a value-help service of the service (v4 `Common.ValueListReferences`), named by its root without matrix parameters. |
 
+What each annotation of the generated types means, these and Atscript's own: [Annotations at a Glance](/guide/annotations).
+
 Everything else is an annotation of Atscript DB or Atscript UI: the entity set is the interface's `@db.table`, and the service's name its `@db.space` (the space a Moost server registers with `provideDbSpace(space, name)`).
 
 The operation types (`<Name>Params`) carry none of these: they are plain Atscript interfaces (`@meta.label`, `@expect.*`, `@db.column.precision`, `?`); an operation's facts stay in the service model.
