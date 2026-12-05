@@ -134,7 +134,8 @@ export function pruneByPlan(
   const draftAction = (op: OperationModel) =>
     isDraftAction(model, op) && covers("entityTypes", op.binding!.type.name);
   const operation = (op: OperationModel): OperationModel | undefined => {
-    if (!selected(op) && !draftAction(op)) return undefined;
+    const chosen = selected(op);
+    if (!chosen && !draftAction(op)) return undefined;
     const types = [op.binding?.type, op.returnType?.type, ...op.parameters.map((p) => p.type)];
     for (const type of types) if (type) seen(type);
     const kept = withoutAnnotations({
@@ -143,7 +144,7 @@ export function pruneByPlan(
     });
     // The draft steps never read a draft action's answer as its return type: one the types do
     // not cover (RAP's `DummyFunctionImportResult` on v2) is left out.
-    if (!selected(op) && op.returnType && !typeKept(op.returnType.type)) delete kept.returnType;
+    if (!chosen && op.returnType && !typeKept(op.returnType.type)) delete kept.returnType;
     return kept;
   };
 

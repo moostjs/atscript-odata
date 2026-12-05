@@ -1853,10 +1853,7 @@ class Planner {
       }
       if (ofMachinery({ kind: "entitySet", name })) {
         const why = "it holds the draft machinery's records, which an app never sees";
-        this.recorded.push({
-          item: { kind: "type", where: name, what: "entity set", why },
-          owners: undefined,
-        });
+        this.skip("type", name, "entity set", why, undefined);
         continue;
       }
       this.include(iface);
@@ -2137,7 +2134,7 @@ class Planner {
     where: string,
     what: string,
     why: string,
-    owners: string[],
+    owners: string[] | undefined,
   ): void {
     this.recorded.push({ item: { kind, where, what, why }, owners });
   }
