@@ -32,6 +32,16 @@ describe("what an app sees of a draft-enabled set", () => {
     });
   });
 
+  it("refuses every write of a draft-enabled set whose description does not say what its steps carry", () => {
+    const { draftRefused: _facts, ...described } = describeEntitySet(rap(), "Projects", SAP_V4);
+    expect(allowedWrites(described)).toEqual({ insert: false, update: false, delete: false });
+    expect(writeRefusal(described, "update")).toMatchObject({
+      code: "DRAFT_NOT_SUPPORTED",
+      message:
+        "Projects is draft-enabled, and its draft steps cannot carry changing entities: the description does not say which writes its draft steps carry",
+    });
+  });
+
   it("refuses an OData v2 draft set's writes as before, with why", () => {
     const v2 = changed(gatewayV2(), (m) => {
       m.entitySets.OrderSet!.capabilities.draft = "root";

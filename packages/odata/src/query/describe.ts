@@ -236,7 +236,11 @@ export function writeRefusal(
       `${name} cannot be addressed directly, only through a navigation`,
     );
   }
-  const draftRefused = set.draftRefused?.[write];
+  // Fail closed: a draft-enabled set whose facts do not say which writes its draft steps carry
+  // (a description made by other means) takes none.
+  const draftRefused = set.draftRefused
+    ? set.draftRefused[write]
+    : "the description does not say which writes its draft steps carry";
   if (set.draft && draftRefused !== undefined) {
     return refuse(
       "DRAFT_NOT_SUPPORTED",
