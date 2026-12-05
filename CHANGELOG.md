@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.13 (2026-12-05)
 
 Writes to draft-enabled sets work on OData v4. A service with drafts (SAP RAP v4, or SAP CAP's `@odata.draft.enabled`) takes writes only through its draft steps, so the library runs them inside one ordinary save: Edit, the change on the draft, Prepare, Activate. The app saves like it does anywhere else and never sees a draft: the generated types, `/meta` and the rows carry no `IsActiveEntity` or other draft field, and the key is the business key. SAP CAP is verified against SAP CAP 10.2.2 (a replace of a draft fails there when the service sets `put_as_replace`, which SAP CAP's own `PUT` on a draft does not survive; an update works); RAP v4 is built to SAP's documented draft protocol and to what SAP's own clients (the UI5 V4 model, Fiori elements) send, and tested against SAP's Fiori mock server with RAP-shaped metadata, not against a live RAP system. OData v2 draft sets stay read-only. See [Draft-enabled Sets](https://odata.atscript.dev/guide/drafts).
 
