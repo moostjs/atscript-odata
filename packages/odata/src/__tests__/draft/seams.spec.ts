@@ -4,6 +4,7 @@ import { draftDescriptor } from "../../draft";
 import { planService } from "../../emit/plan";
 import { pruneModel } from "../../emit/prune-model";
 import { printAs } from "../../emit/print-as";
+import { planRead } from "../../query";
 import { allowedWrites, describeEntitySet, writeRefusal } from "../../query/describe";
 import { planOperation } from "../../write";
 import { gatewayV2, SAP_V2, SAP_V4, STD_V4 } from "../codec/helpers";
@@ -101,6 +102,23 @@ describe("what an app sees of a draft-enabled set", () => {
         .operations.map((op) => op.localName)
         .toSorted(),
     ).toEqual(["Activate", "Discard", "Edit", "Prepare"]);
+  });
+
+  it("refuses an expansion of the draft machinery, as an unknown navigation", () => {
+    expect(() =>
+      planRead(
+        { entitySet: "Projects", expand: [{ navigation: "DraftAdministrativeData" }] },
+        rap(),
+        SAP_V4,
+      ),
+    ).toThrow(expect.objectContaining({ code: "UNKNOWN_NAVIGATION" }));
+    expect(() =>
+      planRead(
+        { entitySet: "Projects", expand: [{ navigation: "_Tasks", select: ["IsActiveEntity"] }] },
+        rap(),
+        SAP_V4,
+      ),
+    ).toThrow(expect.objectContaining({ code: "UNKNOWN_PROPERTY" }));
   });
 
   it("calls an app's own bound operation on the active entity", () => {

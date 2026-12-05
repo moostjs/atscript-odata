@@ -1,5 +1,6 @@
 import { structuredMembers, type StructuredMembers } from "../codec/types";
 import type { EntitySetModel, NavigationModel, PropertyModel, ServiceModel } from "../edm/model";
+import { isDraftMember } from "../draft/members";
 import { own } from "../edm/names";
 import type { ProtocolContext } from "../protocol";
 import { ODataQueryError } from "./errors";
@@ -9,6 +10,11 @@ export interface QueryEnv {
   ctx: ProtocolContext;
   /** Add the unit or currency property of every selected amount or quantity to `$select`. */
   selectUnits: boolean;
+  /**
+   * The engine's own condition on a draft-enabled set's draft machinery (`IsActiveEntity eq
+   * true`): only then may a path name it. A caller's path naming it is an unknown property.
+   */
+  draftMachinery?: true;
 }
 
 /** An entity set whose capability lists may name a path of the current scope. */
@@ -132,6 +138,14 @@ export function resolvePath(scope: Scope, path: string, env: QueryEnv): Resolved
     const last = i === segments.length - 1;
     const { members } = current;
     if (!members) break;
+    // The draft machinery of a draft-enabled type is no member of the app's.
+    if (!env.draftMachinery && isDraftMember(env.model, members.name, segment)) {
+      throw new ODataQueryError(
+        "UNKNOWN_PROPERTY",
+        `"${label}": ${members.name} has no property "${segment}" (draft machinery is no field)`,
+        { path: label },
+      );
+    }
 
     const property = own(members.properties, segment);
     if (property) {

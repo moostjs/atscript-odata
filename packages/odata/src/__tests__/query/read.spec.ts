@@ -402,7 +402,7 @@ describe("draft-enabled entity sets", () => {
   const notes = reader(draftsV4(), STD_V4, "Notes");
   const ID = "0050568d-1000-1eda-a5f0-000000000001";
 
-  it("read the active entities unless the filter says otherwise", () => {
+  it("read the active entities", () => {
     // The service would list the user's drafts next to the active entities.
     expect(notes()).toBe("Notes?$filter=IsActiveEntity eq true");
     expect(notes({ filter: { title: "A" }, top: 5 })).toBe(
@@ -416,16 +416,18 @@ describe("draft-enabled entity sets", () => {
     ]);
   });
 
-  it("leave a condition of the filter's own on IsActiveEntity alone", () => {
-    expect(notes({ filter: { IsActiveEntity: false } })).toBe(
-      "Notes?$filter=IsActiveEntity eq false",
-    );
-    expect(notes({ filter: { $or: [{ IsActiveEntity: true }, { title: "A" }] } })).toBe(
-      "Notes?$filter=(IsActiveEntity eq true or title eq 'A')",
-    );
-    expect(notes({ filter: { $not: { IsActiveEntity: true } } })).toBe(
-      "Notes?$filter=not (IsActiveEntity eq true)",
-    );
+  it("refuse a filter, sort or selection naming the draft machinery, as an unknown property", () => {
+    for (const spec of [
+      { filter: { IsActiveEntity: false } },
+      { filter: { $or: [{ IsActiveEntity: true }, { title: "A" }] } },
+      { filter: { $not: { IsActiveEntity: true } } },
+      { orderBy: [{ path: "IsActiveEntity" }] },
+      { select: ["title", "IsActiveEntity"] },
+    ]) {
+      expect(() => notes(spec), JSON.stringify(spec)).toThrow(
+        expect.objectContaining({ code: "UNKNOWN_PROPERTY", path: "IsActiveEntity" }),
+      );
+    }
   });
 
   it("address one entity by its whole key, as written", () => {

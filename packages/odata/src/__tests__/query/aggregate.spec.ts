@@ -132,12 +132,15 @@ describe("planAggregate: the $apply request", () => {
     expect(url(plan)).toBe(
       "Notes?$apply=filter((title eq 'a' and IsActiveEntity eq true))/groupby((title))",
     );
-    const own = planAggregate(
-      { entitySet: "Notes", filter: { IsActiveEntity: false }, groupBy: ["title"], aggregates: [] },
-      m,
-      STD_V4,
-    );
-    expect(url(own)).toBe("Notes?$apply=filter(IsActiveEntity eq false)/groupby((title))");
+    // The draft machinery is no field: a filter or a grouping naming it is refused.
+    for (const spec of [
+      { filter: { IsActiveEntity: false }, groupBy: ["title"] },
+      { groupBy: ["IsActiveEntity"] },
+    ]) {
+      expect(() =>
+        planAggregate({ entitySet: "Notes", aggregates: [], ...spec }, m, STD_V4),
+      ).toThrow(expect.objectContaining({ code: "UNKNOWN_PROPERTY" }));
+    }
   });
 
   it("aggregates over every matching row without a grouping", () => {

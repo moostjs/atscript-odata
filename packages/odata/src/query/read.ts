@@ -1,6 +1,6 @@
 import { ODataValueError } from "../codec/errors";
 import { encodePathSegment, formatKey } from "../codec/key";
-import { DRAFT_KEY } from "../draft/members";
+import { DRAFT_KEY, isDraftMember } from "../draft/members";
 import type { EntitySetModel, ServiceModel } from "../edm/model";
 import { own } from "../edm/names";
 import type { ExpandSpec, ODataRequest, OrderBySpec, ProtocolContext, ReadSpec } from "../protocol";
@@ -159,7 +159,12 @@ function resolveExpands(
       });
     }
     seen.add(name);
-    const navigation = parent.members && own(parent.members.navigations, name);
+    const members = parent.members;
+    // `DraftAdministrativeData`, `SiblingEntity`: draft machinery, no navigation of the app's.
+    const navigation =
+      members && !isDraftMember(env.model, members.name, name)
+        ? own(members.navigations, name)
+        : undefined;
     if (!navigation) {
       throw new ODataQueryError(
         "UNKNOWN_NAVIGATION",
@@ -301,17 +306,6 @@ function keyPredicate(key: Record<string, unknown>, scope: Scope, env: QueryEnv)
   }
 }
 
-/** Whether a filter compares `name` of the entities read, in any of its branches. */
-function compares(filter: unknown, name: string): boolean {
-  if (filter === null || typeof filter !== "object") return false;
-  return Object.entries(filter).some(([key, value]) => {
-    if (key === "$and" || key === "$or") {
-      return Array.isArray(value) && value.some((item) => compares(item, name));
-    }
-    return key === "$not" ? compares(value, name) : key === name;
-  });
-}
-
 /**
  * The `$filter` of a collection read or a count.
  *
@@ -319,8 +313,8 @@ function compares(filter: unknown, name: string): boolean {
  *   `Capabilities.FilterRestrictions`) is advisory: the read is sent without it, most services
  *   answer it, and one that does not answers `400`.
  * - A draft-enabled set (`Common.DraftRoot` / `DraftNode`) is read for its active entities,
- *   `IsActiveEntity eq true`, unless the filter has a condition on `IsActiveEntity` of its own:
- *   the service would list the user's drafts next to them.
+ *   `IsActiveEntity eq true`: the service would list the user's drafts next to them. A caller's
+ *   filter naming the draft machinery is refused as an unknown property.
  *
  * @internal Also the `filter()` step of a grouped read.
  */
@@ -331,13 +325,15 @@ export function rootFilter(
 ): string | undefined {
   const draft =
     setOf(scope)?.capabilities.draft !== undefined &&
-    scope.members?.properties[DRAFT_KEY] !== undefined &&
-    !compares(spec.filter, DRAFT_KEY);
-  const filter = translateFilter(
-    draft ? { ...spec.filter, [DRAFT_KEY]: true } : spec.filter,
-    scope,
-    env,
-  );
+    scope.members?.properties[DRAFT_KEY] !== undefined;
+  // The caller's filter first, alone: one naming the draft machinery is refused.
+  let filter = translateFilter(spec.filter, scope, env);
+  if (draft) {
+    filter = translateFilter({ ...spec.filter, [DRAFT_KEY]: true }, scope, {
+      ...env,
+      draftMachinery: true,
+    });
+  }
   if (filter !== undefined) gate(scope, "filterable");
   return filter;
 }
