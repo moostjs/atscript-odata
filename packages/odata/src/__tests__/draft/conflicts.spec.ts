@@ -8,6 +8,10 @@ import type { ODataError } from "../../transport";
 import { CARD, CHECK, cap, rap, refused, sadl } from "./helpers";
 import { SAP_V2, SAP_V4, STD_V4 } from "../codec/helpers";
 
+/** A message target at the `Port` of a new leg's draft, its `LegNo` not yet assigned. */
+const newLeg = (uuid: string) =>
+  `/ZC_VoyageLegTP(VoyageID='1',LegNo='',DraftUUID=guid'${uuid}',IsActiveEntity=false)/Port`;
+
 describe("draft conflicts", () => {
   it("tells a draft or lock from other refusals", () => {
     expect(
@@ -200,5 +204,27 @@ describe("draft conflicts", () => {
       row,
     ) as ODataError;
     expect(moved.details.map((detail) => detail.target)).toEqual(["Harbour", undefined, undefined]);
+  });
+
+  it("tells a new row by its draft key while the service has yet to assign its app key", () => {
+    const legs = draftDescriptor(sadl(), "ZC_VoyageLegTP")!;
+    const mine = "11111111-1111-4111-8111-111111111111";
+    const other = "22222222-2222-4222-8222-222222222222";
+    const row = {
+      model: sadl(),
+      ctx: SAP_V2,
+      descriptor: legs,
+      draft: { VoyageID: "1", LegNo: "", DraftUUID: mine, IsActiveEntity: false },
+    };
+    const moved = retargeted(
+      refused(400, "Multiple errors", {
+        details: [
+          { message: "Mine", target: newLeg(mine) },
+          { message: "Another new leg's", target: newLeg(other) },
+        ],
+      }),
+      row,
+    ) as ODataError;
+    expect(moved.details.map((detail) => detail.target)).toEqual(["Port", undefined]);
   });
 });

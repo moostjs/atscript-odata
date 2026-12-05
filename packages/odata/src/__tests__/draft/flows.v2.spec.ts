@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { draftDescriptor } from "../../draft";
 import { draftChange, draftCreate, draftRemove } from "../../draft/flows";
+import type { ODataError } from "../../transport";
 import { isODataWriteError } from "../../write";
 import { rejection } from "../service/helpers";
 import {
@@ -399,6 +400,32 @@ describe("draft flows on OData v2: SADL nodes", () => {
       ),
     );
     expect(error).toMatchObject({ status: 400, target: "Port" });
+    expect(flow.sent.at(-1)).toBe(DISCARD);
+  });
+
+  it("an insert's failing activation: a message about the new leg at its field, another new leg's about the row", async () => {
+    const OTHER = "77777777-7777-4777-8777-777777777777";
+    const target = (uuid: string) =>
+      `/ZC_VoyageLegTP(VoyageID='${ID}',LegNo='',DraftUUID=guid'${uuid}',IsActiveEntity=false)/Port`;
+    const flow = fakeFlow(SADL, [
+      ok(voyage(false)),
+      ok(leg(false, { LegNo: "" }), {}, 201),
+      ok(voyage(false)),
+      refused(400, "Multiple errors", {
+        details: [
+          { message: "Port unknown", target: target(N) },
+          { message: "Port taken", target: target(OTHER) },
+        ],
+      }),
+      noContent(),
+    ]);
+    const error = await rejection(() =>
+      draftCreate(flow.context, descriptor("ZC_VoyageLegTP"), { VoyageID: ID, Port: "?" }),
+    );
+    expect((error as ODataError).details.map((detail) => detail.target)).toEqual([
+      "Port",
+      undefined,
+    ]);
     expect(flow.sent.at(-1)).toBe(DISCARD);
   });
 

@@ -197,23 +197,26 @@ async function edit(
   );
 }
 
+/** What is known of the written row's keys: its app key, a new row's draft key. */
+type RowKeys = Pick<WrittenRow, "key" | "draft">;
+
 /**
  * Prepare (where declared) and Activate of the root's draft; resolves with Activate's answer.
- * The messages of a failure are taken to the written row (its app key, where known).
+ * The messages of a failure are taken to the written row (by its keys, where known).
  */
 async function activate(
   context: DraftFlowContext,
   root: DraftDescriptor,
   draft: Record<string, unknown>,
   written: DraftDescriptor,
-  key?: Record<string, unknown>,
+  keys: RowKeys = {},
 ): Promise<ODataResponse> {
   try {
     const prepare = steps.prepareStep(root, draft, context);
     if (prepare) await context.send(prepare.request);
     return await context.send(steps.activateStep(root, draft, context).request);
   } catch (error) {
-    throw retargeted(error, rowOf(context, written, key));
+    throw retargeted(error, rowOf(context, written, keys));
   }
 }
 
@@ -221,10 +224,10 @@ async function activate(
 function rowOf(
   context: DraftFlowContext,
   descriptor: DraftDescriptor,
-  key: Record<string, unknown> | undefined,
+  { key, draft }: RowKeys,
 ): WrittenRow {
   const { model, ctx } = context;
-  return key ? { model, ctx, descriptor, key } : { model, ctx, descriptor };
+  return { model, ctx, descriptor, ...(key ? { key } : {}), ...(draft ? { draft } : {}) };
 }
 
 /**
@@ -248,24 +251,24 @@ async function onDraft<T>(
 /**
  * Runs a write in its root's draft, in the root record's turn: Edit (`If-Match` the caller's
  * `etag` on a root; on a node the root's `draftMatch`, the caller's token being the node's),
- * `write` on the draft, Prepare and Activate. `write` resolves with the written row's app key
- * where known; the result is it and Activate's answer.
+ * `write` on the draft, Prepare and Activate. `write` resolves with what it knows of the written
+ * row's keys; the result is them and Activate's answer.
  */
 async function inRootDraft(
   context: DraftFlowContext,
   written: DraftDescriptor,
   rootKey: Record<string, unknown>,
   etag: string | undefined,
-  write: (draft: Record<string, unknown>) => Promise<Record<string, unknown> | undefined>,
-): Promise<{ key: Record<string, unknown> | undefined; activated: ODataResponse }> {
+  write: (draft: Record<string, unknown>) => Promise<RowKeys>,
+): Promise<{ keys: RowKeys; activated: ODataResponse }> {
   const node = written.kind === "node";
   const root = node ? draftDescriptor(context.model, written.root)! : written;
   const { request } = steps.editStep(root, rootKey, node ? root.draftMatch : etag, context);
   return context.serialize(root.set, rootKey, request, async () => {
     const draft = await edit(context, root, rootKey, request, written.set);
     return onDraft(context, root, draft, async () => {
-      const key = await write(draft);
-      return { key, activated: await activate(context, root, draft, written, key) };
+      const keys = await write(draft);
+      return { keys, activated: await activate(context, root, draft, written, keys) };
     });
   });
 }
@@ -293,7 +296,8 @@ function saved(
     const key = known ?? (named && appKey(model, target.entityType, named));
     if (key) result.key = key;
   }
-  return withMessages(result, activated, rowOf(context, written, result.key ?? known));
+  const key = result.key ?? known;
+  return withMessages(result, activated, rowOf(context, written, key ? { key } : {}));
 }
 
 /**
@@ -404,13 +408,15 @@ export async function draftCreate(
     const parentDraft = parent.kind === "root" ? draft : await draftOf(context, parent, parentKey);
     const planned = steps.createChildStep(descriptor, parentDraft, data, context);
     const created = await context.send(planned.request);
-    // The new row's key, unless a part the service assigns is still empty in its draft.
-    const answered = answerKey(context, created, descriptor.entityType);
-    return answered && assignedKey(context.model, descriptor.entityType, answered);
+    // The new row's key, unless a part the service assigns is still empty in its draft; its
+    // draft key tells its messages from another new row's.
+    const own = answerKey(context, created, descriptor.entityType);
+    const key = own && assignedKey(context.model, descriptor.entityType, own);
+    return { ...(key ? { key } : {}), ...(own ? { draft: own } : {}) };
   };
-  const { key, activated } = await inRootDraft(context, descriptor, rootKey, undefined, insert);
-  const result: ODataWriteResult = key ? { key } : {};
-  return withDropped(withMessages(result, activated, rowOf(context, descriptor, key)), dropped);
+  const { keys, activated } = await inRootDraft(context, descriptor, rootKey, undefined, insert);
+  const result: ODataWriteResult = keys.key ? { key: keys.key } : {};
+  return withDropped(withMessages(result, activated, rowOf(context, descriptor, keys)), dropped);
 }
 
 /** Updates (`update`) or replaces (`replace`) an entity of a draft-enabled set. */
@@ -432,16 +438,16 @@ export async function draftChange(
   if (descriptor.kind === "root") {
     const { activated } = await inRootDraft(context, descriptor, app, etag, async (draft) => {
       await context.send(change(draft).request);
-      return app;
+      return { key: app };
     });
     return withDropped(saved(context, activated, descriptor, planned.target, app), planned.dropped);
   }
   const rootKey = await rootKeyOf(context, descriptor, app);
   const { activated } = await inRootDraft(context, descriptor, rootKey, etag, async () => {
     await context.send(change(await draftOf(context, descriptor, app)).request);
-    return app;
+    return { key: app };
   });
-  const row = rowOf(context, descriptor, app);
+  const row = rowOf(context, descriptor, { key: app });
   return withDropped(withMessages({}, activated, row), planned.dropped);
 }
 
@@ -463,7 +469,7 @@ export async function draftRemove(
   const { activated } = await inRootDraft(context, descriptor, rootKey, etag, async () => {
     const own = await draftOf(context, descriptor, app);
     await context.send(steps.deleteStep(descriptor.set, own, "*", context));
-    return app;
+    return { key: app };
   });
-  return withMessages({}, activated, rowOf(context, descriptor, app));
+  return withMessages({}, activated, rowOf(context, descriptor, { key: app }));
 }

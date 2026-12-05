@@ -66,22 +66,23 @@ function chainOf(
 
 /**
  * Whether a target segment (`checks(ID=…,IsActiveEntity=false)`) names the written row: its key
- * predicate holds the row's app key. A segment without a predicate, or a row whose key is not
- * known, is taken as the row; a predicate that cannot be read is not.
+ * predicate holds the row's draft key (a new row's, as its `POST` answered it: its app key may
+ * not be assigned yet), else its app key; a draft part the predicate leaves out is not compared.
+ * A segment without a predicate, or a row whose keys are not known, is taken as the row; a
+ * predicate that cannot be read is not.
  */
-function namesRow(
-  segment: string,
-  written: DraftDescriptor,
-  key: Record<string, unknown> | undefined,
-  { model, ctx }: { model: ServiceModel; ctx: ProtocolContext },
-): boolean {
-  if (!key || !segment.includes("(")) return true;
-  const named = parseEntityKey(segment, written.entityType, model, ctx);
+function namesRow(segment: string, { model, ctx, descriptor, key, draft }: WrittenRow): boolean {
+  if (!(draft ?? key) || !segment.includes("(")) return true;
+  const named = parseEntityKey(segment, descriptor.entityType, model, ctx);
   if (!named) return false;
-  const app = appKey(model, written.entityType, named);
-  return Object.entries(appKey(model, written.entityType, key)).every(
-    ([name, value]) => keyText(app[name]) === keyText(value),
-  );
+  const same = ([name, value]: [string, unknown]) => keyText(named[name]) === keyText(value);
+  if (draft) {
+    const app = appKey(model, descriptor.entityType, draft);
+    return Object.entries(draft).every(
+      (part) => !(part[0] in app || part[0] in named) || same(part),
+    );
+  }
+  return Object.entries(appKey(model, descriptor.entityType, key!)).every(same);
 }
 
 /** A key value as compared: its text, case aside (a GUID is written either way). */
@@ -94,6 +95,8 @@ export interface WrittenRow {
   descriptor: DraftDescriptor;
   /** Its app key, when known (not before the service assigns it). */
   key?: Record<string, unknown>;
+  /** A new row's draft key, as its `POST` answered it (draft parts included). */
+  draft?: Record<string, unknown>;
 }
 
 /** The messages of a step on the root's draft with their targets taken to the written row. */
@@ -130,7 +133,7 @@ function relativeTo(row: WrittenRow): (target: string | undefined) => string | u
   const navigations = new Set(
     Object.keys(structuredMembers(descriptor.entityType, "entity", model)?.navigations ?? {}),
   );
-  const writtenRow = (segment: string) => namesRow(segment, descriptor, row.key, row);
+  const writtenRow = (segment: string) => namesRow(segment, row);
   return (target) => {
     if (!hasMessageTarget(target)) return target;
     const segments = target.trim().replace(/^\/+/, "").split("/");
