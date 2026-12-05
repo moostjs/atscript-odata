@@ -156,6 +156,24 @@ describe("the service engine over a draft-enabled set", () => {
     );
   });
 
+  it("saves one record's writes one after the other (a double-click), others side by side", async () => {
+    const net = server(ROOT, rapService());
+    const service = engine(net.fetch);
+    await Promise.all([
+      service.update("Projects", { ProjectUUID: PROJECT }, { ProjectName: "A" }),
+      service.update("Projects", { ProjectUUID: PROJECT.toUpperCase() }, { ProjectName: "B" }),
+    ]);
+    const steps = [
+      `POST ${ACTIVE}/${NS}.Edit`,
+      `PATCH ${DRAFT}`,
+      `POST ${DRAFT}/${NS}.Prepare`,
+      `POST ${DRAFT}/${NS}.Activate`,
+    ];
+    expect(
+      net.log.filter((entry) => entry !== "HEAD ").map((entry) => entry.toLowerCase()),
+    ).toEqual([...steps, ...steps].map((entry) => entry.toLowerCase()));
+  });
+
   it("runs the draft writes of one auto-batched pass alone, one after the other", async () => {
     const net = server(ROOT, rapService());
     const service = engine(net.fetch, true);

@@ -104,11 +104,13 @@ function namesRow(
   const named = parseEntityKey(segment, written.entityType, model, ctx);
   if (!named) return false;
   const app = appKey(model, written.entityType, named);
-  const text = (value: unknown) => String(value).toLowerCase();
   return Object.entries(appKey(model, written.entityType, key)).every(
-    ([name, value]) => text(app[name]) === text(value),
+    ([name, value]) => keyText(app[name]) === keyText(value),
   );
 }
+
+/** A key value as compared: its text, case aside (a GUID is written either way). */
+const keyText = (value: unknown) => String(value).toLowerCase();
 
 /** What the targets of a step's messages are taken to: the row the caller wrote, by its app key. */
 export interface WrittenRow {

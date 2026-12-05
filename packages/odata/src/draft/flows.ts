@@ -51,6 +51,12 @@ export interface DraftFlowContext extends steps.StepContext {
   now(): number;
   /** Told about a discard that failed; the write's own error is what the caller gets. */
   onDiscardFailure(error: unknown): void;
+  /**
+   * Runs the steps on the draft of one root record (from Edit to Activate or the discard) after
+   * the ones before them on the same record, so two saves of one row (a double-click) do not
+   * meet each other's draft.
+   */
+  serialize<T>(root: string, key: Record<string, unknown>, run: () => Promise<T>): Promise<T>;
 }
 
 /** The descriptor of the draft root whose draft carries the write. */
@@ -324,17 +330,19 @@ export async function draftCreate(
   // The payload is checked before any call.
   steps.createChildStep(descriptor, draftKey(parentKey), data, context);
   const rootKey = await rootKeyOf(context, parent, parentKey);
-  const draft = await edit(context, root, rootKey, "*", descriptor.set);
-  const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);
-  const planned = steps.createChildStep(descriptor, parentDraft, data, context);
-  const { key, activated } = await onDraft(context, root, draft, async () => {
-    const created = await context.send(planned.request);
-    const key = answerKey(context, created, descriptor.entityType);
-    return { key, activated: await activate(context, root, draft, descriptor, key) };
+  return context.serialize(root.set, rootKey, async () => {
+    const draft = await edit(context, root, rootKey, "*", descriptor.set);
+    const parentDraft = parent.kind === "root" ? draft : draftKey(parentKey);
+    const planned = steps.createChildStep(descriptor, parentDraft, data, context);
+    const { key, activated } = await onDraft(context, root, draft, async () => {
+      const created = await context.send(planned.request);
+      const key = answerKey(context, created, descriptor.entityType);
+      return { key, activated: await activate(context, root, draft, descriptor, key) };
+    });
+    const result: ODataWriteResult = {};
+    if (key) result.key = appKey(context.model, descriptor.entityType, key);
+    return withDropped(withMessages(result, activated), planned.dropped);
   });
-  const result: ODataWriteResult = {};
-  if (key) result.key = appKey(context.model, descriptor.entityType, key);
-  return withDropped(withMessages(result, activated), planned.dropped);
 }
 
 /** Updates (`update`) or replaces (`replace`) an entity of a draft-enabled set. */
@@ -353,20 +361,24 @@ export async function draftChange(
   if (planned.nothingToSend) return { dropped: planned.dropped, skipped: true };
 
   if (descriptor.kind === "root") {
-    const draft = await edit(context, root, app, etag, descriptor.set);
-    const activated = await onDraft(context, root, draft, async () => {
-      await context.send(steps.changeStep(descriptor.set, draft, data, mode, context).request);
-      return activate(context, root, draft, descriptor);
+    return context.serialize(root.set, app, async () => {
+      const draft = await edit(context, root, app, etag, descriptor.set);
+      const activated = await onDraft(context, root, draft, async () => {
+        await context.send(steps.changeStep(descriptor.set, draft, data, mode, context).request);
+        return activate(context, root, draft, descriptor);
+      });
+      return withDropped(saved(context, activated, planned.target, app), planned.dropped);
     });
-    return withDropped(saved(context, activated, planned.target, app), planned.dropped);
   }
   const rootKey = await rootKeyOf(context, descriptor, app);
-  const draft = await edit(context, root, rootKey, "*", descriptor.set);
-  const activated = await onDraft(context, root, draft, async () => {
-    await context.send(planned.request);
-    return activate(context, root, draft, descriptor, app);
+  return context.serialize(root.set, rootKey, async () => {
+    const draft = await edit(context, root, rootKey, "*", descriptor.set);
+    const activated = await onDraft(context, root, draft, async () => {
+      await context.send(planned.request);
+      return activate(context, root, draft, descriptor, app);
+    });
+    return withDropped(withMessages({}, activated), planned.dropped);
   });
-  return withDropped(withMessages({}, activated), planned.dropped);
 }
 
 /** Deletes an entity of a draft-enabled set. */
@@ -379,15 +391,18 @@ export async function draftRemove(
   const app = appKey(context.model, descriptor.entityType, key);
   if (descriptor.kind === "root") {
     const request = steps.deleteStep(descriptor.set, app, etag, context);
-    const removed = await sendPastLeftover(context, descriptor, app, request, descriptor.set);
-    return withMessages({}, removed);
+    return context.serialize(descriptor.set, app, async () =>
+      withMessages({}, await sendPastLeftover(context, descriptor, app, request, descriptor.set)),
+    );
   }
   const root = rootOf(context, descriptor);
   const rootKey = await rootKeyOf(context, descriptor, app);
-  const draft = await edit(context, root, rootKey, "*", descriptor.set);
-  const activated = await onDraft(context, root, draft, async () => {
-    await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));
-    return activate(context, root, draft, descriptor, app);
+  return context.serialize(root.set, rootKey, async () => {
+    const draft = await edit(context, root, rootKey, "*", descriptor.set);
+    const activated = await onDraft(context, root, draft, async () => {
+      await context.send(steps.deleteStep(descriptor.set, draftKey(app), "*", context));
+      return activate(context, root, draft, descriptor, app);
+    });
+    return withMessages({}, activated);
   });
-  return withMessages({}, activated);
 }

@@ -75,6 +75,19 @@ const DISCARD_TIMEOUT = 10_000;
 /** The draft writes of a service engine with this model and protocol. */
 export function draftWrites(options: DraftWritesOptions): DraftWrites {
   const { model, ctx, send, warn = console.warn } = options;
+  // The writes of one root record, one after the other (see `DraftFlowContext.serialize`).
+  const turns = new Map<string, Promise<unknown>>();
+  function serialize<T>(root: string, key: Record<string, unknown>, run: () => Promise<T>) {
+    const values = Object.keys(key)
+      .toSorted()
+      .map((name) => [name, String(key[name]).toLowerCase()]);
+    const id = `${root}${JSON.stringify(values)}`;
+    const result = (turns.get(id) ?? Promise.resolve()).then(run);
+    const turn = result.catch(() => undefined);
+    turns.set(id, turn);
+    void turn.then(() => turns.get(id) === turn && turns.delete(id));
+    return result;
+  }
   const leftovers = leftoverStrategy(options.leftovers);
   // A discard that failed: the service's own clean-up removes the draft later.
   const onDiscardFailure = (error: unknown) =>
@@ -107,6 +120,7 @@ export function draftWrites(options: DraftWritesOptions): DraftWrites {
           leftovers,
           now: Date.now,
           onDiscardFailure,
+          serialize,
         },
         descriptor,
       ),
