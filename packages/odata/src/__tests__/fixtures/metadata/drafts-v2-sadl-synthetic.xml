@@ -422,6 +422,11 @@
             <PropertyValue Property="PreparationAction" String="ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_VoyageLegTPPreparation"/>
           </Record>
         </Annotation>
+        <Annotation Term="Common.DraftActivationVia">
+          <Collection>
+            <String>ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_VoyageTP</String>
+          </Collection>
+        </Annotation>
       </Annotations>
       <Annotations Target="ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_VoyageStopTP" xmlns="http://docs.oasis-open.org/odata/ns/edm">
         <Annotation Term="Common.DraftNode">

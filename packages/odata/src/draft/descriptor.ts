@@ -100,6 +100,7 @@ export interface DraftDescriptor {
 }
 
 const DRAFT_ROOT = `@${VOCABULARY.Common}.DraftRoot`;
+const ACTIVATION_VIA = `@${VOCABULARY.Common}.DraftActivationVia`;
 const NAVIGATION_RESTRICTIONS = `@${VOCABULARY.Capabilities}.NavigationRestrictions`;
 /** The navigation from a row to its sibling: the draft of an active row, the active of a draft. */
 const SIBLING = "SiblingEntity";
@@ -177,6 +178,15 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
   if (typeof route === "string") return refuse(all(route));
   // The route ends at a draft root, which always has a descriptor.
   const root = draftDescriptor(model, route.at(-1)!.set)!;
+  // Where the node names the roots it is activated through, the route must end at one of them.
+  const via = activationVia(model, set);
+  if (via.length > 0 && !via.includes(root.set)) {
+    return refuse(
+      all(
+        `its composition parents lead to the draft root ${root.set}, but it is activated through ${via.join(", ")}`,
+      ),
+    );
+  }
   descriptor.route = route;
   descriptor.root = root.set;
   descriptor.flavour = root.flavour;
@@ -201,6 +211,18 @@ function describe(model: ServiceModel, set: EntitySetModel): DraftDescriptor {
   descriptor.parent = parent;
   descriptor.insertable = navigationInsertable(model, parent);
   return descriptor;
+}
+
+/**
+ * The draft roots a node is activated through (`Common.DraftActivationVia`, SADL and RAP on v2):
+ * the entity sets it names that are draft roots (a name of another set says nothing).
+ */
+function activationVia(model: ServiceModel, set: EntitySetModel): string[] {
+  const named = own(set.annotations, ACTIVATION_VIA);
+  return (Array.isArray(named) ? named : [named])
+    .filter((name): name is string => typeof name === "string")
+    .map((name) => name.replace(/^.*\//, ""))
+    .filter((name) => own(model.entitySets, name)?.capabilities.draft === "root");
 }
 
 /** {@link DraftDescriptor.draftKey} of a set. */
@@ -512,13 +534,13 @@ export function draftWriteFacts(model: ServiceModel, entitySet: string): DraftWr
 
 /**
  * The annotations of an entity set that the draft steps read, kept where a model is pruned for
- * shipping (`pruneModel` drops the rest): its `Common.DraftRoot` record and its
- * `Capabilities.NavigationRestrictions`.
+ * shipping (`pruneModel` drops the rest): its `Common.DraftRoot` record, its
+ * `Capabilities.NavigationRestrictions` and its `Common.DraftActivationVia`.
  */
 export function draftAnnotations(set: EntitySetModel): EntitySetModel["annotations"] {
   if (!set.capabilities.draft) return {};
   const kept: EntitySetModel["annotations"] = {};
-  for (const key of [DRAFT_ROOT, NAVIGATION_RESTRICTIONS]) {
+  for (const key of [DRAFT_ROOT, NAVIGATION_RESTRICTIONS, ACTIVATION_VIA]) {
     const value = own(set.annotations, key);
     if (value !== undefined) kept[key] = value;
   }

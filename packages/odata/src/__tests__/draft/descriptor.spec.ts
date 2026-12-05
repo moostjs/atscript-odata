@@ -312,4 +312,31 @@ describe("draft descriptor on OData v2", () => {
       insertable: true,
     });
   });
+
+  it("refuses a node whose route ends at another root than the one it is activated through", () => {
+    const VIA = `@${VOCABULARY.Common}.DraftActivationVia`;
+    // The fixture's leg names its voyage: the route agrees.
+    expect(sadl().entitySets.ZC_VoyageLegTP!.annotations[VIA]).toEqual([
+      "ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/ZC_VoyageTP",
+    ]);
+    expect(draftDescriptor(sadl(), "ZC_VoyageLegTP")?.refused).toEqual({});
+    const via = (...names: string[]) =>
+      changed(sadl(), (m) => {
+        m.entitySets.ZC_VoyageLegTP!.annotations[VIA] = names.map(
+          (name) => `ZVOYAGE_SRV.ZVOYAGE_SRV_Entities/${name}`,
+        );
+      });
+    const why =
+      "its composition parents lead to the draft root ZC_VoyageTP, but it is activated through ZC_CrewTP";
+    expect(draftDescriptor(via("ZC_CrewTP"), "ZC_VoyageLegTP")?.refused).toEqual({
+      insert: why,
+      update: why,
+      delete: why,
+    });
+    // One of several, or a name that is no draft root (a value help's), says nothing against it.
+    expect(draftDescriptor(via("ZC_CrewTP", "ZC_VoyageTP"), "ZC_VoyageLegTP")?.refused).toEqual({});
+    expect(draftDescriptor(via("I_DraftAdministrativeData"), "ZC_VoyageLegTP")?.refused).toEqual(
+      {},
+    );
+  });
 });
