@@ -44,6 +44,9 @@ interface Coverage {
  * without the raw annotations. The result is a model in its own right: nothing in it refers to an
  * element that was left out. The given model is not changed.
  *
+ * Without `entitySets`, the complex and enumeration types the generated types leave out (the
+ * draft machinery's) are left out; everything else stays.
+ *
  * With `entitySets`:
  * - entity sets, entity types, complex types and enumerations outside the closure are left out
  * - a navigation to an entity type that was left out is left out, and so is a navigation binding
@@ -82,8 +85,13 @@ export function pruneByPlan(
   plan: ServicePlan | undefined,
   entitySets: string[] | undefined,
 ): ServiceModel {
-  const coverage = plan && entitySets ? coverageOf(plan) : undefined;
-  const covers = (kind: keyof Coverage, name: string) => !coverage || coverage[kind].has(name);
+  const planned = plan && coverageOf(plan);
+  // Without a selection every entity set and type stays, and of the complex and enumeration types
+  // those the plan leaves out (the draft machinery's) go.
+  const covers = (kind: keyof Coverage, name: string) =>
+    !planned ||
+    (!entitySets && kind !== "complexTypes" && kind !== "enumTypes") ||
+    planned[kind].has(name);
 
   const usedDefinitions = new Set<string>();
   const seen = (type: TypeRef) => {
@@ -167,7 +175,9 @@ export function pruneByPlan(
     annotations: {},
   };
   pruned.typeDefinitions = mapRecord(model.typeDefinitions, (definition, name) =>
-    !coverage || usedDefinitions.has(name) ? withoutAnnotations(definition) : undefined,
+    !planned || !entitySets || usedDefinitions.has(name)
+      ? withoutAnnotations(definition)
+      : undefined,
   );
   delete pruned.detachedAnnotations;
   const valueHelps = plan && model.valueHelpServices && boundValueHelps(model, plan);

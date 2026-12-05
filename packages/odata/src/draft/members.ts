@@ -1,5 +1,5 @@
 import { structuredMembers } from "../codec/types";
-import type { EntitySetModel, OperationModel, ServiceModel } from "../edm/model";
+import type { EntitySetModel, OperationModel, ServiceModel, TypeRef } from "../edm/model";
 import { isObject, own, typeChain, VOCABULARY } from "../edm/names";
 import { answersTo } from "../edm/operations";
 
@@ -144,20 +144,28 @@ export function isDraftMember(model: ServiceModel, entityType: string, name: str
 /**
  * The types the draft machinery of a model is made of: the entity types its navigations lead
  * to (`DraftAdministrativeData`'s), never a draft-enabled one (`SiblingEntity`'s), and the
- * complex and enumeration types of its properties (SAP CAP's `DraftMessages`). Generation leaves
- * them out unless something else references them.
+ * complex and enumeration types of its properties (SAP CAP's `DraftMessages`) and of the draft
+ * operations' returns and parameters (RAP-on-v2's `DummyFunctionImportResult`, SADL's
+ * `DraftValidationResult`). Generation leaves them out unless something else references them.
  */
 export function draftMachineryTypes(model: ServiceModel): ReadonlySet<string> {
   const types = draftTypes(model);
   const machinery = new Set<string>();
+  const add = (type: TypeRef | undefined) => {
+    if (type?.kind === "complex" || type?.kind === "enum") machinery.add(type.name);
+  };
   for (const [entityType, { hidden }] of types) {
     const members = structuredMembers(entityType, "entity", model);
     for (const name of hidden) {
       const target = own(members?.navigations, name)?.target;
       if (target !== undefined && !types.has(target)) machinery.add(target);
-      const type = own(members?.properties, name)?.type;
-      if (type?.kind === "complex" || type?.kind === "enum") machinery.add(type.name);
+      add(own(members?.properties, name)?.type);
     }
+  }
+  for (const operation of model.operations) {
+    if (!operation.draft) continue;
+    add(operation.returnType?.type);
+    for (const parameter of operation.parameters) add(parameter.type);
   }
   return machinery;
 }

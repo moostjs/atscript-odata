@@ -107,7 +107,31 @@ describe("what an app sees of a draft-enabled set", () => {
       // `DraftAdministrativeData` (SAP CAP), `I_DraftAdministrativeDataType` (RAP, SADL), and
       // the type of SAP CAP's `DraftMessages`; the gates of the draft steps (RAP v2's `Prepare_ac`).
       expect(text).not.toMatch(/DraftAdministrativeData|DRAFT_|DraftUUID|Prepare_ac|Edit_ac/);
+      // The draft operations' own types: RAP-on-v2's Prepare and Discard return, SADL's Validation.
+      expect(text).not.toMatch(/DummyFunctionImportResult|DraftValidationResult/);
+      // Nor does a model shipped without a selection hold them.
+      const shipped = pruneModel(model);
+      expect(Object.keys(shipped.complexTypes)).not.toEqual(
+        expect.arrayContaining(["cds_zui_kites.DummyFunctionImportResult"]),
+      );
+      expect(planService(shipped, { service: "svc" }).interfaces).toEqual(
+        planService(model, { service: "svc" }).interfaces,
+      );
     }
+    // A business action returning the same type keeps it.
+    const launch = changed(rapV2(), (m) => {
+      const prepare = m.operations.find((op) => op.name === "ZC_KiteTPPrepare")!;
+      const { draft: _draft, available: _gate, ...business } = prepare;
+      m.operations.push({
+        ...business,
+        name: "ZC_KiteTPLaunch",
+        localName: "ZC_KiteTPLaunch",
+        importName: "ZC_KiteTPLaunch",
+      });
+    });
+    expect(printAs(planService(launch, { service: "svc" }))).toContain(
+      "export interface DummyFunctionImportResult",
+    );
     // A business action's gate is a field as any other.
     expect(printAs(planService(sadl(), { service: "svc" }))).toMatch(/Activate_ac\?: boolean/);
     // Named in a selection, a set of them is not generated either: the report says why.
