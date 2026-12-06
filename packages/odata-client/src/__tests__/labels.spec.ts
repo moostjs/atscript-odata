@@ -10,7 +10,7 @@ const V4_ROOT = "/odata/v4/catalog";
 const V2_ROOT = "/sap/opu/odata/sap/ZDEMO_PRODUCTS_SRV";
 
 const uuid = (i: number): string => `6f1c2a52-0e4b-4f43-9d0c-${String(i).padStart(12, "0")}`;
-/** As many codes as atscript-ui asks for in one lookup (since 0.1.208). */
+/** As many codes as atscript-ui asks for in one lookup. */
 const CODES = Array.from({ length: 50 }, (_, i) => uuid(i));
 /** Twice as many: a filter of them is too long for a GET. */
 const MANY = Array.from({ length: 100 }, (_, i) => uuid(i));

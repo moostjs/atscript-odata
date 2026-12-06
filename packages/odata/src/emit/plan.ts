@@ -1226,7 +1226,7 @@ class Planner {
         conditions.push({ field: listed, host: { type: node.name, field: local } });
       }
       // A read-only (computed) sibling is written too: atscript-ui's pick fills a `@meta.readonly`
-      // field (since 0.1.191), as the text next to a code.
+      // field, as the text next to a code.
       if (parameter.kind !== "In" && !fills.has(local)) fills.set(local, listed);
     }
     // The code's text is the picked row's text of its key: the committed field's own text
@@ -1249,7 +1249,7 @@ class Planner {
     // Values must not repeat: the field is the only key of the list, or every other key member is
     // pinned by a constant, or (in a picker, not a dropdown, which commits a value, not a row, and
     // shows no columns) pinned by a host field the pick writes back or shown as a column, which
-    // tells the rows apart (atscript-ui's VH6 since 0.1.191).
+    // tells the rows apart (atscript-ui's VH6).
     const pinned = (member: string, dropdown: boolean) =>
       conditions.some((c) => {
         if (c.field !== member) return false;
