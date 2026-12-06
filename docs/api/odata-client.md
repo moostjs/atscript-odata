@@ -389,8 +389,6 @@ function pageOf<T extends AtscriptClientShape>(client: ClientLike<T>, batch: ODa
 }
 ```
 
-A second parameter of `Record<never, never>`, which these signatures showed before 0.0.5, still compiles, but leaves the writes untyped: pass the type again.
-
 ### `ODataClientBatch`
 
 ```ts

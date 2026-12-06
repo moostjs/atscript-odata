@@ -287,9 +287,9 @@ annotate Order {
 
 A block like this changes `Order` itself, for every host, and it stays on the live type at runtime (see [Live Metadata](./live-metadata#your-annotate-blocks)). Import the file with your blocks once at startup, before the first table, form or space is created (`import "./odata/sales-ui.as"` in `main.ts`, and in the server's entry).
 
-Atscript warns when a `.as` file uses a type without loading the blocks that annotate it, since that file's build could miss them. The generated file cannot import yours, so the plugin lists it in Atscript's [`generated` config](https://atscript.dev/packages/typescript/configuration#generated) (Atscript 0.2.33). The generated file's own uses of `Order`, such as another generated type that references it, then don't trigger the warning that the block "applies only in builds including this file". A `.as` file of yours that uses `Order` without importing the file with your blocks, directly or not, still gets it.
+Atscript warns when a `.as` file uses a type without loading the blocks that annotate it, since that file's build could miss them. The generated file cannot import yours, so the plugin lists it in Atscript's [`generated` config](https://atscript.dev/packages/typescript/configuration#generated). The generated file's own uses of `Order`, such as another generated type that references it, then don't trigger the warning that the block "applies only in builds including this file". A `.as` file of yours that uses `Order` without importing the file with your blocks, directly or not, still gets it.
 
-Export the block, and such a file imports `Order` from yours instead (Atscript 0.2.34). `export annotate Order { … }` applies the block and re-exports `Order` from your file. A `.as` file that imports `Order` from there gets the annotated type: the same `Order`, not a copy, and no such warning.
+Export the block, and such a file imports `Order` from yours instead. `export annotate Order { … }` applies the block and re-exports `Order` from your file. A `.as` file that imports `Order` from there gets the annotated type: the same `Order`, not a copy, and no such warning.
 
 ```atscript
 // src/odata/sales-ui.as

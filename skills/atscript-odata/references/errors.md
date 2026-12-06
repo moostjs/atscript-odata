@@ -70,7 +70,7 @@ Form: put `entry.message` at `errors[entry.path]` for entries with a `path` (`As
 
 - Message is generic, translated by `code` (Moost translator); the service's text stays in `cause`. Service `400`/`409` texts DO reach the caller.
 - moost-db logs every `5xx` it answers (topic `moost-db`) with the cause; `503` as a warning.
-- No options, no interceptor: `@UseODataErrors`, `odataErrorInterceptor`, `ODataUpstreamError` and `UPSTREAM_*` codes no longer exist (removed with atscript-db 0.1.197).
+- Nothing to set up: no options, no interceptor.
 
 ## Rules
 

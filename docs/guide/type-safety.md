@@ -56,7 +56,7 @@ const rows = await coffees.query({ controls: { $select: ["ID", "name", "soldKg"]
 await coffees.update({ ID: 1, soldKg: 2 }); // compile error: soldKg is the view's, not a field of Coffee
 ```
 
-The explicit `odata.client<typeof CoffeeRow, typeof roastery.Coffee>(CoffeeRow)` still compiles, but is not needed. In generic code a `T` does not resolve `WriteOf<T>`: a function that writes an `InsertOf<T>` through a client takes an `ODataClient<T, T>`.
+The explicit `odata.client<typeof CoffeeRow, typeof roastery.Coffee>(CoffeeRow)` compiles too, but is not needed. In generic code a `T` does not resolve `WriteOf<T>`: a function that writes an `InsertOf<T>` through a client takes an `ODataClient<T, T>`.
 
 ## On Node: a Moost server, a script or a job
 
@@ -122,7 +122,7 @@ The editor completes what is checked: field names in a filter, the operators tha
 A literal `$select` narrows the rows to the fields it names: in `query`, `pages` and `one` of the browser client, in `findMany`, `findOne` and the other reads of a server's table. The rows of `aggregate()` are its grouped fields and aliases. An aggregate that can be `null` is typed `| null`: every one but a count in a `$groupBy: []` read, and those of an optional field (see [Aggregation](./aggregation#what-is-sent)). A query built at run time (a value typed `AggregateQuery`, a `$groupBy` typed `string[]`) does not compile as it is: cast it, `aggregate(query as never)`, and its rows are `Record<string, unknown>`.
 
 ::: tip `decimal` and `long` fields
-An `Edm.Decimal` is a `decimal` and an `Edm.Int64` a `long`: both are strings, as they are on the wire and in your rows (a long's digits stay exact beyond 2^53). Pass one as a string in a filter or a write (`{ price: { $gte: "10" } }`, `{ views: { $gte: "9007199254740993" } }`): a number is a compile error, and a write of a long refuses one at runtime too. Any string is assignable to them; a type-only mark tells them from a plain `string`, which is how `sum` and `avg` take a decimal or a long but no text. The `sum`, `min` and `max` of a decimal are decimal strings too, typed `decimal`, and the `avg` of a decimal or a long is one typed `DecimalText`, which `@atscript/db-client` and `@atscript/db` export (see [Aggregation](./aggregation#what-is-sent)): convert one (`Number(row.revenue)`) before doing arithmetic. Remove a `declare type decimal = string` of your own, which earlier versions needed: it now collides with Atscript's.
+An `Edm.Decimal` is a `decimal` and an `Edm.Int64` a `long`: both are strings, as they are on the wire and in your rows (a long's digits stay exact beyond 2^53). Pass one as a string in a filter or a write (`{ price: { $gte: "10" } }`, `{ views: { $gte: "9007199254740993" } }`): a number is a compile error, and a write of a long refuses one at runtime too. Any string is assignable to them; a type-only mark tells them from a plain `string`, which is how `sum` and `avg` take a decimal or a long but no text. The `sum`, `min` and `max` of a decimal are decimal strings too, typed `decimal`, and the `avg` of a decimal or a long is one typed `DecimalText`, which `@atscript/db-client` and `@atscript/db` export (see [Aggregation](./aggregation#what-is-sent)): convert one (`Number(row.revenue)`) before doing arithmetic.
 :::
 
 ## Typed screen configs

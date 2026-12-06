@@ -30,6 +30,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 ## What your app sees {#what-your-app-sees}
 
 - **No draft in the models.** The generated types and `/meta` (a set's description, which Atscript UI reads) carry no `IsActiveEntity`, no other draft field, no draft relation and no draft action. The key is the business key: `one()`, `findById()` and a row's URL take it. A filter, sort or selection that names `IsActiveEntity` or another draft field (an untyped call) is refused as an unknown field.
+- **No draft machinery.** The draft machinery's own types and sets (`DraftAdministrativeData`, `I_DraftAdministrativeData`, the type of SAP CAP's draft messages, types only the draft actions return) aren't generated, and neither are the OData v2 fields that gate the draft actions (`Edit_ac`, RAP's `Prepare_ac`, a draft copy's `Copy_ac`). An `entitySets` selection that names such a set lists it in the [trailer](./generating-models#the-trailer-what-the-types-cannot-express).
 - **Saved rows only.** Reads and counts never return a draft, yours or anyone's.
 - **The usual writes in `crud`**, so Atscript UI offers New, Edit and Delete as on any other set.
 - **A save's answer.** `insertedId` is the key the service gave the row, also when it numbers rows only on save; an update answers `{ matchedCount: 1, modifiedCount: 1 }`.
@@ -102,10 +103,6 @@ POST  OrderSetActivation?OrderId='4500000001'&DraftUUID=guid'<the draft's>'&IsAc
 - **SAP CAP**, on OData v4 and through its OData v2 adapter, through the engine, the browser client and the Moost server; with `cds.fiori.draft_new_action` through the engine and the Moost server.
 - **SAP's Fiori mock server** ([`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core)) with RAP-shaped OData v4 metadata, and with BOPF-shaped OData v2 metadata whose draft steps answer as SAP's own v2 mock does (a new `DraftUUID` on Edit).
 - **RAP, BOPF drafts and RAP on OData v2** are built to SAP's documented draft protocol and to what SAP's own clients send (the UI5 OData V4 and V2 models, SAP Fiori elements), but they haven't run on a live system yet. If a save behaves differently on yours, please [open an issue](https://github.com/moostjs/atscript-odata/issues).
-
-## Upgrading {#upgrading}
-
-Regenerate your models (`asc -f dts`, or your build). Draft-enabled sets lose `IsActiveEntity`, `HasActiveEntity`, `HasDraftEntity`, `DraftUUID` and the other draft fields, and the `DraftAdministrativeData` and `SiblingEntity` relations. Their key changes to the business key alone (`ID`, not `ID` and `IsActiveEntity`). Drop `IsActiveEntity` from your keys and filters. The draft machinery's own types and sets (`DraftAdministrativeData`, `I_DraftAdministrativeData`, the type of SAP CAP's draft messages, types only the draft actions return) and the OData v2 fields that gate the draft actions (`Edit_ac`, RAP's `Prepare_ac`, a draft copy's `Copy_ac`) are no longer generated either.
 
 ## DOs and DON'Ts
 
