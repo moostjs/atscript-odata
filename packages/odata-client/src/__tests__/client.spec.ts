@@ -90,6 +90,7 @@ const CLIENT_SURFACE = [
   "metaStore",
   "one",
   "pages",
+  "preflight",
   "query",
   "remove",
   "replace",

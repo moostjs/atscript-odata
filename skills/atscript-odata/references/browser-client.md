@@ -110,6 +110,7 @@ const { sales } = await odata.connect();
 | `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()`          | Built from the live model; same shape as Moost DB `/meta`              |
 | `query()`, `count()`, `pages()`, `one()`                              | OData reads; `one()` → `null` for a missing entity                     |
 | `insert()`, `update()`, `replace()`, `remove()`                       | OData writes where allowed ([writes.md](writes.md))                    |
+| `preflight(data, mode)`                                               | A write's checks, no request ([writes.md](writes.md#preflight))        |
 | `aggregate()`                                                         | One v4 `$apply` ([aggregation.md](aggregation.md))                     |
 | `geoSearch()`, `geoPages()`, `actionOnQuery()`, `countActionTarget()` | Reject: `ClientError` 400 `NOT_SUPPORTED`                              |
 | `action()`, `getActionForm()`, `availableActions()`, `$actions`       | The set's bound operations: see [operations.md](operations.md#browser) |

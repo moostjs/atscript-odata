@@ -297,6 +297,29 @@ describe("the browser client, typed by the generated types", () => {
     void Coffees.update({ ID: 1, stockKg: "5" });
   });
 
+  it("compiles preflight typed by the write of each mode, answering the payload's type", async () => {
+    const draft = await Cafes.preflight({ name: "Kiosk", country_code: "NL" }, "insert");
+    expectTypeOf(draft).toEqualTypeOf<{ name: string; country_code: string }>();
+    const patches = await Cafes.preflight([{ ID: 1, city: null }], "patch");
+    expectTypeOf(patches).toEqualTypeOf<{ ID: number; city: null }[]>();
+    await Cafes.preflight({ ID: 1, name: "Kiosk", country_code: "NL", __etag: "W/1" }, "replace");
+  });
+
+  it("P23p preflight: a payload the write of its mode does not take, or no write mode", () => {
+    // @ts-expect-error nmae
+    void Cafes.preflight({ nmae: "Kiosk" }, "insert");
+    // @ts-expect-error 5
+    void Cafes.preflight({ name: 5 }, "insert");
+    // @ts-expect-error "5"
+    void Coffees.preflight({ ID: 1, stockKg: "5" }, "patch");
+    // A patch is no whole row: what passes as "patch" fails as "replace".
+    void Cafes.preflight({ ID: 1, city: "Delft" }, "patch");
+    // @ts-expect-error name, country_code
+    void Cafes.preflight({ ID: 1, city: "Delft" }, "replace");
+    // @ts-expect-error upsert
+    void Cafes.preflight({ ID: 1 }, "upsert");
+  });
+
   it("P24 read by key: a key of the wrong type", () => {
     // @ts-expect-error "abc"
     void Orders.one("abc");

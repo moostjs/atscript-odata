@@ -54,6 +54,7 @@ A client of a live service connects before its first call (see [`ODataClientOpti
 | `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()`             | Built from the service model and the entity set's type ([`buildMeta`](#buildmeta))         |
 | `query()`, `count()`, `pages()`, `one()`                                 | OData reads; `one()` resolves `null` for a missing entity                                  |
 | `insert()`, `update()`, `replace()`, `remove()`                          | OData writes where the entity set allows them; see [Writes and concurrency](/guide/writes) |
+| `preflight(data, mode)`                                                  | A write's checks without the request; see [Checking a write](/guide/writes#preflight)      |
 | `aggregate()`                                                            | One OData v4 `$apply` request; see [Aggregation](/guide/aggregation)                       |
 | `geoSearch()`, `geoPages()`, `actionOnQuery()`, `countActionTarget()`    | Reject with `ClientError` 400 `NOT_SUPPORTED`, no call made                                |
 | `action()`, `getActionForm()`, `availableActions()`, `$actions` on reads | The operations bound to the set's type, with `operations` (see below)                      |

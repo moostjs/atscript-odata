@@ -543,6 +543,12 @@ describe("writing through a view", () => {
     expect(result).toEqual({ matchedCount: 1, modifiedCount: 1 });
     expect(net.calls.at(-1)).toMatchObject({ method: "PATCH" });
     expect(JSON.parse(net.calls.at(-1)!.body!)).toEqual({ name: "Sidamo" });
+    // preflight answers the payload as the write sends it: without the view's own fields.
+    const calls = net.calls.length;
+    expect(
+      await odata.client(CoffeeRow as never).preflight({ ID: 1, soldKg: 99 } as never, "patch"),
+    ).toEqual({ ID: 1 });
+    expect(net.calls).toHaveLength(calls);
   });
 
   it("refuses writes through a view that is not @db.view.writable", async () => {
@@ -553,6 +559,9 @@ describe("writing through a view", () => {
       () => client.insert({ name: "x" } as never),
       () => client.update({ ID: 1, name: "x" } as never),
       () => client.remove(1 as never),
+      () => client.preflight({ name: "x" } as never, "insert"),
+      () => client.preflight({ ID: 1, name: "x" } as never, "patch"),
+      () => client.preflight({ ID: 1, name: "x" } as never, "replace"),
     ]) {
       const error = (await rejection(write)) as ClientError;
       expect(error.status).toBe(400);

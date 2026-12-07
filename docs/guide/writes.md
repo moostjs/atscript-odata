@@ -84,7 +84,7 @@ Without `$batch` (the space's or the registration's `batch: false`, `{ batch: fa
 
 ## What the service maintains is not sent
 
-- **Computed properties** (`Core.Computed`, v2 `StoreGeneratedPattern`, `sap:creatable` and `sap:updatable` false, and a key a create never sets: an OData v2 `sap:creatable="false"` alone) are never sent. A computed scalar carries [`@db.default.store`](./annotations#db-default-store) (the service fills it) next to its [`@meta.readonly`](./annotations#meta-readonly) in the generated type: a create form shows it read-only, and neither the form, the client's preflight nor the server's validation demands it. A key the service assigns comes back in `insertedId`.
+- **Computed properties** (`Core.Computed`, v2 `StoreGeneratedPattern`, `sap:creatable` and `sap:updatable` false, and a key a create never sets: an OData v2 `sap:creatable="false"` alone) are never sent. A computed scalar carries [`@db.default.store`](./annotations#db-default-store) (the service fills it) next to its [`@meta.readonly`](./annotations#meta-readonly) in the generated type: a create form shows it read-only, and neither the form, the client's [preflight](#preflight) nor the server's validation demands it. A key the service assigns comes back in `insertedId`.
 - **A GUID the service fills in when left out** (`Core.ComputedDefaultValue`, SAP CAP's `cuid` keys) carries [`@db.default.uuid`](./annotations#db-default-uuid): a create without it gets one from the table layer (server) or leaves it to the service (browser), and a given one is sent.
 - **A number an SAP service declares `Nullable="false"`** (SAP Gateway, RAP; not a key, a foreign key, a `Mandatory` property or one the entity set requires on create) carries `@db.default.store` without `@meta.readonly`: a create without it leaves it to the service, which stores 0, and a given one is sent. A replace that leaves it out sets it to 0, as a PUT resets what it leaves out. An update still refuses an empty one, as SAP does.
 - **A property set on create only** (`Core.Immutable`, an OData v2 `sap:updatable="false"` alone) carries [`@db.writable.create`](./annotations#db-writable-create), **one never set on create** (an OData v2 `sap:creatable="false"` alone) [`@db.writable.update`](./annotations#db-writable-update). A create form shows an update-only property read-only and never sends it; an edit form does the same with a create-only one. A replace doesn't need a create-only property, even a non-nullable one: the `PUT` leaves it out and the service keeps its value. A create's `null` for an update-only property counts as not set.
@@ -116,6 +116,29 @@ On OData v4, an entity of a type that takes part in inheritance (it has a base t
 The browser client answers a write the set does not allow with the body a Moost server answers: `400` `NOT_SUPPORTED`, one entry at `""` with the reason ("OrderSet does not allow deleting entities"). It also refuses `onConflict: "ignore"` (`400` `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict`). The rule of which writes a set allows is one function, `writeRefusal` of `@atscript/odata`, used by both hosts on the live `$metadata`: `crud` in the metadata of both lists the same writes, and Atscript UI shows no button that cannot work. A write the live service stopped allowing is refused the same way (see [Moost Server](./server#sets-gone-or-changed-live)).
 
 Collections are written as a whole (a plain array, or `$replace`): OData has no operator for part of one. A complex value in an update on the server replaces the stored value, the members it leaves out sent as `null`, unless the field carries [`@db.patch.strategy "merge"`](./annotations#db-patch-strategy), which keeps the members a patch leaves out.
+
+## Checking a write without sending it {#preflight}
+
+The browser client's `preflight(data, mode)` runs the checks of a write and sends nothing: `"insert"` those of `insert()`, `"patch"` those of `update()`, `"replace"` those of `replace()`. It takes one row or an array, as the write does, and throws what the write would throw, with the same entries and paths: a write the set does not allow, the refusals in the table above, and a payload the type rejects (`ClientValidationError`, by field).
+
+Use it to check data before the step that saves it, such as the first page of a wizard. A save runs these checks itself, so there is no need to call it right before `insert()` or `update()`.
+
+```ts
+import { ClientValidationError } from "@atscript/db-client";
+
+try {
+  await orders.preflight(draft, "insert"); // no request
+  goToNextStep();
+} catch (error) {
+  if (error instanceof ClientValidationError)
+    showErrors(error.errors); // [{ path: "Country", message }]
+  else throw error;
+}
+```
+
+It returns the payload as the write sends it: text upper-cased where the service declares it (the type's [`@normalize.uppercase`](./annotations#normalize)), a `$replace` as the plain array, a view's own fields left out. The version token is not in it: the write sends the row's `__etag` (or `$cas`) as the `If-Match` header, not in the body. Properties the service maintains are still in it; the request leaves them out ([above](#what-the-service-maintains-is-not-sent)).
+
+Behind a Moost server the browser uses Atscript DB's own client, whose [`preflight`](https://db.atscript.dev/http/client#preflight) runs its checks and keeps the version in the payload (a `$cas` moved into the version field), as its request carries it.
 
 ## Version tokens
 

@@ -231,6 +231,7 @@ The registration's `language` (from the models, or given) is the language the `$
 | `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()` | Built from the live model and the entity set's type                         |
 | `query()`, `count()`, `pages()`, `one()`                     | OData reads; `one()` resolves `null` for a missing entity                   |
 | `insert()`, `update()`, `replace()`, `remove()`              | OData writes where the set allows them ([Writes](./writes))                 |
+| `preflight()`                                                | A write's checks without the request ([Writes](./writes#preflight))         |
 | `aggregate()`                                                | One OData v4 `$apply` request ([Aggregation](./aggregation))                |
 | `geoSearch()`, `geoPages()`                                  | Reject: `ClientError` 400, `NOT_SUPPORTED`                                  |
 | `action()`, `availableActions()`, `getActionForm()`          | The operations bound to the set ([Operations](./operations#in-the-browser)) |

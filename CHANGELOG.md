@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Ecosystem round 34: Atscript 0.2.43, Atscript DB 0.1.221, Atscript UI 0.1.218, Moost 0.7.21 and Wooks 0.8.14; uniqu stays. Atscript DB's search excerpts (`$snippet`) are refused on both hosts, as OData's `$search` returns no matched passages ([Limitations](https://odata.atscript.dev/guide/limitations#by-design)).
+
+### Added
+
+- `preflight(data, mode)` on the browser client, as on Atscript DB's client: the checks `insert()` (`"insert"`), `update()` (`"patch"`) or `replace()` (`"replace"`) runs before it sends anything, run without sending. It throws what the write would throw, with the same entries and paths (a write the set or a read-only view refuses, a `$cas` the set cannot compare, what OData cannot express, a payload the type rejects), and returns the payload as the write sends it. Unlike Atscript DB's client, the version token is not in that payload: the write sends it as `If-Match`. See [Checking a write without sending it](https://odata.atscript.dev/guide/writes#preflight).
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript 0.2.43 (`@atscript/core`, `@atscript/typescript`), Atscript DB 0.1.221 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.218 (`@atscript/ui`), Moost 0.7.21 (`moost`, `@moostjs/event-http`) and Wooks 0.8.14 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript DB 0.1.221's client is the one with `preflight`, and its packages ask for the rest of this round. uniqu 0.4.0 (`@uniqu/core`) stays. Build your models with `unplugin-atscript` 0.2.43.
+
 ## 0.0.16 (2026-12-05)
 
 ### Added

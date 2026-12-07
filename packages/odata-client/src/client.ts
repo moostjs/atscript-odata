@@ -140,8 +140,18 @@ type Controls = Record<string, unknown>;
 
 type Row = Record<string, unknown>;
 
-/** The modes of db-client's write preflight. */
+/** The modes of db-client's write preflight: `insert`, `update` (`patch`) and `replace`. */
 type PreflightMode = "insert" | "patch" | "replace";
+
+/** One row of a write, checked: what is sent, and for an update or replace by which key and token. */
+interface PreparedRow {
+  /** The row as it is sent: an update's key goes into the URL, the rest into the body. */
+  row: Row;
+  /** The key of the entity an update or replace writes. */
+  key?: Row;
+  /** The version token an update or replace row carried, sent as `If-Match`. */
+  version?: string;
+}
 
 /** Controls a table sends that mean nothing to a read here; they are accepted and ignored. */
 const IGNORED_CONTROLS = ["$actions"];
@@ -390,7 +400,6 @@ class ODataEntityClient implements ClientLike<
     opts?: ODataClientCallOptions & { onConflict?: "ignore" | "error"; returning?: true },
   ): Promise<any> {
     return this.guarded(opts, async (call) => {
-      this.allow("insert");
       if (opts?.onConflict === "ignore") {
         throw new ODataQueryError(
           "UNSUPPORTED_CONTROL",
@@ -398,17 +407,9 @@ class ODataEntityClient implements ClientLike<
           { path: "$onConflict" },
         );
       }
-      const many = Array.isArray(data);
-      if (many) this.single(call, "insert");
-      data = this.writable(data);
-      const items: unknown[] = many ? data : [data];
-      items.forEach((item, index) =>
-        checkCas(item, many ? `[${index}].` : "", "a create is not compared with a version"),
-      );
-      // The service issues the ETag: a token given with a new entity means nothing.
-      const rows = this.asRows(await this.preflight(data, "insert")).map((row) =>
-        this.withoutToken(row),
-      );
+      if (Array.isArray(data)) this.single(call, "insert");
+      const { many, rows: prepared } = await this.prepareWrite("insert", data);
+      const rows = prepared.map(({ row }) => row);
       const members = membersOf(this.service.model, this.entitySet);
       const key = this.describe().key;
       const idOf = (row: Row, result: ODataWriteResult) =>
@@ -484,6 +485,22 @@ class ODataEntityClient implements ClientLike<
       );
       if (!matched) throw notFound();
       return { deletedCount: 1 };
+    });
+  }
+
+  /**
+   * The checks `insert` (`"insert"`), `update` (`"patch"`) or `replace` (`"replace"`) runs before
+   * it sends anything, run without writing: the same steps in the same order, throwing the error
+   * the write would throw ({@link prepareWrite}). Takes one row or an array, as the write does.
+   *
+   * Returns the payload as the write sends it: normalized, `$replace` as the array, the view's
+   * own fields left out. Unlike db-client, the version token (`__etag`, or `$cas`) is not in it:
+   * the write sends it as `If-Match`.
+   */
+  preflight(data: any, mode: PreflightMode): Promise<any> {
+    return this.guarded(undefined, async () => {
+      const { many, rows } = await this.prepareWrite(mode, data);
+      return many ? rows.map(({ row }) => row) : rows[0]!.row;
     });
   }
 
@@ -781,12 +798,56 @@ class ODataEntityClient implements ClientLike<
   }
 
   /**
-   * db-client's write preflight: the type's `@normalize.*` applied, then validated in `mode`
+   * What a write of `mode` checks and prepares before it sends anything, in this order, for the
+   * writes and {@link preflight}: {@link allow}; the view's own fields taken out
+   * ({@link writable}); `$cas` refused on an insert, an update's or replace's version token taken
+   * out (`versionOf`) and what OData cannot express refused or translated (`writableRow`);
+   * {@link validated}; then an insert's token dropped, an update's or replace's key taken (`keyOf`).
+   *
+   * @throws what the write throws, before any call.
+   */
+  private async prepareWrite(
+    mode: PreflightMode,
+    data: unknown,
+  ): Promise<{ many: boolean; rows: PreparedRow[] }> {
+    this.allow(mode === "patch" ? "update" : mode);
+    const many = Array.isArray(data);
+    const at = (index: number) => (many ? `[${index}].` : "");
+    const items = this.asRows(this.writable(data));
+    const one = (rows: unknown[]) => (many ? rows : rows[0]);
+    if (mode === "insert") {
+      items.forEach((item, index) =>
+        checkCas(item, at(index), "a create is not compared with a version"),
+      );
+      const rows = this.asRows(await this.validated(one(items), mode));
+      // The service issues the ETag: a token given with a new entity means nothing.
+      return { many, rows: rows.map((row) => ({ row: this.withoutToken(row) })) };
+    }
+    const members = membersOf(this.service.model, this.entitySet);
+    // Refused before the validation: its own messages would not say why OData cannot do it.
+    const translated = items.map((item, index) => {
+      const { row, version } = versionOf(item, this.token, at(index));
+      return { row: writableRow(row, members, mode === "patch", at(index)), version };
+    });
+    const rows = this.asRows(await this.validated(one(translated.map(({ row }) => row)), mode));
+    const { key } = this.describe();
+    return {
+      many,
+      rows: rows.map((row, index) => ({
+        row,
+        key: keyOf(row, key, this.entitySet, at(index)),
+        version: translated[index]!.version,
+      })),
+    };
+  }
+
+  /**
+   * db-client's checks of a payload: the type's `@normalize.*` applied, then validated in `mode`
    * against the metadata's type. What it returns is what is sent.
    *
    * @throws ClientValidationError before any call.
    */
-  private async preflight(data: unknown, mode: PreflightMode): Promise<unknown> {
+  private async validated(data: unknown, mode: PreflightMode): Promise<unknown> {
     const validator = await this.getValidator();
     const prepared = validator.normalize(data, mode);
     validator.validate(prepared, mode);
@@ -837,30 +898,16 @@ class ODataEntityClient implements ClientLike<
     opts: ODataClientCallOptions | undefined,
   ): Promise<TDbUpdateResult> {
     return this.guarded(opts, async (call) => {
-      this.allow(mode);
-      const members = membersOf(this.service.model, this.entitySet);
+      if (Array.isArray(data)) this.single(call, mode);
       const patch = mode === "update";
-      const many = Array.isArray(data);
-      if (many) this.single(call, mode);
-      data = this.writable(data);
-      // Refused before the preflight: its own messages would not say why OData cannot do it.
-      const prepared = (many ? (data as unknown[]) : [data]).map((item: unknown, index: number) => {
-        const at = many ? `[${index}].` : "";
-        const { row, version } = versionOf(item, this.token, at);
-        return { row: writableRow(row, members, patch, at), version };
-      });
-      const translated = many ? prepared.map((item) => item.row) : prepared[0]!.row;
-      const rows = this.asRows(await this.preflight(translated, patch ? "patch" : "replace"));
-      const key = this.describe().key;
-      const targets = rows.map((row, index) => {
-        const identity = keyOf(row, key, this.entitySet, many ? `[${index}].` : "");
+      const { many, rows } = await this.prepareWrite(patch ? "patch" : "replace", data);
+      const { key } = this.describe();
+      const total: TDbUpdateResult = { matchedCount: 0, modifiedCount: 0 };
+      for (const [index, prepared] of rows.entries()) {
+        const { row, version } = prepared;
+        const identity = prepared.key!;
         // A partial update leaves the key to the URL; a replace sends the whole entity.
         const body = patch ? withoutKey(row, key) : row;
-        return { key: identity, body, version: prepared[index]!.version };
-      });
-      const total: TDbUpdateResult = { matchedCount: 0, modifiedCount: 0 };
-      for (const [index, target] of targets.entries()) {
-        const { key: identity, body, version } = target;
         const counted = await this.row(many, index, () =>
           version === undefined
             ? this.changeOne(mode, identity, body, call)
@@ -1206,6 +1253,9 @@ class ODataEntityClient implements ClientLike<
  *   exist. Arrays are written one by one and summed.
  * - `remove(id)` deletes one entity, by the key value or a key object → `{ deletedCount: 1 }`; an
  *   entity that does not exist is a `ClientError` 404 (`NOT_FOUND`), as moost-db answers it.
+ * - `preflight(data, mode)` runs what `insert` (`"insert"`), `update` (`"patch"`) or `replace`
+ *   (`"replace"`) checks before any call (below) without writing, and returns the payload as the
+ *   write sends it. The version token is not in it: the write sends it as `If-Match`.
  *
  * Refused before any call: a write the entity set does not allow (400 `NOT_SUPPORTED`, as a
  * Moost server answers it: the set is not insertable, updatable or deletable, or its draft steps

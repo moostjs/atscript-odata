@@ -44,6 +44,7 @@ On the list for later, without a date: JSON `$batch`, OData v2 analytical servic
 - **Mandatory filters are advisory.** Reads are sent without them, and a service that needs one answers `400` with its message. Atscript UI has no notion of a mandatory filter yet.
 - **Undeclared properties** (open types, dynamic properties) cannot be used.
 - **Reads through a navigation path** (`OrderSet('1')/Items`) are not used; a set that is not addressable is reached through `$expand` from its parent.
+- **No search excerpts.** OData's `$search` returns rows, not the passages that matched, so Atscript DB's `$snippet` is refused: `400` `NOT_SUPPORTED` on a Moost server, `400` with the entry `UNSUPPORTED_CONTROL` in the browser.
 
 **Relations**
 

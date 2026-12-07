@@ -1028,6 +1028,179 @@ describe("remove", () => {
 });
 
 /**
+ * `preflight(data, mode)`: what insert ("insert"), update ("patch") and replace ("replace") check
+ * and prepare before they send anything, run without sending. The writes run the same step, so a
+ * payload that passes is the one the write sends, and one that fails fails the write alike.
+ */
+describe("preflight", () => {
+  /** The errors a call rejects with, of the class it rejects with. */
+  const refusal = async (run: () => Promise<unknown>) => {
+    const error = (await rejection(run)) as ClientError;
+    return { type: error.constructor, status: error.status, errors: error.errors };
+  };
+
+  it('"insert": answers the row as insert() sends it, the token left out, and sends nothing', async () => {
+    const { client, net } = orders([
+      token("T"),
+      json({ d: orderWire("4500000009") }, { status: 201 }),
+    ]);
+    const draft = { CustomerId: "C1", Country: "DE", __etag: "mine" };
+    const prepared = await client.preflight(draft as never, "insert");
+    expect(prepared).toEqual({ CustomerId: "C1", Country: "DE" });
+    expect(draft.__etag).toBe("mine");
+    expect(net.calls).toEqual([]);
+    await client.insert(draft as never);
+    expect(bodyOf(net.calls[1])).toEqual(prepared);
+    // An array, as insert() takes it.
+    expect(await client.preflight([draft, { CustomerId: "C2" }] as never, "insert")).toEqual([
+      { CustomerId: "C1", Country: "DE" },
+      { CustomerId: "C2" },
+    ]);
+    expect(net.calls).toHaveLength(2);
+  });
+
+  it('"patch": normalized and translated as update() sends it, the key in the URL', async () => {
+    const { client, net } = rapItems([token("T"), empty(204)]);
+    const patch = { OrderNo: "d1", ItemNo: "0010", ScheduleNo: "001", Partner: "P1" };
+    const prepared = await client.preflight(patch, "patch");
+    expect(prepared).toEqual({ ...patch, OrderNo: "D1" });
+    expect(net.calls).toEqual([]);
+    await client.update(patch);
+    expect(log(net)[1]).toBe(
+      `PATCH ${RAP_ROOT}/order_items(OrderNo='D1',ItemNo='0010',ScheduleNo='001')`,
+    );
+    expect(bodyOf(net.calls[1])).toEqual({ Partner: prepared.Partner });
+
+    const trip = tripPin([]);
+    const people = clientOf(trip, "People", "Person");
+    expect(
+      await people.preflight(
+        [{ UserName: "russellwhyte", Emails: { $replace: ["russell@example.com"] } }],
+        "patch",
+      ),
+    ).toEqual([{ UserName: "russellwhyte", Emails: ["russell@example.com"] }]);
+    expect(trip.net.calls).toEqual([]);
+  });
+
+  it('"patch" and "replace": the version token is not in the payload, update() sends it as If-Match', async () => {
+    const etag = 'W/"read-by-the-form"';
+    const { client, net } = orders([token("T"), empty(204)]);
+    const row = { OrderId: "4500000001", Country: "FR" };
+    expect(await client.preflight({ ...row, __etag: etag } as never, "patch")).toEqual(row);
+    expect(await client.preflight({ ...row, $cas: { __etag: etag } } as never, "patch")).toEqual(
+      row,
+    );
+    expect(
+      await client.preflight({ ...row, CustomerId: "C1", __etag: etag } as never, "replace"),
+    ).toEqual({ ...row, CustomerId: "C1" });
+    expect(net.calls).toEqual([]);
+    await client.update({ ...row, $cas: { __etag: etag } } as never);
+    expect(net.calls[1]!.headers["if-match"]).toBe(etag);
+    expect(bodyOf(net.calls[1])).toEqual({ Country: "FR" });
+  });
+
+  it('"replace": answers the whole row as replace() sends it', async () => {
+    const { client, net } = customersV2([noToken(), empty(204)]);
+    const row = { CustomerID: "ALFKI", CompanyName: "Alfreds", City: "Berlin" };
+    const prepared = await client.preflight(row, "replace");
+    expect(prepared).toEqual(row);
+    expect(net.calls).toEqual([]);
+    await client.replace(row);
+    expect(bodyOf(net.calls[1])).toEqual(prepared);
+  });
+
+  it("throws what the write throws, with the same paths, one row or an array", async () => {
+    const { client, net } = orders([]);
+    const customers = customersV2([]);
+    const details = clientOf(northwindV2([]), "Order_Details", "Order_Detail");
+    const cases: [string, () => Promise<unknown>, () => Promise<unknown>, string[]][] = [
+      [
+        "an invalid insert",
+        () => client.preflight({ CustomerId: "C1", Country: "GERMANY" }, "insert"),
+        () => client.insert({ CustomerId: "C1", Country: "GERMANY" }),
+        ["Country"],
+      ],
+      [
+        "a required member left out of an insert",
+        () => client.preflight([{ CustomerId: "C1" }, { Country: "DE" }], "insert"),
+        () => client.insert([{ CustomerId: "C1" }, { Country: "DE" }]),
+        ["[1].CustomerId"],
+      ],
+      [
+        "an invalid patch",
+        () => client.preflight([{ OrderId: "1" }, { OrderId: "2", Country: "GERMANY" }], "patch"),
+        () => client.update([{ OrderId: "1" }, { OrderId: "2", Country: "GERMANY" }]),
+        ["[1].Country"],
+      ],
+      [
+        "a patch without the whole key",
+        () => details.preflight([{ ProductID: 2, Quantity: 2 }], "patch"),
+        () => details.update([{ ProductID: 2, Quantity: 2 }]),
+        ["[0].OrderID"],
+      ],
+      [
+        "a replace without a required member",
+        () => customers.client.preflight({ CustomerID: "ALFKI", City: "Berlin" }, "replace"),
+        () => customers.client.replace({ CustomerID: "ALFKI", City: "Berlin" }),
+        ["CompanyName"],
+      ],
+      [
+        "related entities in a replace",
+        () =>
+          customers.client.preflight({ CustomerID: "A", CompanyName: "A", Orders: [] }, "replace"),
+        () => customers.client.replace({ CustomerID: "A", CompanyName: "A", Orders: [] }),
+        ["Orders"],
+      ],
+      [
+        "a field operator in a patch",
+        () => customers.client.preflight({ CustomerID: "A", Fax: { $inc: 1 } } as never, "patch"),
+        () => customers.client.update({ CustomerID: "A", Fax: { $inc: 1 } } as never),
+        ["Fax"],
+      ],
+    ];
+    for (const [label, preflight, write, paths] of cases) {
+      const expected = await refusal(write);
+      expect(await refusal(preflight), label).toEqual(expected);
+      expect(
+        expected.errors.map((entry) => entry.path),
+        label,
+      ).toEqual(paths);
+    }
+    expect(net.calls).toEqual([]);
+    expect(customers.net.calls).toEqual([]);
+  });
+
+  it("refuses $cas where the write refuses it: on an insert, and on a set without a version token", async () => {
+    const { client, net } = customersV2([]);
+    const cases: [() => Promise<unknown>, () => Promise<unknown>, string][] = [
+      [
+        () =>
+          client.preflight({ CustomerID: "A", City: "B", $cas: { version: 3 } } as never, "patch"),
+        () => client.update({ CustomerID: "A", City: "B", $cas: { version: 3 } } as never),
+        "$cas",
+      ],
+      [
+        () =>
+          client.preflight(
+            [{ CustomerID: "A", CompanyName: "A", $cas: { version: 1 } }] as never,
+            "insert",
+          ),
+        () => client.insert([{ CustomerID: "A", CompanyName: "A", $cas: { version: 1 } }] as never),
+        "[0].$cas",
+      ],
+    ];
+    for (const [preflight, write, path] of cases) {
+      const error = (await rejection(preflight)) as ClientError;
+      expect(error).toBeInstanceOf(ClientError);
+      expect([error.status, error.body.code]).toEqual([400, "NOT_SUPPORTED"]);
+      expect(error.errors).toEqual([{ path, message: error.message, code: "CAS_NOT_SUPPORTED" }]);
+      expect(await refusal(preflight)).toEqual(await refusal(write));
+    }
+    expect(net.calls).toEqual([]);
+  });
+});
+
+/**
  * Writes are last-write-wins until a version token can travel with a row. Where the entity set
  * declares optimistic concurrency, the client reads the current ETag right before the write only
  * to satisfy the service's If-Match requirement.
@@ -1478,6 +1651,9 @@ describe("what the entity set does not allow", () => {
     ["update", (client) => client.update({})],
     ["replace", (client) => client.replace({})],
     ["remove", (client) => client.remove("X")],
+    ["preflight insert", (client) => client.preflight({}, "insert")],
+    ["preflight patch", (client) => client.preflight({}, "patch")],
+    ["preflight replace", (client) => client.preflight({}, "replace")],
   ];
 
   // Each refusal of `writeRefusal` (`NOT_INSERTABLE`, …): what a Moost server answers for it.

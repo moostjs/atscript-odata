@@ -73,6 +73,14 @@ A row as read can be written back unchanged (with `unwritable: "reject"`: withou
 
 Allowed writes come from one function, `writeRefusal` / `allowedWrites` of `@atscript/odata`, used by both hosts and by `crud` in their metadata. Both hosts judge writes by the live `$metadata`: a write the live service stopped allowing is refused (server: [server.md](server.md) rule 12). Collections are written whole (plain array or `$replace`); a complex value in a server update replaces the stored value (omitted members sent `null`) unless `@db.patch.strategy "merge"`.
 
+## Preflight
+
+Browser client `client.preflight(data, mode)` — `mode` `"insert"` | `"patch"` | `"replace"` = the checks of `insert()` / `update()` / `replace()`, same order, NO request:
+
+- Throws exactly what the write throws, same entries and paths: set refusal (`400 NOT_SUPPORTED`, read-only view too), the table above, `$cas` refusals, `ClientValidationError` by field. One row or an array (`[i].field` paths).
+- Returns the payload as the write sends it: `@normalize.*` applied, `$replace` → plain array, view-own fields dropped, the key kept. Version token NOT in it (`__etag` / `$cas` go as `If-Match`), unlike Atscript DB's own client (`$cas` lifted into the version field). Service-maintained properties stay in it (the request drops them).
+- Typed like the write of the mode (db-client's overloads). Use it before a step that saves later (wizard page, a dependent write); a write runs it itself — never call it right before the same write.
+
 ## Version tokens
 
 | Case                                                              | Behavior                                                                                                                                                                                                                                                                                                                                  |
