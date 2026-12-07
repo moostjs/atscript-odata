@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.17 (2026-12-07)
 
 Ecosystem round 34: Atscript 0.2.43, Atscript DB 0.1.221, Atscript UI 0.1.218, Moost 0.7.21 and Wooks 0.8.14; uniqu stays. Atscript DB's search excerpts (`$snippet`) are refused on both hosts, as OData's `$search` returns no matched passages ([Limitations](https://odata.atscript.dev/guide/limitations#by-design)).
 
