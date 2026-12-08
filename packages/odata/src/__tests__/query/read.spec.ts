@@ -124,6 +124,20 @@ describe("collection reads", () => {
     expect(reader(northwindV4(), STD_V4, "Products")({ search: "" })).toBe("Products");
   });
 
+  it("sends a | as typed: Atscript DB's search alternatives are not translated", () => {
+    expect(reader(northwindV4(), SAP_V4, "Products")({ search: "blue|green" })).toBe(
+      "Products?$search=blue|green",
+    );
+    expect(reader(northwindV4(), STD_V4, "Products")({ search: "blue|green" })).toBe(
+      'Products?$search="blue|green"',
+    );
+    for (const ctx of [SAP_V2, STD_V2]) {
+      expect(reader(gatewayV2(), ctx, "CustomerSet")({ search: "blue|green" })).toBe(
+        "CustomerSet?search=blue|green",
+      );
+    }
+  });
+
   it("encodes the entity set name as a path segment", () => {
     const service = structuredClone(northwindV4());
     service.entitySets["My Set/1"] = { ...service.entitySets.Products!, name: "My Set/1" };
