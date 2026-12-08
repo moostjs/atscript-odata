@@ -45,6 +45,7 @@ On the list for later, without a date: JSON `$batch`, OData v2 analytical servic
 - **Undeclared properties** (open types, dynamic properties) cannot be used.
 - **Reads through a navigation path** (`OrderSet('1')/Items`) are not used; a set that is not addressable is reached through `$expand` from its parent.
 - **No search excerpts.** OData's `$search` returns rows, not the passages that matched, so Atscript DB's `$snippet` is refused: `400` `NOT_SUPPORTED` on a Moost server, `400` with the entry `UNSUPPORTED_CONTROL` in the browser.
+- **Search is the service's own.** A search term is never translated to Atscript DB's search syntax: `|` between alternatives and prefix search over integer fields mean nothing to the service. SAP Gateway and RAP services get the term as typed, so their own syntax applies (`OR`, `AND`, `NOT`, quotes); other OData v4 services, SAP CAP included, get it as one quoted phrase, so a `|` is searched as plain text; OData v2 sends it as typed in SAP Gateway's `search` parameter. See [Dialects](./dialects#what-a-preset-decides).
 
 **Relations**
 
