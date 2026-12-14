@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.0.18 (2026-12-14)
+
+Built and tested on Atscript 0.2.45, Atscript DB 0.1.226, Atscript UI 0.1.226 and Moost 0.7.23; the peer floors are unchanged.
 
 ### Fixed
 
