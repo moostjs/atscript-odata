@@ -106,6 +106,8 @@ function collectFields(
 ): void {
   for (const [name, node] of type.props) {
     if (relationKind(node) || (prefix === "" && context.hosts?.has(name))) continue;
+    // An `@db.ignore` field is no field of the read: neither it nor its children, as in moost-db.
+    if ((node.metadata as ReadonlyMap<string, unknown>).has("db.ignore")) continue;
     const path = `${prefix}${name}`;
     if (node.type.kind === "object") {
       // A nested object is never listed itself: its leaves are the fields.
@@ -171,7 +173,8 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
  *   or never on create carries `@db.writable.create` / `.update`, which forms read; `fields` marks
  *   neither, as moost-db does.
  * - `fields`: one entry per scalar or collection leaf of the type, nested objects flattened with
- *   `.`; navigations and nested-object parents are not listed. `sortable` / `filterable` are the
+ *   `.`; navigations, nested-object parents and `@db.ignore` fields (with their children) are not
+ *   listed. `sortable` / `filterable` are the
  *   entity set's capabilities. `filterOps` is present where a filterable field accepts less than
  *   every comparison (and patterns, for text): a filter restriction of the service, or text that
  *   is no `Edm.String` and therefore takes no `$regex`. `readOnly` marks what is not in the write

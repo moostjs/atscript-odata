@@ -645,6 +645,42 @@ describe("buildMeta of a view", () => {
     expect(Object.keys(meta.crud).toSorted()).toEqual(["one", "pages", "query"]);
   });
 
+  it("lists no @db.ignore field nor its children, as moost-db does; the type keeps them", () => {
+    const { model, types } = gateway();
+    const Order = types.Order!;
+    const type = viewOf(Order, "OrderRow", {
+      name: "OrderRows",
+      writable: true,
+      hosts: { lineCount: ["OrderId"] },
+      extra: (view) => {
+        const memo = defineAnnotatedType().designType("string").tags("string");
+        memo.annotate("db.ignore" as never, true as never);
+        view.prop("memo", memo.optional().$type);
+        const scratch = defineAnnotatedType("object")
+          .prop("text", defineAnnotatedType().designType("string").tags("string").$type)
+          .prop("count", defineAnnotatedType().designType("number").tags("number").$type);
+        scratch.annotate("db.ignore" as never, true as never);
+        view.prop("scratch", scratch.optional().$type);
+      },
+    });
+    const meta = buildMeta({ model, entitySet: "OrderSet", type, view: clientView(type, Order) });
+    const order = buildMeta({ model, entitySet: "OrderSet", type: Order });
+
+    expect(Object.keys(meta.fields).filter((path) => /^(memo|scratch)(\.|$)/.test(path))).toEqual(
+      [],
+    );
+    const { lineCount, ...fields } = meta.fields;
+    expect(lineCount).toEqual({
+      sortable: false,
+      filterable: false,
+      hostComputed: true,
+      readOnly: true,
+    });
+    expect(fields).toEqual(order.fields);
+    expect(props(meta).memo).toBeDefined();
+    expect(props(meta).scratch).toBeDefined();
+  });
+
   it("marks a host field read-only in a view that takes no writes too, as moost-db does", () => {
     const { meta } = orderView({ lineCount: ["OrderId"] }, false);
     expect(meta.fields.lineCount!.readOnly).toBe(true);
