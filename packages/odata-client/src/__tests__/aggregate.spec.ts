@@ -211,6 +211,20 @@ describe("aggregate", () => {
     expect(answer).toEqual([{ count: 7 }]);
   });
 
+  it("answers a grouped read without $select with its group keys only", async () => {
+    const f = lineItems([
+      v4Rows([
+        { CompanyCode: "1000", Currency: "EUR" },
+        { CompanyCode: "2000", Currency: "USD" },
+      ]),
+    ]);
+
+    const rows = await f.client.aggregate({ controls: { $groupBy: ["Currency"] } } as never);
+
+    expect(decoded(f)).toEqual(["LineItems?$apply=groupby((Currency))"]);
+    expect(rows).toEqual([{ Currency: "EUR" }, { Currency: "USD" }]);
+  });
+
   it("serves atscript-ui's distinct-values picker", async () => {
     const f = lineItems([v4Rows([{ Partner: "P1" }, { Partner: "P2" }])]);
 

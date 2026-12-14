@@ -55,6 +55,31 @@ describe("aggregation through moost-db's /query", () => {
     expect((await client.meta()).aggregateFns).toEqual(["sum", "avg", "min", "max"]);
   });
 
+  it("answers a grouped read without $select with its group keys only", async () => {
+    const { server, net } = await lineItems({
+      value: [
+        { CompanyCode: "1000", Currency: "EUR" },
+        { CompanyCode: "2000", Currency: "USD" },
+      ],
+    });
+
+    const answer = await server.get("/sap/LineItems/query?$groupBy=CompanyCode,Currency");
+    const rows = await server
+      .client("/sap/LineItems")
+      .aggregate({ controls: { $groupBy: ["Currency"] } } as never);
+
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual([
+      { CompanyCode: "1000", Currency: "EUR" },
+      { CompanyCode: "2000", Currency: "USD" },
+    ]);
+    expect(rows).toEqual([{ Currency: "EUR" }, { Currency: "USD" }]);
+    expect(net.paths()).toEqual([
+      "LineItems?$apply=groupby((CompanyCode,Currency))",
+      "LineItems?$apply=groupby((Currency))",
+    ]);
+  });
+
   it("answers a grouped read the engine cannot express with 400 NOT_SUPPORTED", async () => {
     const { server, net } = await lineItems({ value: [] });
 
