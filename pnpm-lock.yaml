@@ -7,29 +7,29 @@ settings:
 catalogs:
   default:
     '@atscript/core':
-      specifier: ^0.2.44
-      version: 0.2.44
+      specifier: ^0.2.45
+      version: 0.2.45
     '@atscript/db':
-      specifier: ^0.1.223
-      version: 0.1.223
+      specifier: ^0.1.226
+      version: 0.1.226
     '@atscript/db-client':
-      specifier: ^0.1.223
-      version: 0.1.223
+      specifier: ^0.1.226
+      version: 0.1.226
     '@atscript/moost-db':
-      specifier: ^0.1.223
-      version: 0.1.223
+      specifier: ^0.1.226
+      version: 0.1.226
     '@atscript/typescript':
-      specifier: ^0.2.44
-      version: 0.2.44
+      specifier: ^0.2.45
+      version: 0.2.45
     '@atscript/ui':
-      specifier: ^0.1.223
-      version: 0.1.223
+      specifier: ^0.1.226
+      version: 0.1.226
     '@atscript/ui-table':
-      specifier: ^0.1.223
-      version: 0.1.223
+      specifier: ^0.1.226
+      version: 0.1.226
     '@moostjs/event-http':
-      specifier: ^0.7.22
-      version: 0.7.22
+      specifier: ^0.7.23
+      version: 0.7.23
     '@types/node':
       specifier: ^24
       version: 24.19.4
@@ -46,14 +46,14 @@ catalogs:
       specifier: ^0.8.14
       version: 0.8.14
     moost:
-      specifier: ^0.7.22
-      version: 0.7.22
+      specifier: ^0.7.23
+      version: 0.7.23
     typescript:
       specifier: ^5
       version: 5.9.3
     unplugin-atscript:
-      specifier: ^0.2.44
-      version: 0.2.44
+      specifier: ^0.2.45
+      version: 0.2.45
     vite-plus:
       specifier: 0.1.14
       version: 0.1.14
@@ -99,22 +99,22 @@ importers:
     devDependencies:
       '@atscript/core':
         specifier: 'catalog:'
-        version: 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+        version: 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
       '@atscript/db':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
       '@atscript/db-client':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
+        version: 0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
       '@atscript/typescript':
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@uniqu/core':
         specifier: 'catalog:'
         version: 0.4.2
       unplugin-atscript:
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)
 
   packages/moost-odata:
     dependencies:
@@ -127,22 +127,22 @@ importers:
     devDependencies:
       '@atscript/core':
         specifier: 'catalog:'
-        version: 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+        version: 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
       '@atscript/db':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
       '@atscript/db-client':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
+        version: 0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
       '@atscript/moost-db':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)(@moostjs/event-http@0.7.22(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14))(@uniqu/core@0.4.2)(@wooksjs/event-core@0.8.14)(@wooksjs/http-body@0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)))(moost@0.7.22)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)(@moostjs/event-http@0.7.23(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14))(@uniqu/core@0.4.2)(@wooksjs/event-core@0.8.14)(@wooksjs/http-body@0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)))(moost@0.7.23)
       '@atscript/typescript':
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@moostjs/event-http':
         specifier: 'catalog:'
-        version: 0.7.22(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14)
+        version: 0.7.23(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14)
       '@uniqu/core':
         specifier: 'catalog:'
         version: 0.4.2
@@ -157,13 +157,13 @@ importers:
         version: 0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14))
       moost:
         specifier: 'catalog:'
-        version: 0.7.22
+        version: 0.7.23
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
       unplugin-atscript:
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)
 
   packages/odata:
     dependencies:
@@ -173,16 +173,16 @@ importers:
     devDependencies:
       '@atscript/core':
         specifier: 'catalog:'
-        version: 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+        version: 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
       '@atscript/db':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
       '@atscript/typescript':
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@atscript/ui':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
       '@uniqu/core':
         specifier: 'catalog:'
         version: 0.4.2
@@ -201,89 +201,89 @@ importers:
     devDependencies:
       '@atscript/core':
         specifier: 'catalog:'
-        version: 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+        version: 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
       '@atscript/db':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
       '@atscript/db-client':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
+        version: 0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
       '@atscript/typescript':
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@atscript/ui':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
       '@atscript/ui-table':
         specifier: 'catalog:'
-        version: 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
+        version: 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
       '@uniqu/core':
         specifier: 'catalog:'
         version: 0.4.2
       unplugin-atscript:
         specifier: 'catalog:'
-        version: 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)
+        version: 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)
 
 packages:
 
-  '@atscript/core@0.2.44':
-    resolution: {integrity: sha512-mXpBHQ7LQWs36oCV/NQFIh2AuWmOfwHX5Swmjg13o1gFNVanAcbFuCQrQ6FnvXq/poB1wKEzr5wqMES9H1m3Lw==}
+  '@atscript/core@0.2.45':
+    resolution: {integrity: sha512-DE+LzFi8B7/XN33C2ln1xGGv2b0qkyGetlzoIvD+pDRDC9Aqoy3/p9LHAqWEy7VwcJKF2jzVtzgukkg5zWEOxQ==}
 
-  '@atscript/db-client@0.1.223':
-    resolution: {integrity: sha512-/WRIo1HXJnoAW5cBMPCV2sseUgLE5l/x4WtGp+YstJzVyFuW1BsHabEqUFh5EfTP/NQKKR25gb4dey4LqPYH/g==}
+  '@atscript/db-client@0.1.226':
+    resolution: {integrity: sha512-3o8gtxPZj1L2AwsyBQLigl1c9s7DLpgCayh+BtGASgkfZu34e/vvGtJPpKrz5ug+ecp7I51hFdOchIwCJb9Wnw==}
     peerDependencies:
-      '@atscript/db': ^0.1.223
-      '@atscript/typescript': ^0.2.44
+      '@atscript/db': ^0.1.226
+      '@atscript/typescript': ^0.2.45
 
-  '@atscript/db-memory@0.1.223':
-    resolution: {integrity: sha512-UWHbNLxP0V0x5xXWWVvG+1yq1i6nRnwdjOOdHq9e8D96erD0vttNdT5FZrHA9qbJI03aun9yd9Y8r/22BXdZCg==}
+  '@atscript/db-memory@0.1.226':
+    resolution: {integrity: sha512-YR0S2mNy2tV2vFiPJ4/0Ep46OtpN0MrTTHsEZFt8Y8GsJzn9z7MfBRhmpHHjmWqD+LpDI8eylRU8RGIqe4uyGQ==}
     peerDependencies:
-      '@atscript/core': ^0.2.44
-      '@atscript/db': ^0.1.223
-      '@atscript/typescript': ^0.2.44
+      '@atscript/core': ^0.2.45
+      '@atscript/db': ^0.1.226
+      '@atscript/typescript': ^0.2.45
       '@uniqu/core': ^0.4.2
 
-  '@atscript/db@0.1.223':
-    resolution: {integrity: sha512-L9SSw3/8ixEweI9JOuJboSLOc9SDcr8Tw0BSffmiBVp4Vo5evfRe3xd0KDW6hM3eNSC4ASsX2cP3AsjIfv0AlA==}
+  '@atscript/db@0.1.226':
+    resolution: {integrity: sha512-4jcSkXJgYXu4InImrSDUU7LVnuLXs1Yptr5pAfplXyudaWJSy5Hp3sx3pJDX8y4UVW9c8KqdF6FXFI8snbXSYA==}
     peerDependencies:
-      '@atscript/core': ^0.2.44
-      '@atscript/typescript': ^0.2.44
+      '@atscript/core': ^0.2.45
+      '@atscript/typescript': ^0.2.45
       '@uniqu/core': ^0.4.2
 
-  '@atscript/moost-db@0.1.223':
-    resolution: {integrity: sha512-RJyTUFhUjJ3TlKVa/a0Tz/KVpDd3YBdkJCSSXod+xTqWxthw+Xm3Yq7vD4L/i7ov0RQEMt3oXpUv+dMgrxBdMw==}
+  '@atscript/moost-db@0.1.226':
+    resolution: {integrity: sha512-tS6kSW1BhyMRqisscZhqcL0yqMFToVnypR/E/HrG7O7YOm3HvPjYyd95aqhQPIAlWEXBkMF6MK7qTD8CR1xL/Q==}
     peerDependencies:
-      '@atscript/db': ^0.1.223
-      '@atscript/typescript': ^0.2.44
-      '@moostjs/event-http': ^0.7.22
+      '@atscript/db': ^0.1.226
+      '@atscript/typescript': ^0.2.45
+      '@moostjs/event-http': ^0.7.23
       '@uniqu/core': ^0.4.2
       '@wooksjs/event-core': ^0.8.14
       '@wooksjs/http-body': ^0.8.14
-      moost: ^0.7.22
+      moost: ^0.7.23
 
-  '@atscript/typescript@0.2.44':
-    resolution: {integrity: sha512-umZ10gsAFlm7ceE9FkSNFIPDWAuMyJE1TJvb05WVND8eK7dCHomFlK3PSSW+AMy7zLMeVoElqQpLninLBS96Bg==}
+  '@atscript/typescript@0.2.45':
+    resolution: {integrity: sha512-TRpyxC2gQY5ViLueFIa8nCD1ftsdEodalI3yy0IAE291brB4rzeR+F2sB0iYYokkqiIB8kw4wjpJDv2ZavClUA==}
     hasBin: true
     peerDependencies:
-      '@atscript/core': ^0.2.44
+      '@atscript/core': ^0.2.45
       '@atscript/db': ^0.1.159
     peerDependenciesMeta:
       '@atscript/db':
         optional: true
 
-  '@atscript/ui-table@0.1.223':
-    resolution: {integrity: sha512-jXKoTNjdV/zugDjefoJZb7OLtq+rvO+LHfpIZfat2CLsRxWOs23HL1ClFDpcpxpg+UzlcMYv+gRfUULdHyNVTg==}
+  '@atscript/ui-table@0.1.226':
+    resolution: {integrity: sha512-JaFiCi1M7ka94cnPTSdqZR2J8Y+nMV2QQ+9sQoHI5UUjIY2yYvYk+mv0hh8ycXxFIPyFeiXbCckHLyhOI8yrEQ==}
     peerDependencies:
-      '@atscript/db-client': ^0.1.223
+      '@atscript/db-client': ^0.1.226
       '@uniqu/core': ^0.4.2
 
-  '@atscript/ui@0.1.223':
-    resolution: {integrity: sha512-MuEcFhUwtEGmOaZOyiDzOuttuL7Yl7ayJnGQiArKxPxYtjt4l92mn/aMR/VCWzjXf3Upe2grK58b15w0JwKlpg==}
+  '@atscript/ui@0.1.226':
+    resolution: {integrity: sha512-AVQo+SwYi+rJTQiyI+HVlqebOHW+2Rvsm1YbvK4fKlvO5qa5dN1GxOf9G1AjQcA1RB7fLLCedLheTtkfFgrgJw==}
     peerDependencies:
-      '@atscript/core': ^0.2.44
-      '@atscript/db': ^0.1.223
-      '@atscript/db-client': ^0.1.223
-      '@atscript/typescript': ^0.2.44
+      '@atscript/core': ^0.2.45
+      '@atscript/db': ^0.1.226
+      '@atscript/db-client': ^0.1.226
+      '@atscript/typescript': ^0.2.45
 
   '@babel/helper-string-parser@7.29.15':
     resolution: {integrity: sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==}
@@ -345,19 +345,19 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@moostjs/event-cli@0.7.22':
-    resolution: {integrity: sha512-u7eY/w7Lt0zyZsgjj/qRrfoYFrYeEhgj4VfHHJWranAOroVVMZHoWyNLPdBaj9tzMeKIII2YgVEyV5LXhtJ5Bg==}
+  '@moostjs/event-cli@0.7.23':
+    resolution: {integrity: sha512-Kev+FNheMyc0jwIECJ8q0runQWDLJdaj3Ik9uH0kPHUDBQb2i3LBxNG9OPGENdFrJAe40kBzpQ/68Jw3smpaKA==}
     peerDependencies:
       '@wooksjs/event-core': ^0.8.14
-      moost: ^0.7.22
+      moost: ^0.7.23
       wooks: ^0.8.14
 
-  '@moostjs/event-http@0.7.22':
-    resolution: {integrity: sha512-zJ1uwAhvd37HZ2TXsGTZmXAi5YQDLN8Gwut1FSOn2nOZz6C16BD7GJniYVZ/tRHk1CxJJZVqzav87HQLUQkwVQ==}
+  '@moostjs/event-http@0.7.23':
+    resolution: {integrity: sha512-3YUdNmSefdJsv2yW7eHA1yk3odzVaaKvMlyEI1Kh/e5VV1l9TT+du2CBFJCYslWz6eqX15FDcGGI181xnAjM9w==}
     peerDependencies:
       '@prostojs/infact': ^0.6.1
       '@wooksjs/event-core': ^0.8.14
-      moost: ^0.7.22
+      moost: ^0.7.23
 
   '@napi-rs/wasm-runtime@1.2.6':
     resolution: {integrity: sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==}
@@ -1561,8 +1561,8 @@ packages:
   minisearch@7.2.0:
     resolution: {integrity: sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg==}
 
-  moost@0.7.22:
-    resolution: {integrity: sha512-qpKkNb65WrngbNbu+YCyqdz/mFpu9htwAxSvD3MPmSsxlY02TMLxPdoHUmd2mNEnaEwD3Iq0ls9mksmZ4J8o4A==}
+  moost@0.7.23:
+    resolution: {integrity: sha512-fl+E4geTxKR2dGWR+7YnyvukluHlqklty5NiR47R2/zxcf/xyEDrWlsI+y6tgV6ixsGCuZk2o75Ld/vtSd+uQg==}
 
   mrmime@2.0.1:
     resolution: {integrity: sha512-Y3wQdFg2Va6etvQ5I82yUhGdsKrcYox6p7FfL1LbK2J4V01F9TGlepTIhnK24t7koZibmg82KGglhA1XK5IsLQ==}
@@ -1752,11 +1752,11 @@ packages:
   unist-util-visit@5.2.0:
     resolution: {integrity: sha512-fpsYs/VVoZxfGY9/j3FQpZmN8wdLJaV1Pt38AaJNZu9uKIHcFU3halCdBveEq1HGKO1OEfJY65w1zvoFV1b3qQ==}
 
-  unplugin-atscript@0.2.44:
-    resolution: {integrity: sha512-Q3OG5Vuy1YoghDdQz3RcO0S1lJ0qbMU11jHLVVcsnUPxJn6vVw9k6RL2l6fIoE0xGJSnkqPHh2W2xOmNJvoaFQ==}
+  unplugin-atscript@0.2.45:
+    resolution: {integrity: sha512-NAAgOYyRh3p4A3bFGy2VizHfVkkELBWZcOlmTbNgU4I4PkBsXBBXxRJRLTLTwV0RwmZXzsTUKGGavOZwLGgxOQ==}
     peerDependencies:
-      '@atscript/core': ^0.2.44
-      '@atscript/typescript': ^0.2.44
+      '@atscript/core': ^0.2.45
+      '@atscript/typescript': ^0.2.45
 
   unplugin@2.3.11:
     resolution: {integrity: sha512-5uKD0nqiYVzlmCRs01Fhs2BdkEgBS3SAVP6ndrBsuK42iC2+JHyxM05Rm9G8+5mkmRtzMZGY8Ct5+mliZxU/Ww==}
@@ -1877,7 +1877,7 @@ packages:
 
 snapshots:
 
-  '@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
+  '@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:
       '@prostojs/parser': 0.6.0
       defu: 6.1.7
@@ -1888,57 +1888,57 @@ snapshots:
       - '@emnapi/core'
       - '@emnapi/runtime'
 
-  '@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)':
+  '@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)':
     dependencies:
-      '@atscript/db': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
-      '@atscript/typescript': 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+      '@atscript/db': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
+      '@atscript/typescript': 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@uniqu/core': 0.4.2
       '@uniqu/url': 0.4.2
 
-  '@atscript/db-memory@0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)':
+  '@atscript/db-memory@0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)':
     dependencies:
-      '@atscript/core': 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-      '@atscript/db': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
-      '@atscript/typescript': 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+      '@atscript/core': 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@atscript/db': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
+      '@atscript/typescript': 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@uniqu/core': 0.4.2
 
-  '@atscript/db@0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)':
+  '@atscript/db@0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)':
     dependencies:
-      '@atscript/core': 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-      '@atscript/typescript': 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+      '@atscript/core': 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@atscript/typescript': 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@uniqu/core': 0.4.2
 
-  '@atscript/moost-db@0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)(@moostjs/event-http@0.7.22(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14))(@uniqu/core@0.4.2)(@wooksjs/event-core@0.8.14)(@wooksjs/http-body@0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)))(moost@0.7.22)':
+  '@atscript/moost-db@0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)(@moostjs/event-http@0.7.23(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14))(@uniqu/core@0.4.2)(@wooksjs/event-core@0.8.14)(@wooksjs/http-body@0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)))(moost@0.7.23)':
     dependencies:
-      '@atscript/db': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
-      '@atscript/db-memory': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
-      '@atscript/typescript': 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
-      '@moostjs/event-http': 0.7.22(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14)
+      '@atscript/db': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
+      '@atscript/db-memory': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
+      '@atscript/typescript': 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+      '@moostjs/event-http': 0.7.23(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14)
       '@uniqu/core': 0.4.2
       '@uniqu/url': 0.4.2
       '@wooksjs/event-core': 0.8.14
       '@wooksjs/http-body': 0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14))
-      moost: 0.7.22
+      moost: 0.7.23
     transitivePeerDependencies:
       - '@atscript/core'
 
-  '@atscript/typescript@0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)':
+  '@atscript/typescript@0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)':
     dependencies:
-      '@atscript/core': 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-      '@moostjs/event-cli': 0.7.22(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14)
-      moost: 0.7.22
+      '@atscript/core': 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@moostjs/event-cli': 0.7.23(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14)
+      moost: 0.7.23
     optionalDependencies:
-      '@atscript/db': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
+      '@atscript/db': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
     transitivePeerDependencies:
       - '@prostojs/logger'
       - '@prostojs/router'
       - '@wooksjs/event-core'
       - wooks
 
-  '@atscript/ui-table@0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)':
+  '@atscript/ui-table@0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)':
     dependencies:
-      '@atscript/db-client': 0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
-      '@atscript/ui': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
+      '@atscript/db-client': 0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
+      '@atscript/ui': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
       '@uniqu/core': 0.4.2
       '@uniqu/url': 0.4.2
     transitivePeerDependencies:
@@ -1946,12 +1946,12 @@ snapshots:
       - '@atscript/db'
       - '@atscript/typescript'
 
-  '@atscript/ui@0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44))(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)':
+  '@atscript/ui@0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db-client@0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45))(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)':
     dependencies:
-      '@atscript/core': 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-      '@atscript/db': 0.1.223(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44)(@uniqu/core@0.4.2)
-      '@atscript/db-client': 0.1.223(@atscript/db@0.1.223)(@atscript/typescript@0.2.44)
-      '@atscript/typescript': 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+      '@atscript/core': 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@atscript/db': 0.1.226(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45)(@uniqu/core@0.4.2)
+      '@atscript/db-client': 0.1.226(@atscript/db@0.1.226)(@atscript/typescript@0.2.45)
+      '@atscript/typescript': 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
 
   '@babel/helper-string-parser@7.29.15': {}
 
@@ -2015,23 +2015,23 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@moostjs/event-cli@0.7.22(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14)':
+  '@moostjs/event-cli@0.7.23(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14)':
     dependencies:
       '@wooksjs/event-cli': 0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@wooksjs/event-core': 0.8.14
-      moost: 0.7.22
+      moost: 0.7.23
       wooks: 0.8.14
     transitivePeerDependencies:
       - '@prostojs/logger'
       - '@prostojs/router'
 
-  '@moostjs/event-http@0.7.22(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.22)(wooks@0.8.14)':
+  '@moostjs/event-http@0.7.23(@prostojs/infact@0.6.1)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(moost@0.7.23)(wooks@0.8.14)':
     dependencies:
       '@prostojs/infact': 0.6.1
       '@wooksjs/event-core': 0.8.14
       '@wooksjs/event-http': 0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       '@wooksjs/http-body': 0.8.14(@wooksjs/event-core@0.8.14)(@wooksjs/event-http@0.8.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14))
-      moost: 0.7.22
+      moost: 0.7.23
     transitivePeerDependencies:
       - '@prostojs/logger'
       - '@prostojs/router'
@@ -2850,7 +2850,7 @@ snapshots:
 
   minisearch@7.2.0: {}
 
-  moost@0.7.22:
+  moost@0.7.23:
     dependencies:
       '@prostojs/infact': 0.6.1
       '@prostojs/logger': 0.4.3
@@ -3127,10 +3127,10 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.1.0
 
-  unplugin-atscript@0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.44):
+  unplugin-atscript@0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/typescript@0.2.45):
     dependencies:
-      '@atscript/core': 0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
-      '@atscript/typescript': 0.2.44(@atscript/core@0.2.44(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.223)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
+      '@atscript/core': 0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
+      '@atscript/typescript': 0.2.45(@atscript/core@0.2.45(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))(@atscript/db@0.1.226)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.14)(wooks@0.8.14)
       unplugin: 2.3.11
 
   unplugin@2.3.11:
