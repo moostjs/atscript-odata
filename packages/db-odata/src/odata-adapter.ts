@@ -461,7 +461,9 @@ export class ODataAdapter extends BaseDbAdapter {
    * read (`EntitySet(key)`), which needs no filter; any other filter on it the service judges.
    */
   override filterOps(fd: TDbFieldMeta): readonly ComparisonOp[] {
-    const ops = this.fieldOf(fd.path).allowedFilterOps.filter(isComparison);
+    const ops: readonly ComparisonOp[] = this.fieldOf(fd.path).allowedFilterOps.filter(
+      isComparison,
+    );
     if (!this.keyFields.has(fd.path)) return ops;
     return [...KEY_FILTER_OPS.filter((op) => !ops.includes(op)), ...ops];
   }
