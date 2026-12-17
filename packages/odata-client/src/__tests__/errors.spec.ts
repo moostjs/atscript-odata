@@ -16,6 +16,7 @@ import {
   json,
   rejection,
   text,
+  tripPin,
   v2Rows,
   type Fixture,
   type Reply,
@@ -146,6 +147,26 @@ describe("toClientError: what the query layer refuses", () => {
       expect(net.calls).toEqual([]);
     },
   );
+
+  // OData has no length comparison: `$size` is no `/$count` filter, on a collection property
+  // either (the table above has it on a plain property).
+  it("refuses $size on a collection property, without a call", async () => {
+    const fixture = tripPin([]);
+    const client = new ODataClient({
+      service: fixture.service,
+      entitySet: "People",
+      type: fixture.types.Person!,
+    });
+    const error = (await rejection(() =>
+      client.query({ filter: { Emails: { $size: 0 } } } as never),
+    )) as ClientError;
+    expect(error.status).toBe(400);
+    expect(error.body.code).toBe("INVALID_QUERY");
+    expect(error.errors).toEqual([
+      { path: "Emails", message: error.message, code: "UNSUPPORTED_FILTER" },
+    ]);
+    expect(fixture.net.calls).toEqual([]);
+  });
 
   it("refuses free-text search on a set that has none", async () => {
     const fixture = features([]);

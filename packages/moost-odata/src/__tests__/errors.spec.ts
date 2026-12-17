@@ -433,3 +433,25 @@ describe("writes on a read-only controller", () => {
     expect(net.calls).toHaveLength(0);
   });
 });
+
+describe("$size, which OData cannot express", () => {
+  // OData has no length comparison to translate `$size` into: the db-client cannot spell it in a
+  // URL, and moost-db's core refuses it from the application's own code, neither with a call.
+  it("is refused by the db-client and by the table, without a call to the service", async () => {
+    const service = await served(() => v2([]));
+    const { server, net } = service;
+    const filter = { filter: { ShipCity: { $size: 1 } }, controls: {} } as never;
+
+    const fromClient = await rejection(() => server.client("/sap/Orders").query(filter));
+    const fromServer = await rejection(() => service.table("Order").findMany(filter));
+
+    expect(fromClient).toBeInstanceOf(TypeError);
+    expect((fromClient as Error).message).toMatch(/\$size/);
+    expect(fromServer).toBeInstanceOf(DbError);
+    expect((fromServer as DbError).code).toBe("INVALID_QUERY");
+    expect((fromServer as DbError).errors).toMatchObject([
+      { path: "ShipCity", code: "FIELD_NOT_PERMITTED" },
+    ]);
+    expect(net.calls).toHaveLength(0);
+  });
+});
