@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.19 (2026-12-17)
+
+Built and tested on Atscript 0.2.47, Atscript DB 0.1.230, Atscript UI 0.1.232 and Moost 0.7.24. uniqu 0.5 adds `$size` (an array's length) and types a filter on an array field by its elements. Neither reaches the service: `$size` is refused on every field, and a collection-valued property (`Collection(...)`) stays non-filterable, on both hosts and before any call: nothing is turned into `/$count` or `any()` ([Limitations](https://odata.atscript.dev/guide/limitations#by-design)).
+
+### Breaking (preview)
+
+- Peer dependencies: uniqu 0.5.0 (`@uniqu/core`), Atscript 0.2.47 (`@atscript/core`, `@atscript/typescript`), Atscript DB 0.1.230 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and Atscript UI 0.1.232 (`@atscript/ui`). Moost 0.7.21 and Wooks 0.8.14 stay. Build your models with `unplugin-atscript` 0.2.47.
+
 ## 0.0.18 (2026-12-14)
 
 Built and tested on Atscript 0.2.45, Atscript DB 0.1.226, Atscript UI 0.1.226 and Moost 0.7.23; the peer floors are unchanged.
