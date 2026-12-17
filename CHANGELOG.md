@@ -6,7 +6,7 @@ Built and tested on Atscript 0.2.47, Atscript DB 0.1.230, Atscript UI 0.1.232 an
 
 ### Breaking (preview)
 
-- Peer dependencies: uniqu 0.5.0 (`@uniqu/core`), Atscript 0.2.47 (`@atscript/core`, `@atscript/typescript`), Atscript DB 0.1.230 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and Atscript UI 0.1.232 (`@atscript/ui`). Moost 0.7.21 and Wooks 0.8.14 stay. Build your models with `unplugin-atscript` 0.2.47.
+- Peer dependencies: uniqu 0.5.0 (`@uniqu/core`), Atscript 0.2.47 (`@atscript/core`, `@atscript/typescript`) and Atscript DB 0.1.230 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). Atscript UI 0.1.218, Moost 0.7.21 and Wooks 0.8.14 stay. Build your models with `unplugin-atscript` 0.2.47.
 
 ## 0.0.18 (2026-12-14)
 
