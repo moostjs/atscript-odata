@@ -70,6 +70,15 @@ function isFieldOperand(value: unknown): value is { $field: string } {
   );
 }
 
+/** Why OData cannot compare the property at all, if it cannot. */
+function uncomparable(resolved: ResolvedPath): string | undefined {
+  if (resolved.property?.collection) return "a collection-valued property cannot be compared";
+  if (resolved.property && ["complex", "entity"].includes(resolved.property.type.kind)) {
+    return "a structured property cannot be compared; filter on its members";
+  }
+  return undefined;
+}
+
 interface Frame {
   scope: Scope;
   /** Written in front of every path: a to-one navigation path or a lambda variable, with `/`. */
@@ -83,6 +92,7 @@ class FilterTranslator {
 
   translate(filter: FilterExpr | undefined, frame: Frame): Node {
     if (!filter) return true;
+    this.refuseLists(filter, frame);
     const visitor: FilterVisitor<Node> = {
       comparison: (field, op, value) => this.comparison(frame, field, op, value),
       and: (children) => join(children, "and"),
@@ -91,6 +101,29 @@ class FilterTranslator {
       relation: (field, op, operand) => this.relation(frame, field, op, operand),
     };
     return walkFilter(filter, visitor) ?? true;
+  }
+
+  /**
+   * A list as a field's value (`{ Status: ["O", "C"] }`), refused before the walk: uniqu's walker
+   * would read it as an operator object, with operators `"0"`, `"1"`, …. A property OData cannot
+   * compare at all keeps that refusal, from the walk.
+   */
+  private refuseLists(filter: FilterExpr, frame: Frame): void {
+    for (const [key, value] of Object.entries(filter)) {
+      if (key === "$and" || key === "$or" || key === "$not") {
+        for (const child of [value].flat()) {
+          if (child && typeof child === "object") this.refuseLists(child as FilterExpr, frame);
+        }
+      } else if (Array.isArray(value)) {
+        const resolved = this.resolve(frame, key);
+        if (resolved.navigation || uncomparable(resolved)) continue;
+        throw new ODataQueryError(
+          "INVALID_VALUE",
+          `"${resolved.label}": a list is no filter value; use "$in" to match one of several`,
+          { path: resolved.label },
+        );
+      }
+    }
   }
 
   private resolve(frame: Frame, field: string): ResolvedPath {
@@ -132,12 +165,8 @@ class FilterTranslator {
       });
 
     if (resolved.navigation) return this.navigationNullCheck(resolved, path, op, value);
-    if (resolved.property?.collection) {
-      throw unsupported("a collection-valued property cannot be compared");
-    }
-    if (resolved.property && ["complex", "entity"].includes(resolved.property.type.kind)) {
-      throw unsupported("a structured property cannot be compared; filter on its members");
-    }
+    const why = uncomparable(resolved);
+    if (why) throw unsupported(why);
 
     if (op === "$field" || isFieldOperand(value)) {
       const other = this.resolve(

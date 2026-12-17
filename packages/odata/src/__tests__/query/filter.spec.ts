@@ -373,6 +373,25 @@ describe("paths through complex types", () => {
     );
   });
 
+  it("refuses a list as a field's value, also inside $or, and points to $in", () => {
+    const people = filterer(tripPin(), STD_V4, "People");
+    for (const filter of [
+      { FirstName: ["a", "b"] },
+      { $or: [{ UserName: "x" }, { FirstName: ["a"] }] },
+    ]) {
+      const error = queryError(() => people(filter as FilterExpr));
+      expect(error.code).toBe("INVALID_VALUE");
+      expect(error.path).toBe("FirstName");
+      expect(error.message).toBe(
+        '"FirstName": a list is no filter value; use "$in" to match one of several',
+      );
+    }
+    // A collection-valued property keeps its own refusal.
+    expect(queryError(() => people({ Emails: ["a@b.c"] } as FilterExpr)).message).toBe(
+      '"Emails": a collection-valued property cannot be compared',
+    );
+  });
+
   it("refuses an undeclared member of an open type", () => {
     const orders = filterer(featuresV4(), STD_V4, "Orders");
     for (const filter of [{ dynamicNote: "x" }, { "shipTo.floor": 2 }]) {
