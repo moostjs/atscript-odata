@@ -36,7 +36,7 @@ Navigations without exactly one target set (contained types) are not emitted (tr
 | 2   | Related rows keep their key at every depth, and come whole (the service's paging links are followed, within `maxPages`), on both hosts.                                                           |
 | 3   | A relation filter that can never match (empty `$in`, e.g. a scope with no values) leaves the expansion out: every row gets `[]`/`null`. On v2 it is refused like any filtered relation.           |
 | 4   | **OData v2**: only selection inside an expansion. A relation filter or sort — including a controller-added scope — is refused `400` `NOT_SUPPORTED` (browser `ClientError`), never sent unscoped. |
-| 5   | No `$skip` / `$limit` inside an entry.                                                                                                                                                            |
+| 5   | `$skip` / `$limit` inside an entry: browser on v4 only (`$expand=Items($top=5)`); refused on v2 and by the server.                                                                                |
 | 6   | Same service only ([invariants.md](invariants.md) #12).                                                                                                                                           |
 | 7   | Expanded rows carry no `__etag`: read the row by key before editing.                                                                                                                              |
 | 8   | Server: `transformFilter` scopes only the controller's own rows. Scope relations in `validateControls` by AND-ing into each `$with` entry ([server.md](server.md#your-own-base-class)).           |
