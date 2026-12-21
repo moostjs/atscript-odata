@@ -140,6 +140,12 @@ export interface ParsedErrorBody {
 const MAX_TEXT_MESSAGE = 1000;
 
 /**
+ * How much of an XML or HTML error body is searched for its message and details. The patterns
+ * take quadratic time on a body of unclosed tags; the error keeps the whole body.
+ */
+const MAX_MARKUP = 64 * 1024;
+
+/**
  * Reads an error body of any shape a service or the infrastructure in front of it sends: OData v2
  * JSON and XML, OData v4 JSON, other JSON, HTML and plain text.
  *
@@ -148,9 +154,10 @@ const MAX_TEXT_MESSAGE = 1000;
 export function parseErrorBody(body: unknown, contentType?: string): ParsedErrorBody {
   if (isObject(body)) return parseJsonError(body);
   if (typeof body !== "string" || body.trim() === "") return { details: [] };
-  if (isHtml(body, contentType)) return { message: htmlMessage(body), details: [] };
-  if (XML_ERROR.test(body) && (isXmlType(contentType) || body.trimStart().startsWith("<"))) {
-    return parseXmlError(body);
+  const markup = body.slice(0, MAX_MARKUP);
+  if (isHtml(markup, contentType)) return { message: htmlMessage(markup), details: [] };
+  if (XML_ERROR.test(markup) && (isXmlType(contentType) || markup.trimStart().startsWith("<"))) {
+    return parseXmlError(markup);
   }
   const text = body.trim();
   return {

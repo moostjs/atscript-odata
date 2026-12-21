@@ -494,6 +494,16 @@ describe("parseErrorBody", () => {
     );
   });
 
+  it("reads the first 64 KB of a markup body, which a broken one cannot make slow", () => {
+    const detail = "<errordetail><message>d</message></errordetail>";
+    const xml = `<error><code>E1</code><message>m</message><innererror>${detail.repeat(3000)}`;
+    const parsed = parseErrorBody(xml, "application/xml");
+    expect(parsed).toMatchObject({ code: "E1", message: "m" });
+    expect(parsed.details.length).toBe(
+      Math.floor((64 * 1024 - xml.indexOf(detail)) / detail.length),
+    );
+  });
+
   it("passes an unknown severity through", () => {
     const parsed = parseErrorBody({
       error: {
