@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeEntity, encodeEntity, ODataPayloadError, ODataValueError } from "../../codec";
+import {
+  decodeEntity,
+  encodeEntity,
+  ODataPayloadError,
+  ODataValueError,
+  structuredMembers,
+} from "../../codec";
 import {
   featuresV4,
   gatewayV2,
@@ -546,5 +552,18 @@ describe("encodeEntity", () => {
         'ProductID: "abc" is not a valid Edm.Int32 value',
       );
     }
+  });
+});
+
+describe("structuredMembers", () => {
+  it("merges the members of an inherited type once per model", () => {
+    const shop = featuresV4();
+    const members = structuredMembers("demo.shop.v1.Order", "entity", shop);
+    expect(shop.entityTypes["demo.shop.v1.Order"]!.baseType).toBeDefined();
+    expect(structuredMembers("demo.shop.v1.Order", "entity", shop)).toBe(members);
+    // Another model is another service: a copy with a changed base type is read anew.
+    const changed = structuredClone(shop);
+    delete changed.entityTypes["demo.shop.v1.Order"]!.baseType;
+    expect(structuredMembers("demo.shop.v1.Order", "entity", changed)).not.toEqual(members);
   });
 });

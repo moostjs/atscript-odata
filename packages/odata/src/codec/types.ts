@@ -52,6 +52,15 @@ export interface StructuredMembers {
   key: string[];
 }
 
+/**
+ * The merged members of the types with a base type, by model: a decoder asks for them for every
+ * row. A model is not changed once it is used (what alters one makes a new model).
+ */
+const merged = new WeakMap<
+  ServiceModel,
+  Map<EntityTypeModel | ComplexTypeModel, StructuredMembers>
+>();
+
 export function structuredMembers(
   name: string,
   kind: "entity" | "complex",
@@ -72,6 +81,10 @@ export function structuredMembers(
     };
   }
 
+  let known = merged.get(model);
+  if (!known) merged.set(model, (known = new Map()));
+  const found = known.get(type);
+  if (found) return found;
   const members: StructuredMembers = {
     name,
     kind,
@@ -84,6 +97,7 @@ export function structuredMembers(
     Object.assign(members.navigations, link.navigations);
     if ("key" in link && link.key.length > 0) members.key = link.key;
   }
+  known.set(type, members);
   return members;
 }
 
