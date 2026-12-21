@@ -113,6 +113,15 @@ const RESERVED = new Set([
   "AtscriptMetadata",
 ]);
 
+/**
+ * Whether a field cannot have this name: `constructor`, `toString`, `valueOf` and the other members
+ * every JavaScript object inherits. In the class a declaration is compiled to it would redefine the
+ * inherited member, and Atscript refuses it.
+ */
+export function isInheritedName(name: string): boolean {
+  return name in Object.prototype;
+}
+
 /** `name` as an identifier: characters an identifier cannot hold become `_`. */
 export function identifier(name: string): string {
   const out = name.replace(/[^\p{ID_Continue}$]/gu, "_");

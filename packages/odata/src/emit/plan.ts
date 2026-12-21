@@ -30,7 +30,7 @@ import {
   type OperationBinding,
 } from "../edm/operations";
 import { annotate } from "./annotations";
-import { NameRegistry, nameTypes } from "./names";
+import { isInheritedName, NameRegistry, nameTypes } from "./names";
 import { PLAN_PRIMITIVES, type PlanPrimitiveDef } from "./primitives";
 import { isIdentifier, isPrintableText, printableText } from "./text";
 import type {
@@ -53,6 +53,10 @@ import { VERSION_TOKEN } from "./version-token";
 /** Why a part of a value-help service's type is left out. */
 const VH_ONLY =
   "of a value-help service only the primitive properties of the entity types a value help binds are emitted";
+
+/** Why a member is left out: see {@link isInheritedName}. */
+const INHERITED =
+  "every JavaScript object inherits a member of that name, so no type can declare it";
 
 /**
  * Decides what to emit for a service: which interfaces and aliases, their properties, types and
@@ -223,7 +227,9 @@ function ownKey(node: TypeNode): string[] {
   return node.kind === "entity" ? (node.model as EntityTypeModel).key : [];
 }
 
+/** Property `name` the type declares; `undefined` for one its interface leaves out. */
 function ownProp(node: TypeNode, name: string): PropertyModel | undefined {
+  if (isInheritedName(name)) return undefined;
   return Object.hasOwn(node.model.properties, name) ? node.model.properties[name] : undefined;
 }
 
@@ -590,6 +596,7 @@ class Planner {
         );
       }
     }
+    for (const node of this.types.values()) this.withoutUnkeyed(node);
     for (const node of this.types.values()) {
       for (const set of node.sets) {
         const name = node.table ? node.name : this.claimSet(this.model, set);
@@ -669,6 +676,21 @@ class Planner {
       }
     }
     this.valueHelpTables.set(key, tables);
+  }
+
+  /**
+   * Takes the entity sets off a type with a key property its interface cannot declare: a table
+   * needs its whole key. The type stays as a plain interface.
+   */
+  private withoutUnkeyed(node: TypeNode): void {
+    const member = this.wireKeyOf(node).find(isInheritedName);
+    if (member === undefined) return;
+    for (const { name } of node.sets) {
+      const owners = this.options.entitySets?.includes(name) ? undefined : [];
+      this.skip("type", name, "entity set", `its key property "${member}": ${INHERITED}`, owners);
+    }
+    node.sets = [];
+    node.table = undefined;
   }
 
   /** The name of the interface an entity set of `model` has beside its type's. */
@@ -915,7 +937,7 @@ class Planner {
     const skip = (kind: SkippedKind, what: string, why: string) =>
       this.skip(kind, where, what, why, [node.name]);
 
-    const element = this.element(prop);
+    const element = isInheritedName(prop.name) ? INHERITED : this.element(prop);
     if (typeof element === "string") {
       skip("property", "property", element);
       return undefined;
@@ -1562,7 +1584,7 @@ class Planner {
       for (const nav of Object.values(table.type.model.navigations)) {
         // `DraftAdministrativeData` and `SiblingEntity` of a draft-enabled type: draft machinery.
         if (isDraftMember(this.model, table.type.model.name, nav.name)) continue;
-        const problem = this.planRelation(table, nav);
+        const problem = isInheritedName(nav.name) ? INHERITED : this.planRelation(table, nav);
         if (!problem) continue;
         this.skip(
           "navigation",
@@ -1877,6 +1899,9 @@ class Planner {
     }
     for (const name of this.options.entitySets) {
       const iface = this.tables.get(name)?.name;
+      const type = own(this.model.entitySets, name)?.entityType;
+      // Its key cannot be declared (`withoutUnkeyed`): listed.
+      if (type !== undefined && this.types.get(type)?.sets.length === 0) continue;
       if (!iface || !this.declarations.has(iface)) {
         const known = Object.keys(this.model.entitySets).join(", ");
         throw new Error(
@@ -2004,6 +2029,10 @@ class Planner {
     const params: PlanProp[] = [];
     const unapplied: Candidate["unapplied"] = [];
     for (const parameter of callableParameters(op)) {
+      if (isInheritedName(parameter.name) && isOptionalParameter(parameter)) {
+        unapplied.push({ parameter: parameter.name, what: "parameter", why: INHERITED });
+        continue;
+      }
       const planned = this.planParameter(parameter, op, unapplied);
       if (typeof planned === "string") return skip(`parameter ${parameter.name}: ${planned}`);
       params.push(planned);
@@ -2050,6 +2079,7 @@ class Planner {
     unapplied: Candidate["unapplied"],
   ): PlanProp | string {
     const v2 = this.model.version === "v2";
+    if (isInheritedName(parameter.name)) return INHERITED;
     if (parameter.type.kind === "entity") return "an entity parameter is not supported";
     const element = this.element(parameter);
     if (typeof element === "string") return element;

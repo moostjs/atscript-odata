@@ -249,6 +249,7 @@ What you typically find there:
 - **Value lists the generator does not bind**: the lists after the first of a property, lists in another service (`CollectionRoot`), lists whose mapping is in a separate OData v2 annotation document, lists that would repeat a value. See [Value Helps](./value-helps#what-is-not-bound).
 - **Properties without an Atscript type**: streams, geography and geometry, `Edm.Untyped`.
 - **Navigations without exactly one target table**: to a type no entity set serves (a contained one, for example).
+- **Names every JavaScript object has already** (`constructor`, `toString`, `valueOf`, …): a property, navigation or optional parameter named so is left out. A key property of such a name leaves out the entity set, a required parameter the operation.
 - **Singletons and media streams**, which are not emitted yet.
 - **Operations left out**: one whose types fall outside the selected entity sets, one the engine cannot call (a structured OData v2 parameter, a structured v4 function parameter, overloads bound alike), an availability path no row can be checked by.
 - **Texts the generator cannot place**: a text two navigations away or through a to-many navigation, the text of a row that is not the code's dictionary (see [Texts through a navigation](./value-helps#texts-through-a-navigation)), a text next to a code whose value help does not fill it.
