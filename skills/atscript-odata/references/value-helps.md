@@ -27,18 +27,18 @@ Generated fills often read `'CustomerName', 'CustomerName'`: SAP services tend t
 
 ## Mapping
 
-| Value list (`Common.ValueList`, v2 `sap:value-list`)                           | Generated                                                                               |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `CollectionPath` + `Out`/`InOut` of the property itself                        | `@ui.valueHelp <SetType>, '<ValueListProperty>'`                                        |
-| `In`/`InOut` of another property                                               | filter condition `<ListProp> = <Host>.<LocalProp>` (forms only; filter bar lists all)   |
-| `Constant`                                                                     | filter condition `<ListProp> = <literal>`                                               |
-| `Out`/`InOut` of another property                                              | `@ui.valueHelp.fill '<LocalProp>', '<ListProp>'`                                        |
-| text of the picked field returned by the list                                  | `@ui.valueHelp.fill '<text prop>', '<that text>'`                                       |
-| properties the list names                                                      | `@ui.valueHelp.column '<ListProp>'`, in order; none if it names only the bound one      |
-| `ValueListWithFixedValues`, `sap:value-list="fixed-values"`                    | `@ui.type 'select'` (dropdown in forms, checklist in filters)                           |
-| `Common.Text` / `sap:text` + `UI.TextArrangement`                              | `@ui.valueLabel` (see below)                                                            |
-| the same through the code's navigation (`to_Customer/Name`, CAP `author.name`) | `@ui.dict.label` on the target's field, else `@ui.valueHelp.label` on the code (rule 8) |
-| text of the list set's single key                                              | `@ui.dict.label` on that text, with the key's arrangement (rule 9)                      |
+| Value list (`Common.ValueList`, v2 `sap:value-list`)                               | Generated                                                                               |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `CollectionPath` + `Out`/`InOut` of the property itself                            | `@ui.valueHelp <SetType>, '<ValueListProperty>'`                                        |
+| `In`/`InOut` of another property                                                   | filter condition `<ListProp> = <Host>.<LocalProp>` (forms only; filter bar lists all)   |
+| `Constant`                                                                         | filter condition `<ListProp> = <literal>`                                               |
+| `Out`/`InOut` of another property                                                  | `@ui.valueHelp.fill '<LocalProp>', '<ListProp>'`                                        |
+| text of the picked field returned by the list                                      | `@ui.valueHelp.fill '<text prop>', '<that text>'`                                       |
+| properties the list names                                                          | `@ui.valueHelp.column '<ListProp>'`, in order; none if it names only the bound one      |
+| `ValueListWithFixedValues`, `sap:value-list="fixed-values"`                        | `@ui.type 'select'` (dropdown in forms, checklist in filters)                           |
+| `Common.Text` / `sap:text` + `UI.TextArrangement`                                  | `@ui.valueLabel` (see below)                                                            |
+| the same through the code's navigation (`to_Customer/Name`, SAP CAP `author.name`) | `@ui.dict.label` on the target's field, else `@ui.valueHelp.label` on the code (rule 8) |
+| text of the list set's single key                                                  | `@ui.dict.label` on that text, with the key's arrangement (rule 9)                      |
 
 | `UI.TextArrangement`  | Generated                          | Shown as    |
 | --------------------- | ---------------------------------- | ----------- |
