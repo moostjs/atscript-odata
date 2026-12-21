@@ -47,6 +47,7 @@ import {
   notFound,
   readOnlyView,
   toClientError,
+  unlessAborted,
   unsupportedOperation,
   versionMismatch,
   type ODataClientErrorContext,
@@ -1103,7 +1104,7 @@ class ODataEntityClient implements ClientLike<
     const call: CallOptions | undefined = ticket ? { ...opts, [TICKET]: ticket } : opts;
     const promise = (async () => {
       try {
-        await this.ready();
+        await unlessAborted(this.ready(), opts?.signal, this.url);
         return await run(call);
       } catch (error) {
         throw toClientError(error, this.errorContext);

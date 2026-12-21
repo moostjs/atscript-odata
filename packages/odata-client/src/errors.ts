@@ -13,7 +13,7 @@ import {
   messageEntries,
   messagePath as corePath,
   rowsFailure,
-  type ODataError,
+  ODataError,
   type ODataMessageContext,
 } from "@atscript/odata";
 import { ValidatorError } from "@atscript/typescript/utils";
@@ -283,6 +283,30 @@ export function messagePath(
   context: ODataClientErrorContext = {},
 ): string {
   return corePath(target, context);
+}
+
+/**
+ * Awaits what a call shares with other calls (the connection of its service), and gives up when
+ * the call's own signal aborts: the call rejects as an aborted one, the others go on.
+ */
+export function unlessAborted<T>(
+  shared: Promise<T>,
+  signal: AbortSignal | undefined,
+  url: string,
+): Promise<T> {
+  if (!signal) return shared;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      const cause: unknown = signal.reason;
+      const timedOut = cause instanceof Error && cause.name === "TimeoutError";
+      const message = timedOut ? "The request timed out" : "The request was aborted";
+      const request = { method: "GET", url };
+      reject(new ODataError({ kind: "aborted", status: 0, message, request, cause }));
+    };
+    shared.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 /** A cause db-client's `TransportError.aborted` recognizes. */

@@ -33,7 +33,7 @@ import {
   sharedSession,
   type ODataClientTarget,
 } from "./client";
-import { notFound, toClientError } from "./errors";
+import { notFound, toClientError, unlessAborted } from "./errors";
 import {
   callOperation,
   runEntitySet,
@@ -786,7 +786,11 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
   ): Promise<ODataCallAnswer> => {
     const entry = registered.get(service);
     if (!entry) throw new Error(`No service "${service}" is registered`);
-    await connected(entry);
+    try {
+      await unlessAborted(connected(entry), opts?.signal, `${entry.name}/$metadata`);
+    } catch (error) {
+      throw toClientError(error);
+    }
     const connection = entry.connection!;
     const { params, extra, row } = input;
     const run: ODataRunInput = {

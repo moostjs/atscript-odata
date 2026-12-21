@@ -8,13 +8,21 @@ import {
 } from "@atscript/odata";
 import { describe, expect, it } from "vite-plus/test";
 
-import { messagePath, ODataClient, toClientError, unsupportedOperation } from "../index";
+import {
+  createODataClientFactory,
+  messagePath,
+  ODataClient,
+  toClientError,
+  unsupportedOperation,
+} from "../index";
 import {
   features,
+  fixtureXml,
   gateway,
   GATEWAY_ROOT,
   json,
   rejection,
+  scriptedFetch,
   text,
   tripPin,
   v2Rows,
@@ -402,6 +410,32 @@ describe("toClientError: no verdict", () => {
     )) as TransportError;
     expect(error).toBeInstanceOf(TransportError);
     expect(error.aborted).toBe(true);
+  });
+
+  it("answers a call aborted while the service still connects at once, and leaves the others", async () => {
+    let answer!: (response: Response) => void;
+    const metadata = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const net = scriptedFetch(() => metadata, v2Rows([]));
+    const odata = createODataClientFactory({
+      services: [{ name: "orders", baseUrl: GATEWAY_ROOT, fetch: net.fetch }],
+    });
+    const customers = () => odata("/odata/orders/CustomerSet");
+    const controller = new AbortController();
+    const { signal } = controller;
+    const left = customers().query({}, { signal });
+    const operation = odata.callByName("GetOpenOrderCount", {}, { signal });
+    const other = customers().query();
+    controller.abort();
+    for (const call of [left, operation, customers().query({}, { signal })]) {
+      const error = (await rejection(() => call)) as TransportError;
+      expect(error).toBeInstanceOf(TransportError);
+      expect(error.aborted).toBe(true);
+    }
+    answer(text(fixtureXml("gateway-v2-synthetic.xml"), "application/xml"));
+    expect(await other).toEqual([]);
+    expect(net.calls).toHaveLength(2);
   });
 
   it("reports a timeout and an abort without a recognizable cause as aborted too", () => {
