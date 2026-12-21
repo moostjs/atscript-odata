@@ -364,6 +364,16 @@ Refused:
 Sold on [Coffees](https://moost.demo.odata.atscript.dev/coffees) in the Moost server app, the kilograms of the coffee in orders not cancelled, is a host-computed field of `CoffeeRow`, filled in the controller's `computeHost` with one `aggregate()` per page of rows. Code: [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts) and [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/model/coffee-row.as).
 :::
 
+## What a row holds
+
+A row the server answers holds what its type declares, whatever the service sends:
+
+- **A type with fewer properties than its entity set** (an [external view](#computed-columns), an interface of your own over [`@db.table`](./annotations#db-table)) reads only those: the request names them in `$select`, also when the caller asks for no selection. A generated type leaves nothing out and is read without one.
+- **A field marked [`@db.ignore`](./annotations#db-ignore)** is neither asked for nor answered, and naming it in a request is refused as an unknown field.
+- **A property the service sends but its `$metadata` does not declare** (an open type) is left out.
+
+It holds for related rows (`$with`), nested objects, value-help routes and the row an insert returns. The answer of an [operation](./operations#calling-them) that returns entities is cut the same way, and goes without the [`@db.writeOnly`](https://db.atscript.dev/http/crud#write-only) fields too (callers may set them, never read them). To hide a field per user, use the hooks of Moost DB ([`hasField`](https://db.atscript.dev/http/customization#hasfield), `transformProjection`): they run on reads, not on an operation's answer.
+
 ## What `/meta` says
 
 - **Writes**: `crud` lists exactly the writes the set allows (`ODataTableController`).

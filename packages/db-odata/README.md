@@ -175,6 +175,10 @@ one language.
   a lone `$exists` included, is refused the same way. A primary-key or foreign-key field always
   takes `$eq` and `$in`, which the table layer reads it by, even where the service declares it
   non-filterable or single-value.
+- A row holds what the table's type declares, whatever the service sends. A type with fewer
+  properties than the entity set (an external view, an interface of your own, an `@db.ignore`
+  field) is read with a `$select` of those it declares, related rows included; a generated type
+  leaves nothing out and is read without one.
 - The primary key the table layer appends to every `$sort` is left out of `$orderby` where the
   service cannot sort by it.
   A `$sort` by such a key that the caller asks for is refused like any other field the service

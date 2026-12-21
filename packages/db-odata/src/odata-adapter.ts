@@ -21,6 +21,8 @@ import {
 import {
   allowedWrites,
   changeByKey,
+  declaredFields,
+  declaredSelect,
   describeEntitySet,
   dialectFor,
   describeField,
@@ -31,6 +33,7 @@ import {
   runParameters,
   sendsRowToken,
   writeRefusal,
+  type DeclaredFields,
   type EntitySetDescription,
   type EntitySetWrite,
   type FieldDescription,
@@ -138,10 +141,14 @@ export interface ODataAdapterOptions {
  * `STORE_FAILED`, `STORE_TIMEOUT` or `STORE_THROTTLED` (see `toDbError`). There
  * are no transactions: a write of several rows that fails midway leaves the rows written before
  * it. The relations of `$with` ride the read as `$expand` (see {@link supportsWithInRead}).
+ *
+ * Every row read holds only what the table's type declares: a type with fewer properties than the
+ * entity set (an external view, a hand-written table, an `@db.ignore`) asks for those alone.
  */
 export class ODataAdapter extends BaseDbAdapter {
   private _set?: EntitySetDescription;
   private _leaves?: string[];
+  private _declared?: { fields: DeclaredFields; select?: string[] };
   private _members?: Map<string, string[]>;
   private _keyFields?: Set<string>;
   private _aggregateFns?: ReadonlySet<AggregateFn>;
@@ -952,13 +959,32 @@ export class ODataAdapter extends BaseDbAdapter {
 
   private get context(): ReadContext {
     const { name, key, sortableKey } = this.entitySet;
+    const { fields, select } = this.declared;
     const context: ReadContext = {
       entitySet: name,
       unsortableKeys: key.filter((name) => !sortableKey.includes(name)),
       leaves: this.leaves,
+      declared: fields,
     };
+    if (select) context.select = select;
     if (this.token) context.token = this.token;
     return context;
+  }
+
+  /**
+   * What the table's type declares, and what a read without `$select` asks for when that is
+   * less than the entity set has. The generated type of a value-help set leaves more out by itself
+   * (the properties no value help binds): there only an `@db.ignore` narrows the request.
+   */
+  private get declared(): { fields: DeclaredFields; select?: string[] } {
+    if (!this._declared) {
+      const { entityType } = this.entitySet;
+      const fields = declaredFields(this._table.type);
+      const leftOut = this._bound?.valueHelp === undefined ? "undeclared" : "hidden";
+      const select = declaredSelect(fields, this._described!.model, entityType, leftOut);
+      this._declared = { fields, ...(select ? { select } : {}) };
+    }
+    return this._declared;
   }
 
   /**

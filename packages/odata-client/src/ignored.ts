@@ -1,0 +1,104 @@
+import {
+  declaredFields,
+  declaredSelect,
+  dropHidden,
+  hidesFields,
+  ODataQueryError,
+  structuredMembers,
+  type DeclaredFields,
+  type ServiceModel,
+} from "@atscript/odata";
+import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
+import type { Uniquery } from "@uniqu/core";
+
+type Row = Record<string, unknown>;
+type Controls = Record<string, unknown>;
+
+/** The `@db.ignore` fields of a type, its nested and related ones: no read of it serves them. */
+export interface IgnoredFields {
+  /**
+   * The query with a `$select` that names no ignored field: without one, or with an exclusion, the
+   * other properties of the entity set, as a Moost server asks for them; the relations of `$with`
+   * alike.
+   *
+   * @throws ODataQueryError `UNKNOWN_PROPERTY` for a `$select` that includes an ignored field, as
+   * for any field the service lacks.
+   */
+  narrow(query: Uniquery | undefined): Uniquery | undefined;
+  /** Takes the fields out of the rows, in place: a service may send what was not asked for. */
+  drop(rows: Row[]): void;
+}
+
+/** Whether a path names an ignored field, or one inside it. */
+function isHidden(path: string, declared: DeclaredFields): boolean {
+  let level: DeclaredFields | null | undefined = declared;
+  for (const name of path.split(".")) {
+    if (level?.hidden.has(name)) return true;
+    level = level?.fields.get(name);
+  }
+  return false;
+}
+
+/**
+ * The `$select` of one level without the ignored fields.
+ *
+ * @param served what the level asks for without a `$select`; `undefined`: everything
+ */
+function selectOf(
+  select: unknown,
+  declared: DeclaredFields,
+  served: readonly string[] | undefined,
+): unknown {
+  if (select === undefined || select === null) return served;
+  const flags = Array.isArray(select)
+    ? select.map((path: unknown) => [path, 1] as const)
+    : Object.entries(select);
+  const included = flags.filter(([, flag]) => flag === 1 || flag === true);
+  for (const [path] of included) {
+    if (typeof path === "string" && isHidden(path, declared)) {
+      throw new ODataQueryError("UNKNOWN_PROPERTY", `Unknown field "${path}"`, { path });
+    }
+  }
+  if (!served || included.length > 0 || flags.length === 0) return select;
+  const excluded = new Set<unknown>(flags.map(([path]) => path));
+  return served.filter((name) => !excluded.has(name));
+}
+
+function narrowed(
+  query: Uniquery | undefined,
+  declared: DeclaredFields,
+  entityType: string | undefined,
+  model: ServiceModel,
+): Uniquery | undefined {
+  if (entityType === undefined) return query;
+  const controls: Controls = { ...query?.controls };
+  const served = declaredSelect(declared, model, entityType, "hidden");
+  const select = selectOf(controls.$select, declared, served);
+  if (select === undefined) delete controls.$select;
+  else controls.$select = select;
+  if (Array.isArray(controls.$with)) {
+    const navigations = structuredMembers(entityType, "entity", model)?.navigations;
+    controls.$with = controls.$with.map((entry: unknown) => {
+      const relation = (typeof entry === "string" ? { name: entry } : entry) as Uniquery;
+      const related = declared.relations.get(relation?.name as string);
+      const target = related && navigations?.[relation.name as string]?.target;
+      return related && target ? narrowed(relation, related, target, model) : entry;
+    });
+  }
+  return { ...query, controls } as Uniquery;
+}
+
+/** The ignored fields of the client's type; `undefined` when no row of it can hold one. */
+export function ignoredFields(
+  type: TAtscriptAnnotatedType,
+  model: ServiceModel,
+  entitySet: string,
+): IgnoredFields | undefined {
+  const declared = declaredFields(type);
+  if (!hidesFields(declared)) return undefined;
+  const entityType = model.entitySets[entitySet]?.entityType;
+  return {
+    narrow: (query) => narrowed(query, declared, entityType, model),
+    drop: (rows) => dropHidden(rows, declared),
+  };
+}

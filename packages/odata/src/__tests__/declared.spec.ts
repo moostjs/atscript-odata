@@ -1,0 +1,162 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { defineAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  buildServiceTypes,
+  declaredFields,
+  declaredSelect,
+  dropHidden,
+  hidesFields,
+  keepDeclared,
+  parseMetadata,
+} from "../index";
+import { propsOf } from "./view-type";
+
+type Node = TAtscriptAnnotatedType;
+
+const METADATA = new URL("fixtures/metadata/", import.meta.url);
+const model = (file: string) => parseMetadata(readFileSync(new URL(file, METADATA), "utf8"));
+
+const string = () => defineAnnotatedType().designType("string").tags("string").$type;
+const mark = (type: Node, path: string, key: string) => {
+  let node = type;
+  for (const name of path.split(".")) {
+    node = propsOf(node.type.kind === "array" ? node.type.of : node).get(name)!;
+  }
+  (node.metadata as Map<string, unknown>).set(key, true);
+};
+
+/** An interface of the named properties of `type`, its own nodes. */
+function pick(type: Node, ...names: string[]): Node {
+  const handle = defineAnnotatedType("object");
+  for (const name of names) handle.prop(name, propsOf(type).get(name)!);
+  return handle.id("Picked").$type;
+}
+
+describe("declaredSelect", () => {
+  it.each(readdirSync(METADATA))(
+    "leaves a read of a generated type without $select: %s",
+    (file) => {
+      const service = model(file);
+      const { types } = buildServiceTypes(service, { service: "test" });
+      const narrowed: string[] = [];
+      for (const [name, type] of Object.entries(types)) {
+        const set = (type.metadata as ReadonlyMap<string, unknown>).get("db.table");
+        const entitySet = typeof set === "string" ? service.entitySets[set] : undefined;
+        if (!entitySet) continue;
+        const select = declaredSelect(
+          declaredFields(type),
+          service,
+          entitySet.entityType,
+          "undeclared",
+        );
+        if (select) narrowed.push(name);
+      }
+      expect(narrowed).toEqual([]);
+    },
+  );
+
+  it("names the declared properties of a type with fewer, and only those the set has", () => {
+    const service = model("odata-v2.xml");
+    const { types } = buildServiceTypes(service, { service: "test" });
+    const { entityType } = service.entitySets.Suppliers!;
+    const few = pick(types.Supplier!, "Name", "Address", "Concurrency");
+    propsOf(few).set("Nickname", string());
+
+    expect(declaredSelect(declaredFields(few), service, entityType, "undeclared")).toEqual([
+      "Name",
+      "Address",
+      "Concurrency",
+    ]);
+    // Only what an annotation hides.
+    expect(declaredSelect(declaredFields(few), service, entityType, "hidden")).toBeUndefined();
+    mark(types.Supplier!, "Concurrency", "db.ignore");
+    expect(declaredSelect(declaredFields(few), service, entityType, "hidden")).toEqual([
+      "Name",
+      "Address",
+    ]);
+  });
+});
+
+/** A person as the service sends one, with members the type does not have. */
+const row = () => ({
+  Name: "Anna",
+  Secret: "s",
+  City: { Name: "Boise", Zip: "1", Extra: "x" },
+  Mails: [{ Kind: "home", Text: "a", Extra: "x" }],
+  Open: "undeclared",
+  __etag: "e",
+});
+
+describe("keepDeclared", () => {
+  /** A person with a nested object, a collection of objects and a relation to itself. */
+  function person() {
+    const city = defineAnnotatedType("object").prop("Name", string()).prop("Zip", string()).$type;
+    const mail = defineAnnotatedType("object").prop("Kind", string()).prop("Text", string()).$type;
+    const handle = defineAnnotatedType("object")
+      .prop("Name", string())
+      .prop("Secret", string())
+      .prop("City", city)
+      .prop("Mails", defineAnnotatedType("array").of(mail).$type)
+      .id("Person");
+    const friends = defineAnnotatedType("array").of(handle.$type);
+    friends.annotate("db.rel.from" as never, true as never);
+    handle.prop("Friends", friends.$type);
+    return handle.$type;
+  }
+  it("takes out what the type does not declare or hides, in nested objects and collections", () => {
+    const type = person();
+    mark(type, "Secret", "db.ignore");
+    mark(type, "City.Zip", "db.writeOnly");
+    mark(type, "Mails.Text", "db.writeOnly");
+    const rows = [row(), { Name: "Bert", City: null }];
+
+    keepDeclared(rows, declaredFields(type));
+    expect(rows).toEqual([
+      {
+        Name: "Anna",
+        City: { Name: "Boise", Zip: "1" },
+        Mails: [{ Kind: "home", Text: "a" }],
+        __etag: "e",
+      },
+      { Name: "Bert", City: null },
+    ]);
+
+    keepDeclared(rows, declaredFields(type, ["db.writeOnly"]));
+    expect(rows[0]).toEqual({
+      Name: "Anna",
+      City: { Name: "Boise" },
+      Mails: [{ Kind: "home" }],
+      __etag: "e",
+    });
+  });
+
+  it("cuts related rows by their type, or keeps only the navigations read", () => {
+    const type = person();
+    mark(type, "Secret", "db.ignore");
+    const related = { Name: "Anna", Friends: [{ Name: "Bert", Secret: "s", Friends: [row()] }] };
+    keepDeclared(related, declaredFields(type));
+    expect(related).toMatchObject({ Friends: [{ Name: "Bert", Friends: [{ Name: "Anna" }] }] });
+    expect(JSON.stringify(related)).not.toContain("Secret");
+
+    const read = { Name: "Anna", Friends: [{ Secret: "s" }] };
+    keepDeclared(read, declaredFields(type), ["Friends"]);
+    expect(read).toEqual({ Name: "Anna", Friends: [{ Secret: "s" }] });
+    keepDeclared(read, declaredFields(type), []);
+    expect(read).toEqual({ Name: "Anna" });
+  });
+
+  it("dropHidden takes out the hidden fields alone; hidesFields tells whether there are any", () => {
+    const type = person();
+    expect(hidesFields(declaredFields(type))).toBe(false);
+    mark(type, "City.Zip", "db.ignore");
+    const declared = declaredFields(type);
+    expect(hidesFields(declared)).toBe(true);
+    const rows = [{ ...row(), Friends: [row()] }];
+    dropHidden(rows, declared);
+    const cut = { ...row(), City: { Name: "Boise", Extra: "x" } };
+    expect(rows).toEqual([{ ...cut, Friends: [cut] }]);
+  });
+});

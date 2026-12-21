@@ -23,3 +23,11 @@ export * from "./service";
 export * from "./write";
 export * from "./live";
 export * from "./operations";
+export {
+  declaredFields,
+  declaredSelect,
+  dropHidden,
+  hidesFields,
+  keepDeclared,
+  type DeclaredFields,
+} from "./declared";

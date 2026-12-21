@@ -50,6 +50,7 @@ import {
   type ODataClientErrorContext,
 } from "./errors";
 import { joinBatch, type BatchTicket, type CallEngine, type ODataClientCallOptions } from "./batch";
+import { ignoredFields, type IgnoredFields } from "./ignored";
 import { buildMeta } from "./meta";
 import {
   callOperation,
@@ -258,6 +259,7 @@ class ODataEntityClient implements ClientLike<
   private loadedEtag?: string;
   private loadedValidator?: Promise<ClientValidator>;
   private loadedActions?: SetAction[];
+  private loadedIgnored?: { fields?: IgnoredFields };
 
   constructor(options: ODataClientOptions) {
     const { service, type } = options;
@@ -1105,12 +1107,41 @@ class ODataEntityClient implements ClientLike<
     return this.describe().optimisticConcurrency !== undefined;
   }
 
+  /** The `@db.ignore` fields the type's rows can hold; `undefined` when there are none. */
+  private get ignored(): IgnoredFields | undefined {
+    this.loadedIgnored ??= {
+      fields: ignoredFields(this.type, this.service.model, this.entitySet),
+    };
+    return this.loadedIgnored.fields;
+  }
+
+  /**
+   * A read as the client serves it: `query` as it is sent, and what finishes its rows. The
+   * type's `@db.ignore` fields are not asked for and not handed on; the host fields of a view are
+   * computed ({@link hosted}).
+   */
+  private planned(query: Uniquery | undefined): {
+    query: Uniquery | undefined;
+    finish: (rows: Row[]) => Promise<Row[]>;
+  } {
+    const { ignored } = this;
+    const read = this.hosted(query);
+    if (!ignored) return read;
+    return {
+      query: ignored.narrow(read.query),
+      finish: (rows) => {
+        ignored.drop(rows);
+        return read.finish(rows);
+      },
+    };
+  }
+
   /**
    * A read of the client's view: `query` with its `$select` planned (`hostRead`), and what
    * finishes the rows (the host fields computed, the inputs read only for them taken out); for
    * an entity set or a view without host fields, `query` as it is.
    */
-  private planned(query: Uniquery | undefined): {
+  private hosted(query: Uniquery | undefined): {
     query: Uniquery | undefined;
     finish: (rows: Row[]) => Promise<Row[]>;
   } {

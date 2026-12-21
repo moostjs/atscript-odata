@@ -2377,6 +2377,36 @@ interface StructuredMembers {
 | `decodeEntity`, `encodeEntity`              | One entity, with control information stripped and expansions unwrapped.          |
 | `readCollection`, `readEntity`, `readCount` | The envelopes of v2 and v4 responses.                                            |
 
+### Declared fields
+
+```ts
+interface DeclaredFields {
+  fields: ReadonlyMap<string, DeclaredFields | null>; // null: a value handed on whole
+  relations: ReadonlyMap<string, DeclaredFields>;
+  hidden: ReadonlySet<string>;
+}
+function declaredFields(type: TAtscriptAnnotatedType, sealed?: readonly string[]): DeclaredFields;
+function declaredSelect(
+  declared: DeclaredFields,
+  model: ServiceModel,
+  entityType: string,
+  leftOut: "hidden" | "undeclared",
+): string[] | undefined;
+function keepDeclared(value: unknown, declared: DeclaredFields, expanded?: readonly string[]): void;
+function dropHidden(value: unknown, declared: DeclaredFields): void;
+function hidesFields(declared: DeclaredFields): boolean;
+```
+
+What an annotated type declares of an entity, and how a host keeps its rows to it.
+
+| Export           | Does                                                                                                                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `declaredFields` | The stored fields and the navigations of a type; `@db.ignore` fields, and those with an annotation of `sealed` (`db.writeOnly`), are `hidden`.                                                                                         |
+| `declaredSelect` | The `$select` of a read of a type that leaves properties of the entity out; `undefined` when it leaves none out. `hidden` counts only hidden fields, `undeclared` also properties the type lacks and the generator would have emitted. |
+| `keepDeclared`   | Takes every undeclared member out of a row or rows, in place, nested ones too. `expanded` names the navigations kept as they are; without it each declared navigation is cut by its target type.                                       |
+| `dropHidden`     | Takes only the hidden fields out, in place, at any depth.                                                                                                                                                                              |
+| `hidesFields`    | Whether a hidden field can be anywhere in a row of the type, related rows included.                                                                                                                                                    |
+
 ### Transport
 
 ```ts

@@ -1,5 +1,11 @@
 import { isPlainObject, type DbQuery, type FilterExpr, type UniquSelect } from "@atscript/db";
-import type { ExpandSpec, OrderBySpec, ReadSpec } from "@atscript/odata";
+import {
+  keepDeclared,
+  type DeclaredFields,
+  type ExpandSpec,
+  type OrderBySpec,
+  type ReadSpec,
+} from "@atscript/odata";
 
 /** What the adapter knows about its table when it translates a query. */
 export interface ReadContext {
@@ -8,6 +14,13 @@ export interface ReadContext {
   unsortableKeys: readonly string[];
   /** Logical paths of the stored fields that hold no other field (`Name`, `Address.City`). */
   leaves: readonly string[];
+  /** What the table's type declares: rows are handed on with nothing else. */
+  declared: DeclaredFields;
+  /**
+   * What a read without `$select` asks for, on a table whose type leaves properties of the
+   * entity set out (`declaredSelect` of `@atscript/odata`); absent: everything.
+   */
+  select?: readonly string[];
   /**
    * The version token field: no property of the service, filled from each entity's ETag. It is
    * kept out of the request and stays in the projection.
@@ -18,6 +31,8 @@ export interface ReadContext {
 /** A `DbQuery` as a read of the OData service. */
 export interface ReadShape {
   spec: ReadSpec;
+  /** What the table's type declares, which every row is cut back to, whatever was selected. */
+  declared: DeclaredFields;
   /**
    * The paths the query selects, each split into segments; absent when it selects everything.
    * The service returns more than was asked for (the key always, a complex value as a whole on
@@ -135,7 +150,8 @@ function count(value: unknown): number | undefined {
  *
  * - `filter` is passed on as it is: paths use `.` between segments on both sides
  * - `$select` → `select` (an exclusion projection becomes the remaining leaves), without the
- *   version token, which the service does not have: the adapter fills it from the ETag
+ *   version token, which the service does not have: the adapter fills it from the ETag; without
+ *   one, `context.select`: what a type declares that leaves properties of the set out
  * - `$sort` → `orderBy`, without the key properties the service cannot sort by
  * - `$skip` / `$limit` → `skip` / `top`
  *
@@ -148,11 +164,13 @@ export function readShapeOf(query: DbQuery, context: ReadContext): ReadShape {
   const spec: ReadSpec = { entitySet: context.entitySet };
   if (query.filter && Object.keys(query.filter).length > 0) spec.filter = query.filter;
 
-  const shape: ReadShape = { spec };
+  const shape: ReadShape = { spec, declared: context.declared };
   const select = controls.$select ? selectedPaths(controls.$select, context.leaves) : undefined;
   if (select) {
     spec.select = select.filter((path) => path !== context.token);
     shape.projection = select.map((path) => path.split("."));
+  } else if (context.select) {
+    spec.select = [...context.select];
   }
 
   const orderBy = orderByOf(controls.$sort, context);
@@ -240,16 +258,23 @@ function projectRows(
 }
 
 /**
- * The rows of a read cut back to its shape: the selected paths of each row, and the related
- * rows of each relation cut back to the relation's own shape, at every depth. The service
- * returns more than was asked for (the key always, a complex value as a whole on v2).
+ * The rows of a read cut back to its shape: the selected paths of each row, of those what the
+ * table's type declares, and the related rows of each relation cut back to the relation's own
+ * shape, at every depth. The service returns more than was asked for (the key always, a complex
+ * value as a whole on v2) and may return what the type leaves out.
  */
 export function shapeRows(
   rows: Record<string, unknown>[],
   shape: ReadShape,
 ): Record<string, unknown>[] {
   const shaped = projectRows(rows, shape.projection);
-  for (const { nav, shape: related } of shape.relations ?? []) {
+  const relations = shape.relations ?? [];
+  keepDeclared(
+    shaped,
+    shape.declared,
+    relations.map(({ nav }) => nav),
+  );
+  for (const { nav, shape: related } of relations) {
     for (const row of shaped) {
       const value = row[nav];
       if (Array.isArray(value)) row[nav] = shapeRows(value as Record<string, unknown>[], related);
