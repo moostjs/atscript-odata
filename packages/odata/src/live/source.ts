@@ -6,7 +6,7 @@ import {
   type TAtscriptAnnotatedType,
 } from "@atscript/typescript/utils";
 
-import type { ServiceModel } from "../edm/model";
+import type { ServiceModel, ServiceModelBuild } from "../edm/model";
 import { parseMetadata } from "../edm/parse";
 import { mergeValueHelps, valueHelpReferences, type ValueHelpDocument } from "../edm/value-help";
 import { buildServiceTypes, buildTypes, type BuiltTypes } from "../emit/build-types";
@@ -197,6 +197,17 @@ function referencesIn(
     for (const item of Object.values(value)) referencesIn(item, out);
   }
   return out;
+}
+
+/**
+ * The build's selection as it applies to `model`: without the entity sets it does not have. The
+ * live service may have dropped one (the drift reports it), and the saved model leaves out the
+ * draft machinery's, which a selection may name.
+ */
+function selectionIn(model: ServiceModel, build: ServiceModelBuild): ServiceModelBuild {
+  const { entitySets } = build;
+  if (!entitySets) return build;
+  return { ...build, entitySets: entitySets.filter((set) => Object.hasOwn(model.entitySets, set)) };
 }
 
 const droppedText = (entries: DroppedEntry[]): string[] =>
@@ -399,7 +410,7 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
   /** The slow path over the generated module: overlay, rebuild in place, replay. */
   function rebuild(model: ServiceModel, key: string): Binding {
     const module = compiled!;
-    const savedPlan = planService(saved!, build!);
+    const savedPlan = planService(saved!, selectionIn(saved!, build!));
     const baseline = buildTypes(savedPlan);
     const names = [...savedPlan.aliases, ...savedPlan.interfaces]
       .map((declaration) => declaration.name)
@@ -434,7 +445,7 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
         before.set(type, new Map(type.type.props));
       }
     }
-    const livePlan = planService(model, build!);
+    const livePlan = planService(model, selectionIn(model, build!));
     const types = buildTypes(livePlan, { into: module });
     const live = new Set(Object.keys(types));
     const generated = new Set(names);

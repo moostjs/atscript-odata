@@ -394,6 +394,43 @@ describe("createODataSource over a generated module", () => {
     expect(onDrift.mock.calls[0]![1]).toMatch(/entity set\(s\) gone: Customers/);
   });
 
+  it("lists an entity set of the plugin's `entitySets` gone live, and connects without it", async () => {
+    const live = XML.replace(/<EntitySet Name="Customers"[\s\S]*?<\/EntitySet>/, "");
+    for (const entitySets of [["Orders", "Customers"], ["Customers"]]) {
+      const project = await compileProject(XML, "", { entitySets });
+      const source = createODataSource({
+        baseUrl: ROOT,
+        fetch: routedFetch({ "/svc/$metadata": live }).fetch,
+        model: project.model,
+        types: project.types,
+        onDrift: vi.fn(),
+      });
+      const connection = await source.connect();
+      expect(connection.drift?.entitySets.removed).toContain("Customers");
+      // Nothing outside the selection comes in, also when no set of it is left.
+      expect(connection.drift?.entitySets.added).toEqual([]);
+      expect("Orders" in connection.service.model.entitySets).toBe(true);
+    }
+  });
+
+  it("connects to a changed service when `entitySets` names the draft machinery's set", async () => {
+    const xml = fixture("drafts-rap-v4-synthetic.xml");
+    const project = await compileProject(xml, "", {
+      entitySets: ["Projects", "I_DraftAdministrativeData"],
+    });
+    const source = createODataSource({
+      baseUrl: ROOT,
+      fetch: routedFetch({ "/svc/$metadata": xml.replace(/MaxLength="\d+"/, 'MaxLength="77"') })
+        .fetch,
+      model: project.model,
+      types: project.types,
+      onDrift: vi.fn(),
+    });
+    const connection = await source.connect();
+    expect(connection.fast).toBe(false);
+    expect(connection.drift?.entitySets).toEqual({ added: [], removed: [] });
+  });
+
   it("lists entity sets that allow fewer writes", async () => {
     const xml = fixture("gateway-v2-synthetic.xml");
     const project = await compileProject(xml);
