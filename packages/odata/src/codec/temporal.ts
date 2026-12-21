@@ -72,9 +72,10 @@ export function parseV2Date(text: string): Instant | undefined {
 
 /**
  * Reads a point in time from what a caller or a service may hand over: epoch milliseconds (number
- * or digit string), a `Date`, an ISO string, or the v2 `/Date(…)/` form.
+ * or digit string), a `Date`, an ISO string, or the v2 `/Date(…)/` form. For a calendar date
+ * (`dateOnly`) a digit string is refused: `20240131`, ABAP's own form of a date, is no epoch.
  */
-export function toInstant(value: unknown, edmType: string): Instant {
+export function toInstant(value: unknown, edmType: string, dateOnly = false): Instant {
   if (typeof value === "number") {
     if (Number.isFinite(value)) return { ms: Math.trunc(value) };
   } else if (value instanceof Date) {
@@ -84,7 +85,7 @@ export function toInstant(value: unknown, edmType: string): Instant {
     const instant =
       parseIso(text) ??
       parseV2Date(text) ??
-      (EPOCH_TEXT.test(text) ? { ms: Number(text) } : undefined);
+      (!dateOnly && EPOCH_TEXT.test(text) ? { ms: Number(text) } : undefined);
     if (instant) return instant;
   }
   throw invalidValue(value, edmType);

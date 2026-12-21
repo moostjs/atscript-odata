@@ -77,7 +77,7 @@ function primitiveLiteral(
     case "Guid":
       return v2 ? `guid'${toGuid(value)}'` : toGuid(value);
     case "DateTime": {
-      const { ms } = toInstant(value, "Edm.DateTime");
+      const { ms } = toInstant(value, "Edm.DateTime", type.dateOnly);
       const body = type.dateOnly
         ? `${formatDate(ms, "Edm.DateTime")}T00:00:00`
         : formatLocalDateTime(ms);
@@ -88,7 +88,7 @@ function primitiveLiteral(
       return v2 ? `datetimeoffset'${body}'` : body;
     }
     case "Date":
-      return formatDate(toInstant(value, "Edm.Date").ms);
+      return formatDate(toInstant(value, "Edm.Date", true).ms);
     case "TimeOfDay":
       return formatTimeOfDay(toTimeParts(value, "Edm.TimeOfDay"));
     case "Time":

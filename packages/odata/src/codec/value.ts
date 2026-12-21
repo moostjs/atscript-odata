@@ -322,7 +322,7 @@ function encodePrimitive(
     case "Guid":
       return toGuid(value);
     case "DateTime": {
-      const { ms } = toInstant(value, "Edm.DateTime");
+      const { ms } = toInstant(value, "Edm.DateTime", type.dateOnly);
       return formatV2Date(type.dateOnly ? Math.floor(ms / DAY_MS) * DAY_MS : ms);
     }
     case "DateTimeOffset": {
@@ -330,7 +330,7 @@ function encodePrimitive(
       return v2 ? formatV2Date(instant.ms) : formatOffsetDateTime(instant);
     }
     case "Date":
-      return formatDate(toInstant(value, "Edm.Date").ms);
+      return formatDate(toInstant(value, "Edm.Date", true).ms);
     case "TimeOfDay":
       return formatTimeOfDay(toTimeParts(value, "Edm.TimeOfDay"));
     case "Time":

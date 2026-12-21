@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeValue, encodeValue, ODataValueError } from "../../codec";
+import { decodeValue, encodeValue, formatLiteral, ODataValueError } from "../../codec";
 import type { EdmPrimitive } from "../../edm/model";
 import { featuresV4, primitive, SAP_V2, SAP_V4, STD_V4, tripPin } from "./helpers";
 
@@ -83,6 +83,21 @@ describe("v2 dates and times", () => {
     expect(encodeValue("0001-01-01", type, SAP_V2)).toBe("/Date(-62135596800000)/");
     // A time of day handed in for a calendar date is cut off.
     expect(encodeValue(INSTANT, type, SAP_V2)).toBe(`/Date(${midnight})/`);
+  });
+
+  it("refuses a calendar date given as a bare digit string, as ABAP writes one", () => {
+    const dates = [
+      [primitive("DateTime", { dateOnly: true }), SAP_V2],
+      [primitive("Date"), SAP_V4],
+    ] as const;
+    for (const [type, ctx] of dates) {
+      for (const write of [encodeValue, formatLiteral]) {
+        expect(() => write("20240131", type, ctx)).toThrow(ODataValueError);
+        expect(() => write(INSTANT, type, ctx)).not.toThrow();
+      }
+    }
+    // A timestamp takes epoch milliseconds as text.
+    expect(encodeValue(String(INSTANT), primitive("DateTime"), SAP_V2)).toBe(`/Date(${INSTANT})/`);
   });
 
   it("reads a v2 DateTimeOffset as an ISO string with its offset, and writes the instant without one", () => {
