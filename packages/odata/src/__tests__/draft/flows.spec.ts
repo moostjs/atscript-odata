@@ -373,6 +373,53 @@ describe("draft flows: a RAP node", () => {
   });
 });
 
+describe("draft flows: messages of a save", () => {
+  const told = (message: string, target?: string) => ({
+    message,
+    severity: "warning",
+    ...(target === undefined ? {} : { target }),
+  });
+  const saying = (answer: ODataResponse, ...messages: ReturnType<typeof told>[]) => ({
+    ...answer,
+    messages,
+  });
+
+  it("collects those of the change, Prepare and Activate, each once, at the written row", async () => {
+    const flow = fakeFlow(CAP, [
+      saying(ok(board(false), {}, 201), told("Edit's own")),
+      saying(ok({}), told("Long title", `/${BOARD_DRAFT}/title`), told("Same", "title")),
+      saying(ok(board(false)), told("From Prepare", "in/title"), told("Same", "in/title")),
+      saying(ok(board(true)), told("From Activate"), told("Same", "title")),
+    ]);
+    const result = await draftChange(
+      flow.context,
+      boards(),
+      { ID: BOARD },
+      { title: "T" },
+      "update",
+      undefined,
+    );
+    expect(result.messages).toEqual([
+      told("Long title", "title"),
+      told("Same", "title"),
+      told("From Prepare", "title"),
+      told("From Activate"),
+    ]);
+  });
+
+  it("takes a child row's own messages at its fields, the root's as about the row", async () => {
+    const flow = fakeFlow(CAP, [
+      ok(board(false), {}, 201),
+      saying(ok({ ID: CARD, IsActiveEntity: false }, {}, 201), told("Short text", "text")),
+      saying(ok(board(false)), told("The board's", "in/title")),
+      ok(board(true)),
+    ]);
+    const cards = draftDescriptor(CAP.model(), "Cards")!;
+    const result = await draftCreate(flow.context, cards, { board_ID: BOARD, text: "C" });
+    expect(result.messages).toEqual([told("Short text", "text"), told("The board's")]);
+  });
+});
+
 describe("draft flows: an Edit without an answer", () => {
   const lost = (kind: "aborted" | "network" | "http") =>
     new ODataError({ kind, status: 0, message: kind, request: { method: "POST", url: "x" } });

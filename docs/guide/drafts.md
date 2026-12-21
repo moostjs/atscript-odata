@@ -92,7 +92,7 @@ A version token on a root helps when one save is done before the other starts it
 - **Some writes stay refused:** inserts of roots whose service names a NewAction, except SAP CAP on OData v4 (on v2, its metadata can't be told apart from an SAP system's); child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it); child rows whose composition parents lead to another root than the one they are activated through (`Common.DraftActivationVia`). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
 - **SAP CAP over OData v2: no child-row inserts.** Its v2 metadata names no foreign key from a child row to its parent, so child rows can be changed and deleted there, not created. On OData v4 they can.
 - **A new child row's key** comes from the service's answer. Where the service numbers the row only when the draft is saved, or gives a draft row a UUID of its own (SAP Gateway's `ActiveUUID` shape), the insert answers no key.
-- **Warnings don't stop a save.** They come back with the result as its messages; no one is asked to confirm them.
+- **Warnings don't stop a save.** What the change, Prepare and Activate warn about comes back with the result as its messages, each once; no one is asked to confirm them.
 - **Replace on SAP CAP.** A replace (`PUT`) on an SAP CAP draft set fails when the service turns on `cds.odata.put_as_replace` (SAP CAP answers `500`), on v4 and v2. Use update there. On other services a replace on a draft is untested.
 
 ## OData v2 draft sets {#odata-v2}

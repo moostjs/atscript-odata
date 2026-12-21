@@ -1,6 +1,6 @@
 import { structuredMembers } from "../codec/types";
 import type { ServiceModel } from "../edm/model";
-import type { ODataMessage, ProtocolContext } from "../protocol";
+import type { ODataMessage, ODataResponse, ProtocolContext } from "../protocol";
 import { hasMessageTarget } from "../service/messages";
 import { copyError } from "../transport/batch";
 import { isODataError, type ODataError } from "../transport/errors";
@@ -121,6 +121,37 @@ export interface WrittenRow {
   key?: Record<string, unknown>;
   /** A new row's draft key, as its `POST` answered it (draft parts included). */
   draft?: Record<string, unknown>;
+}
+
+/** The answers of a save's steps on the draft, in the order they came. */
+export interface StepAnswers {
+  /** Of the step on the written row's own draft: the change, the create, the delete. */
+  own: ODataResponse;
+  /** Of Prepare (where declared) and Activate, on the root's draft. */
+  root: readonly ODataResponse[];
+}
+
+/**
+ * What the draft steps of a save told, with the targets taken to the written row, each message once
+ * (a service may repeat on Activate what it said before); `undefined` when they told nothing.
+ */
+export function savedMessages(answers: StepAnswers, row: WrittenRow): ODataMessage[] | undefined {
+  const { descriptor } = row;
+  // The row's own step starts its targets at the row, as a root's do.
+  const itself: WrittenRow = {
+    ...row,
+    descriptor: { ...descriptor, kind: "root", root: descriptor.set },
+  };
+  const all = [
+    ...retargetedMessages(answers.own.messages ?? [], itself),
+    ...answers.root.flatMap((answer) => retargetedMessages(answer.messages ?? [], row)),
+  ];
+  const told = new Set<string>();
+  const messages = all.filter(({ code, message, target }) => {
+    const id = JSON.stringify([code, message, target]);
+    return !told.has(id) && told.add(id);
+  });
+  return messages.length > 0 ? messages : undefined;
 }
 
 /** The messages of a step on the root's draft with their targets taken to the written row. */
