@@ -131,7 +131,7 @@ write itself carry the same answer. The strategies of `@atscript/moost-odata` (`
 `{ headers }` does too.
 
 The space keeps the sessions itself, one per credential the calls send (the SHA-256 of a call's
-headers, `Accept-Language` left out): the service's cookies and the CSRF token a write needs. With
+headers, `Accept-Language` and trace headers such as `traceparent` left out): the service's cookies and the CSRF token a write needs. With
 one technical user that is one session; a rotating token starts a new one, and two credentials
 never share a session or a token. Calls without credentials stay stateless.
 

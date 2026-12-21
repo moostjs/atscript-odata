@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createODataSpace } from "../index";
 import { sessionKeeper } from "../sessions";
-import { GATEWAY, rejection, scriptedFetch, text, v2 } from "./helpers";
+import { GATEWAY, json, rejection, scriptedFetch, text, v2 } from "./helpers";
 
 const XML = readFileSync(
   new URL(
@@ -111,6 +111,52 @@ describe("a live space", () => {
     expect(net.calls[0]!.headers).not.toHaveProperty("accept-language");
   });
 
+  it("keeps the credentials of a `headers` function apart: called once per operation, a session each", async () => {
+    const { model, types } = saved("EN");
+    let tenant = "start";
+    let asked = 0;
+    const net = scriptedFetch(
+      GATEWAY,
+      xml(XML),
+      ...["A", "B", "A"].map(
+        () => (sent: { headers: Record<string, string> }) =>
+          json(
+            { d: { results: [] } },
+            { headers: { "set-cookie": `SID=${sent.headers.authorization}; path=/` } },
+          ),
+      ),
+    );
+    const space = createODataSpace({
+      baseUrl: GATEWAY,
+      fetch: net.fetch,
+      model,
+      types,
+      headers: async () => {
+        asked++;
+        return { Authorization: tenant, "X-Api-Key": "of headers" };
+      },
+      init: () => ({ headers: { "X-Api-Key": "of init" } }),
+    });
+    await space.connect();
+    const customers = space.getTable(types.Customer as never);
+    for (tenant of ["A", "B", "A"]) await customers.findMany({ filter: {}, controls: {} } as never);
+
+    expect(asked).toBe(4);
+    expect(
+      net.calls.map(({ headers }) => [
+        headers.authorization,
+        headers["x-api-key"],
+        headers["accept-language"],
+        headers.cookie,
+      ]),
+    ).toEqual([
+      ["start", "of init", "EN", undefined],
+      ["A", "of init", "EN", undefined],
+      ["B", "of init", "EN", undefined],
+      ["A", "of init", "EN", "SID=A"],
+    ]);
+  });
+
   it("keeps the table of an entity set gone live, refuses its calls, and warns once naming it", async () => {
     const { model, types } = saved();
     const live = XML.replace(/<EntitySet Name="CustomerSet"[^>]*\/>/, "");
@@ -183,6 +229,15 @@ describe("a live space", () => {
 
 const call = (headers?: Record<string, string>) => (headers ? { headers } : {});
 
+/** The headers that trace one request. */
+const traced = (id: string) => ({
+  Traceparent: `00-${id}`,
+  tracestate: id,
+  "X-Request-ID": id,
+  "x-correlation-id": id,
+  "SAP-PASSPORT": id,
+});
+
 describe("the sessions a space keeps", () => {
   it("gives the same credentials the same session and other credentials another", () => {
     const keep = sessionKeeper({}, false);
@@ -205,6 +260,15 @@ describe("the sessions a space keeps", () => {
     const shared = sessionKeeper({}, true);
     expect(shared(call()).session).toBeDefined();
     expect(shared(call()).session).toBe(shared(call()).session);
+  });
+
+  it("tells no session apart by the headers that trace a request", () => {
+    const keep = sessionKeeper({}, false);
+    const anna = keep(call({ Authorization: "Bearer anna", ...traced("1") })).session;
+    expect(anna).toBeDefined();
+    expect(keep(call({ Authorization: "Bearer anna", ...traced("2") })).session).toBe(anna);
+    expect(keep(call({ Authorization: "Bearer bert", ...traced("2") })).session).not.toBe(anna);
+    expect(keep(call(traced("3"))).session).toBeUndefined();
   });
 
   it("keeps a session the call brings", () => {

@@ -35,6 +35,17 @@ import { sessionKeeper, type ODataSessionOptions } from "./sessions";
 /** The options of atscript-db's `DbSpace` an OData space takes. */
 type DbSpaceOptions = Pick<TDbSpaceOptions, "logger" | "onClose" | "unwritable">;
 
+type HeadersOf = () => Record<string, string> | Promise<Record<string, string>>;
+
+/** What a call is made with: the headers of the space's `headers` function under those of `init`. */
+async function callOf(
+  init: ODataAdapterOptions["init"],
+  headers: HeadersOf | undefined,
+): Promise<ODataCallInit | undefined> {
+  const call = await init?.();
+  return headers ? { ...call, headers: { ...(await headers()), ...call?.headers } } : call;
+}
+
 interface SpaceOptions extends Pick<ODataAdapterOptions, "init">, DbSpaceOptions {
   /**
    * The sessions the space keeps with the service, one per credential the calls send (see
@@ -46,7 +57,13 @@ interface SpaceOptions extends Pick<ODataAdapterOptions, "init">, DbSpaceOptions
 
 /** A live space: the service is read from its `$metadata` by `connect()`. */
 export type ODataLiveSpaceOptions = SpaceOptions &
-  Omit<ODataSourceOptions, "copies" | "verdicts" | "batch" | "warn"> & {
+  Omit<ODataSourceOptions, "copies" | "verdicts" | "batch" | "warn" | "headers"> & {
+    /**
+     * Headers of every call: static ones, or a function called once per table operation (and by
+     * `connect()`), as `init` is, whose own headers win. What it returns are credentials like
+     * those of `init`: each set of them has a session of its own.
+     */
+    headers?: Record<string, string> | HeadersOf;
     /** See `ODataSourceOptions.copies`. */
     copies?: ODataSourceOptions["copies"];
     /**
@@ -83,6 +100,7 @@ export class ODataSpace extends DbSpace {
   readonly source?: ODataSource;
   private _connection?: ODataConnection;
   private readonly defaultInit?: ODataAdapterOptions["init"];
+  private readonly headers?: HeadersOf;
   private readonly callInit?: ODataAdapterOptions["init"];
 
   constructor(
@@ -93,6 +111,8 @@ export class ODataSpace extends DbSpace {
       fixed?: ODataService;
       /** What `connect()` reads the `$metadata` with: the credentials the space was given. */
       connect?: ODataAdapterOptions["init"];
+      /** The function giving the headers of every call, `connect()`'s too. */
+      headers?: HeadersOf;
       /** What every call is made with: those credentials, the session, the language. */
       call?: ODataAdapterOptions["init"];
     } = {},
@@ -101,6 +121,7 @@ export class ODataSpace extends DbSpace {
     if (from.source) this.source = from.source;
     if (from.fixed) this._connection = { name: "", service: from.fixed, types: {}, fast: true };
     this.defaultInit = from.connect;
+    this.headers = from.headers;
     this.callInit = from.call;
   }
 
@@ -144,7 +165,7 @@ export class ODataSpace extends DbSpace {
    */
   async connect(init?: ODataAdapterOptions["init"]): Promise<ODataConnection> {
     if (this._connection) return this._connection;
-    const call = await (init ?? this.defaultInit)?.();
+    const call = await callOf(init ?? this.defaultInit, this.headers);
     this._connection = await this.source!.connect(call && sendInit(call));
     return this._connection;
   }
@@ -267,14 +288,18 @@ export function createODataSpace(options: ODataSpaceOptions): ODataSpace {
     init: _init,
     onDrift,
     batch,
+    headers,
     ...sourceOptions
   } = options as ODataLiveSpaceOptions;
+  // A function is asked per operation, not by the transport: the session goes by what it returns.
+  const perCall = typeof headers === "function" ? headers : undefined;
+  const fixedHeaders = typeof headers === "function" ? undefined : headers;
   const warn = (message: string) => (logger ? logger.warn(message) : console.warn(message));
   const source = createODataSource({
     ...sourceOptions,
-    // Never the browser's auto-batching: its `$batch` goes out after the calls were made, so a
-    // `headers` function would be called outside the request that made them, and the calls of
-    // concurrent requests would wait for each other.
+    ...(fixedHeaders ? { headers: fixedHeaders } : {}),
+    // Never the browser's auto-batching: its `$batch` goes out after the calls were made, and the
+    // calls of concurrent requests would wait for each other.
     batch: batch === false ? false : { ...batch, auto: false },
     onDrift: onDrift ?? ((_drift, message) => warn(message)),
     // The server holds the live service to its build: its operations get verdicts.
@@ -283,10 +308,9 @@ export function createODataSpace(options: ODataSpaceOptions): ODataSpace {
     warn,
   });
   const { language } = source;
-  const keep =
-    sessions === false ? undefined : sessionKeeper(sessions ?? {}, !!sourceOptions.headers);
+  const keep = sessions === false ? undefined : sessionKeeper(sessions ?? {}, !!fixedHeaders);
   const init = async (): Promise<ODataCallInit> => {
-    const call = withLocale((await own?.()) ?? {}, language);
+    const call = withLocale((await callOf(own, perCall)) ?? {}, language);
     return keep ? keep(call) : call;
   };
   let instance: ODataSpace | undefined;
@@ -296,6 +320,11 @@ export function createODataSpace(options: ODataSpaceOptions): ODataSpace {
       ...(sourceOptions.model ? { saved: sourceOptions.model } : {}),
       connection: () => instance?.connection,
     });
-  instance = new ODataSpace(factory, space, { source, connect: own, call: init });
+  instance = new ODataSpace(factory, space, {
+    source,
+    connect: own,
+    ...(perCall ? { headers: perCall } : {}),
+    call: init,
+  });
   return instance;
 }

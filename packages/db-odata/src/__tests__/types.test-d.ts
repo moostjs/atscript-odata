@@ -9,13 +9,29 @@ import { describe, expectTypeOf, it } from "vite-plus/test";
 import * as metrics from "../../../odata-client/src/__tests__/fixtures/roastery/metrics.as";
 import * as roastery from "../../../odata-client/src/__tests__/fixtures/roastery/roastery.as";
 import { ops } from "../../../odata-client/src/__tests__/fixtures/roastery/roastery.model.gen";
-import type { ODataAdapter, ODataSpace } from "../index";
+import type { ODataAdapter, ODataLiveSpaceOptions, ODataSpace } from "../index";
 
 declare const space: ODataSpace;
 declare const adapter: ODataAdapter;
 const Orders = space.getTable(roastery.Order);
 const Coffees = space.getTable(roastery.Coffee);
 const Cafes = space.getTable(roastery.Cafe);
+
+describe("the headers of a live space", () => {
+  it("are static, or given by a function that sees no request: they choose the call's session", () => {
+    const fixed: ODataLiveSpaceOptions = { baseUrl: "/", headers: { "X-Api-Key": "k" } };
+    const perCall: ODataLiveSpaceOptions = {
+      baseUrl: "/",
+      headers: async () => ({ Authorization: "Bearer t" }),
+    };
+    const perRequest: ODataLiveSpaceOptions = {
+      baseUrl: "/",
+      // @ts-expect-error the function is called per operation, without a request
+      headers: (request: { path: string }) => ({ "X-Path": request.path }),
+    };
+    void [fixed, perCall, perRequest];
+  });
+});
 
 describe("a Moost server's calls, typed by the generated types", () => {
   it("compiles the correct calls", async () => {

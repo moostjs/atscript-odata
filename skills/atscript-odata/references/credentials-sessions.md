@@ -52,7 +52,7 @@ const perTenant: ODataAuth = async () => {
 
 ## Sessions (automatic)
 
-- One per credential the calls send: key = SHA-256 of the call's headers, `Accept-Language` left out. One technical user → one session; a rotated token → a new one. Two credentials never share a session or CSRF token.
+- One per credential the calls send: key = SHA-256 of the call's headers, `Accept-Language` and trace headers (`traceparent`, `tracestate`, `x-request-id`, `x-correlation-id`, `sap-passport`) left out; any other per-call header → a new session per call. A `headers` function on the space is called as `init` is (once per operation; `init` wins) and keys the session alike. One technical user → one session; a rotated token → a new one. Two credentials never share a session or CSRF token.
 - Holds the service's cookies and the CSRF token a write needs (SAP binds it to the session cookie).
 - `sessions: { ttl, max }` on `createODataSpace`: defaults `DEFAULT_SESSION_TTL` (30 min) and `DEFAULT_MAX_SESSIONS` (1000) from `@atscript/db-odata`; type `ODataSessionOptions`. `sessions: false` = none. A dropped session is no error.
 - Calls without credentials stay stateless.

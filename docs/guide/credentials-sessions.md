@@ -74,6 +74,8 @@ const auth: ODataAuth = async () => {
 };
 ```
 
+The space's own `headers` option takes a function too, `headers: () => ({ … })`. It is called as `init` is, once per table operation, and its headers choose the session in the same way; where both give a header, `init` wins.
+
 Outside an HTTP request (the read at start, a job, a script) the request has no headers. An error the function throws reaches the caller unchanged; throw an `HttpError` to choose the answer.
 
 `header(name)` and `cookie(name)` read the request with Wooks' `useHeaders` and `useCookies`, so a cookie reads as Wooks reads it: the name is matched in any case, the `Cookie` header is split only at `"; "` (a pair after a bare `;` is not found), an empty value is `undefined`, and a quoted value keeps its quotes; percent-encoding is undone.
@@ -82,7 +84,7 @@ Outside an HTTP request (the read at start, a job, a script) the request has no 
 
 The space keeps a session with the service for each credential its calls send: the cookies the service sets and the CSRF token a write needs, which an SAP® service binds to its session cookie. Nothing to configure.
 
-- **One per credential.** The session is chosen by the SHA-256 of the call's headers, `Accept-Language` left out. With one technical user it is simply one session; a rotated token starts a new one. Two credentials never share a session or a CSRF token.
+- **One per credential.** The session is chosen by the SHA-256 of the call's headers. `Accept-Language` is left out, and so are the headers that trace a request (`traceparent`, `tracestate`, `x-request-id`, `x-correlation-id`, `sap-passport`): pass them on in `init` and the session stays the same. Any other header that changes with every call starts a new session each time. With one technical user it is simply one session; a rotated token starts a new one. Two credentials never share a session or a CSRF token.
 - **Bounded and expiring.** A session is dropped after `ttl` without use, and the one unused the longest when `max` is reached. A dropped session is no error: the next call starts a new one.
 - **Calls without credentials stay stateless**: cookies the service sets are dropped, nothing is kept between calls.
 
