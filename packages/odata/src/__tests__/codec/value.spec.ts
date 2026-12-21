@@ -85,7 +85,7 @@ describe("v2 dates and times", () => {
     expect(encodeValue(INSTANT, type, SAP_V2)).toBe(`/Date(${midnight})/`);
   });
 
-  it("reads a v2 DateTimeOffset as an ISO string and keeps its offset", () => {
+  it("reads a v2 DateTimeOffset as an ISO string with its offset, and writes the instant without one", () => {
     const type = primitive("DateTimeOffset");
     expect(decodeValue(`/Date(${INSTANT})/`, type, SAP_V2)).toBe("2024-01-31T10:20:30.000Z");
     expect(decodeValue(`/Date(${INSTANT}+0060)/`, type, SAP_V2)).toBe("2024-01-31T11:20:30+01:00");
@@ -93,8 +93,8 @@ describe("v2 dates and times", () => {
       "2024-01-31T06:50:30.005-03:30",
     );
     expect(encodeValue("2024-01-31T10:20:30Z", type, SAP_V2)).toBe(`/Date(${INSTANT})/`);
-    expect(encodeValue("2024-01-31T11:20:30+01:00", type, SAP_V2)).toBe(`/Date(${INSTANT}+0060)/`);
-    expect(encodeValue("2024-01-31T06:50:30-03:30", type, SAP_V2)).toBe(`/Date(${INSTANT}-0210)/`);
+    expect(encodeValue("2024-01-31T11:20:30+01:00", type, SAP_V2)).toBe(`/Date(${INSTANT})/`);
+    expect(encodeValue("2024-01-31T06:50:30-03:30", type, SAP_V2)).toBe(`/Date(${INSTANT})/`);
     expect(encodeValue(new Date(INSTANT), type, SAP_V2)).toBe(`/Date(${INSTANT})/`);
   });
 

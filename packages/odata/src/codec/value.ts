@@ -323,11 +323,11 @@ function encodePrimitive(
       return toGuid(value);
     case "DateTime": {
       const { ms } = toInstant(value, "Edm.DateTime");
-      return formatV2Date({ ms: type.dateOnly ? Math.floor(ms / DAY_MS) * DAY_MS : ms }, false);
+      return formatV2Date(type.dateOnly ? Math.floor(ms / DAY_MS) * DAY_MS : ms);
     }
     case "DateTimeOffset": {
       const instant = toInstant(value, "Edm.DateTimeOffset");
-      return v2 ? formatV2Date(instant, true) : formatOffsetDateTime(instant);
+      return v2 ? formatV2Date(instant.ms) : formatOffsetDateTime(instant);
     }
     case "Date":
       return formatDate(toInstant(value, "Edm.Date").ms);

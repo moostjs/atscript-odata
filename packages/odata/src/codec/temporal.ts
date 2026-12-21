@@ -128,11 +128,12 @@ export function formatOffsetDateTime(instant: Instant): string {
   return `${text.slice(0, 19)}${fraction ? `.${fraction}` : ""}${zone}`;
 }
 
-/** The v2 JSON form of an instant. */
-export function formatV2Date(instant: Instant, withOffset: boolean): string {
-  const offset = instant.offsetMinutes ?? 0;
-  if (!withOffset || offset === 0) return `/Date(${instant.ms})/`;
-  return `/Date(${instant.ms}${offset < 0 ? "-" : "+"}${pad(Math.abs(offset), 4)})/`;
+/**
+ * The v2 JSON form of an instant. Never with an offset, which readers take in different ways (SAP
+ * CAP's OData v2 adapter adds it to the instant): without one they all agree.
+ */
+export function formatV2Date(ms: number): string {
+  return `/Date(${ms})/`;
 }
 
 /** A time of day. `fraction` holds the fractional-second digits as written. */
