@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { batchSupported } from "../../edm/batch-support";
 import type { ServiceModel } from "../../edm/model";
 import { parseMetadata } from "../../edm/parse";
+import { pruneModel } from "../../emit/prune-model";
 import { createODataService, type ODataService, type ODataServiceOptions } from "../../service";
-import {
-  batchAvailable,
-  batchSupported,
-  sendEach,
-  type ODataEachTarget,
-} from "../../service/batch";
+import { batchAvailable, sendEach, type ODataEachTarget } from "../../service/batch";
 import { createSession, isODataError } from "../../transport";
 import { isODataWriteError } from "../../write";
 import { server, type Handler, type Received, type ServerOptions } from "../batch-server";
@@ -223,6 +220,14 @@ describe("auto-batching (batch: { auto: true })", () => {
     expect(net.batches).toHaveLength(1);
   });
 
+  it("collects nothing either over a generated model module of such a container", async () => {
+    const declared = v2Model();
+    declared.annotations[BATCH_SUPPORTED] = false;
+    const { net, service } = autoService(pruneModel(declared), V2_ROOT, gateway);
+    await Promise.all(pass(service).map((call) => call.catch(() => undefined)));
+    expect(net.batches).toEqual([]);
+  });
+
   it("reads BatchSupported and the newer BatchSupport/Supported of the container", () => {
     const xml = readFixture("v4-features-synthetic.xml");
     const declared = '<Annotation Term="Capabilities.BatchSupported" Bool="true" />';
@@ -233,6 +238,9 @@ describe("auto-batching (batch: { auto: true })", () => {
     expect(batchSupported(edited(batchSupport(false)))).toBe(false);
     expect(batchSupported(edited(batchSupport(true)))).toBe(true);
     expect(batchSupported(edited(""))).toBe(true);
+    // What generation prunes the model to says the same.
+    expect(batchSupported(pruneModel(edited(batchSupport(false))))).toBe(false);
+    expect(batchSupported(pruneModel(edited(batchSupport(true))))).toBe(true);
   });
 
   it("sends the calls alone when the service has no $batch endpoint (404), and collects nothing after", async () => {

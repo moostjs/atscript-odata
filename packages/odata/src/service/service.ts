@@ -2,6 +2,7 @@ import { decodeEntity, readCollection, readCount, readEntity, type DecodedEntity
 import { structuredMembers } from "../codec/types";
 import { dialectFor, resolveDialect } from "../dialect";
 import { draftWrites } from "../draft";
+import { batchSupported } from "../edm/batch-support";
 import type { NavigationModel, ServiceModel } from "../edm/model";
 import { parseMetadata } from "../edm/parse";
 import {
@@ -50,14 +51,7 @@ import {
   writeFailureOf,
 } from "../write";
 import { own } from "../edm/names";
-import {
-  autoBatched,
-  batchLongReads,
-  batchSupported,
-  createBatch,
-  sendRead,
-  turnBatchOff,
-} from "./batch";
+import { autoBatched, batchLongReads, createBatch, sendRead, turnBatchOff } from "./batch";
 import { ODataServiceError } from "./errors";
 import { pagingLinkPath } from "./paging";
 import {

@@ -1,5 +1,4 @@
-import type { ServiceModel } from "../edm/model";
-import { isObject, own, VOCABULARY } from "../edm/names";
+import { batchSupported } from "../edm/batch-support";
 import type { ODataRequest, ODataResponse } from "../protocol";
 import {
   isODataError,
@@ -416,19 +415,6 @@ export function createBatch(
       return dispatch(init);
     },
   };
-}
-
-const BATCH_SUPPORTED = `@${VOCABULARY.Capabilities}.BatchSupported`;
-const BATCH_SUPPORT = `@${VOCABULARY.Capabilities}.BatchSupport`;
-
-/**
- * Whether the service model's container allows `$batch`: unless it says so with
- * `Capabilities.BatchSupported` false, or `Supported` false in the newer `Capabilities.BatchSupport`.
- */
-export function batchSupported(model: ServiceModel): boolean {
-  const support = own(model.annotations, BATCH_SUPPORT);
-  const supported = isObject(support) ? support.Supported : undefined;
-  return own(model.annotations, BATCH_SUPPORTED) !== false && supported !== false;
 }
 
 /**

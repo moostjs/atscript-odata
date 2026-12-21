@@ -1,5 +1,6 @@
 import { draftAnnotations, isDraftAction } from "../draft/descriptor";
 import { gatesDraftMember } from "../draft/members";
+import { batchAnnotations } from "../edm/batch-support";
 import { bindingOf, operationName, sameBinding } from "../edm/operations";
 import type {
   ComplexTypeModel,
@@ -60,8 +61,8 @@ interface Coverage {
  * are never generated, only the actions the draft steps of a kept draft root call stay, and those
  * whose gate (`sap:applicable-path`) only they tell to be draft machinery (a copy's), and of
  * the raw annotations only those of a draft-enabled set that the draft steps read (`DraftRoot`,
- * `NavigationRestrictions`). A property whose complex or enumeration type is left out (the
- * draft machinery's `DraftMessages`) is left out too.
+ * `NavigationRestrictions`), and the container's word that it has no `$batch`. A property whose
+ * complex or enumeration type is left out (the draft machinery's `DraftMessages`) is left out too.
  *
  * Of the value-help services (`valueHelpServices`) only those whose entity sets the generated
  * types bind stay, each limited to those sets the same way.
@@ -176,7 +177,7 @@ export function pruneByPlan(
     ),
     singletons: mapRecord(model.singletons, (singleton) => container(singleton)),
     operations: model.operations.flatMap((op) => operation(op) ?? []),
-    annotations: {},
+    annotations: batchAnnotations(model),
   };
   pruned.typeDefinitions = mapRecord(model.typeDefinitions, (definition, name) =>
     !planned || !entitySets || usedDefinitions.has(name)
