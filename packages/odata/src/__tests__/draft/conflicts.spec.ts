@@ -73,6 +73,24 @@ describe("draft conflicts", () => {
     expect(draftLocked(answer, "Projects", "Mine").message).toBe("Mine");
   });
 
+  it("keeps what the service says for itself in a 404 of a step, and drops the bare status", () => {
+    const told = (error: ODataError) => dbFailureOf(draftReplaced(error, "Projects"))?.entries;
+    const refusal = refused(404, "Supplier not found", { code: "404" });
+    const message = `${DRAFT_REPLACED_MESSAGE} The service answered: Supplier not found`;
+    expect(told(refusal)).toEqual([{ path: "", message, code: "DRAFT_LOCKED" }]);
+    for (const bare of [
+      // As SAP CAP answers a step on a draft that is gone; an answer without a body; its draft code.
+      refused(404, "Not Found", { code: "404" }),
+      refused(412, "Precondition Failed", { code: "412" }),
+      refused(410, "HTTP 410 Gone"),
+      refused(404, "No draft for this entity exists", { code: "DRAFT_NOT_EXISTING" }),
+    ]) {
+      expect(told(bare)).toEqual([
+        { path: "", message: DRAFT_REPLACED_MESSAGE, code: "DRAFT_LOCKED" },
+      ]);
+    }
+  });
+
   it("keeps the field messages of a 409, and says DRAFT_LOCKED where the service gives no code", () => {
     const context = { model: cap(), entitySet: "Boards" };
     const details = [{ message: "Card 7 is still open", code: "ZORD/8", target: "title" }];

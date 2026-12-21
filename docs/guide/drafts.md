@@ -76,7 +76,7 @@ The service keeps one draft of a record per user. So when one user saves the sam
 
 Then this can happen:
 
-- **One of the two saves gets a `409` `CONFLICT`**: "Another save of this record replaced this one's draft. Check the record and save again." It can be the first or the second.
+- **One of the two saves gets a `409` `CONFLICT`**: "Another save of this record replaced this one's draft. Check the record and save again." It can be the first or the second. If the service gave a reason of its own, it follows in the message ("The service answered: Supplier not found"): a service that refuses a save with a `404` looks the same from outside.
 - **Its changes may be stored all the same**, saved along with the other's. That's why the message says to check: a new child row you simply send again can end up there twice.
 - **Both can succeed**, and the record holds the changes of both.
 

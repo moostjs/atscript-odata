@@ -59,13 +59,33 @@ export function isDraftGone(error: unknown): boolean {
   return error.status === 404 || error.status === 410 || error.status === 412;
 }
 
+/** What a service says of a missing draft when it says nothing more: the status in words. */
+const BARE_STATUS = /^(HTTP \d+.*|Not Found|Gone|Precondition Failed)$/i;
+
+/**
+ * The text of an answer that names something else than the missing draft ("Supplier not found", a
+ * check of the service refusing the save with `404`); `undefined` for the bare status, as SAP CAP
+ * answers it for a draft that is gone, and for its draft codes (`DRAFT_NOT_EXISTING`).
+ */
+function ownText({ message, code }: ODataError): string | undefined {
+  const text = message.trim();
+  return BARE_STATUS.test(text) || code?.startsWith("DRAFT_") ? undefined : text;
+}
+
 /**
  * The failure of a step after Edit: a draft that is gone ({@link isDraftGone}) is a conflict, not a
- * missing row. The write may be stored all the same: the other save can have activated it.
+ * missing row. The write may be stored all the same: the other save can have activated it. What the
+ * service said for itself follows in the message: the status alone does not tell whether it means the
+ * draft.
  */
 export function draftReplaced(error: unknown, entitySet: string): unknown {
   if (!isODataError(error) || !isDraftGone(error)) return error;
-  return draftLocked(error, entitySet, DRAFT_REPLACED_MESSAGE);
+  const said = ownText(error);
+  const message =
+    said === undefined
+      ? DRAFT_REPLACED_MESSAGE
+      : `${DRAFT_REPLACED_MESSAGE} The service answered: ${said}`;
+  return draftLocked(error, entitySet, message);
 }
 
 /**
