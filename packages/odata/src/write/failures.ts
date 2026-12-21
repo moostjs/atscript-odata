@@ -101,6 +101,10 @@ export async function retryWhileChanged<T>(attempt: () => Promise<T>): Promise<T
 const skipped = (result: unknown): boolean =>
   !!(result as { skipped?: unknown } | undefined)?.skipped;
 
+/** Whether a write's answer says there was no entity to change (`ODataWriteResult.created`). */
+const created = (result: unknown): boolean =>
+  !!(result as { created?: unknown } | undefined)?.created;
+
 /** What {@link changeByKey} did with the entity. */
 export interface ODataKeyedChange {
   /**
@@ -121,7 +125,7 @@ export interface ODataKeyedChange {
  * Writes one entity by its key (an update, a replace, a delete) the way both hosts write one, and
  * tells whether it matched. `write(etag)` sends the write with `etag` as `If-Match` (none for
  * `undefined`) and resolves with what the engine answers (`skipped` when there was nothing to
- * send).
+ * send, `created` when the service had no such entity and made one).
  *
  * - With the caller's version token (`etag`): the write is sent with it, once; nothing is read
  *   first. A `412` (the entity changed) or a `404` (it is gone) matches nothing. Nothing to send:
@@ -134,6 +138,10 @@ export interface ODataKeyedChange {
  *   when one more read finds the entity gone; found, the service does not take `*`:
  *   `ODataServiceError` `IF_MATCH_REFUSED`. Nothing to send: matched when the read found the entity, else when `exists`
  *   (default: `read`) says it is there.
+ * - A service that creates an entity it does not have (`created`: an upsert) had none to match: the
+ *   write matches nothing, although the entity is there now. An `If-Match: *` would keep a service
+ *   from creating it, but not every service takes one on a set without ETags (WCF Data Services
+ *   answer it `400`).
  *
  * Any other failure is thrown.
  *
@@ -191,6 +199,7 @@ export async function changeByKey(
       }
       return missing;
     }
+    if (created(result)) return missing;
     if (!skipped(result)) return { matched: true, modified: true };
     // Nothing was sent: the entity is there when its ETag was just read, else it is asked.
     return { matched: readEtag || (await exists()), modified: false };

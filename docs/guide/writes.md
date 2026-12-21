@@ -30,6 +30,7 @@ await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that re
 - **The inserted key** is the one the service reports (from the returned entity, else the `Location` / `OData-EntityId` header), else the one the row carried.
 - **`insert(row, { returning: true })`** in the browser client answers the entity the service returned. On a [Moost server](./atscript-primer#moost) the controller decides with Moost DB's `returnRepresentation()`.
 - **A missing entity** matches nothing on an update or replace (`{ matchedCount: 0 }`, or `404` with a version token); a delete of one is a `404`.
+- **Some OData v4 services create the entity instead** when a replace names one they don't have, SAP CAP by default (`cds.runtime.put_as_upsert`). On a set without a version token the entity is then there again, and the answer still is `{ matchedCount: 0 }`: that's how you notice. Where a deleted row must stay deleted, give the entity an ETag (`@odata.etag`), or switch the setting off.
 - **An array write is not a transaction**: when a row fails, the rows before it stay written, and for an insert the rows after it too (see [Several rows at once](#several-rows-at-once)). On the server an array update or replace names no row yet.
 - **OData v2 `MERGE`** goes out as the real verb. Behind a proxy that refuses it, create the service with `merge: "tunnel"` (`POST` with `X-HTTP-Method: MERGE`).
 

@@ -178,6 +178,12 @@ export interface ODataWriteResult extends WriteResult {
    * nothing to write. The service was not asked, which also means the ETag was not checked.
    */
   skipped?: true;
+  /**
+   * The service answered an update or replace sent without an ETag with `201`: there was no such
+   * entity, and the service created one from the payload (an upsert, which OData v4 allows and
+   * SAP CAP does by default for a replace).
+   */
+  created?: true;
 }
 
 /** What a delete answers. */

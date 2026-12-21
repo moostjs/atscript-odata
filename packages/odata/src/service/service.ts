@@ -452,6 +452,11 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     const response = await transport.send(plan.request, send);
     const result: ODataWriteResult = readWriteResponse(response, plan.target, model, context);
     if (plan.dropped.length > 0) result.dropped = plan.dropped;
+    const { method, headers } = plan.request;
+    // With an If-Match nothing is created (OData 4.0 Part 1, 11.4.4), whatever the status says.
+    if (method !== "POST" && response.status === 201 && !headers?.["If-Match"]) {
+      result.created = true;
+    }
     return result;
   }
 

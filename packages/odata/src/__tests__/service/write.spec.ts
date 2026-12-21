@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { ODataPayloadError } from "../../codec";
 import { createSession, ODataError } from "../../transport";
 import {
+  changeByKey,
   isConcurrencyError,
   isNotFoundError,
   isODataWriteError,
@@ -701,5 +702,31 @@ describe("call", () => {
       details: [{ code: "ZORDER/002", message: "Status is final", target: "Status" }],
     });
     expect(writeFailureOf(error)).toBeUndefined();
+  });
+});
+
+describe("a service that creates what an update or replace does not find", () => {
+  const airline = { AirlineCode: "ZZ", Name: "New" };
+  const key = { AirlineCode: "ZZ" };
+  const answers = () => serviceOf(model("TripPinRESTierService.xml"), TRIPPIN, scripted(), NO_CSRF);
+  const scripted = () =>
+    scriptedFetch(json(airline, { status: 201 }), json(airline, { status: 201 }));
+
+  it("says so, unless an If-Match kept it from creating", async () => {
+    const service = answers();
+    expect(await service.replace("Airlines", key, airline)).toMatchObject({ created: true });
+    const conditional = await service.replace("Airlines", key, airline, { etag: 'W/"1"' });
+    expect(conditional).not.toHaveProperty("created");
+  });
+
+  it("matches nothing: there was no entity to change", async () => {
+    const service = answers();
+    for (const mode of ["update", "replace"] as const) {
+      const change = await changeByKey(
+        (etag) => service[mode]("Airlines", key, { Name: "New" }, { etag }),
+        { read: () => Promise.reject(new Error("nothing is read")) },
+      );
+      expect(change).toEqual({ matched: false, modified: false });
+    }
   });
 });
