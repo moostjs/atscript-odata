@@ -59,14 +59,14 @@ The models come from the generator of `@atscript/odata`: see the
 ## Quick start
 
 ```ts
-// server/main.ts
+// src/server/main.ts
 import { createODataSpace } from "@atscript/db-odata";
 import { ReadableController, TableController, provideDbSpace } from "@atscript/moost-db";
 import { ODataReadableController, ODataTableController, basicAuth } from "@atscript/moost-odata";
 import { MoostHttp } from "@moostjs/event-http";
 import { Moost } from "moost";
-import * as sales from "../src/odata/sales.as";
-import { model } from "../src/odata/sales.model.gen";
+import * as sales from "../odata/sales.as";
+import { model } from "../odata/sales.model.gen";
 
 const space = createODataSpace({
   baseUrl: "https://my-gateway.example.com/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",

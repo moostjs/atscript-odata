@@ -15,7 +15,7 @@ const odata = createODataClientFactory({
 setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError);
 
-// Moost server: server/main.ts
+// Moost server: src/server/main.ts
 const space = createODataSpace({
   baseUrl,
   model,

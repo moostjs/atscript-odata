@@ -15,7 +15,7 @@ The service is a synthetic SAP® Gateway v2 service, `ZDEMO_ORDERS_SRV`, with sa
 :::
 
 ::: info Prerequisites
-A Vue 3 + Vite app with Atscript UI set up as its [quick start](https://ui.atscript.dev/guide/quick-start) describes, and the packages of [Installation](./installation).
+A Vue 3 + Vite app with Atscript UI set up as its [quick start](https://ui.atscript.dev/guide/quick-start) describes (steps 1 to 5 are enough), and the packages of [Installation](./installation): those every setup needs, and those of the host you choose.
 :::
 
 ## 1. Save the `$metadata`
@@ -41,6 +41,8 @@ For an OData v4 service that keeps its value lists in separate value-help servic
 <!-- prettier-ignore -->
 ## 2. Add the Atscript OData plugin {#_2-add-the-plugin}
 
+The Atscript UI quick start made an `atscript.config.js`. Replace it with this `atscript.config.ts`, and delete the old file: with both in place, Atscript reads the `.js` one and generates nothing, without an error.
+
 ```ts
 // atscript.config.ts
 import { defineConfig } from "@atscript/core";
@@ -63,7 +65,7 @@ export default defineConfig({
 });
 ```
 
-`name` is how your app calls the service; `metadata` is relative to `rootDir`; `language` is the language the file was saved in, which the hosts ask for when they read the live `$metadata`. The example names it for a file saved from a browser (step 1, `sap-language=EN`). A file the CLI saved needs no `language`: the CLI wrote its `--language` next to the file. The generated types use `@db.*` and `@ui.*` [annotations](./atscript-primer#families), so `dbPlugin()` and `uiPlugin()` stay in the list.
+`name` is how your app calls the service; `metadata` is relative to `rootDir`; `language` is the language the file was saved in, which the hosts ask for when they read the live `$metadata`. The example names it for a file saved from a browser (step 1, `sap-language=EN`). A file the CLI saved needs no `language`: the CLI wrote its `--language` next to the file. The generated types use `@db.*` and `@ui.*` [annotations](./atscript-primer#families), so `dbPlugin()` and `uiPlugin()` stay in the list. Add `uiFnsPlugin()` back if your own `.as` files use [`@ui.fn.*`](https://ui.atscript.dev/forms/dynamic-fields) annotations.
 
 <!-- prettier-ignore -->
 ## 3. Generate the models {#_3-generate}
@@ -72,7 +74,7 @@ export default defineConfig({
 npx asc -f dts
 ```
 
-Every `asc` run and every bundler build (dev server start included) regenerates before it compiles. Two files appear next to `sales.xml`.
+Every `asc` run and every bundler build (dev server start included) regenerates before it compiles. Two files appear next to `sales.xml` (and `sales.as.d.ts`, the TypeScript types of the first).
 
 **`src/odata/sales.as`**: one interface per entity set. Abridged:
 
@@ -138,7 +140,7 @@ The comments say what each annotation does. The customer's five value-help lines
 - [`@ui.valueHelp.column`](./annotations#ui-valuehelp-column): the picker dialog's two columns.
 - [`@ui.valueLabel`](./annotations#ui-valuelabel): table cells and read-only fields show the customer's name with the code.
 
-`@db.space 'sales'` is also the name a Moost server registers the service's space under (step 5b). The comment block at the end lists what the service declares and the types cannot express. [Annotations at a Glance](./annotations) explains every annotation, and [Generating Models](./generating-models#the-as-file) each mapping.
+[`@db.space 'sales'`](./annotations#db-space) is also the name a Moost server registers the service's space under (step 5b). The comment block at the end lists what the service declares and the types cannot express. [Annotations at a Glance](./annotations) explains every annotation, and [Generating Models](./generating-models#the-as-file) each mapping.
 
 **`src/odata/sales.model.gen.ts`**: the service model the runtime works from, and a record of what it was built from (`model.build`), which the hosts compare the live `$metadata` with:
 
@@ -154,20 +156,22 @@ Do not edit either file. Labels, validation and UI hints of your own go into [`a
 <!-- prettier-ignore -->
 ## 4. Write one screen for both paths {#_4-the-screen}
 
-One component serves both paths: it takes the URL of the entity set, renders a table, and builds a create form from the entity set's metadata. Atscript UI asks its client factory for a client per URL; which client answers is decided in step 5.
+One component serves both paths: it takes the URL of the entity set, renders a table with a filter bar, and builds a create form from the entity set's metadata. Atscript UI asks its client factory for a client per URL; which client answers is decided in step 5.
 
 ```vue
 <!-- src/EntityScreen.vue -->
 <script setup lang="ts">
 import { deserializeServedType, getDefaultClientFactory, type FormDef } from "@atscript/ui";
 import { AsForm, createAsFormDef, createDefaultTypes } from "@atscript/vue-form";
-import { AsFilters, AsTable, AsTableRoot, createDefaultCellTypes } from "@atscript/vue-table";
+import { AsFilters, AsTableRoot, AsWindowTable, createDefaultCellTypes } from "@atscript/vue-table";
 import { ref, shallowRef } from "vue";
 
-const props = defineProps<{ url: string }>();
+// filters: the fields the filter bar shows
+const props = defineProps<{ url: string; filters: string[] }>();
 
 const cellTypes = createDefaultCellTypes();
 const formTypes = createDefaultTypes();
+const filterFields = ref([...props.filters]);
 const client = getDefaultClientFactory()(props.url);
 
 const form = shallowRef<{ def: FormDef; formData: { value: unknown } }>();
@@ -192,14 +196,22 @@ async function create(data: unknown) {
 </script>
 
 <template>
-  <AsTableRoot :key="listVersion" :url="url" :types="cellTypes" :limit="20">
-    <AsFilters />
-    <AsTable />
+  <AsTableRoot
+    :key="listVersion"
+    v-model:filter-fields="filterFields"
+    :url="url"
+    :types="cellTypes"
+  >
+    <div class="flex flex-wrap items-center gap-2 p-2">
+      <AsFilters />
+      <button type="button" class="btn c8-chrome" @click="openCreate">New</button>
+    </div>
+    <AsWindowTable :rows="12" />
   </AsTableRoot>
 
-  <button type="button" @click="openCreate">New</button>
   <AsForm
     v-if="form"
+    class="p-2"
     :def="form.def"
     :form-data="form.formData"
     :types="formTypes"
@@ -208,7 +220,7 @@ async function create(data: unknown) {
 </template>
 ```
 
-The table shows the labels, sorts and filters what the service lets it, and pages with the service's count. The form shows `OrderId` read-only and does not demand it (the service assigns it), offers the customer picker, and validates the lengths the service declares. A refusal of the service comes back as a `ClientError` whose entries name the fields; [Errors](./errors#show-the-messages-on-a-form) shows how to put them on the form.
+The table shows the labels, sorts and filters what the service lets it (each column's menu does both, and the filter bar holds the fields you name), and loads more rows as you scroll. The form shows `OrderId` read-only and does not demand it (the service assigns it), offers the customer picker, and validates the lengths the service declares. A refusal of the service comes back as a `ClientError` whose entries name the fields; [Errors](./errors#show-the-messages-on-a-form) shows how to put them on the form.
 
 ::: tip See it live
 Filter [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser app: the URL keeps the filters, so a filtered list is a link. Code: [`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue) (the table and its URL query) and [`TableToolbar.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/TableToolbar.vue) (the filter bar).
@@ -217,7 +229,7 @@ Filter [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser a
 <!-- prettier-ignore -->
 ## 5a. Connect through the browser client {#_5a-browser-client}
 
-Register the service with a client factory, and mount the app once the factory has read the live `$metadata`:
+Register the service with a client factory, and mount the app once the factory has read the live `$metadata`. This is the whole `src/main.ts`:
 
 ```ts
 // src/main.ts
@@ -227,6 +239,8 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import * as sales from "./odata/sales.as";
 import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
 
 const odata = createODataClientFactory({
   services: [
@@ -239,21 +253,32 @@ const odata = createODataClientFactory({
   ],
 });
 setDefaultClientFactory(odata);
-odata.connect().then(() => createApp(App).mount("#app"), showStartError);
+odata.connect().then(
+  () => createApp(App).mount("#app"),
+  (error) => {
+    // the service cannot be read: say so instead of an empty page
+    document.querySelector("#app")!.textContent = error.message;
+  },
+);
 ```
-
-`showStartError` stands for your own code: what the page shows when the service cannot be read.
 
 ```vue
-<EntityScreen url="/odata/sales/OrderSet" />
+<!-- src/App.vue -->
+<script setup lang="ts">
+import EntityScreen from "./EntityScreen.vue";
+</script>
+
+<template>
+  <EntityScreen url="/odata/sales/OrderSet" :filters="['CustomerId', 'Status', 'OrderDate']" />
+</template>
 ```
 
-The URL `/odata/<service>/<EntitySet>` is how Atscript UI addresses the entity set; it is never fetched. The client calls the service at `baseUrl`, which must be reachable from the page's origin. In development, proxy it:
+The URL `/odata/<service>/<EntitySet>` is how Atscript UI addresses the entity set; it is never fetched. The client calls the service at `baseUrl`, which must be reachable from the page's origin. In development, proxy it: add `server` to the `vite.config.ts` of the Atscript UI quick start.
 
 ```ts
 // vite.config.ts
 export default defineConfig({
-  // … plugins
+  // … the plugins, as they are
   server: {
     proxy: {
       "/sap": { target: "https://my-gateway.example.com", changeOrigin: true },
@@ -262,22 +287,57 @@ export default defineConfig({
 });
 ```
 
-The browser's own session with the service carries the login: a user signed in to the system (or redirected through single sign-on) is the user the service sees. More in [Browser Client](./browser-client).
+Start it with `npx vite` and open the URL it prints. The login is the browser's: whoever is signed in to the system is the user the service sees. Behind the proxy, a service with basic authentication makes the browser ask for the password. A single sign-on login does not reach a page on `localhost`: use the proxy of the `bspApp()` plugin with a session cookie instead ([Develop against your SAP system](./deploy-bsp#develop-against-your-sap-system)). More in [Browser Client](./browser-client).
 
 <!-- prettier-ignore -->
 ## 5b. Connect through a Moost server {#_5b-moost-server}
 
-The browser needs nothing registered: Atscript UI's built-in factory gives every URL a plain Atscript DB client. The server declares one [controller](./atscript-primer#moost) per entity set it serves, and reads the live `$metadata` before Moost creates them:
+The page and the server run in one Vite project: the [`@moostjs/vite`](https://moost.org/webapp/vite) plugin runs the server inside Vite's dev server and hands it every request under `/api`. It needs the decorator options of [Installation](./installation#moost-server-build) in your `tsconfig`. This is the whole `vite.config.ts`:
 
 ```ts
-// server/main.ts
+// vite.config.ts
+import { AsResolver } from "@atscript/ui-styles/vite";
+import { moostVite } from "@moostjs/vite";
+import vue from "@vitejs/plugin-vue";
+import UnoCSS from "unocss/vite";
+import atscript from "unplugin-atscript/vite";
+import Components from "unplugin-vue-components/vite";
+import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig(({ mode }) => {
+  // the server's ODATA_USER and ODATA_PASSWORD, from .env.local
+  Object.assign(process.env, loadEnv(mode, process.cwd(), "ODATA_"));
+  return {
+    plugins: [
+      atscript(),
+      UnoCSS(),
+      vue(),
+      Components({ resolvers: [AsResolver()] }),
+      moostVite({ entry: "/src/server/main.ts", middleware: true, prefix: "/api" }),
+    ],
+  };
+});
+```
+
+Put the credentials the server calls the service with into `.env.local`, which stays out of Git:
+
+```bash
+# .env.local
+ODATA_USER=TECHNICAL_USER
+ODATA_PASSWORD=your-password
+```
+
+The server declares one [controller](./atscript-primer#moost) per entity set it serves, and reads the live `$metadata` before Moost creates them:
+
+```ts
+// src/server/main.ts
 import { createODataSpace } from "@atscript/db-odata";
 import { ReadableController, TableController, provideDbSpace } from "@atscript/moost-db";
 import { ODataReadableController, ODataTableController, basicAuth } from "@atscript/moost-odata";
 import { MoostHttp } from "@moostjs/event-http";
 import { Moost } from "moost";
-import * as sales from "../src/odata/sales.as";
-import { model } from "../src/odata/sales.model.gen";
+import * as sales from "../odata/sales.as";
+import { model } from "../odata/sales.model.gen";
 
 // the space: an Atscript DB table per entity set
 const space = createODataSpace({
@@ -301,21 +361,32 @@ await space.connect(); // the live $metadata, before app.init()
 
 const app = new Moost();
 // disableDuplicatePath: app.init() refuses a path registered twice instead of keeping both
-app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen(3000);
+app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen(); // Vite serves it
 app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
 ```
 
+The browser needs nothing registered: `src/main.ts` stays as the Atscript UI quick start wrote it, since Atscript UI's built-in factory gives every URL a plain Atscript DB client. The page names the controller's path:
+
 ```vue
-<EntityScreen url="/api/sales/OrderSet" />
+<!-- src/App.vue -->
+<script setup lang="ts">
+import EntityScreen from "./EntityScreen.vue";
+</script>
+
+<template>
+  <EntityScreen url="/api/sales/OrderSet" :filters="['CustomerId', 'Status', 'OrderDate']" />
+</template>
 ```
 
-`@TableController` and `@ReadableController` are Moost DB's decorators: each serves one table at its path, for reads and writes or for reads only, and finds the table by the type it names. The `OData…` base classes make that table the entity set, with only the writes the set allows. `provideDbSpace` registers the space under the name the generated types carry as [`@db.space`](./annotations#db-space), so each controller binds by its model, as in any Moost DB app. Proxy `/api` to the server in development (`"/api": "http://localhost:3000"`). The server calls the service as a technical user, with the credentials in `init`, and keeps the session a write needs by itself; your server authenticates its own users (see [Credentials and Sessions](./credentials-sessions)). The server imports `.as` files the same way the browser does, through [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup) in its build. More in [Moost Server](./server).
+Start both with `npx vite` and open the URL it prints. For production, `npx vite build` writes the page and the server, and `node dist/server/server.js` runs them, with `ODATA_USER` and `ODATA_PASSWORD` in its environment (see [Moost's Vite plugin](https://moost.org/webapp/vite)).
+
+`@TableController` and `@ReadableController` are Moost DB's decorators: each serves one table at its path, for reads and writes or for reads only, and finds the table by the type it names. The `OData…` base classes make that table the entity set, with only the writes the set allows. `provideDbSpace` registers the space under the name the generated types carry as [`@db.space`](./annotations#db-space), so each controller binds by its model, as in any Moost DB app. The server calls the service as a technical user, with the credentials in `init`, and keeps the session a write needs by itself; your server authenticates its own users (see [Credentials and Sessions](./credentials-sessions)). More in [Moost Server](./server).
 
 ## What you have now
 
 - Typed models of the service, regenerated by every build, and run on the live `$metadata`.
-- A table that sorts, filters, searches and pages the way the service allows, and refuses what it does not.
+- A table that sorts, filters and loads its rows the way the service allows, and refuses what it does not.
 - A form with the service's lengths, read-only fields and value help.
 - The same screen over OData directly or over your own server, chosen by one URL.
 

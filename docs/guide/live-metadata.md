@@ -10,7 +10,7 @@ Typed at build time, live at runtime. The saved `$metadata` gives the [`.as` mod
 // Browser (src/main.ts): connect, then mount
 odata.connect().then(() => createApp(App).mount("#app"), showStartError);
 
-// Moost server (server/main.ts): connect, then let Moost create the controllers
+// Moost server (src/server/main.ts): connect, then let Moost create the controllers
 await space.connect();
 await app.init();
 ```

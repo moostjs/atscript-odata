@@ -9,8 +9,8 @@ A [Moost server](./atscript-primer#moost) authenticates and authorizes its own u
 ```ts
 import { createODataSpace } from "@atscript/db-odata";
 import { basicAuth, callTimeout, combineAuth } from "@atscript/moost-odata";
-import * as sales from "../src/odata/sales.as";
-import { model } from "../src/odata/sales.model.gen";
+import * as sales from "../odata/sales.as";
+import { model } from "../odata/sales.model.gen";
 
 const space = createODataSpace({
   baseUrl: "https://my-gateway.example.com/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",

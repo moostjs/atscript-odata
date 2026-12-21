@@ -7,14 +7,14 @@ outline: deep
 A [Moost server](./atscript-primer#moost) re-serves an OData service through the REST controllers of [Atscript DB](https://db.atscript.dev/http/), so the browser sees a plain Atscript DB backend. `@atscript/db-odata` makes each entity set a table; you declare one controller per entity set, exactly as with any Moost DB controller, and `@atscript/moost-odata` gives those controllers their base classes.
 
 ```ts
-// server/main.ts
+// src/server/main.ts
 import { createODataSpace } from "@atscript/db-odata";
 import { ReadableController, TableController, provideDbSpace } from "@atscript/moost-db";
 import { ODataReadableController, ODataTableController, basicAuth } from "@atscript/moost-odata";
 import { MoostHttp } from "@moostjs/event-http";
 import { Moost } from "moost";
-import * as sales from "../src/odata/sales.as";
-import { model } from "../src/odata/sales.model.gen";
+import * as sales from "../odata/sales.as";
+import { model } from "../odata/sales.model.gen";
 
 const space = createODataSpace({
   baseUrl: "https://my-gateway.example.com/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",
@@ -40,6 +40,8 @@ app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen(30
 app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
 ```
+
+The server is built and run by Vite: [Installation](./installation#moost-server-build) has the compiler options its decorators need, the [Quick Start](./quick-start#_5b-moost-server) the `vite.config.ts`.
 
 `@TableController` and `@ReadableController` are Moost DB's decorators: each serves the table of one generated type, here an entity set, at a path, with or without the writes. `provideDbSpace` registers the space under the name the types carry in [`@db.space`](./annotations#db-space), which is how a controller finds its table.
 
@@ -245,7 +247,7 @@ A value-help set that only the live service has (a reference the build could not
 
 ### Limits
 
-- **Direct targets only**: with `own`, only the `@ui.valueHelp` targets of the types you serve, not targets of targets, and no `@db.rel.FK` target: declare those.
+- **Direct targets only**: with `own`, only the `@ui.valueHelp` targets of the types you serve, not targets of targets, and no [`@db.rel.FK`](./annotations#db-rel-fk) target: declare those.
 - **Only live types are targets.** A target is matched by identity with the space's live types: a `@ui.valueHelp` you point at an `annotate … as` copy (or at a type of another space) gets no route. Declare a controller for the copy by hand and pass it in `own`.
 - **Pass every controller of the space in `own`.** A controller of yours over a set the helper serves, left out of `own`, gives that set two routes: Moost DB warns and publishes no path, and the picker is gone.
 - **Sets are fixed at start.** A new reference, or a document that becomes readable later, needs a restart. A document that cannot be read at start leaves its fields without a value help.
@@ -356,7 +358,7 @@ export class CoffeesController extends CoffeesBase {
 Refused:
 
 - **A host field in a filter, `$sort`, `$groupBy`, `$having` or an aggregate** answers `400` `FIELD_HOST_COMPUTED`: Moost DB's own check, before the service is called.
-- **A managed view that is no projection** (a join, an aggregate, [`@db.view.having`](./annotations#db-view-having), a [`@db.compute`](./annotations#db-compute) column, a renamed field, [`@db.view.materialized`](./annotations#db-view-materialized)) is refused when it is first got (at `app.init()` for its controller), with Atscript DB's message: `View "X": ODataAdapter has no native views, so the view is read through its entry table — that works for projection views only (no joins, aggregates, computed columns or renamed fields): <problem>`. A read-only view may carry a `@db.view.filter`: Atscript DB applies it to the entity set's reads.
+- **A managed view that is no projection** (a join, an aggregate, [`@db.view.having`](./annotations#db-view-having), a [`@db.compute`](./annotations#db-compute) column, a renamed field, [`@db.view.materialized`](./annotations#db-view-materialized)) is refused when it is first got (at `app.init()` for its controller), with Atscript DB's message: `View "X": ODataAdapter has no native views, so the view is read through its entry table — that works for projection views only (no joins, aggregates, computed columns or renamed fields): <problem>`. A read-only view may carry a [`@db.view.filter`](./annotations#db-view-filter): Atscript DB applies it to the entity set's reads.
 
 ::: tip See it live
 Sold on [Coffees](https://moost.demo.odata.atscript.dev/coffees) in the Moost server app, the kilograms of the coffee in orders not cancelled, is a host-computed field of `CoffeeRow`, filled in the controller's `computeHost` with one `aggregate()` per page of rows. Code: [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts) and [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/model/coffee-row.as).

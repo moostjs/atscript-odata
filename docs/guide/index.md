@@ -57,12 +57,14 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import * as sales from "./odata/sales.as";
 import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
 
 const odata = createODataClientFactory({
   services: [{ baseUrl: "/sap/opu/odata/sap/ZDEMO_ORDERS_SRV", model, types: sales }],
 });
 setDefaultClientFactory(odata);
-odata.connect().then(() => createApp(App).mount("#app"), showStartError);
+odata.connect().then(() => createApp(App).mount("#app"), showStartError); // showStartError: yours
 ```
 
 ```vue
@@ -103,6 +105,7 @@ The [Quick Start](./quick-start) walks through it, and through the same screen b
 **Reading and writing**
 
 - [Writes and Concurrency](./writes): what a write sends, version tokens, CSRF.
+- [Draft-enabled Sets](./drafts): what a save of a draft-enabled set does, conflicts, the user's own open draft, and the limits.
 - [Operations](./operations): function imports and actions on a Moost server (the generated bases) and in the browser (db actions of the sets, `odata.call`), and what happens when the service changes them.
 - [Aggregation](./aggregation): grouped reads as `$apply`.
 - [Errors](./errors): what each host throws or answers, and why.
@@ -116,7 +119,7 @@ The [Quick Start](./quick-start) walks through it, and through the same screen b
 ## Conventions used across these pages
 
 - **Typed at build time, live at runtime.** The saved `$metadata` gives the models and the TypeScript types; at runtime the hosts read the live `$metadata` and run on it, and the generated classes become the live declarations. See [Live Metadata](./live-metadata).
-- **Service name.** The name you give a service in the plugin (`sales`). It is written into every generated type as `@db.space`, the name a Moost server registers the service's space under (`provideDbSpace(space, "sales")`); the hosts take it from the model module, and it is the URL segment of the browser client.
+- **Service name.** The name you give a service in the plugin (`sales`). It is written into every generated type as [`@db.space`](./annotations#db-space), the name a Moost server registers the service's space under (`provideDbSpace(space, "sales")`); the hosts take it from the model module, and it is the URL segment of the browser client.
 - **An SAP service** is one whose `$metadata` came from SAP Gateway or RAP. The core recognizes it by itself and picks the `sap` dialect for it; SAP CAP and every other service get `standard`. See [Dialects and Vendors](./dialects).
 - **Version token.** An entity set with optimistic concurrency gets a field `__etag` in its type that carries the entity's ETag. It is never sent to the service as data.
 - **Fail closed.** What OData or the service cannot do is refused with a clear error before any request, and left out of `/meta` where `/meta` can say so. Nothing is emulated in silence.

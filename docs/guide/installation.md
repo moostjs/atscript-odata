@@ -23,12 +23,12 @@ The generated [`.as` files](./atscript-primer#atscript) use annotations of `@ats
 
 ```bash
 pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscript/ui @uniqu/core
-pnpm add -D unplugin-atscript
+pnpm add -D unplugin-atscript @unocss/reset
 ```
 
-`@atscript/odata` brings the `atscript-odata` command that saves a service's `$metadata`, and the build plugin `@atscript/odata/plugin`. Its main entry is browser-safe; the plugin entry is Node only. Only `unplugin-atscript` is build-time: the rest are runtime dependencies. Both hosts use `@atscript/db` and `@atscript/ui`, and a Moost server loads `@atscript/core` (its `nav` entry, through `@atscript/db`) and `@atscript/typescript` from `node_modules` when it runs, so don't install them with `-D`.
+`@atscript/odata` brings the `atscript-odata` command that saves a service's `$metadata`, and the build plugin `@atscript/odata/plugin`. Its main entry is browser-safe; the plugin entry is Node only. Only `unplugin-atscript` and `@unocss/reset` (the CSS reset the entry of an Atscript UI app imports) are build-time: the rest are runtime dependencies. Both hosts use `@atscript/db` and `@atscript/ui`, and a Moost server loads `@atscript/core` (its `nav` entry, through `@atscript/db`) and `@atscript/typescript` from `node_modules` when it runs, so don't install them with `-D`.
 
-Configure the plugins in `atscript.config.ts` as shown in [Generating Models](./generating-models#configure-the-plugin), and compile `.as` files in your bundler with [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup). The generated types write a decimal as `decimal`, which Atscript types as a string: don't declare it yourself (see [Type Safety](./type-safety#what-is-checked)).
+Configure the plugins in `atscript.config.ts` as shown in [Generating Models](./generating-models#configure-the-plugin). It replaces an `atscript.config.js`, such as the one of the Atscript UI quick start: delete that file, or Atscript reads it instead and generates nothing. Compile `.as` files in your bundler with [`unplugin-atscript`](https://atscript.dev/packages/typescript/build-setup). The generated types write a decimal as `decimal`, which Atscript types as a string: don't declare it yourself (see [Type Safety](./type-safety#what-is-checked)).
 
 ## Packages for the browser client {#browser-client}
 
@@ -40,13 +40,33 @@ The screens come from Atscript UI: install it as its [installation guide](https:
 
 ## Packages for a Moost server {#moost-server}
 
+The screens come from Atscript UI, as for the browser client. The server adds:
+
 ```bash
 pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
   @atscript/moost-db @atscript/db @atscript/core @atscript/typescript @uniqu/core \
   moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body
+pnpm add -D @moostjs/vite @types/node
 ```
 
-The browser side of a Moost server is a plain Atscript DB client: `@atscript/db-client` and Atscript UI, no OData package. Continue with [Moost Server](./server).
+The browser side of a Moost server is a plain Atscript DB client: `@atscript/db-client` and Atscript UI, no OData package.
+
+### The server's build {#moost-server-build}
+
+Moost reads its routes and injections from TypeScript decorators, so the `tsconfig` that includes the server's files needs these options. In a project made by `create-vite` that is `tsconfig.app.json`, which includes `src/`: keep the server under `src/server/`.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "useDefineForClassFields": false,
+    "types": ["vite/client", "node"]
+  }
+}
+```
+
+Add them to the options the file has. Without them the server does not start, or starts and serves no route. [`@moostjs/vite`](https://moost.org/webapp/vite) runs the server inside Vite, next to the page: the [Quick Start](./quick-start#_5b-moost-server) has the `vite.config.ts` and the server. Continue with [Moost Server](./server).
 
 ## Generate the models on install {#generate-on-install}
 

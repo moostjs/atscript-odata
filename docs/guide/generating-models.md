@@ -41,6 +41,8 @@ The saved `$metadata` is the input of every build. Commit it with your code, so 
 
 ## Configure the plugin
 
+The config is one file at the project root. If the project has an `atscript.config.js` (the Atscript UI quick start makes one), replace it with this `atscript.config.ts` and delete it: with both in place, Atscript reads the `.js` one and generates nothing, without an error.
+
 ```ts
 // atscript.config.ts
 import { defineConfig } from "@atscript/core";
@@ -76,17 +78,17 @@ Use one `odataPlugin()` per config and list every service in it: Atscript reads 
 
 ### Service options
 
-| Option        | Default                             | Meaning                                                                                                                                                                                                                               |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`        | required                            | The service's name in your app. Written as `@db.space`, the name a Moost server registers its space under; the browser client uses it as a URL segment. `default`, the space of your own database, is refused.                        |
-| `metadata`    | required                            | Path of the saved `$metadata` document.                                                                                                                                                                                               |
-| `output`      | `metadata` with the extension `.as` | Path of the generated `.as` file. Keep it inside `rootDir`, or Atscript does not compile it.                                                                                                                                          |
-| `model`       | `output` with `.model.gen.ts`       | Path of the model module, or `false` to write none.                                                                                                                                                                                   |
-| `entitySets`  | all                                 | Generate only these entity sets and what their interfaces reference (types, relation and value-help targets). The model is cut alike.                                                                                                 |
-| `valueHelps`  | the manifest beside `metadata`      | `{ [reference]: path }` of value-help documents saved by hand. An entry wins over the manifest's. See [Value Helps](./value-helps#value-help-services).                                                                               |
-| `language`    | the manifest's `language`           | The language the file was saved in: an SAP language code (`EN`) or a language tag (`en`). The hosts read the live `$metadata` in it. Without one, the `.as` file ends with a note. See [Live Metadata](./live-metadata#the-language). |
-| `operations`  | every operation                     | `{ exclude: [...] }`: operations left out of the types, the handles, the controllers and the model, by import, local or qualified name. See [Operations](#operations).                                                                |
-| `controllers` | off                                 | `true`, or `{ output?, writable? }`: also write the controllers module of a Moost server. Needs the model module. See [Operations](./operations#the-controllers-module).                                                              |
+| Option        | Default                             | Meaning                                                                                                                                                                                                                                  |
+| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | required                            | The service's name in your app. Written as [`@db.space`](./annotations#db-space), the name a Moost server registers its space under; the browser client uses it as a URL segment. `default`, the space of your own database, is refused. |
+| `metadata`    | required                            | Path of the saved `$metadata` document.                                                                                                                                                                                                  |
+| `output`      | `metadata` with the extension `.as` | Path of the generated `.as` file. Keep it inside `rootDir`, or Atscript does not compile it.                                                                                                                                             |
+| `model`       | `output` with `.model.gen.ts`       | Path of the model module, or `false` to write none.                                                                                                                                                                                      |
+| `entitySets`  | all                                 | Generate only these entity sets and what their interfaces reference (types, relation and value-help targets). The model is cut alike.                                                                                                    |
+| `valueHelps`  | the manifest beside `metadata`      | `{ [reference]: path }` of value-help documents saved by hand. An entry wins over the manifest's. See [Value Helps](./value-helps#value-help-services).                                                                                  |
+| `language`    | the manifest's `language`           | The language the file was saved in: an SAP language code (`EN`) or a language tag (`en`). The hosts read the live `$metadata` in it. Without one, the `.as` file ends with a note. See [Live Metadata](./live-metadata#the-language).    |
+| `operations`  | every operation                     | `{ exclude: [...] }`: operations left out of the types, the handles, the controllers and the model, by import, local or qualified name. See [Operations](#operations).                                                                   |
+| `controllers` | off                                 | `true`, or `{ output?, writable? }`: also write the controllers module of a Moost server. Needs the model module. See [Operations](./operations#the-controllers-module).                                                                 |
 
 ### Plugin options
 
@@ -252,7 +254,7 @@ What you typically find there:
 - **Texts the generator cannot place**: a text two navigations away or through a to-many navigation, the text of a row that is not the code's dictionary (see [Texts through a navigation](./value-helps#texts-through-a-navigation)), a text next to a code whose value help does not fill it.
 - **Bounds Atscript does not check**: `@expect.min` and `@expect.max` check numbers, so a bound of a `decimal`, a `long`, a date or an enum is listed, and so is one no JS number holds (`1e400`, `INF`). The constraints of a collection's items (bounds, a maximum length) are listed too. A computed property takes no bounds and is never required: the service fills it.
 - **A parameter's field control other than `Mandatory` or `Optional`**, which an operation's form does not take.
-- **A complex type's member set on create only or never on create**: Atscript DB takes `@db.writable.*` on a top-level field of a table only. The hosts still leave the member out of the writes that may not set it.
+- **A complex type's member set on create only or never on create**: Atscript DB takes [`@db.writable.*`](./annotations#db-writable-create) on a top-level field of a table only. The hosts still leave the member out of the writes that may not set it.
 
 The layout annotations are not read, so they are not listed either: `UI.LineItem`, `UI.SelectionFields`, `UI.Facets` and `UI.FieldGroup` (only their `UI.DataFieldForAction` records are read, for an operation's label and grouping). Neither is a dynamic field control (a path; every OData v2 `sap:field-control` is one), which another property decides per entity. Your screens decide the layout.
 

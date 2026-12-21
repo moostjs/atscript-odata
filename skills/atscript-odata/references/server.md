@@ -5,14 +5,14 @@ A Moost server re-serves an OData service through Atscript DB's REST controllers
 ## Quick start
 
 ```ts
-// server/main.ts
+// src/server/main.ts
 import { createODataSpace } from "@atscript/db-odata";
 import { ReadableController, TableController, provideDbSpace } from "@atscript/moost-db";
 import { ODataReadableController, ODataTableController, basicAuth } from "@atscript/moost-odata";
 import { MoostHttp } from "@moostjs/event-http";
 import { Moost } from "moost";
-import * as sales from "../src/odata/sales.as";
-import { model } from "../src/odata/sales.model.gen";
+import * as sales from "../odata/sales.as";
+import { model } from "../odata/sales.model.gen";
 
 const space = createODataSpace({
   baseUrl: "https://my-gateway.example.com/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",
@@ -42,6 +42,39 @@ await app.init();
 `createODataSpace` live options: transport options, `model`, `types`, `copies`, `name`, `onDrift`, `init`, `sessions`, `batch`, `search` ([dialects.md](dialects.md) #8), `unwritable` (`"strip"` default / `"reject"`: [writes.md](writes.md#dropped-not-sent)), `logger`, `onClose`; returns an `ODataSpace` (a `DbSpace`) with `connect(init?)`, `connection`, `service`. The fixed form `createODataSpace({ service, init })` is for tests and tools only.
 
 Browser: no OData package; `<AsTableRoot url="/api/sales/OrderSet">` uses Atscript UI's default db-client. Endpoints are Moost DB's: `GET /query`, `/pages`, `/one/:id`, `/meta`; `POST`, `PATCH`, `PUT`, `DELETE` only on `ODataTableController`.
+
+## Build
+
+Vite runs the server next to the page with `@moostjs/vite`. The tsconfig that includes the server's files needs the decorator options, or the server does not start or serves no route. In a `create-vite` project that is `tsconfig.app.json`, which includes `src/` only: keep the server under `src/server/`.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "useDefineForClassFields": false,
+    "types": ["vite/client", "node"]
+  }
+}
+```
+
+```ts
+// vite.config.ts: beside atscript(), UnoCSS(), vue(), Components()
+import { moostVite } from "@moostjs/vite";
+import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig(({ mode }) => {
+  Object.assign(process.env, loadEnv(mode, process.cwd(), "ODATA_")); // ODATA_USER, ODATA_PASSWORD from .env.local
+  return {
+    plugins: [
+      // … the page's plugins
+      moostVite({ entry: "/src/server/main.ts", middleware: true, prefix: "/api" }),
+    ],
+  };
+});
+```
+
+Dev: `npx vite` (page and `/api` on one port). Production: `npx vite build`, then `node dist/server/server.js` with the `ODATA_*` variables in its environment ([Moost's Vite plugin](https://moost.org/webapp/vite)).
 
 ## Base classes
 

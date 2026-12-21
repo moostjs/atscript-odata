@@ -13,7 +13,7 @@ From a service's `$metadata` to a working screen, in the browser or behind a Moo
 ```bash
 # every setup (models)
 pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscript/ui @uniqu/core
-pnpm add -D unplugin-atscript
+pnpm add -D unplugin-atscript @unocss/reset
 
 # browser client
 pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
@@ -23,9 +23,11 @@ pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core 
 pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
   @atscript/moost-db @atscript/db @atscript/core @atscript/typescript @uniqu/core \
   moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body
+pnpm add -D @moostjs/vite @types/node
+# + Atscript UI for the page; decorator options and vite.config.ts: server.md#build
 ```
 
-Only `unplugin-atscript` is a dev dependency: a Moost server loads `@atscript/core` (`nav`, through `@atscript/db`) and `@atscript/typescript` at run time, and both hosts use `@atscript/db` and `@atscript/ui`. Compile `.as` files with `unplugin-atscript` in the browser bundle and, for a Moost server, in its build too (atscript skill).
+The build-time packages (`-D` above) aside, everything is a runtime dependency: a Moost server loads `@atscript/core` (`nav`, through `@atscript/db`) and `@atscript/typescript` at run time, and both hosts use `@atscript/db` and `@atscript/ui`. Compile `.as` files with `unplugin-atscript` in the browser bundle and, for a Moost server, in its build too (atscript skill).
 
 ## Steps
 
@@ -34,7 +36,7 @@ From a service URL to working screens. Steps 1–3 and 5–6 are the same for bo
 | #   | Do                                                                                                                                                                                                                                     | Result / detail                                                                                           |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | 1   | `npx atscript-odata fetch '<root>/$metadata' --out src/odata/sales.xml --language EN` (credentials via `ODATA_USER`/`ODATA_PASSWORD`)                                                                                                  | `sales.xml` + manifest (language; value-help folder for RAP v4); commit them                              |
-| 2   | Add `odataPlugin({ services: [{ name: "sales", metadata: "odata/sales.xml" }] })` next to `ts()`, `dbPlugin()`, `uiPlugin()`; saved from a browser: add `language`                                                                     | `metadata` is relative to `rootDir` ([generating-models.md](generating-models.md))                        |
+| 2   | Add `odataPlugin({ services: [{ name: "sales", metadata: "odata/sales.xml" }] })` next to `ts()`, `dbPlugin()`, `uiPlugin()` in `atscript.config.ts` (delete an `atscript.config.js`: it wins); saved from a browser: add `language`   | `metadata` is relative to `rootDir` ([generating-models.md](generating-models.md))                        |
 | 3   | `npx asc -f dts` (or start the dev server); add `"prepare": "asc -f dts"`; read the trailer of `sales.as`                                                                                                                              | `src/odata/sales.as` + `src/odata/sales.model.gen.ts`                                                     |
 | 4a  | Browser: `createODataClientFactory({ services: [{ baseUrl, model, types: sales }] })`, `setDefaultClientFactory`, mount after `odata.connect()`                                                                                        | `/odata/sales/OrderSet` resolves ([browser-client.md](browser-client.md))                                 |
 | 4b  | Moost server: `createODataSpace({ baseUrl, model, types: sales, init })` + one controller per entity set, `await space.connect()`, then `valueHelpControllers(space, { prefix, own })` for the value-help targets, before `app.init()` | `/api/sales/OrderSet` with Atscript UI's default client ([server.md](server.md))                          |

@@ -31,12 +31,12 @@ npx skills add moostjs/atscript-ui      # sibling: tables, forms, value-help pic
 npx skills add moostjs/atscript         # sibling: .as syntax, annotate, asc, unplugin
 ```
 
-| Setup                     | Packages                                                                                                                                                                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Models (every setup)      | `pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscript/ui @uniqu/core` + `pnpm add -D unplugin-atscript`                                                                                                   |
-| Browser client            | `pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core` + Atscript UI                                                                                                         |
-| Deploy into an SAP system | Browser client packages; `bspApp()` of `@atscript/odata-client/vite` in `vite.config.ts` ([deploy-bsp.md](references/deploy-bsp.md))                                                                                                     |
-| Moost server              | `pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata @atscript/moost-db @atscript/db @atscript/core @atscript/typescript @uniqu/core moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body` |
+| Setup                     | Packages                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Models (every setup)      | `pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscript/ui @uniqu/core` + `pnpm add -D unplugin-atscript @unocss/reset`                                                                                                                                                                                                            |
+| Browser client            | `pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core` + Atscript UI                                                                                                                                                                                                                                |
+| Deploy into an SAP system | Browser client packages; `bspApp()` of `@atscript/odata-client/vite` in `vite.config.ts` ([deploy-bsp.md](references/deploy-bsp.md))                                                                                                                                                                                                                            |
+| Moost server              | `pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata @atscript/moost-db @atscript/db @atscript/core @atscript/typescript @uniqu/core moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body` + `pnpm add -D @moostjs/vite @types/node`; decorator options in the tsconfig ([server.md](references/server.md#build)) |
 
 The browser side of a Moost server is a plain Atscript DB client (`@atscript/db-client` + Atscript UI): no OData package. Node 22.12+ for builds and the server. Minimum versions (peer dependencies): atscript 0.2.47 (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), atscript-db 0.1.230 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), atscript-ui 0.1.218, uniqu 0.5.0 (`@uniqu/core`), moost 0.7.21, wooks 0.8.14. Packages are a 0.0.x preview: APIs may change between releases.
 
@@ -81,6 +81,8 @@ export default defineConfig({
 });
 ```
 
+Replace an existing `atscript.config.js` (the Atscript UI quick start makes one) with this file and delete it: `.js` wins over `.ts`, and nothing is generated, without an error.
+
 `npx asc -f dts` (and every bundler build) writes `src/odata/sales.as` and `src/odata/sales.model.gen.ts`. Then, in the browser:
 
 ```ts
@@ -91,6 +93,8 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import * as sales from "./odata/sales.as";
 import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
 
 const odata = createODataClientFactory({
   services: [

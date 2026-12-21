@@ -14,6 +14,8 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import * as sales from "./odata/sales.as";
 import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
 
 const odata = createODataClientFactory({
   services: [
@@ -69,9 +71,9 @@ const typed = odata<typeof sales.Order>(url); // the same client from a URL, typ
 
 `client(type)` and `urlOf(type)` throw for a type that is no entity set type (no `@db.table`), one of a service the factory does not register, and, once the service is connected, one of an entity set the live service does not have. `urlOf(service, entitySet, valueHelpService?)` still answers a URL by name, or `undefined`. What the compiler checks in these calls, and what it does not: [Type Safety](./type-safety).
 
-The second type argument is the write model, as in db-client's [`Client<T, W>`](https://db.atscript.dev/http/client#write-model): `client<T, W>(type)` types the reads by `T` and `insert`, `update`, `replace` and `remove` by `W`, which defaults to db-client's `WriteOf<T>`: the entity set's type for a `@db.view.writable` view, whose writes go to its entity set (see [Typed writes](#reads-and-writes-through-a-view)), the type itself for any other. You rarely pass it.
+The second type argument is the write model, as in db-client's [`Client<T, W>`](https://db.atscript.dev/http/client#write-model): `client<T, W>(type)` types the reads by `T` and `insert`, `update`, `replace` and `remove` by `W`, which defaults to db-client's `WriteOf<T>`: the entity set's type for a [`@db.view.writable`](./annotations#db-view-writable) view, whose writes go to its entity set (see [Typed writes](#reads-and-writes-through-a-view)), the type itself for any other. You rarely pass it.
 
-Once a service is connected, the factory writes each entity set's URL into its type as [`db.http.path`](./annotations#db-http-path). That is how Atscript UI finds the target of a foreign key or a `@ui.valueHelp` binding, in a served type and in a compiled one. So **register the factory and connect before the first table or form**. A type object carries one URL: registering it with a second factory re-points it there.
+Once a service is connected, the factory writes each entity set's URL into its type as [`db.http.path`](./annotations#db-http-path). That is how Atscript UI finds the target of a foreign key or a [`@ui.valueHelp`](./annotations#ui-valuehelp) binding, in a served type and in a compiled one. So **register the factory and connect before the first table or form**. A type object carries one URL: registering it with a second factory re-points it there.
 
 ## Registration options
 
@@ -131,7 +133,7 @@ The app waits for the document before its first screen and cannot import the typ
 
 The browser calls the service at `baseUrl`, so it must be reachable from the page:
 
-- **Same origin.** Serve the app from the system's own web server (for an SAP® ABAP® system: [Deploy into an SAP system (BSP)](./deploy-bsp)), or put both behind one reverse proxy. In development, proxy the service path in Vite (`server.proxy`), as the [Quick Start](./quick-start#_5a-browser-client) does.
+- **Same origin.** Serve the app from the system's own web server (for an SAP® ABAP® system: [Deploy into an SAP system (BSP)](./deploy-bsp)), or put both behind one reverse proxy. In development, proxy the service path in Vite (`server.proxy`), as the [Quick Start](./quick-start#_5a-browser-client) does; against a system with single sign-on, use the dev proxy of [`bspApp()`](./deploy-bsp#develop-against-your-sap-system), which takes a session cookie.
 - **Cross-origin** needs the service to allow it (CORS), which most SAP® Gateway systems do not. Pass `credentials: "include"` in the registration when it does and the login travels in cookies.
 
 The transport options of a registration:
@@ -146,7 +148,7 @@ The transport options of a registration:
 | `merge`       | `"tunnel"` sends OData v2 `MERGE` as `POST` with `X-HTTP-Method`, for proxies that refuse the verb |
 | `fetch`       | The `fetch` to call: for tests, or a wrapper that logs                                             |
 
-The login is the browser's: whoever is signed in to the system (or redirected through single sign-on) is the user the service sees and authorizes. When the service answers with a login page instead of data, or with a redirect where a write was sent (a write is never followed to another address), the client throws a `ClientError` with status `401`, so the app can send the user to sign in again. That holds for a same-origin call and a redirect that carries CORS headers; a redirect to another origin without them is a network error (`TransportError`), since the browser checks CORS on the `3xx` first.
+The login is the browser's: whoever is signed in to the system (or redirected through single sign-on) is the user the service sees and authorizes. A cookie belongs to the host that set it, so a single sign-on login does not reach a page on `localhost` through a dev proxy: [give the proxy a session cookie](./deploy-bsp#develop-against-your-sap-system). When the service answers with a login page instead of data, or with a redirect where a write was sent (a write is never followed to another address), the client throws a `ClientError` with status `401`, so the app can send the user to sign in again. That holds for a same-origin call and a redirect that carries CORS headers; a redirect to another origin without them is a network error (`TransportError`), since the browser checks CORS on the `3xx` first.
 
 ## Sessions and CSRF
 
@@ -271,7 +273,7 @@ export interface CoffeeRow extends Coffee {
 - [`@db.view.writable`](./annotations#db-view-writable): reads go through the view and writes go to Coffees, which is why it `extends Coffee`.
 - [`@db.space 'roastery'`](./annotations#db-space): the service the view belongs to. A view doesn't take it over from the type it extends.
 - `@db.compute.host 'ID'`: Sold is not in the service. The factory fills it after each read, through the function below, and the read selects each row's `ID` for it.
-- [`@db.unit 'kg'`](./annotations#db-unit), `@meta.label` and `@ui.table.width`: the column is headed Sold, shows kg after the number and starts 11 characters wide.
+- [`@db.unit 'kg'`](./annotations#db-unit), [`@meta.label`](./annotations#meta-label) and [`@ui.table.width`](./annotations#ui-table-width): the column is headed Sold, shows kg after the number and starts 11 characters wide.
 
 ```ts
 // src/odata.ts, after the factory
@@ -337,7 +339,7 @@ An `annotate … as` copy of a view (`export annotate CoffeeRow as CoffeeRowForm
 
 - **Keys, the version token (`__etag`), relations and actions** (`availableActions` too) are the entity set's.
 - **A host field is selectable only.** In a filter, `$sort`, `$groupBy`, `$having`, an aggregate (its `$where` included), a calendar bucket or a grouped `$select` it is refused before any request with `ClientError` 400 `FIELD_HOST_COMPUTED`, `params: { field, op }`, as moost-db answers. The compiler does not catch it (see [Type Safety](./type-safety#limitations)). The alias of an aggregate names no field: `$sort` and `$having` take it, even when it is named like a host field.
-- **`meta()`** lists a host field in `fields` as `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`, and in `type` with its input list (`db.compute.host`). `fields[path].readOnly` is what marks a field no write takes; the type carries no `@meta.readonly` for it. A host field whose input the live type lacks is left out of `fields`, `type` and the rows, and a `$select` naming it is refused as any unknown field (400 `INVALID_QUERY`, an `UNKNOWN_FIELD` entry). `crud` lists writes only for a `@db.view.writable` view.
+- **`meta()`** lists a host field in `fields` as `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`, and in `type` with its input list (`db.compute.host`). `fields[path].readOnly` is what marks a field no write takes; the type carries no [`@meta.readonly`](./annotations#meta-readonly) for it. A host field whose input the live type lacks is left out of `fields`, `type` and the rows, and a `$select` naming it is refused as any unknown field (400 `INVALID_QUERY`, an `UNKNOWN_FIELD` entry). `crud` lists writes only for a `@db.view.writable` view.
 - **A `@db.view.writable` view writes to its entity set.** Every write item drops the view's own top-level fields, so a row read through the view writes back as it is. `odata.client(CoffeeRow)` types its writes by the entity set's type, `roastery.Coffee`: a view field in a write is a compile error (see [The write model](./type-safety#the-write-model)).
 - **Any other view takes no write**: `ClientError` 400 `NOT_SUPPORTED`, `"update" is not supported: the view "CoffeeRows" takes no writes (it is not @db.view.writable)`.
 - **Live.** An owned view follows the live type of its entity set (see [Your annotate blocks](./live-metadata#your-annotate-blocks)).

@@ -7,7 +7,7 @@ Save a service's `$metadata` once with `atscript-odata fetch`; the build plugin 
 ```bash
 ODATA_USER=me ODATA_PASSWORD=… npx atscript-odata fetch \
   'https://host/sap/opu/odata/sap/ZDEMO_ORDERS_SRV/$metadata' \
-  --out src/odata/sales.xml --query sap-client=100
+  --out src/odata/sales.xml --query sap-client=100 --language EN
 ```
 
 ```ts
@@ -26,11 +26,12 @@ export default defineConfig({
     uiPlugin(),
     odataPlugin({
       services: [
-        { name: "sales", metadata: "odata/sales.xml" },
+        { name: "sales", metadata: "odata/sales.xml", language: "EN" },
         {
           name: "masterData",
           metadata: "odata/master.xml",
           entitySets: ["CustomerSet", "PlantSet"],
+          language: "EN",
         },
       ],
     }),
@@ -38,21 +39,24 @@ export default defineConfig({
 });
 ```
 
+One config file per project: replace an existing `atscript.config.js` (the Atscript UI quick start makes one) and delete it: `.js` wins over `.ts`, and nothing is generated, without an error. `language` may be left out where the CLI saved the file with `--language`: the manifest holds it.
+
 ## `atscript-odata fetch`
 
-| Flag                     | Meaning                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| `--out <file>`           | Required. Where to save `$metadata`                                                |
-| `--user` / `--password`  | Basic auth; default `$ODATA_USER` / `$ODATA_PASSWORD`                              |
-| `--header "Name: value"` | Repeatable; an `Authorization` header wins over basic auth (bearer tokens go here) |
-| `--query name=value`     | Repeatable; for every call (`sap-client=100`)                                      |
+| Flag                     | Meaning                                                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `--out <file>`           | Required. Where to save `$metadata`                                                                                   |
+| `--user` / `--password`  | Basic auth; default `$ODATA_USER` / `$ODATA_PASSWORD`                                                                 |
+| `--header "Name: value"` | Repeatable; an `Authorization` header wins over basic auth (bearer tokens go here)                                    |
+| `--language EN`          | Language of every document (`sap-language`, `Accept-Language`); written into the manifest as the service's `language` |
+| `--query name=value`     | Repeatable; for every call (`sap-client=100`)                                                                         |
 
 - The URL may hold `${NAME}` / `${NAME:-default}`, filled in from the environment by the command itself (any shell, Windows `cmd` too): `atscript-odata fetch http://localhost:${PORT:-4004}/odata/v4/catalog --out src/odata/catalog.xml`. Unset without a default: usage error.
 - Also saves, for OData v4 `Common.ValueListReferences` (RAP), the first referenced document per property into `<out>.value-helps/` plus the manifest `<out>.value-helps.json`; the plugin reads the manifest by itself.
 - Re-run to refresh: unchanged files are not rewritten; documents of vanished references are removed.
 - Exit `0` all saved, `1` something unreadable (rest saved), `2` usage error.
 - No OAuth flow or client certificate; a self-signed certificate needs `NODE_EXTRA_CA_CERTS`.
-- Same as a function: `fetchODataMetadata({ url, out, headers, query })` from `@atscript/odata/plugin`.
+- Same as a function: `fetchODataMetadata({ url, out, headers, query, language })` from `@atscript/odata/plugin`.
 - A `$metadata` saved any other way works just as well.
 
 ## Plugin options
@@ -139,14 +143,14 @@ A browser registration without `model`/`types` (`{ name, baseUrl, entitySets, la
 
 ## Rules
 
-| #   | Rule                                                                                                                                                                                                                                           |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Build fails on: missing/unreadable metadata, unreadable value-help manifest, unknown name in `entitySets`. A missing value-help document does not fail (trailer line).                                                                         |
-| 2   | The editor never generates; it reads what the last build left.                                                                                                                                                                                 |
-| 3   | A relative `rootDir` resolves against the config file's folder (a missing one is that folder) in `asc`, the bundler and the editor alike; the plugin's `root` is for metadata outside `rootDir`.                                               |
-| 4   | Use `entitySets` in browser apps; a whole service's model module can be large.                                                                                                                                                                 |
-| 5   | Generated files, model module, commit policy: [invariants.md](invariants.md) #2–#4, #13.                                                                                                                                                       |
-| 6   | One `odataPlugin()` per config, every service in it: Atscript runs only the first instance's `config` hook, so a second instance's `.as` files miss `generated` (their uses of an enriched type warn). A second instance warns at build start. |
+| #   | Rule                                                                                                                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Build fails on: missing/unreadable metadata, unreadable value-help manifest, unknown name in `entitySets`, `operations.exclude` or `controllers.writable`; `controllers` without the model module (`model: false`). A missing value-help document does not fail (trailer line). |
+| 2   | The editor never generates; it reads what the last build left.                                                                                                                                                                                                                  |
+| 3   | A relative `rootDir` resolves against the config file's folder (a missing one is that folder) in `asc`, the bundler and the editor alike; the plugin's `root` is for metadata outside `rootDir`.                                                                                |
+| 4   | Use `entitySets` in browser apps; a whole service's model module can be large.                                                                                                                                                                                                  |
+| 5   | Generated files, model module, commit policy: [invariants.md](invariants.md) #2–#4, #13.                                                                                                                                                                                        |
+| 6   | One `odataPlugin()` per config, every service in it: Atscript runs only the first instance's `config` hook, so a second instance's `.as` files miss `generated` (their uses of an enriched type warn). A second instance warns at build start.                                  |
 
 ## References
 
