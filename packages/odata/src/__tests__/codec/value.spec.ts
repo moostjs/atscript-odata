@@ -221,6 +221,16 @@ describe("numbers", () => {
     }
   });
 
+  it("refuses to write an Int64 from a number beyond 2^53, which has been rounded", () => {
+    for (const ctx of [SAP_V4, STD_V4, SAP_V2]) {
+      expect(() => encodeValue(2 ** 53, primitive("Int64"), ctx)).toThrow(
+        /write a long as its text/,
+      );
+      expect(encodeValue(2 ** 53 - 1, primitive("Int64"), ctx)).toBe("9007199254740991");
+      expect(encodeValue(2n ** 53n + 1n, primitive("Int64"), ctx)).toBe("9007199254740993");
+    }
+  });
+
   it("follows a type definition to its primitive", () => {
     const m = featuresV4();
     const sku = m.entityTypes["demo.shop.v1.Order"]!.properties.sku!;

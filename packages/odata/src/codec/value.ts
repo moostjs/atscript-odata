@@ -6,7 +6,7 @@ import { toBase64 } from "./binary";
 import { enumText } from "./enum";
 import { invalidValue, ODataValueError } from "./errors";
 import { toGuid } from "./literal";
-import { floatText, toBoolean, toDecimalText, toFloat, toIntegerText } from "./numeric";
+import { floatText, toBoolean, toDecimalText, toFloat, toIntegerText, toLongText } from "./numeric";
 import {
   formatDate,
   formatOffsetDateTime,
@@ -311,7 +311,7 @@ function encodePrimitive(
       return Number(toIntegerText(value, name));
     // Strings on v2, and on v4, which is always asked for IEEE754Compatible=true.
     case "Int64":
-      return toIntegerText(value, name);
+      return toLongText(value);
     case "Decimal":
       return toDecimalText(value);
     case "Double":

@@ -32,6 +32,17 @@ export function toIntegerText(value: unknown, type: IntegerType): string {
 }
 
 /**
+ * An `Edm.Int64` to send, as its text. A JS number beyond 2^53 has been rounded already: refused,
+ * as Atscript DB refuses it (`canonicalLong`).
+ */
+export function toLongText(value: unknown): string {
+  if (typeof value === "number" && !Number.isSafeInteger(value)) {
+    throw invalidValue(value, "Edm.Int64", "no safe integer: write a long as its text");
+  }
+  return toIntegerText(value, "Int64");
+}
+
+/**
  * A decimal number in plain notation (no exponent, no leading `+`), digits kept exactly as given.
  * Accepts a finite number, a bigint, or a numeric string with an optional exponent.
  */

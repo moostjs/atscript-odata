@@ -3,7 +3,7 @@ import type { ProtocolContext } from "../protocol";
 import { base64ToHex, base64ToUrl, toBase64 } from "./binary";
 import { enumText } from "./enum";
 import { invalidValue } from "./errors";
-import { floatText, toBoolean, toDecimalText, toFloat, toIntegerText } from "./numeric";
+import { floatText, toBoolean, toDecimalText, toFloat, toIntegerText, toLongText } from "./numeric";
 import {
   formatDate,
   formatLocalDateTime,
@@ -61,12 +61,7 @@ function primitiveLiteral(
     case "Int32":
       return toIntegerText(value, name);
     case "Int64":
-      // A long compared with a JS number beyond 2^53 would be compared with a rounded value:
-      // refused, as Atscript DB refuses it (`canonicalLong`). Its text is exact.
-      if (typeof value === "number" && !Number.isSafeInteger(value)) {
-        throw invalidValue(value, "Edm.Int64", "no safe integer: write a long as its text");
-      }
-      return `${toIntegerText(value, name)}${suffixed ? "L" : ""}`;
+      return `${toLongText(value)}${suffixed ? "L" : ""}`;
     case "Decimal":
       return `${toDecimalText(value)}${suffixed ? "M" : ""}`;
     case "Double":
