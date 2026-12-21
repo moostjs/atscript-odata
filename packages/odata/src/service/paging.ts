@@ -1,3 +1,4 @@
+import type { ODataRequest } from "../protocol";
 import { ORIGIN } from "../transport/url";
 import { ODataServiceError } from "./errors";
 
@@ -49,4 +50,49 @@ export function pagingLinkPath(link: string, root: string): string {
     throw refuse("points outside the service root");
   }
   return relative;
+}
+
+/**
+ * The request of a paging link, which came with the answer to `from`.
+ *
+ * @throws ODataServiceError `PAGING_LINK` for a link that leaves the service, or leads back to
+ * the page it came with.
+ */
+export function nextPage(link: string, root: string, from?: ODataRequest): ODataRequest {
+  const path = pagingLinkPath(link, root);
+  if (from && from.query === undefined && path === from.path) {
+    throw new ODataServiceError(
+      "PAGING_LINK",
+      `The paging link "${link}" leads back to the page it came with`,
+      { link },
+    );
+  }
+  return { method: "GET", path };
+}
+
+/** The pages one call may take, its first one included: `maxPages`, shared by all it follows. */
+export interface PageBudget {
+  /** What is read, as errors name it: the path of the first request. */
+  readonly what: string;
+  readonly limit: number;
+  used: number;
+}
+
+/**
+ * Takes `pages` further pages, of which `link` is the first, from the budget.
+ *
+ * @param more what the service has more of, and what was read of it so far
+ * @throws ODataServiceError `PAGE_LIMIT` when there are not that many left.
+ */
+export function takePages(budget: PageBudget, pages: number, link: string, more: string): void {
+  const { what, limit, used } = budget;
+  if (used + pages > limit) {
+    throw new ODataServiceError(
+      "PAGE_LIMIT",
+      `Reading "${what}" took ${used} pages ${more}. ` +
+        'Ask for fewer rows with "top", or raise "maxPages".',
+      { link },
+    );
+  }
+  budget.used += pages;
 }

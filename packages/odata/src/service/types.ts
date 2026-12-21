@@ -37,8 +37,8 @@ export type ODataServiceTransportOptions = Omit<
    * one synchronous pass with the same session and headers are collected until the next
    * macrotask (`setTimeout(0)`) and sent as one `$batch`, each read a part of its own and each
    * write (an action included) a changeset of its own, in call order. A pass with one call sends
-   * it alone, as without the option. Each call settles as it would alone; its follow-ups (a
-   * paging link, the `/$count` of a read answered without its count) go out alone after the
+   * it alone, as without the option. Each call settles as it would alone; its follow-ups (its
+   * paging links, the `/$count` of a read answered without its count) go out after the
    * batch, as in {@link ODataService.batch}. A call with `batch: false` is never collected.
    *
    * Off where the service model's container says `Capabilities.BatchSupported` is false, and from
@@ -65,8 +65,9 @@ export interface ODataServiceSettings {
   /** Defaults for building read requests; a call may override single options. */
   read?: ReadRequestOptions;
   /**
-   * The most HTTP calls one `read` makes while following server-driven paging links, the first
-   * page included. A read that would need more fails with `ODataServiceError` `PAGE_LIMIT`
+   * The most pages one call reads while following server-driven paging links: its first page, the
+   * further ones of its rows, and those of its expansions (one per link, also where several go out
+   * as one `$batch`). A call that would need more fails with `ODataServiceError` `PAGE_LIMIT`
    * instead of going on. Default {@link DEFAULT_MAX_PAGES}.
    */
   maxPages?: number;
@@ -246,13 +247,17 @@ export interface ODataService {
    * that can never match answers empty without a call. A spec with a `key` answers with that
    * entity as the only row, or with none when it does not exist.
    *
+   * An expansion the service sends only a first page of (v4 `Nav@odata.nextLink`, v2
+   * `Nav.__next`) is read to its end too, at every depth, up to the expansion's own `top`. The
+   * links of several rows go out as one `$batch` where the service takes it.
+   *
    * An expansion whose filter can never match (an empty `$in`, a scope with no values) is left
    * out of the request, and every entity has it empty: `[]` to many, `null` to one, as
    * atscript-db answers such a relation. On OData v2, whose expansions take no filter, the read is
    * refused like any filtered expansion: `ODataQueryError` `UNSUPPORTED_ON_V2`.
    *
    * The result is never cut short: a read that needs more than `maxPages` pages (of the call, else
-   * of the service) fails with `ODataServiceError` `PAGE_LIMIT`, and the rows read so far are
+   * of the service), those of its expansions included, fails with `ODataServiceError` `PAGE_LIMIT`, and the rows read so far are
    * dropped.
    */
   read(spec: ReadSpec, init?: ODataCallInit): Promise<ODataReadResult>;
@@ -378,7 +383,8 @@ export interface ODataService {
    * Calls a function or an action: a v2 function import, a v4 function or action, unbound or
    * with `init.bound` on an entity or an entity set. `operation` is the name it is exposed under,
    * its local name or its qualified name. Resolves with the returned value decoded by the
-   * declared return type; `value` is `undefined` when the operation returns nothing.
+   * declared return type; `value` is `undefined` when the operation returns nothing. A collection
+   * the service answers in pages is read to its end, within the service's `maxPages`.
    *
    * A call that is not a `GET` is a write: in Node it needs an explicit session, as for
    * {@link create}.
@@ -481,9 +487,8 @@ export interface ODataChangeset {
  *   itself gets a changeset of its own, so its failure rolls nothing else back; writes queued on
  *   one {@link changeset} share it. The parts go out in the order the calls (and the changesets)
  *   were made.
- * - A call's follow-up requests (the paging links of `read` and `aggregate`, the `/$count` of a
- *   `read` answered without its count) go out alone after
- *   the batch, with the session and headers of `send`.
+ * - A call's follow-up requests (its paging links, the `/$count` of a `read` answered without its
+ *   count) go out after the batch, with the session and headers of `send`.
  * - A call whose `signal` aborts before the batch goes out is left out of it, and rejects as
  *   `aborted`; in a {@link changeset} the whole changeset is left out with it, every call in it
  *   rejects so, and so does a call queued on it later. After the batch has gone out only the

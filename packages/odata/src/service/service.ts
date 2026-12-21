@@ -1,4 +1,5 @@
 import { decodeEntity, readCollection, readCount, readEntity, type DecodedEntity } from "../codec";
+import { collectionLink } from "../codec/payload";
 import { structuredMembers } from "../codec/types";
 import { dialectFor, resolveDialect } from "../dialect";
 import { draftWrites } from "../draft";
@@ -38,15 +39,23 @@ import {
   planUpdate,
   readOperationResponse,
   readWriteResponse,
+  type OperationPlan,
   type OperationResult,
   type WritePlan,
   type WriteRequestOptions,
   writeFailureOf,
 } from "../write";
 import { own } from "../edm/names";
-import { autoBatched, batchLongReads, createBatch, sendRead, turnBatchOff } from "./batch";
-import { ODataServiceError } from "./errors";
-import { pagingLinkPath } from "./paging";
+import {
+  autoBatched,
+  batchLongReads,
+  createBatch,
+  sendRead,
+  sendReads,
+  turnBatchOff,
+} from "./batch";
+import { completeExpansions } from "./expansions";
+import { nextPage, takePages, type PageBudget } from "./paging";
 import {
   DEFAULT_MAX_PAGES,
   type ODataAggregateResult,
@@ -271,18 +280,37 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     }
     const { plan, empty } = planned;
     const { entityType, single } = plan.target;
+    const budget: PageBudget = { what: plan.request.path, limit, used: 1 };
     if (single) {
       const entity = await readSingle(plan.request, entityType, send);
       const entities = entity ? [entity] : [];
+      await complete(entities, spec.expand, budget, send);
       return toResult(withEmpty(entities, empty), spec.count ? entities.length : undefined);
     }
 
-    const { items, count: reported } = await collect(plan.request, spec, limit, send, (item) =>
+    const { items, count: reported } = await collect(plan.request, spec, budget, send, (item) =>
       decodeEntity(item, entityType, model, context),
     );
+    await complete(items, spec.expand, budget, send);
     // A service that answers the inline count without one is asked through `/$count`.
     const total = reported ?? (spec.count ? await countOf(spec, init) : undefined);
     return toResult(withEmpty(items, empty), total);
+  }
+
+  /** Reads the rest of the expansions the service sent only a part of (`completeExpansions`). */
+  function complete(
+    entities: DecodedEntity[],
+    expand: ExpandSpec[] | undefined,
+    budget: PageBudget,
+    init: ODataSendInit,
+  ): Promise<void> {
+    return completeExpansions(entities, expand, {
+      root,
+      budget,
+      send: (requests) => sendReads(transport, requests, init),
+      page: (response) => readCollection(response.body, context),
+      decode: (item, entityType) => decodeEntity(item, entityType, model, context),
+    });
   }
 
   /**
@@ -297,7 +325,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   async function collect<T>(
     first: ODataRequest,
     { top, skip }: { top?: number; skip?: number },
-    limit: number,
+    budget: PageBudget,
     send: ODataSendInit,
     decode: (item: Record<string, unknown>) => T,
   ): Promise<{ items: T[]; count?: number }> {
@@ -316,23 +344,8 @@ export function createODataService(options: ODataServiceOptions): ODataService {
 
       const link = payload.nextLink;
       if (link === undefined || (top !== undefined && items.length >= top)) break;
-      if (page >= limit) {
-        throw new ODataServiceError(
-          "PAGE_LIMIT",
-          `Reading "${first.path}" took ${page} pages (${items.length} rows) and the service has more. ` +
-            'Ask for fewer rows with "top", or raise "maxPages".',
-          { link },
-        );
-      }
-      const path = pagingLinkPath(link, root);
-      if (request.query === undefined && path === request.path) {
-        throw new ODataServiceError(
-          "PAGING_LINK",
-          `The paging link "${link}" leads back to the page it came with`,
-          { link },
-        );
-      }
-      request = { method: "GET", path };
+      takePages(budget, 1, link, `(${items.length} rows) and the service has more`);
+      request = nextPage(link, root, request);
     }
     return count === undefined ? { items } : { items, count };
   }
@@ -351,7 +364,8 @@ export function createODataService(options: ODataServiceOptions): ODataService {
       const rows = all.slice(skip, spec.top === undefined ? undefined : skip + spec.top);
       return spec.count ? { rows, count: all.length } : { rows };
     }
-    const { items, count } = await collect(plan.request, spec, limit, send, (item) =>
+    const budget: PageBudget = { what: plan.request.path, limit, used: 1 };
+    const { items, count } = await collect(plan.request, spec, budget, send, (item) =>
       readAggregateRow(item, plan, model, context),
     );
     if (!spec.count) return { rows: items };
@@ -368,7 +382,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     spec: ReadSpec & { key: Record<string, unknown> },
     init: ODataCallInit = {},
   ): Promise<ODataEntityResult | undefined> {
-    const { read, send } = split(init);
+    const { read, limit = maxPages, send } = split(init);
     const { plan, empty } = planExpanding(spec, read);
     if (!plan.target.single) {
       throw new ODataQueryError(
@@ -378,6 +392,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     }
     const entity = await readSingle(plan.request, plan.target.entityType, send);
     if (!entity) return undefined;
+    await complete([entity], spec.expand, { what: plan.request.path, limit, used: 1 }, send);
     withEmpty([entity], empty);
     const result: ODataEntityResult = { row: entity.data };
     if (entity.etag !== undefined) result.etag = entity.etag;
@@ -504,7 +519,31 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     const spec = { operation, parameters, bound, etag };
     const plan = planOperation(spec, model, context);
     const response = await transport.send(plan.request, send);
-    return readOperationResponse(response, plan.operation, model, context);
+    const result = readOperationResponse(response, plan.operation, model, context);
+    if (Array.isArray(result.value)) await completeResult(result.value, response, plan, send);
+    return result;
+  }
+
+  /**
+   * Follows the paging links of the collection an operation answers, a function's or an action's:
+   * the pages after the first are plain reads. Shares the service's `maxPages`.
+   */
+  async function completeResult(
+    value: unknown[],
+    first: ODataResponse,
+    { request, operation }: OperationPlan,
+    send: ODataSendInit,
+  ): Promise<void> {
+    const budget: PageBudget = { what: request.path, limit: maxPages, used: 1 };
+    let from = request;
+    for (let link = collectionLink(first.body, context); link !== undefined; ) {
+      takePages(budget, 1, link, `(${value.length} rows) and the service has more`);
+      from = nextPage(link, root, from);
+      const response = await sendRead(transport, from, send);
+      const page = readOperationResponse(response, operation, model, context).value;
+      if (Array.isArray(page)) for (const item of page) value.push(item);
+      link = collectionLink(response.body, context);
+    }
   }
 
   const valueHelps = new Map<string, ODataService>();

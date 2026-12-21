@@ -168,7 +168,7 @@ const [page, customers, currencies] = await Promise.all([
 ```
 
 - **Each call answers what it would alone**: its rows, `null` for a missing entity, its own `ClientError`. A read is a part of its own and each write a changeset of its own, so a write that fails rolls back no other call.
-- **A pass with one call** goes out alone, as a plain request. So does everything a call sends after its first answer: a paging link, the `/$count` of a read answered without its count, the read of a row after a `412`.
+- **A pass with one call** goes out alone, as a plain request. So does what a call sends after its first answer: a paging link, the `/$count` of a read answered without its count, the read of a row after a `412`. Only the paging links of several rows' related rows go out together, as a `$batch` of their own.
 - **A read whose URL is longer than 4,096 characters** goes out as a `$batch` of its one request, alone or not, paging links too: SAP Gateway and the proxies in front of it refuse long request lines (SAP documents 8,000 characters for an OData V4 URL), and a filter of 100 UUID keys is about 7,500. It answers as the GET would. Not with the opt-outs below: such a read then goes as a GET.
 - **One `$batch` per service root, session and headers.** On SAP Gateway a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.
 - **A write validates its payload first**, and reads it before writing where it carries no `__etag` (see [Writes](./writes#version-tokens)): it joins the pass in which it is ready.
@@ -243,7 +243,7 @@ The registration's `language` (from the models, or given) is the language the `$
 
 - **Row order.** A sort gets the key properties it leaves out appended in the direction of its last key; `pages()` without a sort and without a search is ordered by the key. Consecutive pages neither overlap nor skip rows, as far as the set can sort by its key.
 - **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) show their saved rows only, never a draft. A write runs the service's draft steps inside one save, on OData v4 and v2. An own draft of the record, one the person left open in an SAP Fiori® app included, is discarded and the save goes through, unless the registration sets `draftLeftovers: "report"` (see [Your own drafts](./drafts#own-drafts)).
-- **Paging links** of the service are followed inside one read up to the asked limit; a read that would need more pages than `maxPages` (default 100) fails rather than return part of the rows.
+- **Paging links** of the service are followed inside one read up to the asked limit, also those of the related rows a `$with` loads; a read that would need more pages than `maxPages` (default 100) fails rather than return part of the rows.
 
 ## Views and computed columns {#computed-columns}
 

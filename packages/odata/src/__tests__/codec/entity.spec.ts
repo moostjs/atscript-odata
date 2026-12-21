@@ -163,6 +163,15 @@ describe("decodeEntity, v2", () => {
     expect(decodeEntity(wire, "NorthwindModel.Customer", northwindV2(), SAP_V2)).toEqual({
       counts: { Orders: 5 },
       data: { CustomerID: "VINET", Orders: [{ OrderID: 10248, Order_Details: [] }] },
+      // Only a first page: the engine follows its link, and the rest joins these rows.
+      partial: [
+        {
+          path: ["Orders"],
+          target: "NorthwindModel.Order",
+          rows: [{ OrderID: 10248, Order_Details: [] }],
+          link: "…/Customers('VINET')/Orders?$skiptoken=10248",
+        },
+      ],
     });
   });
 

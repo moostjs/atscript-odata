@@ -131,6 +131,42 @@ export async function sendRead(
 }
 
 /**
+ * Sends independent reads that follow a call's own request (the paging links of its expansions)
+ * and resolves with their answers, in order: as one `$batch` where the service takes it, else one
+ * after the other. Rejects with the first error among them. For a call queued in a batch, that
+ * batch has been answered: they go with its options.
+ */
+export async function sendReads(
+  transport: ODataTransport,
+  requests: ODataRequest[],
+  init: ODataSendInit = {},
+): Promise<ODataResponse[]> {
+  const own = (init as BatchSendInit)[BATCH_SLOT]?.followUp?.(init) ?? init;
+  const together =
+    requests.length > 1 &&
+    (own as { batch?: false }).batch !== false &&
+    longReadsBatched.has(transport) &&
+    !knownWithoutBatch(transport);
+  if (together) {
+    try {
+      const outcomes = await transport.sendBatch(
+        requests.map((request) => ({ request })),
+        own,
+      );
+      return outcomes.map(([outcome]) => {
+        if (outcome!.ok) return outcome!.response;
+        throw outcome!.error;
+      });
+    } catch (error) {
+      if (!noBatchEndpoint(transport, error)) throw error;
+    }
+  }
+  const responses: ODataResponse[] = [];
+  for (const request of requests) responses.push(await sendRead(transport, request, own));
+  return responses;
+}
+
+/**
  * Runs a call that never joins a batch (a draft write): with the `init` it was given, or, for a
  * call queued in a batch, alone once the batch has been answered (`BatchSlot.alone`).
  */
@@ -274,16 +310,16 @@ export function createBatch(
       );
     }
     let queued = false;
+    const followUp = (sent: ODataSendInit): ODataSendInit => ({
+      ...sendInit,
+      signal: sent.signal ?? sendInit?.signal,
+    });
     const slot: BatchSlot = (request, sent) => {
-      if (queued) {
-        return sendRead(transport, request, {
-          ...sendInit,
-          signal: sent.signal ?? sendInit?.signal,
-        });
-      }
+      if (queued) return sendRead(transport, request, followUp(sent));
       queued = true;
       return enqueue(request, group, sent.signal);
     };
+    slot.followUp = followUp;
     slot.alone = <R>(run: (alone: ODataSendInit) => Promise<R>): Promise<R> => {
       queued = true;
       const result = aloneTurn.then(() =>

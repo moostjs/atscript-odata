@@ -33,7 +33,7 @@ Navigations without exactly one target set (contained types) are not emitted (tr
 | #   | Rule                                                                                                                                                                                              |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Every part of an entry reaches the service: filter (caller's and any a controller adds), `$select`, `$sort`, nested `$with`. What cannot be expressed is refused, never dropped.                  |
-| 2   | Related rows keep their key at every depth, on both hosts.                                                                                                                                        |
+| 2   | Related rows keep their key at every depth, and come whole (the service's paging links are followed, within `maxPages`), on both hosts.                                                           |
 | 3   | A relation filter that can never match (empty `$in`, e.g. a scope with no values) leaves the expansion out: every row gets `[]`/`null`. On v2 it is refused like any filtered relation.           |
 | 4   | **OData v2**: only selection inside an expansion. A relation filter or sort — including a controller-added scope — is refused `400` `NOT_SUPPORTED` (browser `ClientError`), never sent unscoped. |
 | 5   | No `$skip` / `$limit` inside an entry.                                                                                                                                                            |

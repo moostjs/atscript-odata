@@ -75,6 +75,7 @@ A navigation without exactly one target table (to a type no entity set serves, s
 - **The related rows keep their key.** A selection of a relation answers the selected fields and the key of each related row, at every depth, on both hosts. The rows of the read itself are cut to their own selection (a Moost DB controller adds their key).
 - **A filter that can never match** (an empty `$in`, for example a scope with no values for this user) leaves the relation out of the request on both hosts: every row has it empty, `[]` or `null`. Nothing like `$filter=false` is sent. On OData v2 it is refused like any filtered relation.
 - **OData v2** has no options inside an expansion except the selection (written `Items/ItemNo` in the root `$select`). A filter or a sort of a relation, a scope added by a controller included, is refused before any request with `400` `NOT_SUPPORTED` on both hosts (browser: a `ClientError`). It is never sent unscoped.
+- **Related rows come whole.** A service may send only the first page of a row's related rows, with a link to the next one. Both hosts follow these links, at every depth, within the page limit of the read (`maxPages`, default 100 pages); past it the read fails.
 - **No paging inside `$with`.** `$skip` and `$limit` in an entry are refused.
 - **One service.** A relation is read only to an entity set of the same service.
 - **No version token on related rows.** The ETag of an expanded entity is not read; read the row itself to get its token.

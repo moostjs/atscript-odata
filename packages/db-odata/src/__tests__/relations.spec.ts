@@ -96,6 +96,36 @@ describe("$with as $expand in the read of the rows", () => {
     ]);
   });
 
+  it("reads a to-many relation whole when the service sends it in pages", async () => {
+    const { table, net } = stack("northwind-v2.xml", NORTHWIND, [
+      v2([
+        {
+          CustomerID: "ALFKI",
+          Orders: {
+            results: [{ OrderID: 10643, CustomerID: "ALFKI" }],
+            __next: `${NORTHWIND}/Customers('ALFKI')/Orders?$skiptoken=10643`,
+          },
+        },
+      ]),
+      v2([{ OrderID: 10692, CustomerID: "ALFKI", EmployeeID: 4 }]),
+    ]);
+
+    const rows = await table("Customer").findMany(
+      q({}, { $with: [{ name: "Orders", controls: { $select: ["CustomerID"] } }] }),
+    );
+
+    expect(net.urls()[1]).toBe("Customers('ALFKI')/Orders?$skiptoken=10643");
+    expect(rows).toEqual([
+      {
+        CustomerID: "ALFKI",
+        Orders: [
+          { OrderID: 10643, CustomerID: "ALFKI" },
+          { OrderID: 10692, CustomerID: "ALFKI" },
+        ],
+      },
+    ]);
+  });
+
   it("reads the relations of an entity read by key, and relations of relations", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, [
       v2One({

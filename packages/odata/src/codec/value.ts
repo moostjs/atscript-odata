@@ -160,11 +160,50 @@ export function toCount(value: unknown): number | undefined {
   return typeof count === "number" && Number.isFinite(count) ? count : undefined;
 }
 
-/** Where the inline counts of expanded navigations are collected, keyed by navigation path. */
-export interface CountSink {
-  counts: Record<string, number>;
-  /** Path of the entity being decoded: empty, or ending with `.`. */
-  prefix: string;
+/**
+ * An expanded to-many navigation of which the service sent only a first page: its paging link is
+ * v4 `Nav@odata.nextLink`, v2 `Nav.__next`.
+ */
+export interface PartialExpansion {
+  /** The navigation names from the entity decoded to the expansion. */
+  path: string[];
+  /** Qualified name of the entity type of the related rows. */
+  target: string;
+  /** The related rows decoded so far: the array the decoded entity holds, for the rest to join. */
+  rows: unknown[];
+  /** The paging link to the next page. */
+  link: string;
+}
+
+/** Where what a payload says about its expansions, beside their rows, is collected. */
+export interface ExpansionSink {
+  /**
+   * The inline counts, keyed by navigation path. Absent below a to-many expansion, where one path
+   * would stand for the counts of several entities.
+   */
+  counts?: Record<string, number>;
+  partial: PartialExpansion[];
+  /** The navigation names from the entity decoded first to the one being decoded. */
+  path: string[];
+}
+
+/** Keeps the inline count of the expansion `name` of the entity being decoded. */
+function keepCount(sink: ExpansionSink | undefined, name: string, value: unknown): void {
+  if (!sink?.counts) return;
+  const count = toCount(value);
+  if (count !== undefined) sink.counts[[...sink.path, name].join(".")] = count;
+}
+
+/** Keeps the paging link of the expansion `navigation`, when there is one. */
+function keepLink(
+  sink: ExpansionSink | undefined,
+  navigation: NavigationModel,
+  rows: unknown,
+  link: unknown,
+): void {
+  if (!sink || !Array.isArray(rows) || typeof link !== "string" || link === "") return;
+  const { name, target } = navigation;
+  sink.partial.push({ path: [...sink.path, name], target, rows, link });
 }
 
 function decodeNavigation(
@@ -172,30 +211,38 @@ function decodeNavigation(
   navigation: NavigationModel,
   model: ServiceModel,
   ctx: ProtocolContext,
-  sink?: CountSink,
+  sink?: ExpansionSink,
 ): unknown {
-  const decode = (item: unknown, itemSink?: CountSink): unknown =>
+  const path = sink && [...sink.path, navigation.name];
+  const decode = (item: unknown, itemSink?: ExpansionSink): unknown =>
     isObject(item)
       ? decodeStructured(item, navigation.target, "entity", model, ctx, itemSink)
       : item;
-  if (Array.isArray(wire)) return wire.map((item) => decode(item));
+  const decodeAll = (items: unknown[]): unknown[] => {
+    // Counts below a to-one expansion still have one path; below a to-many they would not.
+    const itemSink = sink && { partial: sink.partial, path: path! };
+    return items.map((item) => decode(item, itemSink));
+  };
+  if (Array.isArray(wire)) return decodeAll(wire);
   if (isObject(wire) && Array.isArray(wire.results)) {
-    if (sink) {
-      const count = toCount(wire.__count);
-      if (count !== undefined) sink.counts[`${sink.prefix}${navigation.name}`] = count;
-    }
-    return wire.results.map((item) => decode(item));
+    keepCount(sink, navigation.name, wire.__count);
+    const rows = decodeAll(wire.results);
+    keepLink(sink, navigation, rows, wire.__next);
+    return rows;
   }
-  // Counts below a to-one expansion still have one path; below a to-many they would not.
-  return decode(wire, sink && { counts: sink.counts, prefix: `${sink.prefix}${navigation.name}.` });
+  return decode(wire, sink && { ...sink, path: path! });
 }
+
+/** An annotation of an expansion this layer reads: `Nav@odata.count`, `Nav@odata.nextLink`. */
+const EXPANSION_ANNOTATION = /^([^@]+)@(?:odata\.)?(count|nextLink)$/;
 
 /**
  * Decodes an entity or a complex value: control information is dropped (`__metadata`, every
  * `@…` and `Property@…` member, the v4 advertisements of actions and functions, `#Ns.Action`,
  * deferred navigation stubs), expanded navigations are unwrapped and
  * decoded, declared properties are decoded by type, anything else passes through. With a `sink`,
- * the inline counts of expanded navigations (`Nav@odata.count`, v2 `Nav.__count`) are kept there.
+ * the inline counts of expanded navigations (`Nav@odata.count`, v2 `Nav.__count`) are kept there,
+ * and the expansions the service sent only a part of (`Nav@odata.nextLink`, v2 `Nav.__next`).
  */
 export function decodeStructured(
   wire: Json,
@@ -203,20 +250,20 @@ export function decodeStructured(
   kind: "entity" | "complex",
   model: ServiceModel,
   ctx: ProtocolContext,
-  sink?: CountSink,
+  sink?: ExpansionSink,
 ): Json {
   const members = structuredMembers(declaredType(wire, kind, model) ?? typeName, kind, model);
   // The draft machinery of a draft-enabled type (`IsActiveEntity`, …) is no data of the app's.
   const hidden =
     kind === "entity" && members ? draftMembers(model, members.name)?.hidden : undefined;
   const data: Json = {};
+  const links: [navigation: string, link: unknown][] = [];
   for (const [name, value] of Object.entries(wire)) {
     if (name === "__metadata" || name.startsWith("#") || hidden?.has(name)) continue;
     if (name.includes("@")) {
-      const counted = sink ? /^([^@]+)@(?:odata\.)?count$/.exec(name) : null;
-      const count = counted ? toCount(value) : undefined;
-      if (sink && counted && count !== undefined)
-        sink.counts[`${sink.prefix}${counted[1]}`] = count;
+      const [, of, term] = (sink && EXPANSION_ANNOTATION.exec(name)) ?? [];
+      if (term === "count") keepCount(sink, of!, value);
+      else if (term) links.push([of!, value]);
       continue;
     }
     const navigation = members && own(members.navigations, name);
@@ -229,6 +276,11 @@ export function decodeStructured(
     const property = members && own(members.properties, name);
     if (property) data[name] = decodeValue(value, property, ctx, model);
     else if (!isDeferred(value)) data[name] = value;
+  }
+  // The annotation may stand before the rows it is about.
+  for (const [name, link] of links) {
+    const navigation = members && own(members.navigations, name);
+    if (navigation) keepLink(sink, navigation, data[name], link);
   }
   return data;
 }

@@ -3,14 +3,26 @@ import type { CollectionPayload, ProtocolContext } from "../protocol";
 import { ODataPayloadError } from "./errors";
 import { toCount } from "./value";
 
-function collection(items: unknown[], count: unknown, next: unknown): CollectionPayload {
+/**
+ * The paging link of a collection response, whatever its items are: v4 `@odata.nextLink`, v2
+ * `d.__next`. `undefined` when the answer is whole (or no collection).
+ */
+export function collectionLink(body: unknown, ctx: ProtocolContext): string | undefined {
+  if (!isObject(body)) return undefined;
+  const { d } = body;
+  const link =
+    ctx.version === "v2" ? isObject(d) && d.__next : (body["@odata.nextLink"] ?? body["@nextLink"]);
+  return typeof link === "string" && link !== "" ? link : undefined;
+}
+
+function collection(items: unknown[], count: unknown, nextLink?: string): CollectionPayload {
   if (!items.every(isObject)) {
     throw new ODataPayloadError("A collection payload must hold JSON objects");
   }
   const payload: CollectionPayload = { items };
   const total = toCount(count);
   if (total !== undefined) payload.count = total;
-  if (typeof next === "string" && next !== "") payload.nextLink = next;
+  if (nextLink !== undefined) payload.nextLink = nextLink;
   return payload;
 }
 
@@ -22,14 +34,14 @@ export function readCollection(body: unknown, ctx: ProtocolContext): CollectionP
   if (isObject(body)) {
     if (ctx.version === "v2") {
       const { d } = body;
-      if (Array.isArray(d)) return collection(d, undefined, undefined);
+      if (Array.isArray(d)) return collection(d, undefined);
       if (isObject(d) && Array.isArray(d.results))
-        return collection(d.results, d.__count, d.__next);
+        return collection(d.results, d.__count, collectionLink(body, ctx));
     } else if (Array.isArray(body.value)) {
       return collection(
         body.value,
         body["@odata.count"] ?? body["@count"],
-        body["@odata.nextLink"] ?? body["@nextLink"],
+        collectionLink(body, ctx),
       );
     }
   }

@@ -199,6 +199,11 @@ export type BatchSlot = ((request: ODataRequest, init: ODataSendInit) => Promise
    * headers, signal). The calls of one batch run so one after the other, in call order.
    */
   alone?: <T>(run: (init: ODataSendInit) => Promise<T>) => Promise<T>;
+  /**
+   * The options of a request that follows the queued one (a paging link), sent on its own once the
+   * batch has been answered: those of the `$batch` request, with the call's own signal.
+   */
+  followUp?: (init: ODataSendInit) => ODataSendInit;
 };
 
 /**
