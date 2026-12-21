@@ -785,6 +785,22 @@ describe("complex types as nested objects", () => {
     ]);
   });
 
+  it("selects the members left of a complex value on v4, and refuses to cut a collection", async () => {
+    const { table, net } = stack("TripPinRESTierService.xml", TRIPPIN, [v4([])]);
+    await table("Person").findMany(q({}, { $select: { "HomeAddress.City": 0 } }));
+    expect(net.urls()[0]).toContain(",HomeAddress/Address,");
+    expect(net.urls()[0]).not.toContain("HomeAddress/City");
+    expect(
+      await rejection(() =>
+        table("Person").findMany(q({}, { $select: { "AddressInfo.Address": 0 } })),
+      ),
+    ).toMatchObject({
+      code: "INVALID_QUERY",
+      errors: [{ path: "$select", code: "UNSUPPORTED_CONTROL" }],
+    });
+    expect(net.calls).toHaveLength(1);
+  });
+
   it("selects, filters and sorts through two levels on v4", async () => {
     const person = {
       UserName: "russellwhyte",

@@ -178,6 +178,22 @@ describe("query", () => {
     ]);
   });
 
+  it("leaves out excluded fields, and refuses an exclusion the service cannot answer", async () => {
+    const { client, net } = orders([v2Rows([]), v2Rows([])], { queryLimit: 0 });
+    const excluding = ($select: Record<string, 0>) => client.query({ controls: { $select } });
+    await excluding({ __etag: 0, CustomerName: 0 } as never);
+    expect(net.urls()[0]).toMatch(/\?\$select=OrderId,CustomerId,/);
+    expect(net.urls()[0]).not.toContain("CustomerName");
+    // The version token is no property of the service: leaving it out alone selects everything.
+    await excluding({ __etag: 0 } as never);
+    expect(net.urls()[1]).toMatch(/\/OrderSet$/);
+    await expect(excluding({ Nope: 0 } as never)).rejects.toMatchObject({
+      status: 400,
+      errors: [{ path: "Nope", code: "UNKNOWN_FIELD" }],
+    });
+    expect(net.urls()).toHaveLength(2);
+  });
+
   it("reads without a limit when asked to", async () => {
     const unlimited = customers([v2Rows([])], { queryLimit: 0 });
     await unlimited.client.query();

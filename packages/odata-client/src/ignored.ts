@@ -56,14 +56,17 @@ function isHidden(path: string, declared: DeclaredFields): boolean {
 }
 
 /**
- * The `$select` of one level without the ignored fields.
+ * The `$select` of one level without the ignored fields. An exclusion excludes them too, and
+ * stays one: it may name a member of a complex property.
  *
  * @param served what the level asks for without a `$select`; `undefined`: everything
+ * @param ignored the ignored properties the service has
  */
 function selectOf(
   select: unknown,
   declared: DeclaredFields,
   served: readonly string[] | undefined,
+  ignored: readonly string[],
 ): unknown {
   if (select === undefined || select === null) return served;
   const flags = Array.isArray(select)
@@ -75,9 +78,8 @@ function selectOf(
       throw new ODataQueryError("UNKNOWN_PROPERTY", `Unknown field "${path}"`, { path });
     }
   }
-  if (!served || included.length > 0 || flags.length === 0) return select;
-  const excluded = new Set<unknown>(flags.map(([path]) => path));
-  return served.filter((name) => !excluded.has(name));
+  if (ignored.length === 0 || included.length > 0 || flags.length === 0) return select;
+  return { ...select, ...Object.fromEntries(ignored.map((name) => [name, 0])) };
 }
 
 function narrowed(
@@ -88,16 +90,19 @@ function narrowed(
 ): Uniquery | undefined {
   if (entityType === undefined) return query;
   const controls: Controls = { ...query?.controls };
+  const members = structuredMembers(entityType, "entity", model);
   const served = declaredSelect(declared, model, entityType, "hidden");
-  const select = selectOf(controls.$select, declared, served);
+  const ignored = Object.keys(members?.properties ?? {}).filter((name) =>
+    declared.hidden.has(name),
+  );
+  const select = selectOf(controls.$select, declared, served, ignored);
   if (select === undefined) delete controls.$select;
   else controls.$select = select;
   if (Array.isArray(controls.$with)) {
-    const navigations = structuredMembers(entityType, "entity", model)?.navigations;
     controls.$with = controls.$with.map((entry: unknown) => {
       const relation = (typeof entry === "string" ? { name: entry } : entry) as Uniquery;
       const related = declared.relations.get(relation?.name as string);
-      const target = related && navigations?.[relation.name as string]?.target;
+      const target = related && members?.navigations[relation.name as string]?.target;
       return related && target ? narrowed(relation, related, target, model) : entry;
     });
   }

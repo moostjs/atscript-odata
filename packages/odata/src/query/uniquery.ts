@@ -1,6 +1,7 @@
 import type { FilterExpr, Uniquery, UniqueryControls } from "@uniqu/core";
 
 import { structuredMembers, type StructuredMembers } from "../codec/types";
+import { isDraftMember } from "../draft/members";
 import type { ServiceModel } from "../edm/model";
 import { own } from "../edm/names";
 import type { ExpandSpec, OrderBySpec, ReadSpec } from "../protocol";
@@ -57,7 +58,70 @@ export function orderByOf(sort: unknown): OrderBySpec[] | undefined {
   return orderBy.length > 0 ? orderBy : undefined;
 }
 
-function selectOf(select: unknown, at: string, members: StructuredMembers | undefined): string[] {
+/**
+ * The paths of a structured type that are left without the `excluded` ones: its properties, and of
+ * a complex property an excluded path runs into, the members left of it.
+ *
+ * @throws ODataQueryError `UNKNOWN_PROPERTY` for an excluded name the type does not have (the
+ * draft machinery included), `UNSUPPORTED_SELECT` for a related entity, `UNSUPPORTED_CONTROL` for a
+ * member of a complex value the service selects as a whole only (any on OData v2, one of a
+ * collection).
+ */
+function remainingOf(
+  members: StructuredMembers,
+  excluded: string[],
+  at: string,
+  model: ServiceModel,
+): string[] {
+  const has = (record: object, name: string): boolean =>
+    Object.hasOwn(record, name) && !isDraftMember(model, members.name, name);
+  const whole = new Set<string>();
+  const inside = new Map<string, string[]>();
+  for (const path of excluded) {
+    const dot = path.indexOf(".");
+    const name = dot < 0 ? path : path.slice(0, dot);
+    if (has(members.navigations, name)) {
+      throw new ODataQueryError(
+        "UNSUPPORTED_SELECT",
+        `"${at}${path}" belongs to a related entity, which is read only when it is expanded`,
+        { path: `${at}${path}` },
+      );
+    }
+    const property = has(members.properties, name) ? members.properties[name]! : undefined;
+    if (!property || (dot >= 0 && property.type.kind !== "complex")) {
+      throw new ODataQueryError(
+        "UNKNOWN_PROPERTY",
+        `"${at}${path}": ${members.name} has no property "${property ? path : name}"`,
+        { path: `${at}${path}` },
+      );
+    }
+    if (dot < 0) {
+      whole.add(name);
+    } else if (property.collection || model.version === "v2") {
+      throw unsupported(
+        "$select",
+        at,
+        `"${path}" cannot be left out: the service selects "${name}" as a whole only`,
+      );
+    } else {
+      inside.set(name, [...(inside.get(name) ?? []), path.slice(dot + 1)]);
+    }
+  }
+  return Object.values(members.properties).flatMap(({ name, type }) => {
+    if (whole.has(name) || !has(members.properties, name)) return [];
+    const paths = inside.get(name);
+    const nested = paths && structuredMembers(type.name, "complex", model);
+    if (!nested) return [name];
+    return remainingOf(nested, paths, `${at}${name}.`, model).map((path) => `${name}.${path}`);
+  });
+}
+
+function selectOf(
+  select: unknown,
+  at: string,
+  members: StructuredMembers | undefined,
+  model: ServiceModel | undefined,
+): string[] {
   if (Array.isArray(select)) {
     return select.map((entry) => {
       if (typeof entry !== "string") {
@@ -72,15 +136,15 @@ function selectOf(select: unknown, at: string, members: StructuredMembers | unde
   const entries = Object.entries(select as Record<string, unknown>);
   const included = entries.filter(([, flag]) => flag === 1 || flag === true).map(([name]) => name);
   if (included.length > 0 || entries.length === 0) return included;
-  if (!members) {
+  if (!members || !model) {
     throw unsupported(
       "$select",
       at,
       "an exclusion projection needs the service model to name the remaining properties",
     );
   }
-  const excluded = new Set(entries.map(([name]) => name));
-  return Object.keys(members.properties).filter((name) => !excluded.has(name));
+  const excluded = entries.map(([name]) => name);
+  return remainingOf(members, excluded, at, model);
 }
 
 function levelOf(
@@ -109,7 +173,9 @@ function levelOf(
 
   const members =
     typeName && options.model ? structuredMembers(typeName, "entity", options.model) : undefined;
-  if (controls.$select !== undefined) level.select = selectOf(controls.$select, at, members);
+  if (controls.$select !== undefined) {
+    level.select = selectOf(controls.$select, at, members, options.model);
+  }
   const orderBy = orderByOf(controls.$sort);
   if (orderBy) level.orderBy = orderBy;
   const paged = controls.$page !== undefined || controls.$size !== undefined;
@@ -154,13 +220,17 @@ function levelOf(
  * Converts a Uniquery into a {@link ReadSpec} for an entity set.
  *
  * - `filter` is taken as is
- * - `$select`: a list of fields, or an inclusion map; an exclusion map needs `options.model`
+ * - `$select`: a list of fields, or an inclusion map; an exclusion map needs `options.model`, and
+ *   may name a member of a complex property on OData v4 (`{ "Address.City": 0 }`: the other
+ *   members are selected one by one)
  * - `$sort` → `orderBy`, `$skip` / `$limit` → `skip` / `top`, `$page` + `$size` → the same,
  *   `$count` → `count`, `$search` → `search`
  * - `$with` → `expand`, recursively, with the same controls per relation
  *
  * @throws ODataQueryError `UNSUPPORTED_CONTROL` for a control that is not a read (`$groupBy`,
- * `$having`, computed `$select` entries, …) or that the host did not list in `ignoreControls`.
+ * `$having`, computed `$select` entries, …) or that the host did not list in `ignoreControls`, and
+ * for an excluded member of a complex value the service selects as a whole only (OData v2, a
+ * collection); `UNKNOWN_PROPERTY` for an excluded name the type does not have.
  */
 export function readSpecFromUniquery(
   entitySet: string,

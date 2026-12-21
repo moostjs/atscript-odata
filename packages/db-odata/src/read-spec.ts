@@ -1,6 +1,7 @@
 import { isPlainObject, type DbQuery, type FilterExpr, type UniquSelect } from "@atscript/db";
 import {
   keepDeclared,
+  ODataQueryError,
   type DeclaredFields,
   type ExpandSpec,
   type OrderBySpec,
@@ -111,7 +112,12 @@ export function keyOf(
 const covers = (ancestor: string, path: string): boolean =>
   path === ancestor || path.startsWith(`${ancestor}.`);
 
-/** The paths a `$select` asks for, with no path listed under a selected parent. */
+/**
+ * The paths a `$select` asks for, with no path listed under a selected parent.
+ *
+ * @throws ODataQueryError `UNSUPPORTED_CONTROL` for an excluded member of a collection of complex
+ * values, which is read as a whole.
+ */
 function selectedPaths(select: UniquSelect, leaves: readonly string[]): string[] | undefined {
   const projection = select.asProjection;
   if (!projection) return undefined;
@@ -123,6 +129,15 @@ function selectedPaths(select: UniquSelect, leaves: readonly string[]): string[]
     );
   }
   const excluded = entries.filter(([, flag]) => flag === 0).map(([path]) => path);
+  for (const path of excluded) {
+    const collection = leaves.find((leaf) => leaf !== path && covers(leaf, path));
+    if (collection === undefined) continue;
+    throw new ODataQueryError(
+      "UNSUPPORTED_CONTROL",
+      `$select: "${path}" cannot be left out: the service selects "${collection}" as a whole only`,
+      { path: "$select" },
+    );
+  }
   return leaves.filter((leaf) => !excluded.some((path) => covers(path, leaf)));
 }
 

@@ -2,7 +2,18 @@ import type { Uniquery } from "@uniqu/core";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildReadRequest, readSpecFromUniquery } from "../../query";
-import { northwindV2, northwindV4, queryError, SAP_V2, SAP_V4, urlOf } from "./helpers";
+import type { ServiceModel } from "../../edm/model";
+import {
+  featuresV4,
+  model as fixture,
+  northwindV2,
+  northwindV4,
+  queryError,
+  SAP_V2,
+  SAP_V4,
+  tripPin,
+  urlOf,
+} from "./helpers";
 
 describe("readSpecFromUniquery", () => {
   it("converts an empty query", () => {
@@ -72,6 +83,47 @@ describe("readSpecFromUniquery", () => {
     expect(readSpecFromUniquery("Products", nested, { model: northwindV4() }).expand).toEqual([
       { navigation: "Category", select: ["CategoryID", "CategoryName", "Description"] },
     ]);
+  });
+
+  it("leaves out a member of a complex property: the others are selected one by one", () => {
+    const without = (entitySet: string, $select: Record<string, 0 | 1>, model: ServiceModel) =>
+      readSpecFromUniquery(entitySet, { controls: { $select } }, { model });
+    const shop = featuresV4();
+    const select = without("Orders", { "shipTo.street": 0, "price.amount": 0 }, shop).select!;
+    expect(select).toContain("shipTo.postalCode");
+    expect(select).toContain("price.currency");
+    expect(select.filter((path) => /^(shipTo|price)($|\.(street|amount))/.test(path))).toEqual([]);
+    expect(urlOf(buildReadRequest({ entitySet: "Orders", select }, shop, SAP_V4))).toContain(
+      "shipTo/postalCode",
+    );
+  });
+
+  it("refuses an exclusion the service has no words for, and an unknown name", () => {
+    const refused = (entitySet: string, path: string, model: ServiceModel) => {
+      const { code } = queryError(() =>
+        readSpecFromUniquery(entitySet, { controls: { $select: { [path]: 0 } } }, { model }),
+      );
+      return code;
+    };
+    const shop = featuresV4();
+    const northwind = northwindV4();
+    expect(refused("Products", "Nope", northwind)).toBe("UNKNOWN_PROPERTY");
+    expect(refused("Products", "ProductName.x", northwind)).toBe("UNKNOWN_PROPERTY");
+    expect(refused("Orders", "shipTo.nope", shop)).toBe("UNKNOWN_PROPERTY");
+    expect(refused("Orders", "items", shop)).toBe("UNSUPPORTED_SELECT");
+    // The draft machinery is no field, whether it is named or left.
+    const boards = fixture("drafts-cap-v4-synthetic.xml");
+    expect(refused("Boards", "IsActiveEntity", boards)).toBe("UNKNOWN_PROPERTY");
+    const rest = readSpecFromUniquery(
+      "Boards",
+      { controls: { $select: { title: 0 } } },
+      { model: boards },
+    );
+    expect(rest.select).not.toContain("IsActiveEntity");
+    // A collection of complex values, and any complex value on OData v2, is selected as a whole.
+    expect(refused("People", "AddressInfo.Address", tripPin())).toBe("UNSUPPORTED_CONTROL");
+    const v2 = fixture("odata-v2-with-actions.xml");
+    expect(refused("Suppliers", "Address.City", v2)).toBe("UNSUPPORTED_CONTROL");
   });
 
   it("converts $with recursively, in both forms", () => {

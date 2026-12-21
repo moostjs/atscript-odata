@@ -66,6 +66,7 @@ import {
   checkCas,
   insertedIdOf,
   insertedRows,
+  isPlainObject,
   keyOf,
   membersOf,
   payloadKey,
@@ -224,6 +225,19 @@ function shapeOf(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
   return typeof value;
+}
+
+/**
+ * `query` with `field` taken out of an exclusion `$select`: the version token, which is no
+ * property of the service and comes with every row.
+ */
+function withoutExcluded(query: Uniquery | undefined, field?: string): Uniquery | undefined {
+  const { $select, ...controls } = (query?.controls ?? {}) as Controls;
+  if (!field || !isPlainObject($select) || !Object.hasOwn($select, field)) return query;
+  if ($select[field]) return query;
+  const { [field]: _token, ...rest } = $select;
+  if (Object.keys(rest).length > 0) controls.$select = rest;
+  return { ...query, controls } as Uniquery;
 }
 
 function wholeNumber(value: unknown, fallback: number): number {
@@ -1176,7 +1190,7 @@ class ODataEntityClient implements ClientLike<
 
   private spec(query: Uniquery | undefined): ReadSpec {
     refuseHostFields(this.view, query);
-    const spec = readSpecFromUniquery(this.entitySet, query, {
+    const spec = readSpecFromUniquery(this.entitySet, withoutExcluded(query, this.token), {
       model: this.service.model,
       ignoreControls: IGNORED_CONTROLS,
     });

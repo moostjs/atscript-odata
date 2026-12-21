@@ -34,7 +34,7 @@ function own<T>(record: Record<string, T> | undefined, key: string): T | undefin
 }
 
 /** A plain object, as a JSON payload holds one: not an array, a date or another class. */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;

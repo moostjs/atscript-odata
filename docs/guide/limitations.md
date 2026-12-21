@@ -43,6 +43,7 @@ On the list for later, without a date: JSON `$batch`, OData v2 analytical servic
 - **Case-insensitive matching** depends on the service accepting `tolower` (the `standard` dialect); see [Dialects](./dialects#text-filters-on-sap-services).
 - **Mandatory filters are advisory.** Reads are sent without them, and a service that needs one answers `400` with its message. Atscript UI has no notion of a mandatory filter yet.
 - **No filter on a collection-valued property** (`Collection(...)`, an array in the model), and no `$size` (an array's length) on any field. Both are refused before any request: `400` with the entry `UNSUPPORTED_FILTER` in the browser, `FIELD_NOT_PERMITTED` on a Moost server. Nothing is sent as `any()` or `/$count`.
+- **A complex property is read whole on OData v2, a collection of complex values always.** The browser refuses to leave out one of their members with `$select` (`{ "Address.City": 0 }`): `400` with the entry `UNSUPPORTED_CONTROL`. A Moost server refuses it for a collection only, and cuts a complex value on OData v2 itself.
 - **Undeclared properties** (open types, dynamic properties) cannot be used.
 - **Reads through a navigation path** (`OrderSet('1')/Items`) are not used; a set that is not addressable is reached through `$expand` from its parent.
 - **No search excerpts.** OData's `$search` returns rows, not the passages that matched, so Atscript DB's `$snippet` is refused: `400` `NOT_SUPPORTED` on a Moost server, `400` with the entry `UNSUPPORTED_CONTROL` in the browser.
