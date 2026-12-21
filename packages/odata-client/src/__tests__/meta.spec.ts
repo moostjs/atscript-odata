@@ -122,12 +122,13 @@ describe("buildMeta: an SAP Gateway v2 entity set", () => {
     ).not.toHaveProperty("versionColumn");
   });
 
-  it("leaves paging out for a set that cannot count", () => {
+  it("lists pages, but no $count, for a set that cannot count", () => {
     const { model, types } = gateway();
     const meta = buildMeta({ model, entitySet: "CustomerSet", type: types.Customer! });
     expect(meta.searchable).toBe(true);
     expect(meta.crud).toEqual({
       query: ["filter", "skip", "limit", "sort", "select", "search"],
+      pages: ["filter", "page", "size", "sort", "select", "search"],
       one: ["select"],
     });
   });
@@ -229,10 +230,11 @@ describe("buildMeta: an OData v4 entity set", () => {
     expect(relations).toEqual([
       { name: "customer", direction: "to", isArray: false, filterable: true },
     ]);
-    // Not countable: no /pages, no $count on /query. Declared not pageable as well, which is
-    // advisory: $skip / $limit stay. It declares $apply: /query takes $groupBy.
+    // Not countable: no $count on /query; its /pages count the rows known. Declared not pageable
+    // as well, which is advisory: $skip / $limit stay. It declares $apply: /query takes $groupBy.
     expect(crud).toEqual({
       query: ["filter", "skip", "limit", "sort", "select", "with", "groupBy"],
+      pages: ["filter", "page", "size", "sort", "select", "with"],
       one: ["select", "with"],
     });
     expect(searchable).toBe(false);

@@ -243,6 +243,7 @@ The registration's `language` (from the models, or given) is the language the `$
 
 - **Row order.** A sort gets the key properties it leaves out appended in the direction of its last key; `pages()` without a sort and without a search is ordered by the key. Consecutive pages neither overlap nor skip rows, as far as the set can sort by its key.
 - **Draft-enabled sets** (`Common.DraftRoot`, `Common.DraftNode`) show their saved rows only, never a draft. A write runs the service's draft steps inside one save, on OData v4 and v2. An own draft of the record, one the person left open in an SAP Fiori® app included, is discarded and the save goes through, unless the registration sets `draftLeftovers: "report"` (see [Your own drafts](./drafts#own-drafts)).
+- **A set that cannot count** answers `pages()` with the count known so far (see [Limitations](./limitations#by-design)); `count()` on it is refused.
 - **Paging links** of the service are followed inside one read up to the asked limit, also those of the related rows a `$with` loads; a read that would need more pages than `maxPages` (default 100) fails rather than return part of the rows.
 
 ## Views and computed columns {#computed-columns}

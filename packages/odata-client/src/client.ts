@@ -22,6 +22,7 @@ import {
   readSpecFromUniquery,
   describeEntitySet,
   metadataDigest,
+  pageRead,
   runParameters,
   sendEach,
   withLocale,
@@ -361,12 +362,13 @@ class ODataEntityClient implements ClientLike<
     return this.guarded(opts, async (call) => {
       const $page = wholeNumber(page, 1);
       const $size = wholeNumber(size, 10);
-      const controls = { ...uniquery?.controls, $page, $size, $count: true };
+      const controls = { ...uniquery?.controls, $page, $size };
       const read = this.planned({ ...uniquery, controls } as Uniquery);
       const spec = this.stableOrder(this.spec(read.query), true);
       const finish = this.actionHints(spec, controls);
-      const result = await this.engine(call).read(spec, this.init(call));
-      const count = result.count ?? 0;
+      const planned = pageRead(spec, this.describe().countable);
+      const result = planned.finish(await this.engine(call).read(planned.spec, this.init(call)));
+      const { count } = result;
       return {
         data: await read.finish(finish(this.rowsOf(result))),
         page: $page,

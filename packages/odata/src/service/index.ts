@@ -19,6 +19,7 @@ export {
 } from "./messages";
 export { connectODataService } from "./connect";
 export { createODataService } from "./service";
+export { pageRead, type PageRead } from "./page-read";
 export { batchAvailable, sendEach, type ODataEachTarget } from "./batch";
 export {
   DEFAULT_MAX_PAGES,

@@ -213,7 +213,7 @@ describe("/meta over the Moost server against the facts of the service", () => {
     expect(meta.CustomerSet!.crud).toEqual(crud);
     // - OrderItemSet cannot be read directly (the client's meta has an empty crud);
     expect(set("OrderItemSet").addressable).toBe(false);
-    // - CustomerSet cannot count, so it has no pages (the client lists neither);
+    // - CustomerSet cannot count: a `$count` is refused (the client lists none);
     expect(set("CustomerSet").countable).toBe(false);
     // - OrderItemSet has no search, and nothing aggregates, sorts nulls or searches vectors.
     expect(set("OrderItemSet").searchable).toBe(false);

@@ -384,7 +384,7 @@ It holds for related rows (`$with`), nested objects, value-help routes and the r
 
 - **Writes**: `crud` lists exactly the writes the set allows (`ODataTableController`).
 - **Filters**: `filterOps` lists the operators the service allows on each field, none on a field it cannot filter by. A request for anything else is refused with `400` before the service is called.
-- **Reads**: `crud` lists every query control of Moost DB, also on a set that cannot count; `groupable` marks fields of a set that cannot aggregate; a mandatory filter is not marked. A request the service cannot answer is refused with `400`, or answered `400` by the service with its message.
+- **Reads**: `crud` lists every query control of Moost DB, also `$count` on a set that cannot count (its `/pages` work, with the count known so far); `groupable` marks fields of a set that cannot aggregate; a mandatory filter is not marked. A request the service cannot answer is refused with `400`, or answered `400` by the service with its message.
 - **`/pages` without `$sort`** is ordered by the key, and refused on a set whose key the service cannot sort by.
 - **A view** is listed as Moost DB lists it ([`/meta` of a writable view](https://db.atscript.dev/http/writable-views#meta)): its inherited fields with the entity set's filter and sort capabilities, each host field `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`.
 

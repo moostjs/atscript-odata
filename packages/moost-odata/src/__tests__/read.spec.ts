@@ -424,6 +424,35 @@ describe("reads through the REST controllers", () => {
     ]);
   });
 
+  it("pages an entity set that cannot count by the rows known, and refuses its $count", async () => {
+    const rows = ["C1", "C2", "C3"].map((CustomerId) => ({ CustomerId }));
+    const service = served(gatewayModel(), GATEWAY, (call) =>
+      v2(decodeURIComponent(call.url).includes("$skip=2") ? rows.slice(2) : rows),
+    );
+    const server = await serve((app) =>
+      app.registerControllers(readableController(service.table("Customer"), "sap/CustomerSet")),
+    );
+    const get = (query: string) => server.get(`/sap/CustomerSet/${query}`);
+
+    expect((await get("pages?$size=2")).body).toEqual({
+      data: rows.slice(0, 2),
+      page: 1,
+      itemsPerPage: 2,
+      pages: 2,
+      count: 3,
+    });
+    expect((await get("pages?$page=2&$size=2")).body).toMatchObject({ pages: 2, count: 3 });
+    expect((await get("pages?$size=2&$search=ac")).body).toMatchObject({ pages: 2, count: 3 });
+    expect(service.net.paths()).toHaveLength(3);
+    for (const query of ["query?$count", "query?$search=ac&$count"]) {
+      expect((await get(query)).body).toMatchObject({
+        statusCode: 400,
+        errors: [{ code: "NOT_COUNTABLE" }],
+      });
+    }
+    expect(service.net.paths()).toHaveLength(3);
+  });
+
   it("refuses a search on an entity set without one, instead of answering unsearched rows", async () => {
     const { server, net } = await northwind();
 

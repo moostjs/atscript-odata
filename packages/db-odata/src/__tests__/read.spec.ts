@@ -611,6 +611,21 @@ describe("count", () => {
   });
 });
 
+describe("a page with its count", () => {
+  it("pages a set that cannot count by the rows known", async () => {
+    const row = (id: string) => ({ CustomerId: id });
+    const { table, net } = stack("gateway-v2-synthetic.xml", GATEWAY, [
+      v2([row("1"), row("2"), row("3")]),
+      v2([row("3")]),
+    ]);
+    const page = ($skip: number) =>
+      table("Customer").findManyWithCount(q({}, { $skip, $limit: 2 }));
+    expect(await page(0)).toEqual({ data: [row("1"), row("2")], count: 3 });
+    expect(await page(2)).toEqual({ data: [row("3")], count: 3 });
+    expect(net.urls()).toEqual(["CustomerSet?$top=3", "CustomerSet?$top=3&$skip=2"]);
+  });
+});
+
 describe("$select", () => {
   it("asks for the selected fields plus the key, and returns the selected fields", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, [

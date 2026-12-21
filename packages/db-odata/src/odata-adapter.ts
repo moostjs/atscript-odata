@@ -28,6 +28,7 @@ import {
   dialectFor,
   describeField,
   isODataQueryError,
+  pageRead,
   rowsFailure,
   runOperation,
   sendEach,
@@ -565,9 +566,13 @@ export class ODataAdapter extends BaseDbAdapter {
     });
   }
 
-  /** One request: the rows with the inline count of the service. */
+  /**
+   * One request: the rows with the inline count of the service. A page (`$skip` and `$limit`) of a
+   * set that cannot count comes with the count known by then (`pageRead` of `@atscript/odata`);
+   * any other read with a count is refused there.
+   */
   override findManyWithCount(query: DbQuery): Promise<{ data: Row[]; count: number }> {
-    return this.call((init) => this.readWithCount(this.shapeOf(query), init));
+    return this.call((init) => this.readWithCount(this.shapeOf(query), query, init));
   }
 
   override search(text: string, query: DbQuery, indexName?: string): Promise<Row[]> {
@@ -583,7 +588,7 @@ export class ODataAdapter extends BaseDbAdapter {
     indexName?: string,
   ): Promise<{ data: Row[]; count: number }> {
     return this.call((init) =>
-      this.readWithCount(this.searchShapeOf(text, query, indexName), init),
+      this.readWithCount(this.searchShapeOf(text, query, indexName), query, init),
     );
   }
 
@@ -1126,10 +1131,14 @@ export class ODataAdapter extends BaseDbAdapter {
 
   private async readWithCount(
     shape: ReadShape,
+    { controls }: DbQuery,
     init: ODataCallInit,
   ): Promise<{ data: Row[]; count: number }> {
+    // Without a `$skip` the read is no page: its caller is after the count itself (moost-db asks
+    // so for the `$count` of a search), which only the service knows.
+    const page = pageRead(shape.spec, this.entitySet.countable || controls.$skip === undefined);
     // The engine asks `/$count` when the service answers the page without its count.
-    const result = await this.service.read({ ...shape.spec, count: true }, init);
-    return { data: this.rowsOf(result, shape), count: result.count ?? 0 };
+    const result = page.finish(await this.service.read(page.spec, init));
+    return { data: this.rowsOf(result, shape), count: result.count };
   }
 }

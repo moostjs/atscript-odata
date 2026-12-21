@@ -552,21 +552,34 @@ describe("pages", () => {
     ]);
   });
 
-  it("refuses a set that cannot count instead of guessing a total", async () => {
+  it("pages a set that cannot count by the rows known: one row more tells of a next page", async () => {
     // CustomerSet is sap:countable="false".
-    const fixture = gateway([]);
-    const error = await rejection(() => clientOf(fixture, "CustomerSet", "Customer").pages());
-    expect(error).toBeInstanceOf(ClientError);
-    expect((error as ClientError).status).toBe(400);
-    expect((error as ClientError).body).toEqual({
-      message: "CustomerSet does not support counting",
-      statusCode: 400,
-      code: "INVALID_QUERY",
-      errors: [
-        { path: "", message: "CustomerSet does not support counting", code: "NOT_COUNTABLE" },
-      ],
+    const row = (id: string) => ({ CustomerId: id });
+    const fixture = gateway([
+      v2Rows([row("1"), row("2"), row("3")]),
+      v2Rows([row("3")]),
+      v2Rows([]),
+    ]);
+    const client = clientOf(fixture, "CustomerSet", "Customer");
+    expect(await client.pages({}, 1, 2)).toEqual({
+      data: [row("1"), row("2")],
+      page: 1,
+      itemsPerPage: 2,
+      pages: 2,
+      count: 3,
     });
-    expect(fixture.net.calls).toEqual([]);
+    expect(await client.pages({}, 2, 2)).toMatchObject({ data: [row("3")], pages: 2, count: 3 });
+    expect(await client.pages({}, 1, 2)).toMatchObject({ data: [], pages: 0, count: 0 });
+    expect(fixture.net.urls().map((url) => url.split("?")[1])).toEqual([
+      "$top=3&$orderby=CustomerId asc",
+      "$top=3&$skip=2&$orderby=CustomerId asc",
+      "$top=3&$orderby=CustomerId asc",
+    ]);
+    // The number of rows itself stays the service's to tell.
+    await expect(client.count()).rejects.toMatchObject({
+      status: 400,
+      errors: [{ code: "NOT_COUNTABLE" }],
+    });
   });
 
   it("asks /$count for the total when the service answers the page without one (the engine's read)", async () => {

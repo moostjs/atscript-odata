@@ -147,13 +147,12 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
   const shared = listed(set.sortable && "sort", "select", set.searchable && "search", expand);
   // `$top` and `$skip` are sent whatever the set declares (`sap:pageable` is advisory).
   const groupBy = set.aggregateFns.length > 0 && "groupBy";
-  const crud: TCrudPermissions = {
+  return {
     query: listed(filter, "skip", "limit", set.countable && "count", ...shared, groupBy),
     one: listed("select", expand),
+    // Also on a set that cannot count: its pages come with the count known by then (`pageRead`).
+    pages: listed(filter, "page", "size", ...shared),
   };
-  // A page needs a total count.
-  if (set.countable) crud.pages = listed(filter, "page", "size", ...shared);
-  return crud;
 }
 
 /**

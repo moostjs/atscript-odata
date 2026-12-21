@@ -766,6 +766,19 @@ function batchAvailable(service: ODataService, batch?: false): boolean;
 
 Whether [`sendEach`](#sendeach) sends the calls of `service` as one `$batch`: not with `batch: false`, not on a service created with `batch: false`, not on one whose model says it has none (`Capabilities.BatchSupported` false, or `Supported` false of `Capabilities.BatchSupport`), and not on one that answered a `$batch` `404`, `405` or `501` in the last ten minutes (one sent by `sendEach` or by its auto-batching: one memory per service; then a `$batch` is tried again).
 
+### `pageRead`
+
+```ts
+function pageRead(spec: ReadSpec, countable: boolean): PageRead;
+
+interface PageRead {
+  spec: ReadSpec;
+  finish(result: ODataReadResult): ODataReadResult & { count: number };
+}
+```
+
+Plans the read of one page (`skip`, `top`) with the count a table pages by, as both hosts answer `pages()`: read `spec`, then pass the result to `finish`. On a set that counts, the count is the service's. On one that cannot (`countable` of [`describeEntitySet`](#describeentityset) is `false`), the page is read with one row more, and the count is the one known by then: the rows up to the end of the page, plus one while there is a next page.
+
 ### `ODataServiceOptions`
 
 ```ts
