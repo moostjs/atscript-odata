@@ -14,7 +14,10 @@ import type { Uniquery } from "@uniqu/core";
 type Row = Record<string, unknown>;
 type Controls = Record<string, unknown>;
 
-/** The `@db.ignore` fields of a type, its nested and related ones: no read of it serves them. */
+/**
+ * The `@db.ignore` fields of a type, its nested and related ones: no read of it serves them, no write
+ * sends them.
+ */
 export interface IgnoredFields {
   /**
    * The query with a `$select` that names no ignored field: without one, or with an exclusion, the
@@ -27,6 +30,19 @@ export interface IgnoredFields {
   narrow(query: Uniquery | undefined): Uniquery | undefined;
   /** Takes the fields out of the rows, in place: a service may send what was not asked for. */
   drop(rows: Row[]): void;
+  /** The rows of a write without the fields, as Atscript DB drops them: without notice. */
+  strip(rows: Row[]): Row[];
+}
+
+/** A payload with its objects and arrays copied, so that fields can be taken out of it. */
+function copied<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copied) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([name, member]) => [name, copied(member)]),
+  ) as T;
 }
 
 /** Whether a path names an ignored field, or one inside it. */
@@ -100,5 +116,10 @@ export function ignoredFields(
   return {
     narrow: (query) => narrowed(query, declared, entityType, model),
     drop: (rows) => dropHidden(rows, declared),
+    strip: (rows) => {
+      const sent = copied(rows);
+      dropHidden(sent, declared);
+      return sent;
+    },
   };
 }

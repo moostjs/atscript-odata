@@ -375,7 +375,7 @@ Sold on [Coffees](https://moost.demo.odata.atscript.dev/coffees) in the Moost se
 A row the server answers holds what its type declares, whatever the service sends:
 
 - **A type with fewer properties than its entity set** (an [external view](#computed-columns), an interface of your own over [`@db.table`](./annotations#db-table)) reads only those: the request names them in `$select`, also when the caller asks for no selection. A generated type leaves nothing out and is read without one.
-- **A field marked [`@db.ignore`](./annotations#db-ignore)** is neither asked for nor answered, and naming it in a request is refused as an unknown field.
+- **A field marked [`@db.ignore`](./annotations#db-ignore)** is neither asked for nor answered, a write that carries it [leaves it out](./writes#complex-values), and naming it in a query is refused as an unknown field.
 - **A property the service sends but its `$metadata` does not declare** (an open type) is left out.
 
 It holds for related rows (`$with`), nested objects, value-help routes and the row an insert returns. The answer of an [operation](./operations#calling-them) that returns entities is cut the same way, and goes without the [`@db.writeOnly`](https://db.atscript.dev/http/crud#write-only) fields too (callers may set them, never read them). To hide a field per user, use the hooks of Moost DB ([`hasField`](https://db.atscript.dev/http/customization#hasfield), `transformProjection`): they run on reads, not on an operation's answer.

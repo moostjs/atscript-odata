@@ -16,6 +16,7 @@ import {
   ODataWriteError,
   parseMetadata,
 } from "@atscript/odata";
+import { defineAnnotatedType, type TAtscriptTypeObject } from "@atscript/typescript/utils";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
 import {
@@ -53,6 +54,16 @@ import { server as batchServer } from "../../../odata/src/__tests__/batch-server
 
 const RAP_ROOT = "/sap/opu/odata4/sap/z_demo_orders/srvd/sap/z_demo_orders/0001";
 const ETAG = "W/\"datetime'2024-01-31T10%3A20%3A30.1230000'\"";
+
+/** A person of TripPin's `People`, every required member given. */
+const PERSON = {
+  UserName: "r",
+  FirstName: "R",
+  LastName: "W",
+  Gender: "Male",
+  FavoriteFeature: "Feature1",
+  Features: [],
+};
 
 function clientOf(
   fixture: Fixture,
@@ -2009,5 +2020,123 @@ describe("sessions and the CSRF token", () => {
     });
     await factory("/odata/orders/OrderSet").insert({ CustomerId: "C1" });
     expect(session.csrf[GATEWAY_ROOT]?.token).toBe("TOKEN-C");
+  });
+});
+
+describe("what a write says of complex values, write-only and ignored fields", () => {
+  /** TripPin's people, `annotate` marking fields by path, and an app field the service lacks. */
+  function people(
+    annotate: Record<string, [key: string, value: unknown]>,
+    script: Reply[] = [empty()],
+  ) {
+    const service = fixture(model("TripPinRESTierService.xml"), TRIPPIN, script, { csrf: false });
+    const type = service.types.Person!;
+    for (const [path, [key, value]] of Object.entries(annotate)) {
+      let props = (type.type as TAtscriptTypeObject).props;
+      const segments = path.split(".");
+      const last = segments.pop()!;
+      for (const segment of segments) {
+        props = (props.get(segment)!.type as TAtscriptTypeObject).props;
+      }
+      let node = props.get(last);
+      if (!node) props.set(last, (node = defineAnnotatedType().designType("string").$type));
+      node.optional = true;
+      (node.metadata as Map<string, unknown>).set(key, value);
+    }
+    return { ...service, client: clientOf(service, "People", "Person") };
+  }
+  const sentBody = (net: Fixture["net"]) => {
+    const { "@odata.type": _type, ...body } = bodyOf(net.calls.at(-1)) as Record<string, unknown>;
+    return body;
+  };
+
+  it("empties what a complex value leaves out, as a Moost server does", async () => {
+    const { client, net } = people({}, [empty(), empty()]);
+    const patch = { UserName: "r", HomeAddress: { City: { Name: "Boise", Region: undefined } } };
+    const whole = {
+      HomeAddress: { Address: null, City: { Name: "Boise", CountryRegion: null, Region: null } },
+    };
+    await client.update(patch);
+    expect(sentBody(net)).toEqual(whole);
+    expect(await client.preflight(patch, "patch")).toEqual({ UserName: "r", ...whole });
+    // A replace resets it by leaving it out.
+    await client.replace({ ...PERSON, HomeAddress: { City: { Name: "Boise" } } });
+    expect(sentBody(net)).toMatchObject({ HomeAddress: { City: { Name: "Boise" } } });
+    expect(sentBody(net).HomeAddress).not.toHaveProperty("Address");
+  });
+
+  it("keeps a write-only member it leaves out, and every member of a merged value", async () => {
+    const sealed = people({ "HomeAddress.City.Region": ["db.writeOnly", true] });
+    await sealed.client.update({ UserName: "r", HomeAddress: { City: { Name: "Boise" } } });
+    expect(sentBody(sealed.net)).toEqual({
+      HomeAddress: { Address: null, City: { Name: "Boise", CountryRegion: null } },
+    });
+    const merged = people({ HomeAddress: ["db.patch.strategy", "merge"] });
+    await merged.client.update({ UserName: "r", HomeAddress: { Address: "Main St" } });
+    expect(sentBody(merged.net)).toEqual({ HomeAddress: { Address: "Main St" } });
+  });
+
+  it("sends an empty collection for a cleared one", async () => {
+    const { client, net } = people({ Emails: ["ui.label", "Emails"] });
+    await client.update({ UserName: "r", Emails: null });
+    expect(sentBody(net)).toEqual({ Emails: [] });
+  });
+
+  it("drops an ignored field from every write, flat and nested, and from preflight's payload", async () => {
+    const { client, net } = people(
+      {
+        note: ["db.ignore", true],
+        "HomeAddress.hint": ["db.ignore", true],
+        "HomeAddress.City": ["db.ignore", true],
+      },
+      [empty(), empty(), empty(), empty()],
+    );
+    const HomeAddress = { Address: "A", hint: "h", City: { Name: "Boise" } };
+    const row = { ...PERSON, note: "n", HomeAddress, AddressInfo: [{ Address: "B", hint: "h" }] };
+    const stored = { ...PERSON, HomeAddress: { Address: "A" }, AddressInfo: [{ Address: "B" }] };
+    await client.insert(row);
+    expect(sentBody(net)).toEqual(stored);
+    await client.replace(row);
+    expect(sentBody(net)).toEqual(stored);
+    await client.update({ UserName: "r", note: "n", HomeAddress });
+    expect(sentBody(net)).toEqual({ HomeAddress: { Address: "A" } });
+    await client.update([{ UserName: "r", FirstName: "S", note: "n" }]);
+    expect(sentBody(net)).toEqual({ FirstName: "S" });
+    expect(await client.preflight([row], "insert")).toEqual([stored]);
+    expect(await client.preflight(row, "replace")).toEqual(stored);
+    expect(row).toMatchObject({ note: "n", HomeAddress: { hint: "h" } });
+  });
+
+  it("drops it from each row of an array insert", async () => {
+    const service = fixture(model("TripPinRESTierService.xml"), TRIPPIN, [empty(), empty()], {
+      csrf: false,
+      batch: false,
+    });
+    const props = (service.types.Person!.type as TAtscriptTypeObject).props;
+    const note = defineAnnotatedType().designType("string").$type;
+    (note.metadata as Map<string, unknown>).set("db.ignore", true);
+    props.set("note", note);
+    await clientOf(service, "People", "Person").insert([
+      { ...PERSON, note: "n" },
+      { ...PERSON, UserName: "s", note: "n" },
+    ]);
+    expect(service.net.calls.map((call) => bodyOf(call))).toEqual([
+      expect.not.objectContaining({ note: "n" }),
+      expect.not.objectContaining({ note: "n" }),
+    ]);
+  });
+
+  it("sends nothing for a patch of ignored fields alone", async () => {
+    const annotate: Parameters<typeof people>[0] = {
+      note: ["db.ignore", true],
+      "HomeAddress.hint": ["db.ignore", true],
+      HomeAddress: ["db.patch.strategy", "merge"],
+    };
+    const { client, net } = people(annotate, [json({ UserName: "r" })]);
+    const patch = { UserName: "r", note: "n", HomeAddress: { hint: "h" } };
+    expect(await client.update(patch)).toEqual({ matchedCount: 1, modifiedCount: 0 });
+    // The one call is the read of whether the row is there.
+    expect(net.calls.map((call) => call.method)).toEqual(["GET"]);
+    expect(await client.preflight(patch, "patch")).toEqual({ UserName: "r" });
   });
 });

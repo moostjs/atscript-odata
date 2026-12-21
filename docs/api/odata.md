@@ -1838,6 +1838,30 @@ function retryWhileChanged<T>(attempt: () => Promise<T>): Promise<T>;
 
 Sends a last-write-wins write the way both hosts do: `attempt` reads the entity's current ETag and sends the write with it as `If-Match`; while the service answers `412` to that ETag (the entity changed between that read and the write; `writeFailureOf` `changed`), `attempt` runs again, three times in all. Only for an attempt that reads the ETag itself: nothing else changes between two attempts. The last attempt's `412` is thrown, which [`dbFailureOf`](#dbfailureof) answers as `SERIALIZATION_FAILURE`; any other failure is thrown at once. Not for a write with the caller's version token, where a `412` is the caller's version mismatch.
 
+### `completePatch`
+
+```ts
+function completePatch(
+  patch: Record<string, unknown>,
+  type: TAtscriptAnnotatedType,
+): Record<string, unknown>;
+```
+
+The payload of a partial update for a patch in Atscript DB's terms, as both hosts send it: OData merges a complex value of a `PATCH` or `MERGE` into the stored one, Atscript DB replaces it. `type` is the Atscript type of the entity set.
+
+- An optional member a complex value leaves out (or gives as `undefined`) is `null`, at every level.
+- A `@db.writeOnly` member it leaves out stays out, and so does one inside or around a `@db.writeOnly` member: the service keeps it.
+- Under `@db.patch.strategy "merge"` whatever a value leaves out stays out, and a value that sets nothing is dropped.
+- The top level is sent as given, a collection as a whole. A dot path (`Address.City`) is written into its complex value.
+
+The engine's own `update` sends the patch it is given: call this first when you write through the engine with Atscript DB's meaning.
+
+```ts
+import { completePatch } from "@atscript/odata";
+
+await service.update("Suppliers", key, completePatch({ Address: { City: "Boise" } }, Supplier));
+```
+
 ### `changeByKey`
 
 ```ts

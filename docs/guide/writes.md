@@ -116,7 +116,21 @@ On OData v4, an entity of a type that takes part in inheritance (it has a base t
 
 The browser client answers a write the set does not allow with the body a Moost server answers: `400` `NOT_SUPPORTED`, one entry at `""` with the reason ("OrderSet does not allow deleting entities"). It also refuses `onConflict: "ignore"` (`400` `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict`). The rule of which writes a set allows is one function, `writeRefusal` of `@atscript/odata`, used by both hosts on the live `$metadata`: `crud` in the metadata of both lists the same writes, and Atscript UI shows no button that cannot work. A write the live service stopped allowing is refused the same way (see [Moost Server](./server#sets-gone-or-changed-live)).
 
-Collections are written as a whole (a plain array, or `$replace`): OData has no operator for part of one. A complex value in an update on the server replaces the stored value, the members it leaves out sent as `null`, unless the field carries [`@db.patch.strategy "merge"`](./annotations#db-patch-strategy), which keeps the members a patch leaves out.
+## Complex values and collections {#complex-values}
+
+An update names the fields it changes. What it means by a complex value (an address, say) is the whole of it, on both hosts:
+
+```ts
+await suppliers.update({ ID: 1, Address: { City: "Boise" } });
+// PATCH Suppliers(1) {"Address":{"City":"Boise","Street":null,"Country":null}}
+```
+
+- **An optional member you leave out is emptied.** OData itself would keep its old value: a `PATCH` merges a complex value into the stored one. So both hosts send `null` for it, at every level. That is what makes an emptied form field stay empty.
+- **To change one member and keep the others**, mark the field [`@db.patch.strategy "merge"`](./annotations#db-patch-strategy): the members a patch leaves out are then not sent.
+- **A member marked `@db.writeOnly`** (a write-only field is never returned by a read) keeps its value when an update leaves it out: your app can't send back what it never got. An explicit `null` clears it, and so does `null` for the value around it.
+- **A collection is written as a whole** (a plain array, or `$replace`): OData has no operator for part of one. `null` for a collection goes out as `[]`, since OData knows no null collection. A `@db.writeOnly` member inside its items is lost unless you send it.
+- **A replace (`PUT`) resets what it leaves out**, and that includes a write-only field: the service sets it to its default. Send it along, or use an update.
+- **A field marked `@db.ignore`** (one of your app's, not the service's) is dropped from every write on both hosts, without an error, also inside a complex value. An update that holds nothing else sends no change.
 
 ## Checking a write without sending it {#preflight}
 
@@ -137,7 +151,7 @@ try {
 }
 ```
 
-It returns the payload as the write sends it: text upper-cased where the service declares it (the type's [`@normalize.uppercase`](./annotations#normalize)), a `$replace` as the plain array, a view's own fields left out. The version token is not in it: the write sends the row's `__etag` (or `$cas`) as the `If-Match` header, not in the body. Properties the service maintains are still in it; the request leaves them out ([above](#what-the-service-maintains-is-not-sent)).
+It returns the payload as the write sends it: text upper-cased where the service declares it (the type's [`@normalize.uppercase`](./annotations#normalize)), a `$replace` as the plain array, the `null`s of a [complex value](#complex-values), a view's own fields and `@db.ignore` fields left out. The version token is not in it: the write sends the row's `__etag` (or `$cas`) as the `If-Match` header, not in the body. Properties the service maintains are still in it; the request leaves them out ([above](#what-the-service-maintains-is-not-sent)).
 
 Behind a Moost server the browser uses Atscript DB's own client, whose [`preflight`](https://db.atscript.dev/http/client#preflight) runs its checks and keeps the version in the payload (a `$cas` moved into the version field), as its request carries it.
 

@@ -71,14 +71,28 @@ A row as read can be written back unchanged (with `unwritable: "reject"`: withou
 | `$cas` other than the set's token                       | `400` `NOT_SUPPORTED`, entry `CAS_NOT_SUPPORTED`              | integer version: the same                                 |
 | `onConflict: "ignore"`                                  | `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict` | —                                                         |
 
-Allowed writes come from one function, `writeRefusal` / `allowedWrites` of `@atscript/odata`, used by both hosts and by `crud` in their metadata. Both hosts judge writes by the live `$metadata`: a write the live service stopped allowing is refused (server: [server.md](server.md) rule 12). Collections are written whole (plain array or `$replace`); a complex value in a server update replaces the stored value (omitted members sent `null`) unless `@db.patch.strategy "merge"`.
+Allowed writes come from one function, `writeRefusal` / `allowedWrites` of `@atscript/odata`, used by both hosts and by `crud` in their metadata. Both hosts judge writes by the live `$metadata`: a write the live service stopped allowing is refused (server: [server.md](server.md) rule 12).
+
+## Complex values, collections, write-only and ignored fields
+
+Both hosts alike (engine callers: `completePatch(patch, type)` of `@atscript/odata`):
+
+| In an update                                                        | Sent                                                                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| complex value, optional member omitted or `undefined`               | `null`, at every level (OData would merge and keep the old value)                                                        |
+| complex value under `@db.patch.strategy "merge"`                    | the given members only; one that sets nothing is not sent                                                                |
+| `@db.writeOnly` member omitted (own mark, an ancestor's, or inside) | left out: the service keeps it; explicit `null` (or `null` for the value around it) clears it                            |
+| collection                                                          | whole (plain array or `$replace`); `null` → `[]`; `@db.writeOnly` members inside its items are lost if not sent          |
+| `@db.ignore` field, flat or nested                                  | dropped without an error, also from insert, replace and `preflight`'s payload; nothing else in the patch → no write sent |
+
+**Replace (`PUT`)** resets everything it leaves out, write-only fields too: send them or use an update.
 
 ## Preflight
 
 Browser client `client.preflight(data, mode)` — `mode` `"insert"` | `"patch"` | `"replace"` = the checks of `insert()` / `update()` / `replace()`, same order, NO request:
 
 - Throws exactly what the write throws, same entries and paths: set refusal (`400 NOT_SUPPORTED`, read-only view too), the table above, `$cas` refusals, `ClientValidationError` by field. One row or an array (`[i].field` paths).
-- Returns the payload as the write sends it: `@normalize.*` applied, `$replace` → plain array, view-own fields dropped, the key kept. Version token NOT in it (`__etag` / `$cas` go as `If-Match`), unlike Atscript DB's own client (`$cas` lifted into the version field). Service-maintained properties stay in it (the request drops them).
+- Returns the payload as the write sends it: `@normalize.*` applied, `$replace` → plain array, omitted complex members as `null`, view-own and `@db.ignore` fields dropped, the key kept. Version token NOT in it (`__etag` / `$cas` go as `If-Match`), unlike Atscript DB's own client (`$cas` lifted into the version field). Service-maintained properties stay in it (the request drops them).
 - Typed like the write of the mode (db-client's overloads). Use it before a step that saves later (wizard page, a dependent write); a write runs it itself — never call it right before the same write.
 
 ## Version tokens

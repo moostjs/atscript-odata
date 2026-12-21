@@ -21,6 +21,7 @@ import {
 import {
   allowedWrites,
   changeByKey,
+  completePatch,
   declaredFields,
   declaredSelect,
   describeEntitySet,
@@ -69,7 +70,6 @@ import {
   type ReadContext,
   type ReadShape,
 } from "./read-spec";
-import { patchPayload } from "./write-payload";
 
 /** The name of the one search index an entity set with free-text search has. */
 export const ODATA_SEARCH_INDEX = "DEFAULT";
@@ -149,7 +149,6 @@ export class ODataAdapter extends BaseDbAdapter {
   private _set?: EntitySetDescription;
   private _leaves?: string[];
   private _declared?: { fields: DeclaredFields; select?: string[] };
-  private _members?: Map<string, string[]>;
   private _keyFields?: Set<string>;
   private _aggregateFns?: ReadonlySet<AggregateFn>;
   private readonly _fields = new Map<string, FieldDescription>();
@@ -710,7 +709,8 @@ export class ODataAdapter extends BaseDbAdapter {
   /**
    * Partially updates the entity (`MERGE` on v2, `PATCH` on v4) addressed by `filter`, which has
    * to be an equality on every key property. A complex value in `data` replaces the stored one
-   * (its other members are sent as `null`); a dot path is merged into it. Field operators
+   * (the optional members it leaves out are sent as `null`, a
+   * `@db.writeOnly` one keeps its value: `completePatch`); a dot path is merged into it. Field operators
    * (`$inc`, `$mul`) are refused. An entity the service does not have matches nothing.
    */
   // oxlint-disable-next-line max-params
@@ -732,7 +732,7 @@ export class ODataAdapter extends BaseDbAdapter {
         );
       }
       const key = this.keyFor(operation, filter);
-      const patch = patchPayload(data, (path) => this.membersOf(path));
+      const patch = completePatch(data, this._table.type);
       return this.change(operation, key, init, expectedVersion, (etag) =>
         this.service.update(this.entitySet.name, key, patch, { ...init, etag }),
       );
@@ -923,26 +923,6 @@ export class ODataAdapter extends BaseDbAdapter {
       ...(expected === undefined ? {} : { etag: expected }),
     });
     return { matchedCount: matched ? 1 : 0, modifiedCount: modified ? 1 : 0 };
-  }
-
-  /**
-   * The members of the complex value at `path`, from the table's stored fields
-   * (`storedDescriptors`: no navigation property or part of one).
-   */
-  private membersOf(path: string): readonly string[] | undefined {
-    if (!this._members) {
-      const members = new Map<string, string[]>();
-      for (const fd of this._table.storedDescriptors) {
-        const dot = fd.path.lastIndexOf(".");
-        if (dot < 0) continue;
-        const parent = fd.path.slice(0, dot);
-        const list = members.get(parent) ?? [];
-        list.push(fd.path.slice(dot + 1));
-        members.set(parent, list);
-      }
-      this._members = members;
-    }
-    return this._members.get(path);
   }
 
   /** Runs an operation with the call options of the current request, and maps what it throws. */

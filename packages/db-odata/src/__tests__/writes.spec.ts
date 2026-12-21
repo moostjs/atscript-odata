@@ -547,6 +547,31 @@ describe("updating an entity", () => {
     ]);
   });
 
+  it("keeps a write-only member a complex value leaves out, and clears the one it nulls", async () => {
+    const s = writes("TripPinRESTierService.xml", TRIPPIN, [noContent(), noContent()]);
+    const city = (s.types.Person!.type as any).props.get("HomeAddress").type.props.get("City");
+    city.type.props.get("Region").metadata.set("db.writeOnly", true);
+    const update = (City: Record<string, unknown>) =>
+      s.table("Person").updateOne({ UserName: "r", HomeAddress: { Address: "A", City } } as never);
+
+    await update({ Name: "Boise" });
+    await update({ Name: "Boise", Region: null });
+
+    expect(sent(s).map(([, , , body]) => (body as any).HomeAddress.City)).toEqual([
+      { Name: "Boise", CountryRegion: null },
+      { Name: "Boise", CountryRegion: null, Region: null },
+    ]);
+  });
+
+  it("sends an empty collection for a cleared one", async () => {
+    const s = writes("TripPinRESTierService.xml", TRIPPIN, [noContent()]);
+    (s.types.Person!.type as any).props.get("Emails").optional = true;
+
+    await s.table("Person").updateOne({ UserName: "r", Emails: null } as never);
+
+    expect(sent(s)[0]![3]).toEqual({ "@odata.type": "#Trippin.Person", Emails: [] });
+  });
+
   it("merges into a complex value whose patch strategy is merge", async () => {
     const s = writes("TripPinRESTierService.xml", TRIPPIN, [noContent()]);
     const home = (s.types.Person!.type as any).props.get("HomeAddress");

@@ -306,7 +306,7 @@ The browser reads a **thin view** only:
 
 - `@db.view.for E`, where `E` is an entity set type of a registered service (not of a value-help service);
 - the view `extends E`, so it has every field of `E` unchanged (`annotate` blocks on inherited fields are fine);
-- every other top-level field is `@db.compute.host` (or [`@db.ignore`](./annotations#db-ignore), a field no read asks for or hands on).
+- every other top-level field is `@db.compute.host` (or [`@db.ignore`](./annotations#db-ignore), a field no read asks for or hands on and no write sends).
 
 Such a view reads the entity set of `E`. A view that joins ([`@db.view.joins`](./annotations#db-view-joins)), filters ([`@db.view.filter`](./annotations#db-view-filter), [`@db.view.having`](./annotations#db-view-having)) or is [`@db.view.materialized`](./annotations#db-view-materialized), one with a [`@db.compute`](./annotations#db-compute) column, and one that renames or declares again a field of `E` are refused (see [Errors](#view-errors)): serve them from a [Moost server](./server#computed-columns). A thin view without host fields needs no registration.
 

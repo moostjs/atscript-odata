@@ -128,8 +128,8 @@ const FIELD_OPERATORS = new Set(["$inc", "$dec", "$mul"]);
 /**
  * One value of an atscript-db patch as an OData partial update sends it. A collection is always
  * sent whole, so `{ $replace: [...] }` becomes the array itself; the other array operators and
- * the field operators have no OData form and are refused. A nested object (a complex value under
- * the merge strategy) is looked into, an array is sent as it is.
+ * the field operators have no OData form and are refused. A nested object (a complex value) is
+ * looked into, an array is sent as it is.
  */
 function patchValue(value: unknown, path: string): unknown {
   if (!isPlainObject(value)) return value;

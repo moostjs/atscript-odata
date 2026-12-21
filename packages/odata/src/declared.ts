@@ -26,7 +26,15 @@ export interface DeclaredFields {
 type Node = TAtscriptAnnotatedType;
 type Row = Record<string, unknown>;
 
+const IGNORED = "db.ignore";
+const HOST_COMPUTED = "db.compute.host";
 const RELATION_KEYS = ["db.rel.to", "db.rel.from", "db.rel.via", "db.rel.store"];
+
+/** Whether a member is a stored field: no relation, not `@db.ignore`, not computed by the host. */
+export function isStoredField(node: Node): boolean {
+  const metadata = node.metadata as ReadonlyMap<string, unknown>;
+  return ![HOST_COMPUTED, IGNORED, ...RELATION_KEYS].some((key) => metadata.has(key));
+}
 
 /** The interface a node holds, itself or as the items of an array; `undefined` for a value. */
 function interfaceOf(node: Node): TAtscriptTypeObject | undefined {
@@ -41,7 +49,7 @@ function interfaceOf(node: Node): TAtscriptTypeObject | undefined {
  * each in turn (a type graph is cyclic): ask once a live source has rebuilt its types.
  */
 export function declaredFields(type: Node, sealed: readonly string[] = []): DeclaredFields {
-  const hiding = ["db.ignore", ...sealed];
+  const hiding = [IGNORED, ...sealed];
   const known = new Map<TAtscriptTypeObject, DeclaredFields>();
   const collect = (def: TAtscriptTypeObject): DeclaredFields => {
     const fields = new Map<string, DeclaredFields | null>();
@@ -50,7 +58,7 @@ export function declaredFields(type: Node, sealed: readonly string[] = []): Decl
     for (const [name, node] of def.props) {
       const metadata = node.metadata as ReadonlyMap<string, unknown>;
       // A host-computed field is filled after the read: nothing the service sends is it.
-      if (metadata.has("db.compute.host")) continue;
+      if (metadata.has(HOST_COMPUTED)) continue;
       if (hiding.some((key) => metadata.has(key))) {
         hidden.add(name);
         continue;

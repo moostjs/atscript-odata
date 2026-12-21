@@ -13,6 +13,7 @@ import {
 import {
   aggregateSpecFromUniquery,
   changeByKey,
+  completePatch,
   createSession,
   demandsOtherFilter,
   formatKey,
@@ -804,7 +805,7 @@ class ODataEntityClient implements ClientLike<
    * writes and {@link preflight}: {@link allow}; the view's own fields taken out
    * ({@link writable}); `$cas` refused on an insert, an update's or replace's version token taken
    * out (`versionOf`) and what OData cannot express refused or translated (`writableRow`);
-   * {@link validated}; then an insert's token dropped, an update's or replace's key taken (`keyOf`).
+   * {@link validated}; what is sent of it ({@link payloads}); then an insert's token dropped, an update's or replace's key taken (`keyOf`).
    *
    * @throws what the write throws, before any call.
    */
@@ -821,7 +822,7 @@ class ODataEntityClient implements ClientLike<
       items.forEach((item, index) =>
         checkCas(item, at(index), "a create is not compared with a version"),
       );
-      const rows = this.asRows(await this.validated(one(items), mode));
+      const rows = this.payloads(await this.validated(one(items), mode), mode);
       // The service issues the ETag: a token given with a new entity means nothing.
       return { many, rows: rows.map((row) => ({ row: this.withoutToken(row) })) };
     }
@@ -831,7 +832,8 @@ class ODataEntityClient implements ClientLike<
       const { row, version } = versionOf(item, this.token, at(index));
       return { row: writableRow(row, members, mode === "patch", at(index)), version };
     });
-    const rows = this.asRows(await this.validated(one(translated.map(({ row }) => row)), mode));
+    const valid = await this.validated(one(translated.map(({ row }) => row)), mode);
+    const rows = this.payloads(valid, mode);
     const { key } = this.describe();
     return {
       many,
@@ -854,6 +856,16 @@ class ODataEntityClient implements ClientLike<
     const prepared = validator.normalize(data, mode);
     validator.validate(prepared, mode);
     return prepared;
+  }
+
+  /**
+   * The validated rows as they are sent: without `@db.ignore` fields ({@link ignored}), a patch
+   * with what its complex values leave out said (`completePatch` of `@atscript/odata`).
+   */
+  private payloads(data: unknown, mode: PreflightMode): Row[] {
+    const valid = this.asRows(data);
+    const rows = this.ignored?.strip(valid) ?? valid;
+    return mode === "patch" ? rows.map((row) => completePatch(row, this.type)) : rows;
   }
 
   private asRows(data: unknown): Row[] {

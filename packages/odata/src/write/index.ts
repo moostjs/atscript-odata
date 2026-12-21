@@ -1,3 +1,4 @@
+export { completePatch } from "./complete";
 export { isODataWriteError, ODataWriteError, type ODataWriteErrorCode } from "./errors";
 export type { WriteRequestOptions } from "./options";
 export {
