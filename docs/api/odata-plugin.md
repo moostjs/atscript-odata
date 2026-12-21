@@ -110,7 +110,11 @@ export const ops = {
       operation: "ReleaseOrder",
       entitySet: "OrderSet",
       paramsType: "ReleaseOrderParams",
-    } as ODataOperationRef<T.ReleaseOrderParams, T.Order, Pick<T.Order, "OrderId" | "__etag">>,
+    } as ODataOperationRef<
+      T.ReleaseOrderParams,
+      T.Order,
+      Pick<T.Order, "OrderId"> & Partial<Pick<T.Order, "__etag">>
+    >,
   },
 };
 ```

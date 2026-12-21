@@ -127,7 +127,7 @@ export function printControllersModule(
         if (ids || (!gate && !sent)) {
           // No row to read: the ids, the key alone (an ETag the call needs is read before it).
           used.ids = true;
-          params.push(`@DbActionIDs() ids: ${rowType(plan, group.entitySet, NS, false)}[]`);
+          params.push(`@DbActionIDs() ids: ${rowType(plan, group.entitySet, NS, "none")}[]`);
           input.push("ids");
         } else {
           const required = [...(gate ? [op.available!] : []), ...(sent ? [sent] : [])];
@@ -139,7 +139,9 @@ export function printControllersModule(
             );
           }
           used.rows = true;
-          params.push(`@DbActionRows() rows: ${rowType(plan, group.entitySet, NS, !!sent)}[]`);
+          params.push(
+            `@DbActionRows() rows: ${rowType(plan, group.entitySet, NS, sent ? "required" : "none")}[]`,
+          );
           input.push("rows");
         }
         grouping = `, { grouping: ${JSON.stringify(source?.grouping ?? "isolated")} }`;

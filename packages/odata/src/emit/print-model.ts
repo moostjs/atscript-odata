@@ -83,7 +83,7 @@ function printOps(plan: ServicePlan, service: string): string {
   const handle = (op: PlanOperation, entitySet?: string): string => {
     const types = [`${NS}.${op.type}`, tsType(op.result, NS)];
     if (op.level === "rows" && entitySet !== undefined) {
-      const row = rowType(plan, entitySet, NS);
+      const row = rowType(plan, entitySet, NS, "optional");
       if (row) types.push(row);
     }
     const ref = [

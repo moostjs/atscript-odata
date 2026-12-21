@@ -18,14 +18,14 @@ export const ops = {
   receiveBeans: { service: "roastery", operation: "receiveBeans", paramsType: "receiveBeansParams" } as ODataOperationRef<T.receiveBeansParams, T.Coffee>,
   bestsellers: { service: "roastery", operation: "bestsellers", paramsType: "bestsellersParams" } as ODataOperationRef<T.bestsellersParams, T.Coffee[]>,
   Coffees: {
-    retire: { service: "roastery", operation: "Roastery.retire", entitySet: "Coffees", paramsType: "CoffeeRetireParams" } as ODataOperationRef<T.CoffeeRetireParams, T.Coffee, Pick<T.Coffee, "ID" | "__etag">>,
-    stockValue: { service: "roastery", operation: "Roastery.stockValue", entitySet: "Coffees", paramsType: "CoffeeStockValueParams" } as ODataOperationRef<T.CoffeeStockValueParams, string, Pick<T.Coffee, "ID" | "__etag">>,
+    retire: { service: "roastery", operation: "Roastery.retire", entitySet: "Coffees", paramsType: "CoffeeRetireParams" } as ODataOperationRef<T.CoffeeRetireParams, T.Coffee, Pick<T.Coffee, "ID"> & Partial<Pick<T.Coffee, "__etag">>>,
+    stockValue: { service: "roastery", operation: "Roastery.stockValue", entitySet: "Coffees", paramsType: "CoffeeStockValueParams" } as ODataOperationRef<T.CoffeeStockValueParams, string, Pick<T.Coffee, "ID"> & Partial<Pick<T.Coffee, "__etag">>>,
     reprice: { service: "roastery", operation: "Roastery.reprice", entitySet: "Coffees", paramsType: "CoffeeRepriceParams" } as ODataOperationRef<T.CoffeeRepriceParams, number>,
   },
   Orders: {
-    confirm: { service: "roastery", operation: "Roastery.confirm", entitySet: "Orders", paramsType: "OrderConfirmParams" } as ODataOperationRef<T.OrderConfirmParams, T.Order, Pick<T.Order, "ID" | "__etag">>,
-    ship: { service: "roastery", operation: "Roastery.ship", entitySet: "Orders", paramsType: "OrderShipParams" } as ODataOperationRef<T.OrderShipParams, T.Order, Pick<T.Order, "ID" | "__etag">>,
-    cancel: { service: "roastery", operation: "Roastery.cancel", entitySet: "Orders", paramsType: "OrderCancelParams" } as ODataOperationRef<T.OrderCancelParams, T.Order, Pick<T.Order, "ID" | "__etag">>,
+    confirm: { service: "roastery", operation: "Roastery.confirm", entitySet: "Orders", paramsType: "OrderConfirmParams" } as ODataOperationRef<T.OrderConfirmParams, T.Order, Pick<T.Order, "ID"> & Partial<Pick<T.Order, "__etag">>>,
+    ship: { service: "roastery", operation: "Roastery.ship", entitySet: "Orders", paramsType: "OrderShipParams" } as ODataOperationRef<T.OrderShipParams, T.Order, Pick<T.Order, "ID"> & Partial<Pick<T.Order, "__etag">>>,
+    cancel: { service: "roastery", operation: "Roastery.cancel", entitySet: "Orders", paramsType: "OrderCancelParams" } as ODataOperationRef<T.OrderCancelParams, T.Order, Pick<T.Order, "ID"> & Partial<Pick<T.Order, "__etag">>>,
   },
 };
 

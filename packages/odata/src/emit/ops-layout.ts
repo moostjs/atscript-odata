@@ -66,22 +66,25 @@ export function rowFields(
 
 /**
  * The row an operation on rows of an entity set takes, as a TypeScript type: the key and, unless
- * `withToken` is `false`, the version token of the set's interface
- * (`Pick<T.Order, "OrderId" | "__etag">`).
+ * `token` is `none`, the version token of the set's interface: `required` where the row was read
+ * with it (`Pick<T.Order, "OrderId" | "__etag">`), `optional` where a caller may leave it out
+ * (`Pick<T.Order, "OrderId"> & Partial<Pick<T.Order, "__etag">>`): the ETag is then read first.
  */
 export function rowType(
   plan: ServicePlan,
   entitySet: string,
   ns: string,
-  withToken = true,
+  token: "required" | "optional" | "none" = "required",
 ): string | undefined {
   const table = tableOf(plan, entitySet);
   if (!table) return undefined;
-  const { key: keys, token } = rowFields(plan, table);
-  const tokens = withToken && token ? [token] : [];
-  const fields = [...new Set([...keys, ...tokens])].map((f) => JSON.stringify(f));
+  const { key: keys, token: field } = rowFields(plan, table);
   const name = `${ns}.${table.name}`;
-  return fields.length > 0 ? `Pick<${name}, ${fields.join(" | ")}>` : name;
+  const pick = (fields: string[]) =>
+    `Pick<${name}, ${[...new Set(fields)].map((f) => JSON.stringify(f)).join(" | ")}>`;
+  if (field === undefined || token === "none") return keys.length > 0 ? pick(keys) : name;
+  if (token === "required") return pick([...keys, field]);
+  return [...(keys.length > 0 ? [pick(keys)] : []), `Partial<${pick([field])}>`].join(" & ");
 }
 
 /** Where each selected operation of a plan stands in the model module's `ops`. */

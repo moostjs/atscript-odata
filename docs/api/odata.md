@@ -368,7 +368,7 @@ interface ODataOperationRef<P = Record<string, unknown>, R = unknown, K = never>
 }
 ```
 
-A typed handle, as the model module's `ops` holds them: `P` is the `<Name>Params` type, `R` the result (an entity or complex interface, `R[]` for a collection, a primitive, `void` when it returns nothing), `K` the row of an operation called on rows (`Pick<Order, "OrderId" | "__etag">`). `paramsType` names its form in the generated `.as` module: a host finds the live form type there (`types[ref.paramsType]`). The operation's facts (availability, grouping) are in the service model (`OperationModel.available`, `.grouping`).
+A typed handle, as the model module's `ops` holds them: `P` is the `<Name>Params` type, `R` the result (an entity or complex interface, `R[]` for a collection, a primitive, `void` when it returns nothing), `K` the row of an operation called on rows (`Pick<Order, "OrderId"> & Partial<Pick<Order, "__etag">>`: a row without its version token has its ETag read first). `paramsType` names its form in the generated `.as` module: a host finds the live form type there (`types[ref.paramsType]`). The operation's facts (availability, grouping) are in the service model (`OperationModel.available`, `.grouping`).
 
 ### `ODataCallInput`
 

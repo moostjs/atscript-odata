@@ -85,6 +85,8 @@ describe("the browser client, typed by the generated types", () => {
     expectTypeOf(best).toEqualTypeOf<ODataCallAnswer<roastery.Coffee[]>>();
     const confirmed = await odata.call(ops.Orders.confirm, { row: { ID: 1, __etag: "W/1" } });
     expectTypeOf(confirmed.value).toEqualTypeOf<roastery.Order>();
+    // The version token may be left out: the row's ETag is then read first.
+    void odata.call(ops.Orders.confirm, { row: { ID: 1 } });
     expectTypeOf(await odata.callByName("receiveBeans")).toEqualTypeOf<ODataCallAnswer>();
   });
 

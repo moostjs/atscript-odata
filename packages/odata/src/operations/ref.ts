@@ -7,7 +7,7 @@ import type { ODataMessage } from "../protocol";
  * service, the operation as the engine calls it, for a bound one the entity set it was generated
  * on, and the `<Name>Params` declaration of the `.as` module that is its form), and as phantom
  * types its parameters `P`, its result `R` and, for an operation called on rows, the row `K` (the
- * key, and `__etag` where the set has a version token). Its facts (availability, grouping) are in
+ * key, and `__etag`, which may be left out, where the set has a version token). Its facts (availability, grouping) are in
  * the service model.
  */
 export interface ODataOperationRef<P = Record<string, unknown>, R = unknown, K = never> {
