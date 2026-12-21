@@ -760,7 +760,8 @@ describe("update", () => {
       matchedCount: 1,
       modifiedCount: 0,
     });
-    expect(await client.update({ CustomerID: "NOPE" })).toEqual({
+    // An `undefined` member is one not given.
+    expect(await client.update({ CustomerID: "NOPE", CompanyName: undefined })).toEqual({
       matchedCount: 0,
       modifiedCount: 0,
     });

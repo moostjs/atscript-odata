@@ -108,14 +108,17 @@ export function keyOf(
   return picked;
 }
 
-/** `row` without its key properties: the members a partial update sends. */
+/**
+ * `row` without its key properties and its `undefined` ones, which Atscript DB takes as not
+ * given: the members a partial update sends.
+ */
 export function withoutKey(
   row: Record<string, unknown>,
   key: readonly string[],
 ): Record<string, unknown> {
   const rest: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(row)) {
-    if (!key.includes(name)) rest[name] = value;
+    if (value !== undefined && !key.includes(name)) rest[name] = value;
   }
   return rest;
 }
