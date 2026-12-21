@@ -159,6 +159,12 @@ interface PreparedRow {
   version?: string;
 }
 
+/**
+ * How many rows of an action one read of their version tokens names: services limit how many
+ * conditions a filter may have (Microsoft's OData library 100 nodes by default).
+ */
+const TOKEN_ROWS = 50;
+
 /** Controls a table sends that mean nothing to a read here; they are accepted and ignored. */
 const IGNORED_CONTROLS = ["$actions"];
 
@@ -792,8 +798,8 @@ class ODataEntityClient implements ClientLike<
 
   /**
    * The rows an action on rows is called on, from the ids: each one's key, and for an operation
-   * that writes on a set with a version token its current token, read in one collection read
-   * (the key filter, `$select` of the key), as a Moost server's row load reads it right before the
+   * that writes on a set with a version token its current token, read in one collection read per
+   * {@link TOKEN_ROWS} rows (the key filter, `$select` of the key), as a Moost server's row load reads it right before the
    * call. A row that read does not find is a 404, as a Moost server answers an id its row load
    * does not find (on an action without an availability gate). One id and one row read
    * is that id's row, whatever literal form the id was written in; several are matched by their
@@ -820,9 +826,14 @@ class ODataEntityClient implements ClientLike<
     ) {
       return rows;
     }
-    const filter = rows.length === 1 ? rows[0] : { $or: rows };
-    const spec = this.spec({ filter, controls: { $select: key } } as Uniquery);
-    const read = this.rowsOf(await this.service.read(spec, this.init(undefined)));
+    const reads: Promise<ODataReadResult>[] = [];
+    for (let from = 0; from < rows.length; from += TOKEN_ROWS) {
+      const some = rows.slice(from, from + TOKEN_ROWS);
+      const filter = some.length === 1 ? some[0] : { $or: some };
+      const spec = this.spec({ filter, controls: { $select: key } } as Uniquery);
+      reads.push(this.service.read(spec, this.init(undefined)));
+    }
+    const read = (await Promise.all(reads)).flatMap((result) => this.rowsOf(result));
     if (rows.length === 1 && read.length === 1) return read;
     const entityType = model.entitySets[this.entitySet]!.entityType;
     // An `Edm.Decimal` key part, directly or through a type definition.

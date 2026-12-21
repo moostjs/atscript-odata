@@ -537,6 +537,25 @@ describe("action()", () => {
     });
   });
 
+  it("reads the tokens of many rows 50 at a time", async () => {
+    const { client, parts } = batching(SALES_V2, (request) => {
+      const ids = [...request.resource.matchAll(/OrderId(?: eq |=)'(\d+)'/g)].map(([, id]) => id!);
+      const answers = ids.map((OrderId) => order({ OrderId }, `W/"${OrderId}"`));
+      return json({ d: request.method === "GET" ? { results: answers } : answers[0] });
+    });
+    const ids = Array.from({ length: 120 }, (_, i) => ({ OrderId: String(i + 1) }));
+
+    const answer = await client("OrderSet").action("ReleaseOrder", ids);
+
+    const reads = parts.filter(({ method }) => method === "GET");
+    expect(reads.map(({ resource }) => resource.split(" eq ").length - 1)).toEqual([50, 50, 20]);
+    const calls = parts.filter(({ method }) => method === "POST");
+    expect(calls.map(({ headers }) => headers["if-match"])).toEqual(
+      ids.map(({ OrderId }) => `W/"${OrderId}"`),
+    );
+    expect(answer).toMatchObject({ matched: 120, processed: 120, failed: [] });
+  });
+
   it("answers an error when every row failed: the first row's, with every row's entries at [i]", async () => {
     const { client } = batching(SALES_V2, (request) =>
       request.method === "GET"
