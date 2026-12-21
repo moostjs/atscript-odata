@@ -10,6 +10,7 @@ import {
   type ODataEachTarget,
 } from "../../service/batch";
 import { createSession, isODataError } from "../../transport";
+import { isODataWriteError } from "../../write";
 import { server, type Handler, type Received, type ServerOptions } from "../batch-server";
 import {
   empty,
@@ -323,5 +324,55 @@ describe("a service created with batch: false", () => {
     void batch.readOne({ entitySet: "OrderSet", key: keys[0]! });
     await batch.send();
     expect(net.batches).toHaveLength(1);
+  });
+});
+
+describe("sendEach on a service without a $batch endpoint", () => {
+  const rows = [{ Country: {} }, { Country: "DE" }, { Country: "FR" }];
+  const run = async (options?: { resend: false }) => {
+    const net = server(V2_ROOT, (request) =>
+      request.resource === "$batch" || request.method !== "MERGE"
+        ? v2Error(404, "Not Found")
+        : empty(204),
+    );
+    const refusing: typeof net.fetch = (url, init) =>
+      String(url).endsWith("$batch") ? Promise.resolve(empty(404)) : net.fetch(url, init);
+    const service = createODataService({
+      model: v2Model(),
+      baseUrl: V2_ROOT,
+      fetch: refusing,
+      csrf: false,
+    });
+    const settled = await sendEach(
+      service,
+      rows.length,
+      (index, target) => {
+        const key = { OrderId: String(index) };
+        return target.batch
+          ? target.batch.update("OrderSet", key, rows[index]!)
+          : service.update("OrderSet", key, rows[index]!, target.init);
+      },
+      {},
+      options,
+    );
+    return { net, settled };
+  };
+
+  it("sends the calls the batch carried one by one, and keeps the error of one refused before", async () => {
+    const { net, settled } = await run();
+    expect(settled.map((outcome) => outcome.status)).toEqual([
+      "rejected",
+      "fulfilled",
+      "fulfilled",
+    ]);
+    const [refused] = settled;
+    expect(refused?.status === "rejected" && isODataWriteError(refused.reason)).toBe(true);
+    expect(net.log).toEqual(["MERGE OrderSet(OrderId='1')", "MERGE OrderSet(OrderId='2')"]);
+  });
+
+  it("sends none of them where they only go together", async () => {
+    await expect(run({ resend: false })).rejects.toMatchObject({
+      code: "CHANGESET_WITHOUT_BATCH",
+    });
   });
 });

@@ -469,8 +469,9 @@ export type ODataEachTarget =
  *   back; on OData v4 the batch asks the service to continue past a failed part. A `$batch` that
  *   failed as a whole (no answer, refused) throws its error: nothing is known to have run. One
  *   the service has no endpoint for (`404`, `405`, `501`) marks the service so, and has the calls
- *   made again one by one, unless `resend` is `false` (calls that only a `$batch` can send
- *   together): then `CHANGESET_WITHOUT_BATCH` is thrown, its `cause` that answer.
+ *   it carried made again one by one (a call refused before it was queued keeps its error), unless
+ *   `resend` is `false` (calls that only a `$batch` can send together): then
+ *   `CHANGESET_WITHOUT_BATCH` is thrown, its `cause` that answer.
  * - Without, the calls are made one after the other with `init` and `batch: false`, on past a
  *   failed one; with `resend: false` none is made, and `CHANGESET_WITHOUT_BATCH` (an
  *   `ODataWriteError`) is thrown.
@@ -484,33 +485,37 @@ export async function sendEach<T>(
   init: ODataSendInit = {},
   options: { batch?: false; resend?: false } = {},
 ): Promise<PromiseSettledResult<T>[]> {
+  const settled: PromiseSettledResult<T>[] = [];
+  // The calls to make one by one, by index: all of them without a `$batch`.
+  let alone = Array.from({ length: count }, (_, index) => index);
   if (batchAvailable(service, options.batch)) {
     const batch = service.batch();
-    const outcomes = Promise.allSettled(
-      Array.from({ length: count }, (_, index) => call(index, { batch })),
-    );
+    const outcomes = Promise.allSettled(alone.map((index) => call(index, { batch })));
     await batch.send(init);
-    const settled = await outcomes;
-    const [first] = settled;
-    const whole =
-      first?.status === "rejected" &&
-      settled.every((outcome) => outcome.status === "rejected" && outcome.reason === first.reason);
-    if (!whole) return settled;
-    const error: unknown = first.reason;
-    if (!noBatchEndpoint(service.transport, error)) throw error;
-    if (options.resend === false) throw notTogether(error);
+    settled.push(...(await outcomes));
+    const errors = settled.map((outcome) =>
+      outcome.status === "rejected" ? (outcome.reason as unknown) : undefined,
+    );
+    // The calls a `$batch` without an endpoint did not carry; one refused before it was queued
+    // keeps its own error.
+    alone = alone.filter((index) => noBatchEndpoint(service.transport, errors[index]));
+    if (alone.length === 0) {
+      const [first] = errors;
+      if (first !== undefined && errors.every((error) => error === first)) throw first;
+      return settled;
+    }
+    if (options.resend === false) throw notTogether(errors[alone[0]!]);
   } else if (options.resend === false) {
     // Calls only a `$batch` sends together are never sent one by one, also when another run
     // learned in the meantime that the service has no `$batch`.
     throw notTogether();
   }
-  const settled: PromiseSettledResult<T>[] = [];
-  const alone = { ...init, batch: false as const };
-  for (let index = 0; index < count; index++) {
+  const single = { ...init, batch: false as const };
+  for (const index of alone) {
     try {
-      settled.push({ status: "fulfilled", value: await call(index, { init: alone }) });
+      settled[index] = { status: "fulfilled", value: await call(index, { init: single }) };
     } catch (reason) {
-      settled.push({ status: "rejected", reason });
+      settled[index] = { status: "rejected", reason };
     }
   }
   return settled;
