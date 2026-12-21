@@ -54,7 +54,7 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 
 | What happened                                        | Both hosts                                                                                                                                                                            |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Someone else has a draft or a lock on the record     | `409` `CONFLICT` with the service's message; its entry has the service's code, else `DRAFT_LOCKED`. Their draft is never touched.                                                     |
+| Someone else has a draft or a lock on the record     | `409` `CONFLICT` with the service's message; its entry has the service's code, else `DRAFT_LOCKED`, and messages for fields land at their fields. Their draft is never touched.       |
 | Another save by the same user took this save's draft | `409` `CONFLICT` with the entry `DRAFT_LOCKED`: "Another save of this record replaced this one's draft. Check the record and save again." See [Two saves at once](#two-saves-at-once) |
 | The row changed since the caller's version token     | `409` `VERSION_MISMATCH`, as on any set                                                                                                                                               |
 | Activate (or Prepare) refuses the save               | the service's messages at their fields, as any `400` ([Messages by field](./errors#messages-by-field))                                                                                |

@@ -1,6 +1,6 @@
 import { decodeEntity, decodeValue, keyProperties, ODataValueError, readEntity } from "../codec";
 import type { ODataMessage, ODataRequest, ODataResponse } from "../protocol";
-import { isODataError } from "../transport/errors";
+import { isODataError, type ODataError } from "../transport/errors";
 import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
 import { ODataWriteError } from "../write/errors";
 import { isNotFoundError } from "../write/failures";
@@ -167,6 +167,10 @@ async function sendPastLeftover(
   request: ODataRequest,
   written: string,
 ): Promise<ODataResponse> {
+  // The refusal is about the root: its messages are taken to the written row, as Activate's are.
+  const row = rowOf(context, draftDescriptor(context.model, written)!, {});
+  const locked = (error: ODataError, message?: string) =>
+    draftLocked(retargeted(error, row), written, message);
   try {
     return await context.send(request);
   } catch (error) {
@@ -179,14 +183,14 @@ async function sendPastLeftover(
       // Unread: the strategy judges without it.
     }
     const verdict = context.leftovers.judge(administration);
-    if (!verdict.discard) throw draftLocked(error, written, verdict.message);
+    if (!verdict.discard) throw locked(error, verdict.message);
     const own = await draftOf(context, root, key).catch(() => undefined);
-    if (!own || !(await discard(context, root, own))) throw draftLocked(error, written);
+    if (!own || !(await discard(context, root, own))) throw locked(error);
   }
   try {
     return await context.send(request);
   } catch (again) {
-    throw isDraftConflict(again) ? draftLocked(again, written) : again;
+    throw isDraftConflict(again) ? locked(again) : again;
   }
 }
 

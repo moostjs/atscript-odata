@@ -227,7 +227,7 @@ function relativeTo(row: WrittenRow): (target: string | undefined) => string | u
  * The error of a step on the root's draft (Prepare, Activate) with its message targets taken to
  * the row the caller wrote (see {@link relativeTo}). Any other error is returned as it is.
  */
-export function retargeted(error: unknown, row: WrittenRow): unknown {
+export function retargeted<E>(error: E, row: WrittenRow): E | ODataError {
   if (!isODataError(error) || error.kind !== "http") return error;
   return copyError(error, {
     target: relativeTo(row)(error.target),

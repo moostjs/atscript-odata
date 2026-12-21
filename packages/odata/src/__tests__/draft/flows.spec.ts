@@ -7,6 +7,7 @@ import type { ODataResponse } from "../../protocol";
 import { ODataError } from "../../transport";
 import { VOCABULARY } from "../../edm/names";
 import { isODataWriteError, writeFailureOf } from "../../write";
+import { dbFailureOf } from "../../service";
 import { rejection } from "../service/helpers";
 import {
   BOARD,
@@ -738,6 +739,20 @@ describe("draft flows: an existing draft", () => {
       expect(flow.sent.filter((sent) => sent.startsWith("DELETE")).length).toBe(discarded);
       flow.done();
     }
+  });
+
+  it("reports the root's refusal of a child row's write as about the row, not at a field of it", async () => {
+    const flow = fakeFlow(CAP, [
+      refused(409, "The board is closed", { code: "ZB/1", target: "text" }),
+      administration(false),
+    ]);
+    const cards = draftDescriptor(CAP.model(), "Cards")!;
+    const error = await rejection(() =>
+      draftCreate(flow.context, cards, { board_ID: BOARD, text: "C" }),
+    );
+    expect(dbFailureOf(error, { model: CAP.model(), entitySet: "Cards" })?.entries).toEqual([
+      { path: "", message: "The board is closed", code: "ZB/1" },
+    ]);
   });
 
   it("deletes past an own draft: discarded, the DELETE sent again once", async () => {

@@ -104,6 +104,24 @@ export function messagePath(target: string | undefined, context: ODataMessageCon
   return "";
 }
 
+/** The codes of SAP Gateway's exception classes, which its framework reports next to the real message. */
+const GATEWAY_EXCEPTION = "/IWBEP/CX_";
+
+/**
+ * Whether a detail is SAP Gateway's own remark that an exception was raised
+ * (`/IWBEP/CX_MGW_BUSI_EXCEPTION`, "An exception was raised"): it names nothing, and the leading
+ * message (one with a code that is not such an exception's) says what happened.
+ */
+function isFrameworkRemark(detail: ODataMessage, leading: ODataMessages): boolean {
+  return (
+    detail.code?.startsWith(GATEWAY_EXCEPTION) === true &&
+    detail.row === undefined &&
+    ![detail.target, ...(detail.additionalTargets ?? [])].some(hasMessageTarget) &&
+    leading.code !== undefined &&
+    !leading.code.startsWith(GATEWAY_EXCEPTION)
+  );
+}
+
 /**
  * The messages of a failure as entries by field: the one rule both hosts report a service's
  * messages by, whatever the OData version.
@@ -114,6 +132,7 @@ export function messagePath(target: string | undefined, context: ODataMessageCon
  *   `additionalTargets`), `""` when the target names no property.
  * - A detail without a target becomes an entry at `""`, unless it repeats the leading message.
  * - An empty or pseudo target (`/#TRANSIENT#`) is no target.
+ * - SAP Gateway's framework remark "An exception was raised" next to the real message is left out.
  * - Warnings and notes sent along with an error (a `severity` other than `error`) are left out,
  *   and so is a message that is already listed at the same path.
  * - A message that names a row of an operation run on several rows (`ODataMessage.row`) is
@@ -144,6 +163,8 @@ export function messageEntries(
     }
   };
   add({ message: messages.message, code: messages.code, target: messages.target }, true);
-  for (const detail of messages.details) add(detail, false);
+  for (const detail of messages.details) {
+    if (!isFrameworkRemark(detail, messages)) add(detail, false);
+  }
   return entries;
 }

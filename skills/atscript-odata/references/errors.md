@@ -18,7 +18,7 @@ try {
 }
 ```
 
-Form: put `entry.message` at `errors[entry.path]` for entries with a `path` (`AsForm :errors`), the rest plus `error.message` in a banner. `ClientValidationError` (preflight) is a `ClientError` with `preflight: true`.
+Form: put `entry.message` at `errors[entry.path]` for entries with a `path` (`AsForm :errors`), the first of the rest (else `error.message`) in a banner (`banner ??= entry.message`: the leading message comes first). `ClientValidationError` (preflight) is a `ClientError` with `preflight: true`.
 
 ## At a glance
 
@@ -55,7 +55,7 @@ Form: put `entry.message` at `errors[entry.path]` for entries with a `path` (`As
 
 - Leading service message → `error.message`; an entry at its field when its target names one, else at `""` with its code (an SAP message id) when it has one no detail repeats.
 - Targeted messages → entries at the mapped path (`/OrderSet('1')/NetAmount` → `NetAmount`; `Items(ItemNo='10')/Quantity` → `Items.Quantity`).
-- Untargeted details → entry at `""` unless repeating the leading message. `/#TRANSIENT#` counts as no target.
+- Untargeted details → entry at `""` unless repeating the leading message. `/#TRANSIENT#` counts as no target. SAP Gateway's own remark "An exception was raised" (`/IWBEP/CX_…`, no target) next to a real message is left out.
 - Warnings/notes sent with an error are dropped.
 
 ## Server: store failures

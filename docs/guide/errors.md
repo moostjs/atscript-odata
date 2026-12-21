@@ -65,6 +65,7 @@ A `400` or `409` of the service is its answer to what the caller sent, worded fo
 - every message with a target is an entry at the field path its target maps to (`/OrderSet('1')/NetAmount` → `NetAmount`, `Items(ItemNo='10')/Quantity` → `Items.Quantity`), with the service's code;
 - a detail without a target is an entry at `""`, unless it repeats the leading message;
 - a pseudo target such as `/#TRANSIENT#` (written by SAP® Gateway and the v2 adapter of SAP CAP) counts as none;
+- SAP Gateway's own remark "An exception was raised" (code `/IWBEP/CX_…`) is left out when it comes with a real message;
 - warnings and notes sent along with an error are left out.
 
 ::: tip See it live
@@ -73,7 +74,7 @@ Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the brow
 
 ### Show the messages on a form
 
-`AsForm` takes a map of messages by field path. Messages without a path go to a banner:
+`AsForm` takes a map of messages by field path. A message without a path goes to a banner, the first one if there are several: it is the service's leading message.
 
 ```vue
 <script setup lang="ts">
@@ -92,7 +93,7 @@ async function save(data: unknown) {
     if (!(error instanceof ClientError)) throw error;
     for (const entry of error.errors) {
       if (entry.path) errors.value[entry.path] = entry.message;
-      else banner.value = entry.message;
+      else banner.value ??= entry.message;
     }
     banner.value ??= error.message;
   }

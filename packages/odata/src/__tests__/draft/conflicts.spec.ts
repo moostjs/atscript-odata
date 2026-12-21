@@ -73,6 +73,27 @@ describe("draft conflicts", () => {
     expect(draftLocked(answer, "Projects", "Mine").message).toBe("Mine");
   });
 
+  it("keeps the field messages of a 409, and says DRAFT_LOCKED where the service gives no code", () => {
+    const context = { model: cap(), entitySet: "Boards" };
+    const details = [{ message: "Card 7 is still open", code: "ZORD/8", target: "title" }];
+    const field = { path: "title", message: "Card 7 is still open", code: "ZORD/8" };
+    const refusal = { path: "", message: "The board cannot be deleted" };
+    const coded = refused(409, refusal.message, { code: "ZORD/7", details });
+    expect(dbFailureOf(draftLocked(coded, "Boards"), context)?.entries).toEqual([
+      { ...refusal, code: "ZORD/7" },
+      field,
+    ]);
+    const plain = refused(409, refusal.message, { details });
+    expect(dbFailureOf(draftLocked(plain, "Boards"), context)?.entries).toEqual([
+      { ...refusal, code: "DRAFT_LOCKED" },
+      field,
+    ]);
+    // A conflict worded here is one entry: the service's details are about something else.
+    expect(dbFailureOf(draftLocked(coded, "Boards", "Mine"), context)?.entries).toEqual([
+      { path: "", message: "Mine", code: "ZORD/7" },
+    ]);
+  });
+
   it("takes an activation's message targets to the written row's fields", () => {
     const projects = draftDescriptor(rap(), "Projects")!;
     const error = refused(400, "Enter a project name.", {

@@ -2,7 +2,7 @@ import { isODataValueError } from "../codec/errors";
 import { isDraftGone } from "../draft/conflicts";
 import { isODataQueryError, type ODataQueryError } from "../query/errors";
 import { isODataError, type ODataError } from "../transport/errors";
-import { isODataWriteError, type ODataWriteErrorCode } from "../write/errors";
+import { isODataWriteError, type ODataWriteError, type ODataWriteErrorCode } from "../write/errors";
 import { isChangesetFailure, writeFailureOf } from "../write/failures";
 import { isODataServiceError } from "./errors";
 import {
@@ -205,6 +205,24 @@ function serviceEntries(error: ODataMessages, context: ODataMessageContext): ODa
 }
 
 /**
+ * The entries of a draft conflict: the service's own refusal is reported as its other `409`s are
+ * ({@link serviceEntries}), with the conflict's message at `""` under `DRAFT_LOCKED` when the
+ * service gave no code. A conflict the engine words itself (an own draft kept, a draft another save
+ * replaced) is one entry; the code of a draft that is gone (a `404`) says nothing of the conflict.
+ */
+function conflictEntries(
+  error: ODataWriteError,
+  context: ODataMessageContext,
+): ODataDbFailureEntry[] {
+  const { message, code } = error;
+  const answer = isODataError(error.cause) && !isDraftGone(error.cause) ? error.cause : undefined;
+  const entry = { path: "", message, code: answer?.code ?? code };
+  if (answer?.message !== message) return [entry];
+  const entries = serviceEntries(answer, context);
+  return answer.code === undefined ? [entry, ...entries] : entries;
+}
+
+/**
  * The one mapping of the engine's failures both hosts answer with: the `DbError` a Moost server
  * throws (`toDbError` of `@atscript/db-odata`) and the `ClientError` the browser client throws
  * (status and body as moost-db answers that `DbError`). Both hosts answer such a failure with the
@@ -216,7 +234,7 @@ function serviceEntries(error: ODataMessages, context: ODataMessageContext): ODa
  * | ------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
  * | `ODataQueryError` `UNSUPPORTED_AGGREGATE`, `UNSUPPORTED_ON_V2`                 | `NOT_SUPPORTED` (400)         | one at the error's path                                                                 |
  * | `ODataWriteError` of `writeRefusal` (`NOT_INSERTABLE`, …), `CHANGESET_WITHOUT_BATCH` | `NOT_SUPPORTED` (400)   | one at `""`                                                                             |
- * | `ODataWriteError` `DRAFT_LOCKED` (a draft or lock blocks the write)            | `CONFLICT` (409)              | one at `""`, the service's code (else `DRAFT_LOCKED`)                                   |
+ * | `ODataWriteError` `DRAFT_LOCKED` (a draft or lock blocks the write)            | `CONFLICT` (409)              | as for `409`; one at `""` with `DRAFT_LOCKED` when the service gives no code            |
  * | the same, for a draft another save of the user replaced (`404`, `410`, `412`)  | `CONFLICT` (409)              | one at `""`, `DRAFT_LOCKED`                                                             |
  * | any other `ODataQueryError`                                                    | `INVALID_QUERY` (400)         | one: `UNKNOWN_FIELD`, `FIELD_NOT_PERMITTED` at the field, `UNKNOWN_RELATION` at `$with`, else the engine's code at the path |
  * | any other `ODataWriteError`                                                    | `INVALID_QUERY` (400)         | one at the payload path, the engine's code (`INVALID_VALUE`, …)                         |
@@ -265,14 +283,7 @@ export function dbFailureOf(
   }
   if (isODataWriteError(error)) {
     if (error.code === "DRAFT_LOCKED") {
-      // The service's code of its answer, as for any `409` (`serviceEntries`); that of a draft
-      // another save took away (a `404`) says nothing of the conflict.
-      const answer =
-        isODataError(error.cause) && !isDraftGone(error.cause) ? error.cause : undefined;
-      const code = answer?.code;
-      return failure("CONFLICT", error.message, [
-        { path: "", message: error.message, code: code ?? error.code },
-      ]);
+      return failure("CONFLICT", error.message, conflictEntries(error, context));
     }
     if (REFUSED_WRITES.has(error.code)) {
       return failure("NOT_SUPPORTED", error.message, [{ path: "", message: error.message }]);

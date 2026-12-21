@@ -128,6 +128,25 @@ describe("messageEntries", () => {
     ]);
   });
 
+  it("leaves out SAP Gateway's framework remark next to a real message, not where it is all there is", () => {
+    const remark = {
+      message: "An exception was raised",
+      code: "/IWBEP/CX_MGW_BUSI_EXCEPTION",
+      target: "",
+      severity: "error",
+    };
+    const real = { message: "Customer is blocked", code: "ZSD/012" };
+    expect(messageEntries({ ...real, details: [{ ...real }, remark] }, orders)).toEqual([]);
+    // One at a field, or one of several under a leading message that is such a remark itself, stays.
+    const atField = { ...remark, target: "CustomerId" };
+    expect(messageEntries({ ...real, details: [atField] }, orders)).toHaveLength(1);
+    const other = { ...remark, message: "Credit limit exceeded" };
+    const { target: _target, severity: _severity, ...leading } = remark;
+    expect(messageEntries({ ...leading, details: [remark, other] }, orders)).toEqual([
+      { path: "", message: "Credit limit exceeded", code: remark.code },
+    ]);
+  });
+
   it("gives every target its entry, and leaves out warnings and notes", () => {
     const entries = messageEntries(
       {
