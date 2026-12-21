@@ -11,7 +11,8 @@ import { isNamedError } from "../codec/errors";
  *   write (a root created through a NewAction, but SAP CAP's, a node with no way to its root)
  * - `DRAFT_LOCKED`: a draft or a lock of the service blocks the write of a draft-enabled set:
  *   another user's draft, or an own one under `draftLeftovers: "report"`. The message is the
- *   service's (or, for an own draft, its own); its `cause` the service's answer
+ *   service's (or, for an own draft, its own); its `cause` the service's answer. Also a write whose
+ *   draft another save of the same user replaced while it ran: check the record, it may be stored
  * - `UNSUPPORTED_DEEP_UPDATE`: an update or replace payload carries related entities
  * - `UNSUPPORTED_NAVIGATION`: the navigation cannot be written through (one inside a complex
  *   value)

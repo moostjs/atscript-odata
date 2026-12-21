@@ -52,12 +52,13 @@ Orders and their items are draft-enabled on the demo service. Save an [order](ht
 
 ## Conflicts and errors {#conflicts}
 
-| What happened                                    | Both hosts                                                                                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Someone else has a draft or a lock on the record | `409` `CONFLICT` with the service's message; its entry has the service's code, else `DRAFT_LOCKED`. Their draft is never touched. |
-| The row changed since the caller's version token | `409` `VERSION_MISMATCH`, as on any set                                                                                           |
-| Activate (or Prepare) refuses the save           | the service's messages at their fields, as any `400` ([Messages by field](./errors#messages-by-field))                            |
-| Your own draft of the record                     | discarded, and the save goes through: see [Your own drafts](#own-drafts)                                                          |
+| What happened                                        | Both hosts                                                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Someone else has a draft or a lock on the record     | `409` `CONFLICT` with the service's message; its entry has the service's code, else `DRAFT_LOCKED`. Their draft is never touched.                                                     |
+| Another save by the same user took this save's draft | `409` `CONFLICT` with the entry `DRAFT_LOCKED`: "Another save of this record replaced this one's draft. Check the record and save again." See [Two saves at once](#two-saves-at-once) |
+| The row changed since the caller's version token     | `409` `VERSION_MISMATCH`, as on any set                                                                                                                                               |
+| Activate (or Prepare) refuses the save               | the service's messages at their fields, as any `400` ([Messages by field](./errors#messages-by-field))                                                                                |
+| Your own draft of the record                         | discarded, and the save goes through: see [Your own drafts](#own-drafts)                                                                                                              |
 
 On a child row's write, a message about that row's field lands on that field. A message about the root or another row is a message about the written row.
 
@@ -69,12 +70,24 @@ When the service refuses a save (or a delete) because a draft of the record exis
 - **Another user's draft** is never touched, on either host, also after its lock has run out: the save is a `409` `CONFLICT` with the service's message.
 - **To keep the person's open work instead**, set `draftLeftovers: "report"` on the service: the browser client's registration, the Moost server's `createODataSpace`, or an engine you create. An own draft is then a conflict: "You have an unsaved draft of this record in another app."
 
+## Two saves at once {#two-saves-at-once}
+
+The service keeps one draft of a record per user. So when one user saves the same record twice at the same moment, the second save throws away the first one's draft. One engine saves the writes of one record one after the other, so a double-click is safe. It takes two engines: two browser tabs, or two instances of a Moost server that call the service with one technical user.
+
+Then this can happen:
+
+- **One of the two saves gets a `409` `CONFLICT`**: "Another save of this record replaced this one's draft. Check the record and save again." It can be the first or the second.
+- **Its changes may be stored all the same**, saved along with the other's. That's why the message says to check: a new child row you simply send again can end up there twice.
+- **Both can succeed**, and the record holds the changes of both.
+
+A version token on a root helps when one save is done before the other starts its Edit: the late one is a `409` `VERSION_MISMATCH`.
+
 ## Limits {#limits}
 
 - **No version check on child rows.** A child-row write opens its root's draft with `If-Match: *` (on OData v2, with none where the root declares no version token): the caller's token is the child row's, not the root's.
 - **One more read for a child row on OData v2.** Its draft is found through `SiblingEntity` first.
 - **Writes run one after another.** Several rows in one call (an array insert) go one by one, and a draft write never joins a `$batch` changeset: it runs alone once the batch has been answered, so it isn't atomic with the other writes in that batch. One engine also saves the writes of one record one after the other, so a double-click doesn't meet its own draft.
-- **Two saves of one record at the same time, by one user** (two Moost server instances sharing the service's user, or two browser tabs): the later one discards the earlier one's draft, and the earlier save fails with the service's error. Nothing is written half. One engine saves the writes of one record one after the other, so this needs two engines.
+- **Two saves of one record at the same time, by one user,** can meet each other's draft: see [Two saves at once](#two-saves-at-once).
 - **No long-lived drafts.** Editing across requests, autosave, resuming later and shared work in progress are your app's design, not the library's ([drafts as app data](/from-cap/atscript-db#drafts)).
 - **Some writes stay refused:** inserts of roots whose service names a NewAction, except SAP CAP on OData v4 (on v2, its metadata can't be told apart from an SAP system's); child rows with no way to their root; inserts of child rows without one foreign key to their parent; inserts of the one child row a parent holds (the service creates it); child rows whose composition parents lead to another root than the one they are activated through (`Common.DraftActivationVia`). Such a write is refused before any request, `400` `NOT_SUPPORTED` with the reason, and `crud` doesn't offer it.
 - **SAP CAP over OData v2: no child-row inserts.** Its v2 metadata names no foreign key from a child row to its parent, so child rows can be changed and deleted there, not created. On OData v4 they can.
@@ -108,7 +121,7 @@ POST  OrderSetActivation?OrderId='4500000001'&DraftUUID=guid'<the draft's>'&IsAc
 
 - Write to a draft-enabled set as to any other — don't call Edit or Activate yourself: they aren't generated.
 - Carry the row's `__etag` into a root's updates — a child row's write has no version check either way.
-- Show a `409` `CONFLICT` as "someone is editing this record" — don't retry it in a loop: the draft belongs to someone.
+- Show a `409` `CONFLICT` with the message it carries — don't retry it in a loop: the draft belongs to someone, or the changes are stored already.
 - Set `draftLeftovers: "report"` where people keep drafts open in SAP Fiori apps and want them kept — by default a save drops the user's own open draft.
 - Give a new child row its parent's foreign key — the insert goes through that parent's draft.
 - Serve SAP CAP as OData v4 where you can — its v2 adapter's metadata lets child rows be changed but not created.

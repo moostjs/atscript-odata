@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { draftDescriptor, OWN_DRAFT_MESSAGE } from "../../draft";
+import { DRAFT_REPLACED_MESSAGE } from "../../draft/conflicts";
 import { draftChange, draftCreate, draftRemove } from "../../draft/flows";
 import type { ODataResponse } from "../../protocol";
 import { ODataError } from "../../transport";
 import { VOCABULARY } from "../../edm/names";
-import { isODataWriteError } from "../../write";
+import { isODataWriteError, writeFailureOf } from "../../write";
 import { rejection } from "../service/helpers";
 import {
   BOARD,
@@ -332,18 +333,95 @@ describe("draft flows: a RAP node", () => {
     ]);
   });
 
-  it("discards the root's draft when the node's step fails", async () => {
+  it("reports a node that is gone as the service does, and discards the root's draft", async () => {
     const flow = fakeFlow(RAP, [
       ok({ ProjectUUID: PROJECT }),
       ok(project(PROJECT, false)),
+      refused(404, "Not found"),
       refused(404, "Not found"),
       noContent(),
     ]);
     const error = await rejection(() =>
       draftRemove(flow.context, tasks(), { TaskUUID: TASK }, undefined),
     );
-    expect(error).toMatchObject({ status: 404 });
-    expect(flow.sent.at(-1)).toBe(`POST ${DRAFT_AT}/${NS}.Discard [*] {}`);
+    expect(error).toMatchObject({ name: "ODataError", status: 404 });
+    expect(flow.sent.slice(-2)).toEqual([
+      `GET ${taskAt}?$select=TaskUUID`,
+      `POST ${DRAFT_AT}/${NS}.Discard [*] {}`,
+    ]);
+    flow.done();
+  });
+
+  it("reports a node whose saved row is there as a conflict: its draft was replaced", async () => {
+    const flow = fakeFlow(RAP, [
+      ok({ ProjectUUID: PROJECT }),
+      ok(project(PROJECT, false)),
+      refused(404, "Not found"),
+      ok({ TaskUUID: TASK }),
+      noContent(),
+    ]);
+    const error = await rejection(() =>
+      draftChange(flow.context, tasks(), { TaskUUID: TASK }, { Done: true }, "update", undefined),
+    );
+    expect(error).toMatchObject({
+      code: "DRAFT_LOCKED",
+      message: DRAFT_REPLACED_MESSAGE,
+      path: "Tasks",
+    });
+    flow.done();
+  });
+});
+
+describe("draft flows: another save of the same user replaced the draft", () => {
+  const taken = { code: "DRAFT_LOCKED", message: DRAFT_REPLACED_MESSAGE, path: "Boards" };
+  const steps = () => [
+    ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
+    ok({}),
+    ok(board(false)),
+    ok(board(true)),
+  ];
+
+  it("is a conflict at every step after Edit, never a missing row", async () => {
+    for (const status of [404, 410, 412]) {
+      for (const failing of [1, 2, 3]) {
+        const gone = refused(status, "Not Found", { ifMatch: "*" });
+        // The discard finds no draft either: nothing to tell the host.
+        const replies = [...steps().slice(0, failing), gone, refused(404, "Not Found")];
+        const flow = fakeFlow(CAP, replies);
+        const error = await rejection(() =>
+          draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+        );
+        expect(error).toMatchObject(taken);
+        expect((error as Error).cause).toMatchObject({ status, message: "Not Found" });
+        expect(writeFailureOf(error)).toBeUndefined();
+        expect(flow.sent.at(-1)).toBe(`DELETE ${BOARD_DRAFT} [*]`);
+        expect(flow.discardFailures).toEqual([]);
+        flow.done();
+      }
+    }
+  });
+
+  it("keeps a missing row's 404 of Edit", async () => {
+    const flow = fakeFlow(CAP, [refused(404, "Not Found")]);
+    const error = await rejection(() =>
+      draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+    );
+    expect(writeFailureOf(error)).toBe("not-found");
+  });
+
+  it("is a conflict for a new child row the other save already stored", async () => {
+    const flow = fakeFlow(CAP, [
+      ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
+      ok({ ID: CARD, board_ID: BOARD, IsActiveEntity: false }, {}, 201),
+      refused(404, "Not Found"),
+      refused(404, "Not Found"),
+    ]);
+    const cards = draftDescriptor(CAP.model(), "Cards")!;
+    const error = await rejection(() =>
+      draftCreate(flow.context, cards, { board_ID: BOARD, text: "C" }),
+    );
+    expect(error).toMatchObject({ ...taken, path: "Cards" });
+    flow.done();
   });
 });
 

@@ -234,6 +234,16 @@ export function siblingStep(
   };
 }
 
+/** Reads the saved row of `written` by its app key, for whether it exists: its key alone. */
+export function activeRowStep(
+  written: DraftDescriptor,
+  key: Record<string, unknown>,
+  context: StepContext,
+): ODataRequest {
+  const select = Object.keys(key).join(",");
+  return { method: "GET", path: pathOf(written.set, key, context), query: [["$select", select]] };
+}
+
 /** Reads the `DraftAdministrativeData` of the root's active entity: who holds its draft, since when. */
 export function administrationStep(
   root: DraftDescriptor,

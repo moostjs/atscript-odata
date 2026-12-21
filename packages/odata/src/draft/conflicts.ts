@@ -11,7 +11,8 @@ import { appKey } from "./keys";
 
 /**
  * What the service's answers to the draft steps mean for the caller: a draft or lock that blocks
- * the write becomes `ODataWriteError` `DRAFT_LOCKED` (both hosts answer it `CONFLICT`, `409`), and
+ * the write, and a draft another save took away while this one ran, become `ODataWriteError`
+ * `DRAFT_LOCKED` (both hosts answer it `CONFLICT`, `409`), and
  * the targets of an activation's messages are taken to the row the caller wrote, so the existing
  * message mapping (`messageEntries`) puts them at its fields.
  */
@@ -42,6 +43,29 @@ export function draftLocked(
     path: entitySet,
     cause: error,
   });
+}
+
+/** What a save is told whose draft another save of the same user replaced, activated or discarded. */
+export const DRAFT_REPLACED_MESSAGE =
+  "Another save of this record replaced this one's draft. Check the record and save again.";
+
+/**
+ * Whether a step on the draft Edit made says there is no such draft any more (`404`, `410`, or
+ * `412` to its `If-Match: *`): on OData v4 all drafts of a row share one key, and another save of
+ * the same user, sent by another engine, discarded or activated this one's.
+ */
+export function isDraftGone(error: unknown): boolean {
+  if (!isODataError(error) || error.kind !== "http") return false;
+  return error.status === 404 || error.status === 410 || error.status === 412;
+}
+
+/**
+ * The failure of a step after Edit: a draft that is gone ({@link isDraftGone}) is a conflict, not a
+ * missing row. The write may be stored all the same: the other save can have activated it.
+ */
+export function draftReplaced(error: unknown, entitySet: string): unknown {
+  if (!isODataError(error) || !isDraftGone(error)) return error;
+  return draftLocked(error, entitySet, DRAFT_REPLACED_MESSAGE);
 }
 
 /**

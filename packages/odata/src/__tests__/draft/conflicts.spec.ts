@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { draftDescriptor } from "../../draft";
-import { draftLocked, isDraftConflict, retargeted } from "../../draft/conflicts";
+import {
+  DRAFT_REPLACED_MESSAGE,
+  draftLocked,
+  draftReplaced,
+  isDraftConflict,
+  retargeted,
+} from "../../draft/conflicts";
 import { dbFailureOf } from "../../service/db-failure";
 import { isODataWriteError } from "../../write";
 import type { ODataError } from "../../transport";
@@ -31,6 +37,20 @@ describe("draft conflicts", () => {
     ).toBe(false);
     expect(isDraftConflict(refused(412, "Precondition failed"))).toBe(false);
     expect(isDraftConflict(new Error("x"))).toBe(false);
+  });
+
+  it("answers a draft another save replaced as a 409 that says so, not with the 404's code", () => {
+    const gone = refused(404, "Not Found", { code: "404" });
+    const error = draftReplaced(gone, "Projects");
+    expect(dbFailureOf(error)).toEqual({
+      code: "CONFLICT",
+      status: 409,
+      message: DRAFT_REPLACED_MESSAGE,
+      entries: [{ path: "", message: DRAFT_REPLACED_MESSAGE, code: "DRAFT_LOCKED" }],
+    });
+    // Any other refusal of a step stays the service's.
+    const refusal = refused(400, "Bad budget");
+    expect(draftReplaced(refusal, "Projects")).toBe(refusal);
   });
 
   it("answers DRAFT_LOCKED as both hosts answer a conflict: 409 with the service's message and code", () => {
