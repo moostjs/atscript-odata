@@ -104,6 +104,8 @@ const FILTER_RESTRICTIONS: Record<string, FilterRestriction> = {
   interval: "interval",
   SingleValue: "single-value",
   MultiValue: "multi-value",
+  // As SAP RAP's value-help services write it.
+  Multivalue: "multi-value",
   SingleRange: "interval",
 };
 

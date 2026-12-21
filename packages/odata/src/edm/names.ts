@@ -46,6 +46,8 @@ const WELL_KNOWN_ALIASES: Record<string, string> = {
   Offline: "com.sap.vocabularies.Offline.v1",
   SAP__core: VOCABULARY.Core,
   SAP__capabilities: VOCABULARY.Capabilities,
+  // As SAP RAP's value-help services write it.
+  SAP__capabilties: VOCABULARY.Capabilities,
   SAP__measures: VOCABULARY.Measures,
   SAP__aggregation: VOCABULARY.Aggregation,
   SAP__validation: VOCABULARY.Validation,

@@ -359,6 +359,42 @@ describe("alias resolution", () => {
     });
   });
 
+  it("reads the capabilities as RAP's value-help services misspell them", () => {
+    const model = parseMetadata(`
+      <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+        <edmx:DataServices>
+          <Schema Namespace="n" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="T">
+              <Key><PropertyRef Name="Code"/></Key>
+              <Property Name="Code" Type="Edm.String" Nullable="false"/>
+            </EntityType>
+            <EntityContainer Name="C"><EntitySet Name="Ts" EntityType="n.T"/></EntityContainer>
+            <Annotations Target="n.C/Ts">
+              <Annotation Term="SAP__capabilties.InsertRestrictions">
+                <Record><PropertyValue Property="Insertable" Bool="false"/></Record>
+              </Annotation>
+              <Annotation Term="SAP__capabilties.FilterRestrictions">
+                <Record>
+                  <PropertyValue Property="FilterExpressionRestrictions">
+                    <Collection>
+                      <Record>
+                        <PropertyValue Property="Property" PropertyPath="Code"/>
+                        <PropertyValue Property="AllowedExpressions" String="Multivalue"/>
+                      </Record>
+                    </Collection>
+                  </PropertyValue>
+                </Record>
+              </Annotation>
+            </Annotations>
+          </Schema>
+        </edmx:DataServices>
+      </edmx:Edmx>`);
+    const set = model.entitySets.Ts!;
+    expect(set.capabilities.insertable).toBe(false);
+    expect(set.capabilities.filterRestrictions).toEqual({ Code: "multi-value" });
+    expect(set.annotations).toEqual({});
+  });
+
   it("resolves v2 aliases declared by edmx:Reference/Include and by Using", () => {
     const model = parseMetadata(`
       <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx">
