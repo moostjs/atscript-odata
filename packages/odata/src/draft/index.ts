@@ -70,7 +70,8 @@ export interface DraftWritesOptions {
 
 /**
  * How long a discard may take. It goes out with the call's session and headers but not its
- * signal: a call that aborted or ran out of time after Edit still leaves no draft behind.
+ * signal: a call that aborted or ran out of time after Edit, or while Edit ran, still leaves no
+ * draft behind.
  */
 const DISCARD_TIMEOUT = 10_000;
 

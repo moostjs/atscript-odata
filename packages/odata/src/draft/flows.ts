@@ -1,5 +1,6 @@
 import { decodeEntity, decodeValue, keyProperties, ODataValueError, readEntity } from "../codec";
 import type { ODataMessage, ODataRequest, ODataResponse } from "../protocol";
+import { isODataError } from "../transport/errors";
 import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
 import { ODataWriteError } from "../write/errors";
 import { isNotFoundError } from "../write/failures";
@@ -41,7 +42,8 @@ import * as steps from "./steps";
  * - A step on the draft carries `If-Match` as the descriptor's `draftMatch` says; a `DELETE` of a
  *   draft always `*`.
  * - A failure once a draft exists discards it (the root's `DiscardAction`, else `DELETE` on its
- *   key) and reports the failure; a discard that fails too is handed to `onDiscardFailure`.
+ *   key) and reports the failure; a discard that fails too is handed to `onDiscardFailure`. So does
+ *   an Edit whose answer never came, where own drafts are discarded and the draft's key is known.
  * - An Edit or a root's `DELETE` refused because a draft or a lock exists is judged by the host's
  *   strategy: an own draft discarded and the request sent again, once (`discard`, the default),
  *   else a conflict (`DRAFT_LOCKED`); another user's draft is always a conflict.
@@ -187,6 +189,24 @@ async function sendPastLeftover(
   }
 }
 
+/**
+ * After an Edit whose answer never came (aborted, timed out, the connection lost): the service may
+ * have made the draft all the same, which would lock out everyone else. Discards it where the host
+ * discards own drafts and the draft's key is known without the answer; whether there was one, and
+ * whether this went through, is nobody's concern.
+ */
+async function discardUnanswered(
+  context: DraftFlowContext,
+  root: DraftDescriptor,
+  key: Record<string, unknown>,
+  error: unknown,
+): Promise<void> {
+  const unanswered = isODataError(error) && (error.kind === "aborted" || error.kind === "network");
+  const draft = derivedDraftKey(root, key);
+  if (!unanswered || !draft || !context.leftovers.judge({ createdByMe: true }).discard) return;
+  await context.sendDiscard(steps.discardStep(root, draft, context)).catch(() => undefined);
+}
+
 /** Sends Edit of the root's active entity (past an own draft); resolves with its draft's key. */
 async function edit(
   context: DraftFlowContext,
@@ -195,7 +215,12 @@ async function edit(
   request: ODataRequest,
   written: string,
 ): Promise<Record<string, unknown>> {
-  const edited = await sendPastLeftover(context, root, key, request, written);
+  const edited = await sendPastLeftover(context, root, key, request, written).catch(
+    async (error: unknown) => {
+      await discardUnanswered(context, root, key, error);
+      throw error;
+    },
+  );
   const draft =
     answerKey(context, edited, root.entityType) ??
     (await draftOf(context, root, key).catch(() => undefined));

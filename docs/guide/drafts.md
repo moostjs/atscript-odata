@@ -21,7 +21,7 @@ POST  OrderSet(OrderId='4500000001',IsActiveEntity=false)/<ns>.Prepare
 POST  OrderSet(OrderId='4500000001',IsActiveEntity=false)/<ns>.Activate  the draft becomes the saved row
 ```
 
-If a step fails once the draft exists, the draft is discarded and you get that step's error. The browser client and a [Moost server](./atscript-primer#moost) work the same way.
+If a step fails once the draft exists, the draft is discarded and you get that step's error. A save that is aborted or times out clears its draft too. When that happens before Edit is answered, the draft can be cleared on OData v4 only (on v2 just the answer names it), and not under [`draftLeftovers: "report"`](#own-drafts): there it stays until your next save discards it or the service removes it. The browser client and a [Moost server](./atscript-primer#moost) work the same way.
 
 ::: tip See it live
 Orders and their items are draft-enabled on the demo service. Save an [order](https://browser.demo.odata.atscript.dev/orders/1091) in the browser app with the network tab open: the save goes out as Edit, `PATCH`, Prepare and Activate. The app's code has no draft in it. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue).

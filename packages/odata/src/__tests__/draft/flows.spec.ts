@@ -21,6 +21,7 @@ import {
   PROJECT,
   RAP,
   refused,
+  SADL,
   TASK,
 } from "./helpers";
 
@@ -369,6 +370,50 @@ describe("draft flows: a RAP node", () => {
       path: "Tasks",
     });
     flow.done();
+  });
+});
+
+describe("draft flows: an Edit without an answer", () => {
+  const lost = (kind: "aborted" | "network" | "http") =>
+    new ODataError({ kind, status: 0, message: kind, request: { method: "POST", url: "x" } });
+  const save = (flow: ReturnType<typeof fakeFlow>) =>
+    rejection(() =>
+      draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+    );
+
+  it("discards the draft it may have made, and reports the call's own failure", async () => {
+    for (const kind of ["aborted", "network"] as const) {
+      for (const answer of [noContent(), refused(404, "Not Found"), refused(403, "Not yours")]) {
+        const failure = lost(kind);
+        const flow = fakeFlow(CAP, [failure, answer]);
+        expect(await save(flow)).toBe(failure);
+        expect(flow.sent.at(-1)).toBe(`DELETE ${BOARD_DRAFT} [*]`);
+        expect(flow.discardFailures).toEqual([]);
+        flow.done();
+      }
+    }
+  });
+
+  it("leaves it where own drafts are kept, where its key is not known, and after a refusal", async () => {
+    const kept = fakeFlow(CAP, [lost("aborted")], { leftovers: "report" });
+    expect(await save(kept)).toMatchObject({ kind: "aborted" });
+    expect(kept.sent).toHaveLength(1);
+    const refusal = fakeFlow(CAP, [refused(400, "No")]);
+    await save(refusal);
+    expect(refusal.sent).toHaveLength(1);
+    const voyages = draftDescriptor(SADL.model(), "ZC_VoyageTP")!;
+    const answered = fakeFlow(SADL, [lost("aborted")]);
+    await rejection(() =>
+      draftChange(
+        answered.context,
+        voyages,
+        { VoyageID: "1" },
+        { Title: "T" },
+        "update",
+        undefined,
+      ),
+    );
+    expect(answered.sent).toHaveLength(1);
   });
 });
 
