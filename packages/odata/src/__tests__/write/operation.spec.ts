@@ -87,6 +87,14 @@ describe("v4 functions", () => {
         STD_V4,
       ).path,
     ).toBe("TopCustomers(count=3,region=null)");
+    // A nullable one left out is null: without it the URL would call another overload.
+    expect(
+      buildOperationRequest(
+        { operation: "TopCustomers", parameters: { count: 3, region: undefined } },
+        model,
+        STD_V4,
+      ).path,
+    ).toBe("TopCustomers(count=3,region=null)");
     const missing = writeError(() =>
       planOperation({ operation: "TopCustomers", parameters: { region: "EU" } }, model, STD_V4),
     );
@@ -185,7 +193,7 @@ describe("v4 functions", () => {
         model,
         STD_V4,
       ).path,
-    ).toBe("GetNearestAirport(lat=1,lon=2,codes=null)");
+    ).toBe("GetNearestAirport(lat=1,lon=2,around=null,codes=null)");
   });
 });
 

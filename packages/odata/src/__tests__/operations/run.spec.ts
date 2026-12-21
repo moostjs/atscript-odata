@@ -764,7 +764,7 @@ describe("runOperation with the verdicts of a Moost server's connection", () => 
     await runOperation(connection, { operation: "CountOpen" });
     expect(calls.map((c) => c.url)).toEqual([
       "Orders(OrderId='1')/demo.sales.preview()",
-      "CountOpen()",
+      "CountOpen(since=null)",
     ]);
   });
 });
