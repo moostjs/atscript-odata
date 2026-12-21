@@ -12,11 +12,8 @@ import { mergeValueHelps, valueHelpReferences, type ValueHelpDocument } from "..
 import { buildServiceTypes, buildTypes, type BuiltTypes } from "../emit/build-types";
 import { planService } from "../emit/plan";
 import type { ServicePlan } from "../emit/types";
-import {
-  createODataService,
-  readMetadataDocument,
-  readValueHelpDocuments,
-} from "../service/service";
+import { readMetadataDocument, readValueHelpDocuments } from "../service/connect";
+import { createODataService } from "../service/service";
 import type { ODataConnectOptions, ODataService } from "../service/types";
 import {
   operationsDrift,
@@ -27,7 +24,7 @@ import type { ODataSendInit } from "../transport";
 import { failure } from "../transport/exchange";
 import { waitFor } from "../transport/transport";
 import { digestOf, metadataDigest } from "./digest";
-import { driftMessage, driftOf, isNoDrift, type ODataDrift } from "./drift";
+import { driftMessage, driftOf, isNoDrift, noDrift, type ODataDrift } from "./drift";
 import {
   copyEntries,
   overlayEntries,
@@ -36,6 +33,7 @@ import {
   type DroppedEntry,
   type OverlayEntry,
 } from "./overlay";
+import { keepSavedValueHelps, takenAsSaved, unreadableDocuments } from "./saved-value-helps";
 
 type Node = TAtscriptAnnotatedType;
 
@@ -98,7 +96,8 @@ export interface ODataConnection {
   readonly fast: boolean;
   /**
    * What the live metadata changed against the saved one: on the slow path over a generated
-   * module, when the source was given `onDrift`.
+   * module, when the source was given `onDrift`; on the fast path only when a value-help document
+   * could not be read (`unreadable`).
    */
   readonly drift?: ODataDrift;
   /**
@@ -279,7 +278,9 @@ function rebaseCopy(binding: Binding, copy: Node, view: Node): void {
  * value-help documents (in `language`), then:
  *
  * - **fast path**: every document has the digest the saved model records (`model.build`), and
- *   every reference the build could not read still cannot be read. The engine runs on the saved
+ *   every reference the build could not read still cannot be read. A value-help document the build
+ *   read that fails twice for a passing reason (no answer, `408`, `429`, `5xx`) counts as
+ *   unchanged. The engine runs on the saved
  *   model; the generated classes stay as compiled.
  * - **slow path** otherwise: the live documents are parsed and planned as at build time, the
  *   changes the app's `annotate` blocks made to the generated classes are taken, the classes are
@@ -330,26 +331,30 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
       readValueHelpDocuments(reading, references, init),
     ]);
     const digest = build && metadataDigest(xml);
+    const asSaved = build ? takenAsSaved(documents, build) : new Set<string>();
+    const digestOfRead = (reference: string, document: ValueHelpDocument | undefined) =>
+      asSaved.has(reference) ? build!.valueHelps[reference] : digestOf(document);
     const fast =
       !!build &&
       digest === build.metadata &&
       references.every(
-        (reference) => digestOf(documents[reference]) === build.valueHelps[reference],
+        (reference) =>
+          digestOfRead(reference, documents[reference]) === build.valueHelps[reference],
       );
 
     let model: ServiceModel;
-    let allDocuments: Documents = documents;
+    /** The documents the live service references. */
+    let used: Documents = documents;
     if (fast) {
       model = saved!;
     } else {
       const live = parseMetadata(xml, { onWarning });
       const wanted = valueHelpReferences(live);
       const missing = wanted.filter((reference) => !Object.hasOwn(documents, reference));
-      allDocuments = { ...documents, ...(await readValueHelpDocuments(reading, missing, init)) };
-      model = mergeValueHelps(
-        live,
-        Object.fromEntries(wanted.map((reference) => [reference, allDocuments[reference]])),
-      );
+      const all = { ...documents, ...(await readValueHelpDocuments(reading, missing, init)) };
+      used = Object.fromEntries(wanted.map((reference) => [reference, all[reference]]));
+      model = mergeValueHelps(live, used);
+      if (saved) keepSavedValueHelps(model, saved, asSaved);
     }
 
     if (!compiled) {
@@ -359,9 +364,9 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
 
     const key = JSON.stringify([
       digest,
-      Object.keys(allDocuments)
+      Object.keys(used)
         .toSorted()
-        .map((reference) => [reference, digestOf(allDocuments[reference])]),
+        .map((reference) => [reference, digestOfRead(reference, used[reference])]),
     ]);
     let binding = bindings.get(compiled);
     if (binding && binding.key !== key) {
@@ -376,14 +381,14 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
       bindings.set(compiled, binding);
     }
     // Each source with `onDrift` gets the report, also over a module another source bound.
-    const result = withService(binding);
+    const result = withService(binding, unreadableDocuments(used, build!, asSaved));
     if (onDrift && result.drift && !isNoDrift(result.drift)) {
       onDrift(result.drift, driftMessage(name!, result.drift));
     }
     return result;
   }
 
-  function withService(binding: Binding): ODataConnection {
+  function withService(binding: Binding, unreadable: string[]): ODataConnection {
     const { plan, savedPlan, dropped } = binding;
     let judged: Record<string, ODataOperationVerdict> | undefined;
     let drift: ODataDrift | undefined;
@@ -396,6 +401,7 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
         if (judged) drift = { ...drift, operations: operationsDrift(judged, savedPlan, plan) };
       }
     }
+    if (onDrift && unreadable.length > 0) drift = { ...(drift ?? noDrift()), unreadable };
     const refusals = judged
       ? Object.fromEntries(Object.entries(judged).filter(([, v]) => v.verdict !== "compatible"))
       : undefined;

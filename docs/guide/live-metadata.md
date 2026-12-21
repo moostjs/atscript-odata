@@ -43,12 +43,14 @@ odataPlugin({
 
 On connect a host reads `$metadata` and every value-help document the build recorded, all at once. It compares them with the model module's `model.build`: what the plugin built from (the service name, `entitySets`, `language`, and a digest of each document). You never write `model.build`.
 
-| The live documents                                                                                    | Path                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every document has the saved digest, and every document the build could not read still cannot be read | **Fast**: nothing is parsed or rebuilt. The compiled classes are used as they are.                                                                                                     |
-| Anything else                                                                                         | **Slow**: the live documents are parsed and planned as at build time, the generated classes are rebuilt in place, and the changes of your `annotate` blocks are written on them again. |
+| The live documents                                                                                                            | Path                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every document has the saved digest, and every document the build could not read still cannot be read                         | **Fast**: nothing is parsed or rebuilt. The compiled classes are used as they are.                                                                                                     |
+| Every document as above, but for value-help documents that failed twice for a passing reason (no answer, `408`, `429`, `5xx`) | **Fast** too: such a document counts as unchanged, its fields keep the saved value help                                                                                                |
+| Anything else                                                                                                                 | **Slow**: the live documents are parsed and planned as at build time, the generated classes are rebuilt in place, and the changes of your `annotate` blocks are written on them again. |
 
 - **What counts as a difference.** Line ends, a byte order mark and whitespace between tags do not: a file a browser saved, or one checked out with other line ends, takes the fast path. Every other difference does.
+- **A busy service does not cost you a picker.** A value-help document that fails for a passing reason (no answer, `408`, `429`, `5xx`) is read once more. If that fails too, the host takes the saved one as unchanged, and the Moost server's [drift report](#drift-report) says why. After a refusal (`401`, `403`) or a `404` the document's fields have no value help until the next connect. A document the build has not saved has nothing to fall back to: its fields have no value help either.
 - **Labels are live.** A label that changed is used as it is; the drift report does not list it.
 - **One read per host.** All callers share it. A failed read is not kept: the browser reads again with the next call, the server does not start. What each host reports is listed in [Errors](./errors#at-a-glance).
 - **The server reads once, at start.** Restart it to pick up a changed service. The browser reads on every page load.
@@ -80,7 +82,8 @@ The report lists:
 - properties added and removed;
 - changes of a property's type, optionality or other non-text annotations (`Order.Name: expect.maxLength 40 → 60`);
 - changes of your `annotate` blocks that could not be carried over, with their path and keys;
-- operations added, removed and incompatible with the build, with the reason (`ReleaseOrder: parameter Note Edm.String → Edm.Int32`).
+- operations added, removed and incompatible with the build, with the reason (`ReleaseOrder: parameter Note Edm.String → Edm.Int32`);
+- value-help documents that could not be read, with the reason and what became of their fields (`…/$metadata: HTTP 503: Service Unavailable (the saved one is used)`). This one is reported also when nothing else differs. A document the build did not have either is not listed.
 
 The server keeps running on the live model: validation and `/meta` follow it. An entity set gone live answers `404`, a write the live service no longer allows is refused (see [Moost Server](./server#sets-gone-or-changed-live)), and an operation removed or changed against the build answers `404` or `500` (see [Operations](./operations#when-the-service-changes)). Regenerate the models to build against the live service.
 

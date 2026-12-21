@@ -23,6 +23,14 @@ export interface ODataDrift {
    * `Order.Name: expect.maxLength 40 → 60`.
    */
   changed: string[];
+  /**
+   * The value-help documents that could not be read, with the reason and what became of their
+   * fields: `../vh/$metadata: HTTP 503 … (the saved one is used)` after a passing failure (no
+   * answer, `408`, `429`, `5xx`), `(its fields have no value help)` after any other, or when the
+   * build did not read the document. Absent when every one was read, or was not at build time
+   * either.
+   */
+  unreadable?: string[];
   /** The app's `annotate` changes that could not be carried over: their path and keys. */
   dropped: string[];
   /**
@@ -34,6 +42,8 @@ export interface ODataDrift {
    */
   operations?: { added: string[]; removed: string[]; incompatible: string[] };
 }
+
+const UNREADABLE = "value-help document(s) that could not be read";
 
 /** Every list of the drift, with what its items are, in the order a message names them. */
 function sections(drift: ODataDrift): [what: string, items: string[]][] {
@@ -48,12 +58,24 @@ function sections(drift: ODataDrift): [what: string, items: string[]][] {
     ["operation(s) gone", drift.operations?.removed ?? []],
     ["operation(s) changed incompatibly", drift.operations?.incompatible ?? []],
     ["operation(s) added", drift.operations?.added ?? []],
+    [UNREADABLE, drift.unreadable ?? []],
   ];
 }
 
 /** Whether the drift holds nothing. */
 export function isNoDrift(drift: ODataDrift): boolean {
   return sections(drift).every(([, items]) => items.length === 0);
+}
+
+/** A drift that holds nothing. */
+export function noDrift(): ODataDrift {
+  return {
+    entitySets: { added: [], removed: [] },
+    writes: [],
+    properties: { added: [], removed: [] },
+    changed: [],
+    dropped: [],
+  };
 }
 
 /** The entity set an interface is the table of, as `Set` or `<value-help service>/Set`. */
@@ -148,13 +170,11 @@ export function driftOf(
   const before = sets(saved.plan);
   const after = sets(live.plan);
   const drift: ODataDrift = {
+    ...noDrift(),
     entitySets: {
       added: [...after].filter((set) => !before.has(set)),
       removed: [...before].filter((set) => !after.has(set)),
     },
-    writes: [],
-    properties: { added: [], removed: [] },
-    changed: [],
     dropped,
   };
   for (const set of before) {
@@ -187,6 +207,7 @@ export function driftOf(
 /** The drift as one message for a log: what changed, at most `lines` details. */
 export function driftMessage(service: string, drift: ODataDrift, lines = 12): string {
   const parts = sections(drift);
+  const differs = parts.some(([what, items]) => what !== UNREADABLE && items.length > 0);
   const summary = parts
     .filter(([, items]) => items.length > 0)
     .map(([what, items]) => `${items.length} ${what}`)
@@ -195,8 +216,10 @@ export function driftMessage(service: string, drift: ODataDrift, lines = 12): st
   const shown = details.slice(0, lines).map((line) => `  - ${line}`);
   if (details.length > lines) shown.push(`  - and ${details.length - lines} more`);
   return [
-    `OData service "${service}": the live $metadata differs from the saved one (${summary}). ` +
-      "The app runs on the live one; regenerate the models to build against it.",
+    differs
+      ? `OData service "${service}": the live $metadata differs from the saved one (${summary}). ` +
+        "The app runs on the live one; regenerate the models to build against it."
+      : `OData service "${service}": ${summary}.`,
     ...shown,
   ].join("\n");
 }

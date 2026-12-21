@@ -2,7 +2,7 @@ import { existsSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { valueHelpTarget } from "../edm/value-help";
-import { readServiceDocuments } from "../service/service";
+import { readServiceDocuments } from "../service/connect";
 import type { ODataServiceTransportOptions } from "../service/types";
 import { toQueryPairs } from "../transport/url";
 import { writeIfChanged } from "./generate";

@@ -248,6 +248,32 @@ describe("connectODataService with value-help references", () => {
     );
   });
 
+  it("reads the documents that failed in passing once more, after the others", async () => {
+    const counts = new Map<string, number>();
+    const net = scriptedFetch(
+      ...Array.from({ length: 11 }, () => (call: RecordedCall) => {
+        const n = (counts.get(call.url) ?? 0) + 1;
+        counts.set(call.url, n);
+        if (n === 1 && call.url.includes(".country'")) {
+          return text("Slow down", "text/plain", { status: 429 });
+        }
+        if (call.url.includes("zdemo_status_vh")) throw new TypeError("fetch failed");
+        return route(call);
+      }),
+    );
+    const { model } = await connectODataService({
+      baseUrl: ROOT,
+      fetch: net.fetch,
+      query: { "sap-client": "100" },
+    });
+    // The two failures again, last; the 404 of Carrier's document is not asked for twice.
+    expect(net.calls.slice(-2).map((call) => counts.get(call.url))).toEqual([2, 2]);
+    expect([...counts.values()].filter((n) => n > 1)).toEqual([2, 2]);
+    const { Country, Status } = model.entityTypes[`${ORDERS_NS}.OrderType`]!.properties;
+    expect(Country!.valueLists).toHaveLength(1);
+    expect(Status!.valueListReferenceProblem).toMatch(/could not be read: Network error/);
+  });
+
   it("fails when the caller aborts while the documents are read", async () => {
     const controller = new AbortController();
     const net = scriptedFetch(

@@ -17,7 +17,8 @@ export {
   type ODataMessageEntry,
   type ODataMessages,
 } from "./messages";
-export { connectODataService, createODataService } from "./service";
+export { connectODataService } from "./connect";
+export { createODataService } from "./service";
 export { batchAvailable, sendEach, type ODataEachTarget } from "./batch";
 export {
   DEFAULT_MAX_PAGES,

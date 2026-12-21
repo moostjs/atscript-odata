@@ -90,7 +90,7 @@ Every option of [`ODataConnectOptions`](#odataconnectoptions) (`baseUrl`, `query
 | `model`    | The `model` export of the generated `*.model.gen.ts`. Its `build` record is what the live documents are compared with.                                                                                                                                                                                                                                                                                                                      |
 | `types`    | The generated `.as` module, whole. Import the app's own `annotate` modules before connecting: their changes are carried over to the live classes.                                                                                                                                                                                                                                                                                           |
 | `copies`   | Every `annotate X as Y` copy of a generated declaration that annotates properties. A copy without property entries follows X by itself. See [Your annotate blocks](/guide/live-metadata#your-annotate-blocks).                                                                                                                                                                                                                              |
-| `onDrift`  | Asks for the drift report: called once on the slow path, unless the drift holds nothing. `message` is [`driftMessage`](#driftmessage) of the drift. Without it no drift is computed and nothing is logged.                                                                                                                                                                                                                                  |
+| `onDrift`  | Asks for the drift report: called once on the slow path, unless the drift holds nothing; on the fast path only for value-help documents that could not be read. `message` is [`driftMessage`](#driftmessage) of the drift. Without it no drift is computed and nothing is logged.                                                                                                                                                           |
 | `verdicts` | On the slow path over a generated module, gives every operation the build selected a [verdict](#operationverdicts) against the live metadata: those gone or incompatible become `connection.refusals`, which [`runOperation`](#runoperation) refuses, and the drift gets `operations`. The Moost server's space (`createODataSpace` of `@atscript/db-odata`) always sets it; the browser client never does. The fast path compares nothing. |
 
 ### `ODataSource`
@@ -132,7 +132,7 @@ interface ODataConnection {
 }
 ```
 
-A generated declaration the live service no longer has is not among `types`; a declaration only the live documents have is, an operation type (`<Name>Params`) included. `drift` is there on the slow path over a generated module when the source was given `onDrift`; `refusals` (an empty object when every operation fits) when it was given `verdicts`.
+A generated declaration the live service no longer has is not among `types`; a declaration only the live documents have is, an operation type (`<Name>Params`) included. `drift` is there on the slow path over a generated module when the source was given `onDrift`, on the fast path only when a value-help document could not be read (`unreadable`); `refusals` (an empty object when every operation fits) when it was given `verdicts`.
 
 `rebase(view)` is for a host of your own: call it before you first read a view (`@db.view.for Order`, `interface OrderRow extends Order`). On the slow path the view's properties become the live entry's, in the live order (one the live service dropped goes, one only it has comes), then the view's own; an `annotate` block's change to an inherited property is written on the live one again. It does nothing on the fast path, for a type that is no such view, or without a generated module. Both hosts call it themselves: the browser client factory when it serves a view, `ODataSpace.getView` on the Moost server. See [Your annotate blocks](/guide/live-metadata#your-annotate-blocks).
 
@@ -148,6 +148,8 @@ interface ODataDrift {
   properties: { added: string[]; removed: string[] };
   /** Changes of a property's type, optionality or non-text annotations. */
   changed: string[];
+  /** Value-help documents that could not be read: "<reference>: <reason> (<effect>)". */
+  unreadable?: string[];
   /** The app's annotate changes that could not be carried over: their path and keys. */
   dropped: string[];
   /** The build's operations against the live ones: with verdicts only. */
@@ -156,6 +158,8 @@ interface ODataDrift {
 ```
 
 What the live metadata changed against the saved one, as far as the generated types see it, for example `Order.Name: expect.maxLength 40 → 60` in `changed`. Texts (labels, descriptions, headings) are not drift: they are simply live. Writes a set newly allows are not listed. Operation types are not in `properties` and `changed`: with `verdicts`, `operations` lists the operations only the live service offers, those gone, and those incompatible with the reason (`ReleaseOrder: parameter Note Edm.String → Edm.Int32`); see [`operationsDrift`](#operationsdrift).
+
+`unreadable` lists the value-help documents that could not be read, with the reason and what became of their fields: `(the saved one is used)` after a passing failure (no answer, `408`, `429`, `5xx`, twice), `(its fields have no value help)` otherwise. It is absent when every document was read or was missing at build time already.
 
 ### `driftOf`
 
@@ -1214,10 +1218,10 @@ function mergeValueHelps(
   documents: Record<string, ValueHelpDocument | undefined>,
 ): ServiceModel;
 
-type ValueHelpDocument = string | { error: string };
+type ValueHelpDocument = string | { error: string; status?: number };
 ```
 
-Adds the value lists of `Common.ValueListReferences` documents (SAP RAP value-help services) to a model and returns a new model; the given one is unchanged. The documents are keyed by the reference as the `$metadata` writes it. A property whose first reference's document is missing, unreadable or holds no mapping keeps no value list and says why in `valueListReferenceProblem`; nothing fails. The plugin and the hosts do this for you. See [Value helps](/guide/value-helps).
+Adds the value lists of `Common.ValueListReferences` documents (SAP RAP value-help services) to a model and returns a new model; the given one is unchanged. The documents are keyed by the reference as the `$metadata` writes it; one that could not be read says why (`error`) and with which HTTP status it was answered (`status`, `0` for no answer). A property whose first reference's document is missing, unreadable or holds no mapping keeps no value list and says why in `valueListReferenceProblem`; nothing fails. The plugin and the hosts do this for you. See [Value helps](/guide/value-helps).
 
 ### `valueHelpReferences`
 

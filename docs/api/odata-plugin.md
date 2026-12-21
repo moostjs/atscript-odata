@@ -132,7 +132,7 @@ What the plugin runs: generates the `.as` file and the model module of every con
 function fetchODataMetadata(options: TODataFetchOptions): Promise<TODataFetchResult>;
 ```
 
-Saves a service's `$metadata` with every value-help document it references and the manifest, as [`atscript-odata fetch`](#cli-atscript-odata-fetch) does. The documents are read as the hosts read them: each at its reference resolved against the `$metadata` URL, all at once, with the same headers and query options, in `language` when one is given. A value-help document that cannot be read is listed in `failed`; the one an earlier fetch saved for it stays. Throws `ODataError` when the `$metadata` cannot be read (nothing is written then), and the parser's `Error` when the answer is not an EDMX document.
+Saves a service's `$metadata` with every value-help document it references and the manifest, as [`atscript-odata fetch`](#cli-atscript-odata-fetch) does. The documents are read as the hosts read them: each at its reference resolved against the `$metadata` URL, all at once, with the same headers and query options, in `language` when one is given. A value-help document that fails for a passing reason (no answer, `408`, `429`, `5xx`) is read once more. One that cannot be read is listed in `failed`; the one an earlier fetch saved for it stays. Throws `ODataError` when the `$metadata` cannot be read (nothing is written then), and the parser's `Error` when the answer is not an EDMX document.
 
 ```ts
 import { fetchODataMetadata } from "@atscript/odata/plugin";

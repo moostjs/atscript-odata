@@ -509,7 +509,7 @@ describe("createODataSource over a generated module", () => {
 
   it("ends the waiting of a caller whose signal aborts, not the read the others share", async () => {
     const project = await compileProject(XML);
-    let answer = (_: Response) => {};
+    let answer: ((response: Response) => void) | undefined;
     let calls = 0;
     const source = createODataSource({
       baseUrl: ROOT,
@@ -532,7 +532,7 @@ describe("createODataSource over a generated module", () => {
     await expect(source.connect({ signal: controller.signal })).rejects.toMatchObject({
       kind: "aborted",
     });
-    answer(new Response(XML, { headers: { "content-type": "application/xml" } }));
+    answer!(new Response(XML, { headers: { "content-type": "application/xml" } }));
     expect((await other).fast).toBe(true);
     expect(calls).toBe(1);
   });
@@ -765,6 +765,108 @@ describe("createODataSource with value-help documents", () => {
         onDrift: vi.fn(),
       }).connect();
       expect(connection.fast).toBe(false);
+    }
+  });
+});
+
+describe("a value-help document that fails at connect", () => {
+  const ORDERS = valueHelpFile("orders.xml");
+  const RAP = `${HOST}/sap/opu/odata4/sap/zdemo/srvd/sap/zdemo_vh_orders/0001`;
+  const COUNTRY = valueHelpFile("country.xml");
+
+  /**
+   * Connects over the module built with the country document only; the first `failures` reads of
+   * it answer `status` (0: no answer), any other document is a 404 as at build time.
+   */
+  async function connect(status: number, failures: number, live = ORDERS) {
+    const { parseMetadata } = await import("../../edm/parse");
+    const { valueHelpReferences } = await import("../../edm/value-help");
+    const country = valueHelpReferences(parseMetadata(ORDERS)).find((ref) =>
+      ref.endsWith(doc("country")),
+    )!;
+    const { model, types } = await compileProject(
+      ORDERS,
+      "",
+      { valueHelps: { [country]: "country.xml" } },
+      { "country.xml": COUNTRY },
+    );
+    let reads = 0;
+    const others = routedFetch({ "/0001/$metadata": live });
+    const onDrift = vi.fn<(drift: ODataDrift, message: string) => void>();
+    const connection = await createODataSource({
+      baseUrl: RAP,
+      fetch: async (url, init) => {
+        if (!decodeURIComponent(url).includes(doc("country"))) return others.fetch(url, init);
+        if (++reads > failures) return new Response(COUNTRY);
+        if (status === 0) throw new TypeError("fetch failed");
+        return new Response("busy", { status });
+      },
+      model,
+      types,
+      onDrift,
+    }).connect();
+    const picker = Object.values(connection.types).some((type) =>
+      keys(type).some((name) => meta(prop(type, name), "ui.valueHelp")),
+    );
+    return { connection, picker, reads, onDrift, country };
+  }
+
+  it("is read once more after a passing failure", async () => {
+    for (const status of [0, 408, 429, 503]) {
+      const { connection, picker, reads, onDrift } = await connect(status, 1);
+      expect({ reads, picker, fast: connection.fast }).toEqual({
+        reads: 2,
+        picker: true,
+        fast: true,
+      });
+      expect(onDrift).not.toHaveBeenCalled();
+      expect(connection).not.toHaveProperty("drift");
+    }
+  });
+
+  it("counts as unchanged when it fails again: the fast path and the pickers stay, the report says why", async () => {
+    const { connection, picker, reads, onDrift, country } = await connect(503, 2);
+    expect({ reads, picker, fast: connection.fast }).toEqual({
+      reads: 2,
+      picker: true,
+      fast: true,
+    });
+    expect(connection.drift?.entitySets.removed).toEqual([]);
+    expect(connection.drift?.unreadable).toHaveLength(1);
+    const [line] = connection.drift!.unreadable!;
+    expect(line!.startsWith(`${country}: `)).toBe(true);
+    expect(line).toMatch(/503.*\(the saved one is used\)$/);
+    expect(onDrift).toHaveBeenCalledOnce();
+    const message = onDrift.mock.calls[0]![1];
+    expect(message).toContain("1 value-help document(s) that could not be read");
+    expect(message).not.toContain("differs from the saved one");
+  });
+
+  it("keeps the saved value help on the slow path too", async () => {
+    const live = ORDERS.replace(/MaxLength="\d+"/, 'MaxLength="77"');
+    expect(live).not.toBe(ORDERS);
+    const { connection, picker } = await connect(0, 2, live);
+    expect(connection.fast).toBe(false);
+    expect(picker).toBe(true);
+    expect(connection.drift?.entitySets).toEqual({ added: [], removed: [] });
+    expect(connection.drift?.changed).toHaveLength(1);
+    expect(connection.drift?.unreadable).toHaveLength(1);
+    // The engine reads the picker's rows from the saved value-help service.
+    expect(Object.keys(connection.service.model.valueHelpServices ?? {})).toHaveLength(1);
+  });
+
+  it("is gone after a refusal: read once, its fields without a value help", async () => {
+    for (const status of [401, 403, 404]) {
+      const { connection, picker, reads } = await connect(status, 2);
+      expect({ reads, picker, fast: connection.fast }).toEqual({
+        reads: 1,
+        picker: false,
+        fast: false,
+      });
+      expect(connection.drift?.entitySets.removed).toHaveLength(1);
+      expect(connection.drift?.unreadable).toEqual([
+        expect.stringMatching(/\(its fields have no value help\)$/),
+      ]);
     }
   });
 });

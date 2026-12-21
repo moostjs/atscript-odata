@@ -201,7 +201,7 @@ The model module holds the value-help services and their roots, and the digest o
 
 ### At runtime
 
-The hosts read the value-help documents the build recorded on every connect, together with the `$metadata`, in the same language and with the same options and credentials (see [Live Metadata](./live-metadata#connecting)). A document that changed, or one the build could not read that reads now, takes the slow path. A document that cannot be read leaves its properties without a value help; it fails nothing. On a RAP service that is one read per document on every connect.
+The hosts read the value-help documents the build recorded on every connect, together with the `$metadata`, in the same language and with the same options and credentials (see [Live Metadata](./live-metadata#connecting)). A document that changed, or one the build could not read that reads now, takes the slow path. A document that fails for a passing reason (no answer, `408`, `429`, `5xx`) is read once more; if it fails again, the saved one is used as unchanged. Any other document that cannot be read leaves its properties without a value help; it fails nothing. On a RAP service that is one read per document on every connect.
 
 ## Where the picker reads from
 

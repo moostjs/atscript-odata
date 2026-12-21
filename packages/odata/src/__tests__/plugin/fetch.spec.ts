@@ -24,7 +24,7 @@ const { xml: orders, documents } = valueHelpFixture();
 
 /**
  * Answers the service's `$metadata` and every value-help document the fixture has (not
- * Carrier's), except those whose URL `fails` matches, which answer 503.
+ * Carrier's), except those whose URL `fails` matches, which answer 503 (and are read once more).
  */
 function service(count = 8, fails?: RegExp, xml = orders) {
   const route = (call: RecordedCall): Response => {
@@ -148,7 +148,7 @@ describe("fetchODataMetadata", () => {
     const second = await fetchODataMetadata({
       url: ROOT,
       out,
-      fetch: service(8, /zdemo_status_vh/).fetch,
+      fetch: service(9, /zdemo_status_vh/).fetch,
     });
 
     expect(second.failed).toContainEqual({
@@ -164,7 +164,7 @@ describe("fetchODataMetadata", () => {
     const lines: string[] = [];
     const code = await runODataCli(["fetch", ROOT, "--out", out], {
       env: {},
-      fetch: service(8, /zdemo_status_vh/).fetch,
+      fetch: service(9, /zdemo_status_vh/).fetch,
       log: (line) => lines.push(line),
       error: (line) => lines.push(line),
     });
@@ -177,7 +177,7 @@ describe("fetchODataMetadata", () => {
     expect(lines.filter((line) => line.startsWith("Removed"))).toEqual([]);
 
     // Every read fails: every document and the manifest stay as they were.
-    const third = await fetchODataMetadata({ url: ROOT, out, fetch: service(8, /srvd_f4/).fetch });
+    const third = await fetchODataMetadata({ url: ROOT, out, fetch: service(15, /srvd_f4/).fetch });
     expect(third.valueHelps).toEqual([]);
     expect(third.failed.filter((f) => f.kept)).toHaveLength(6);
     expect(third.removed).toEqual([]);
