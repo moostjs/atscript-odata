@@ -1,3 +1,4 @@
+import { own } from "../edm/names";
 import { isIdentifier } from "./text";
 
 /**
@@ -153,16 +154,27 @@ export interface NamedType {
  * Names the declarations of the service's types after their local names. A local name used by
  * several types (in different schemas) is ambiguous: each of them gets its schema in front, so
  * that no type's name depends on the order the types are listed in.
+ *
+ * @param known names decided already, by qualified name (`ServiceModel.declarations`)
  */
-export function nameTypes(types: NamedType[], registry: NameRegistry): Map<string, string> {
+export function nameTypes(
+  types: NamedType[],
+  registry: NameRegistry,
+  known: Record<string, string> = {},
+): Map<string, string> {
   const uses = new Map<string, number>();
-  for (const type of types) {
+  const names = new Map<string, string>();
+  const open = types.filter(({ name }) => {
+    const given = own(known, name);
+    if (given !== undefined) names.set(name, registry.claim(given));
+    return given === undefined;
+  });
+  for (const type of open) {
     const id = toIdentifier(type.localName);
     uses.set(id, (uses.get(id) ?? 0) + 1);
   }
-  const names = new Map<string, string>();
   const ambiguous: NamedType[] = [];
-  for (const type of types) {
+  for (const type of open) {
     if (uses.get(toIdentifier(type.localName)) === 1) {
       names.set(type.name, registry.claim(type.localName));
     } else {

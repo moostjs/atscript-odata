@@ -431,6 +431,41 @@ describe("createODataSource over a generated module", () => {
     expect(connection.drift?.entitySets).toEqual({ added: [], removed: [] });
   });
 
+  it("knows the generated declarations of a set selected of several of its type", async () => {
+    const xml = PRODUCTS.replace(
+      '<EntitySet Name="OrderSet" EntityType="ZSRV.Order"/>',
+      '$&<EntitySet Name="OpenOrders" EntityType="ZSRV.Order"/>',
+    );
+    const project = await compileProject(
+      xml,
+      "import { OpenOrders } from './svc'\n\n@meta.label 'My open orders'\nannotate OpenOrders {}\n",
+      { entitySets: ["OpenOrders"] },
+    );
+    const { OpenOrders } = project.types;
+    const source = createODataSource({
+      baseUrl: ROOT,
+      fetch: routedFetch({
+        "/svc/$metadata": xml.replace(
+          'Name="Note" Type="Edm.String" MaxLength="10"',
+          'Name="Note" Type="Edm.String" MaxLength="20"',
+        ),
+      }).fetch,
+      model: project.model,
+      types: project.types,
+      onDrift: vi.fn(),
+    });
+    const { drift, types } = await source.connect();
+    expect(types.OpenOrders).toBe(OpenOrders);
+    expect(meta(OpenOrders!, "meta.label")).toBe("My open orders");
+    expect(drift).toEqual({
+      entitySets: { added: [], removed: [] },
+      writes: [],
+      properties: { added: [], removed: [] },
+      changed: ["Order.Note: expect.maxLength 10 → 20"],
+      dropped: [],
+    });
+  });
+
   it("lists entity sets that allow fewer writes", async () => {
     const xml = fixture("gateway-v2-synthetic.xml");
     const project = await compileProject(xml);

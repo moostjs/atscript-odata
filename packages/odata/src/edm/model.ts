@@ -78,6 +78,28 @@ export interface ServiceModel {
    * model the parser gives.
    */
   build?: ServiceModelBuild;
+  /**
+   * How the generated types declare what this model holds, where it alone would not tell: written
+   * by `pruneModel` (so into the model module, and into its value-help services), taken by
+   * `planService`, so that a part of a service plans to the declarations the whole gave. Absent
+   * when there is nothing to tell, as on a model the parser gives.
+   */
+  declarations?: ServiceModelDeclarations;
+}
+
+/** See {@link ServiceModel.declarations}. */
+export interface ServiceModelDeclarations {
+  /**
+   * The declarations not named after their element's local name, by qualified type name, entity
+   * set name or operation (as messages name it): two schemas had a type of the name, or another
+   * declaration had taken it.
+   */
+  names?: Record<string, string>;
+  /**
+   * The entity types of which this model holds one entity set of several: each set has an
+   * interface of its own that extends the type's.
+   */
+  shared?: string[];
 }
 
 /** See {@link ServiceModel.build}. */

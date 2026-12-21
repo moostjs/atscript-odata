@@ -13,6 +13,7 @@ import type {
   SingletonModel,
   TypeRef,
 } from "../edm/model";
+import { declarationsOf } from "./declarations";
 import { planService } from "./plan";
 import type { ServicePlan } from "./types";
 
@@ -185,6 +186,8 @@ export function pruneByPlan(
       : undefined,
   );
   delete pruned.detachedAnnotations;
+  const declarations = plan && entitySets && declarationsOf(plan, pruned);
+  if (declarations) pruned.declarations = declarations;
   const valueHelps = plan && model.valueHelpServices && boundValueHelps(model, plan);
   if (valueHelps) pruned.valueHelpServices = valueHelps;
   else delete pruned.valueHelpServices;
@@ -206,8 +209,13 @@ function boundValueHelps(
   if (sets.size === 0) return undefined;
   const services: NonNullable<ServiceModel["valueHelpServices"]> = {};
   for (const [key, entitySets] of sets) {
-    const service = model.valueHelpServices![key]!;
-    services[key] = { path: service.path, model: pruneModel(service.model, { entitySets }) };
+    const { path, model: full } = model.valueHelpServices![key]!;
+    const pruned = pruneModel(full, { entitySets });
+    // Its declarations are named in this service's plan, not in one of its own.
+    delete pruned.declarations;
+    const declarations = declarationsOf(plan, pruned, key);
+    if (declarations) pruned.declarations = declarations;
+    services[key] = { path, model: pruned };
   }
   return services;
 }

@@ -18,6 +18,7 @@ import type {
   ValueListModel,
   ValueListParameter,
 } from "../edm/model";
+import { own } from "../edm/names";
 import {
   answersTo,
   bindingOf,
@@ -73,6 +74,18 @@ interface TypeNode {
   base?: TypeNode;
   /** Set for a type of a value-help service: its key in `ServiceModel.valueHelpServices`. */
   valueHelpService?: string;
+}
+
+/**
+ * The entity set whose table the interface of its entity type is: the type's only one, also in the
+ * model this one was cut from ({@link ServiceModel.declarations}).
+ */
+function onlySet(
+  model: ServiceModel,
+  type: string,
+  sets: EntitySetModel[],
+): EntitySetModel | undefined {
+  return sets.length === 1 && !model.declarations?.shared?.includes(type) ? sets[0] : undefined;
 }
 
 /** A structural property resolved to an Atscript type. */
@@ -298,14 +311,16 @@ interface DictLabel {
  * target's `field`, as its dictionary label or as the binding's (`@ui.valueHelp.label`).
  */
 interface NavigationText extends DictLabel {
+  /** The type of the code. */
+  node: TypeNode;
   /** The annotations of the code. */
   annotations: PlanAnnotation[];
   target: TypeNode;
   /**
    * Set when the code is a key of its type: it takes no `@ui.valueHelp.label`, which passes to
-   * every foreign key that references it. The type, the code and the text, for the trailer.
+   * every foreign key that references it. The code and the text, for the trailer.
    */
-  key?: { node: TypeNode; code: string; path: string };
+  key?: { code: string; path: string };
 }
 
 function arrangementOf(arrangement: TextArrangement | undefined): Arrangement {
@@ -454,7 +469,7 @@ class Planner {
   private readonly bound = new Set<Table>();
   /** The dictionary label of each type that has one (`@ui.dict.label`). */
   private readonly dictLabels = new Map<TypeNode, DictLabel>();
-  /** The texts of codes through a navigation, labelled once every type is planned. */
+  /** The texts of codes through a navigation, labelled once the declarations are selected. */
   private readonly navigationTexts: NavigationText[] = [];
   private readonly recorded: Recorded[] = [];
   /** Every declaration planned, by name, and those the selection emits. */
@@ -492,9 +507,9 @@ class Planner {
     for (const singleton of Object.values(this.model.singletons)) {
       this.skip("singleton", singleton.name, "singleton", "singletons are not emitted yet", []);
     }
-    this.labelNavigationTexts(interfaces);
 
     this.select(aliases, interfaces);
+    this.labelNavigationTexts(interfaces);
     const operations = this.planOperations(interfaces);
     const { included } = this;
     const order = new Map<string, number>();
@@ -533,7 +548,11 @@ class Planner {
     const entityTypes = Object.values(this.model.entityTypes);
     const complexTypes = Object.values(this.model.complexTypes);
     const enumTypes = Object.values(this.model.enumTypes);
-    const names = nameTypes([...entityTypes, ...complexTypes, ...enumTypes], this.registry);
+    const names = nameTypes(
+      [...entityTypes, ...complexTypes, ...enumTypes],
+      this.registry,
+      this.model.declarations?.names,
+    );
 
     const setsByType = new Map<string, EntitySetModel[]>();
     for (const set of Object.values(this.model.entitySets)) {
@@ -557,7 +576,7 @@ class Planner {
         model,
         name: names.get(model.name)!,
         sets,
-        table: sets.length === 1 ? sets[0] : undefined,
+        table: onlySet(this.model, model.name, sets),
       });
     }
     for (const node of this.types.values()) {
@@ -579,7 +598,7 @@ class Planner {
     }
     for (const node of this.types.values()) {
       for (const set of node.sets) {
-        const name = node.table ? node.name : this.registry.claim(set.name, `${set.name}Set`);
+        const name = node.table ? node.name : this.claimSet(this.model, set);
         this.tables.set(set.name, { set, type: node, name });
       }
     }
@@ -637,7 +656,7 @@ class Planner {
    */
   private declareValueHelpService(key: string, model: ServiceModel): void {
     const types = Object.values(model.entityTypes);
-    const names = nameTypes(types, this.registry);
+    const names = nameTypes(types, this.registry, model.declarations?.names);
     const tables = new Map<string, Table>();
     for (const type of types) {
       const sets = Object.values(model.entitySets).filter((set) => set.entityType === type.name);
@@ -646,16 +665,22 @@ class Planner {
         model: type,
         name: names.get(type.name)!,
         sets,
-        table: sets.length === 1 ? sets[0] : undefined,
+        table: onlySet(model, type.name, sets),
         valueHelpService: key,
       };
       this.valueHelpTypes.push(node);
       for (const set of sets) {
-        const name = node.table ? node.name : this.registry.claim(set.name, `${set.name}Set`);
+        const name = node.table ? node.name : this.claimSet(model, set);
         tables.set(set.name, { set, type: node, name });
       }
     }
     this.valueHelpTables.set(key, tables);
+  }
+
+  /** The name of the interface an entity set of `model` has beside its type's. */
+  private claimSet(model: ServiceModel, set: EntitySetModel): string {
+    const known = own(model.declarations?.names, set.name);
+    return this.registry.claim(...(known === undefined ? [set.name, `${set.name}Set`] : [known]));
   }
 
   /** The table of entity set `set` of the service `node` belongs to. */
@@ -1448,11 +1473,12 @@ class Planner {
       return `"${field}" is not a text property of ${nav.target}`;
     }
     this.navigationTexts.push({
+      node,
       annotations,
       target,
       field: field!,
       arrangement: arrangementOf(text.arrangement),
-      ...(this.keyOf(node).includes(code) && { key: { node, code, path: text.path } }),
+      ...(this.keyOf(node).includes(code) && { key: { code, path: text.path } }),
     });
     return undefined;
   }
@@ -1484,11 +1510,13 @@ class Planner {
    * known (that of its key's text): the target type's text field becomes its `@ui.dict.label`
    * when it has none (and takes no part in OData inheritance, where the label would apply to
    * other types too); a binding whose text or arrangement differs from the target's label gets
-   * `@ui.valueHelp.label`. In model order: the first text of a type labels it.
+   * `@ui.valueHelp.label`. In model order: the first text of a type labels it. Only the texts of
+   * selected declarations count: a type outside the selection labels nothing in it.
    */
   private labelNavigationTexts(interfaces: PlanInterface[]): void {
     for (const text of this.navigationTexts) {
-      const { target, field, arrangement } = text;
+      const { node, target, field, arrangement } = text;
+      if (!this.included.has(node.name)) continue;
       const label = [target, ...this.ancestors(target)]
         .map((type) => this.dictLabels.get(type))
         .find(Boolean);
@@ -1502,7 +1530,7 @@ class Planner {
       }
       if (label?.field === field && label.arrangement === arrangement) continue;
       if (text.key) {
-        const { node, code, path } = text.key;
+        const { code, path } = text.key;
         this.skip(
           "annotation",
           `${node.model.name}/${code}`,
@@ -2089,7 +2117,8 @@ class Planner {
     // A bound v4 operation is named after its type: `Order` and `release` give `OrderRelease`.
     const local = op.localName.charAt(0).toUpperCase() + op.localName.slice(1);
     const base = bound && !v2 ? `${bound.node.name}${local}` : (op.importName ?? op.localName);
-    const type = this.registry.claim(`${base}Params`);
+    const known = own(this.model.declarations?.names, c.label);
+    const type = this.registry.claim(known ?? `${base}Params`);
 
     // The operation's facts stay in the model (`OperationModel.available`, `.grouping`): the hosts
     // take them from there. What the gate of a row cannot use is listed.
