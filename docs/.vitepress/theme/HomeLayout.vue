@@ -31,7 +31,7 @@ const PATHS = [
       "No server code of your own",
       "Each user's own login",
       "Runs in your SAP ABAP system as a BSP app",
-      "Reads, writes and actions (no drafts yet)",
+      "Reads, writes and actions, draft-enabled sets included",
     ],
     cons: [
       "Needs one origin: BSP or proxy",
