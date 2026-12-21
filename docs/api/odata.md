@@ -450,6 +450,23 @@ function runParameters(connection: ODataOperationConnection, input: ODataRunInpu
 
 The names of the parameters of the operation [`runOperation`](#runoperation) finds for `input` (a v4 binding parameter is none; a v2 key parameter is one), for the `parameters` of an [`ODataMessageContext`](#messageentries): both hosts map the messages of a failed run with them, so a message whose target names a parameter is reported at that parameter, the field of the operation's input form, on a bound operation as on an unbound one. Empty for an operation the connection does not find.
 
+### `runResult`
+
+```ts
+function runResult(
+  connection: ODataOperationConnection,
+  input: ODataRunInput,
+): ODataRunResult | undefined;
+
+interface ODataRunResult {
+  type: TAtscriptAnnotatedType; // the declaration of the connection's types
+  entityType?: string; // an entity: its qualified type name
+  entitySet?: string; // and its set, when the service names it
+}
+```
+
+What the operation [`runOperation`](#runoperation) finds for `input` returns, where that is an entity or a complex value, or several: `undefined` for a plain value, for nothing, and for an operation the connection does not find. A Moost server cuts an answer's `value` back by it (see [`keepDeclared`](#declared-fields)).
+
 ### `demandsOtherFilter`
 
 ```ts

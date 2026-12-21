@@ -137,6 +137,8 @@ The handle of a bound operation is called on the controller's entity set, the ha
 
 On rows it answers [`ODataRowsAnswer`](./odata#odatarowsanswer), moost-db's action target summary (`useDbActionTarget()`: its counts, the gate's `skipped` rows, each failed row reported with `fail(id, error)`, so its entry carries the `status`, `code` and message moost-db answers that error with) with one `value` per row that ran and the service's messages. Several rows go out as one `$batch` by the mark's grouping ([`ODataOperationOptions`](#odataoperationoptions)); with the space's `batch: false` one call per row, and a `changeSet` run is refused (`400` `NOT_SUPPORTED`). Every row of several failed: the first row's error with every row's entries at `[i]`; a refused `changeSet` run: its one error, nothing applied (see [Several rows](/guide/operations#several-rows)). One row's failure is its own error. On the collection it answers `{ value, message?, messages?, details? }`.
 
+The entities (and complex values) in `value` hold the fields their type declares, without the `@db.writeOnly` and `@db.ignore` ones, nested and related ones too: the controller's own type for the entities of its set, the generated one otherwise. The controller's hooks do not run on them. `details` comes without `longtextUrl`. The operations base answers alike. `callOperation` of the [adapter](./db-odata#odataadapter) and the [space](./db-odata#odataspace) returns the answer whole.
+
 ## `@atscript/moost-odata/client`
 
 The browser entry: what a page in front of a Moost server calls the operations base with. It ships no OData and no server code; it needs `@atscript/db-client` (an optional peer dependency), which the page has for its tables.

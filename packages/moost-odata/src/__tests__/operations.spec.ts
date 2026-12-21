@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { ClientError, TransportError } from "@atscript/db-client";
-import { createODataSpace } from "@atscript/db-odata";
+import { createODataSpace, type ODataSpace } from "@atscript/db-odata";
 import {
   DbAction,
   DbActionRow,
@@ -16,11 +16,13 @@ import {
   type TDbRequestContext,
 } from "@atscript/moost-db";
 import type { ODataOperationRef } from "@atscript/odata";
+import { defineAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import { Authenticate, HttpError, Post, defineAuthGuard } from "@moostjs/event-http";
 import { Controller, Inherit } from "moost";
 import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { SALES_V2, SALES_V4 } from "../../../odata/src/__tests__/operations/fixtures";
+import { propsOf } from "../../../odata/src/__tests__/view-type";
 import { operationsClient } from "../client";
 import { basicAuth, ODataOperation, ODataReadableController } from "../index";
 import { generateService, removeCompiled, typeErrors, type GeneratedService } from "./compile";
@@ -918,6 +920,104 @@ function guarded(generated: GeneratedService): Function[] {
 }
 
 const STAFF = { authorization: "Bearer staff" };
+
+/** What is left of an order whose `Note` and `ChangedAt` are sealed. */
+const cut = (id: string) => ({ OrderId: id, Release_ac: true, __etag: 'W/"1"' });
+
+describe("what an operation's answer holds of the entities it returns", () => {
+  const annotate = (type: unknown, field: string, key: string) =>
+    (propsOf(type as TAtscriptAnnotatedType).get(field)!.metadata as Map<string, unknown>).set(
+      key,
+      true,
+    );
+  const ORDER = { ...order("1"), Note: "sealed", ChangedAt: null, Undeclared: "x" };
+
+  it("is what a read serves: no @db.writeOnly, @db.ignore or undeclared field, for one row and for several", async () => {
+    const { app, space, generated } = await server({
+      route: (call) => {
+        if (call.path.startsWith("OrderSet?")) {
+          return json({ d: { results: [order("1"), order("2")] } });
+        }
+        return v2Answer({ ...ORDER, OrderId: /OrderId='(\d)'/.exec(call.path)?.[1] ?? "9" });
+      },
+    });
+    annotate(generated.types.Order, "Note", "db.writeOnly");
+    annotate(generated.types.Order, "ChangedAt", "db.ignore");
+    const run = (name: string, body: object) =>
+      app.send(`/sales/OrderSet/actions/${name}`, post(body));
+
+    const one = await run("ReleaseOrder", { ids: [{ OrderId: "1" }] });
+    const two = await run("ReleaseOrder", { ids: [{ OrderId: "1" }, { OrderId: "2" }] });
+    const table = await run("CopyOrder", { input: { SourceOrder: "1" } });
+
+    expect(one.body.value).toEqual([cut("1")]);
+    expect(two.body.value).toEqual([cut("1"), cut("2")]);
+    expect(table.body.value).toEqual(cut("9"));
+    // The server's own code gets what the service returned.
+    const own = await (space as ODataSpace).callOperation({
+      operation: generated.module.ops.OrderSet.CopyOrder,
+      params: { SourceOrder: "1" },
+    } as never);
+    expect(own!.value).toMatchObject({ Note: "sealed", Undeclared: "x" });
+  });
+
+  it("goes by the controller's own type for the entities of its set", async () => {
+    const { app } = await server({
+      route: () => v2Answer(ORDER),
+      declare: (generated) => {
+        const props = propsOf(generated.types.Order as never);
+        const own = defineAnnotatedType("object")
+          .annotate("db.table" as never, "OrderSet" as never)
+          .annotate("db.space" as never, "sales" as never)
+          .prop("OrderId", props.get("OrderId")!)
+          .id("OrderIds").$type;
+        @ReadableController(own as never, "sales/OrderIds")
+        class OrderIds extends ODataReadableController {
+          @Post("actions/copy")
+          @DbAction("copy", { label: "Copy" })
+          @ODataOperation(generated.module.ops.OrderSet.CopyOrder)
+          copy() {
+            return this.runOperation({ params: { SourceOrder: "1" } });
+          }
+        }
+        return [OrderIds];
+      },
+    });
+    const answer = await app.send("/sales/OrderIds/actions/copy", post({}));
+    expect(answer.body).toEqual({ value: { OrderId: "1", __etag: 'W/"1"' } });
+  });
+
+  it("holds for the operations base, entities and complex values, and leaves the long text's link out", async () => {
+    const message = JSON.stringify({
+      code: "Z/1",
+      message: "Listed",
+      severity: "info",
+      longtext_url: "/sap/opu/odata/iwbep/T100_LONGTEXTS('x')",
+      details: [],
+    });
+    const { app, generated } = await server({
+      route: (call) =>
+        call.path.startsWith("ListProducts")
+          ? json(
+              { d: { results: [{ ProductId: "P1", Cost: "1" }, { ProductId: "P2" }] } },
+              { headers: { "sap-message": message } },
+            )
+          : v2Answer({ Price: "12.50", Currency: "EUR" }),
+    });
+    annotate(generated.types.PriceResult, "Currency", "db.writeOnly");
+
+    const products = await app.send("/sales/ops/ListProducts", post({}));
+    const price = await app.send("/sales/ops/GetPrice", post({ Material: "M-1" }));
+
+    expect(products.body).toEqual({
+      value: [{ ProductId: "P1" }, { ProductId: "P2" }],
+      message: "Listed",
+      messages: ["Listed"],
+      details: [{ code: "Z/1", message: "Listed", severity: "info" }],
+    });
+    expect(price.body).toEqual({ value: { Price: "12.50" } });
+  });
+});
 
 describe("operations the live service no longer fits (verdicts)", () => {
   it("refuses them after the guards: 401 / 403 first, then 404 for a gone one and 500 for a changed one, with no call", async () => {

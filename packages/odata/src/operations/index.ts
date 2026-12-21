@@ -28,10 +28,12 @@ export {
   operationsOf,
   runOperation,
   runParameters,
+  runResult,
   sendsRowToken,
   type ODataNamedRunInput,
   type ODataOperationConnection,
   type ODataRunInput,
+  type ODataRunResult,
   type ODataRunValue,
   type ODataTypedRunInput,
 } from "./run";

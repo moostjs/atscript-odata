@@ -26,6 +26,7 @@ import { current } from "@wooksjs/event-core";
 import { getMoostMate, useControllerContext, type Moost } from "moost";
 
 import { odataAdapterOf } from "./controller-checks";
+import { servedAnswer } from "./served-answer";
 
 /** A handle of the model module's `ops`, whatever its parameter, result and row types. */
 type AnyOperationRef = ODataOperationRef<any, unknown, unknown>;
@@ -300,7 +301,8 @@ async function atRequestRows(readable: AtscriptDbReadable<any>, error: unknown):
 
 /**
  * `runOperation()` of the set bases: the marked operation, bound to the controller's entity set,
- * by the grouping of its mark. On rows it answers {@link ODataRowsAnswer}.
+ * by the grouping of its mark. On rows it answers {@link ODataRowsAnswer}; the entities it returns
+ * are cut back to what a read serves ({@link servedAnswer}).
  */
 export async function runSetOperation(
   readable: AtscriptDbReadable<any>,
@@ -320,20 +322,23 @@ export async function runSetOperation(
   // moost-db's row load leaves a gap for an id it did not find (an action without a gate): the
   // row does not exist, as moost-db answers it, before any call.
   if (rows?.some((row) => row === null || row === undefined)) throw notFoundError();
-  let answer: ODataCallAnswer | null;
+  const run = {
+    operation,
+    ...(rows ? { rows } : {}),
+    ...(input.params ? { params: input.params as Record<string, unknown> } : {}),
+    ...(input.extra ? { extra: input.extra } : {}),
+    ...(grouping ? { grouping } : {}),
+  };
+  let ran: ODataCallAnswer | null;
   try {
-    answer = await adapter.callOperation({
-      operation,
-      ...(rows ? { rows } : {}),
-      ...(input.params ? { params: input.params as Record<string, unknown> } : {}),
-      ...(input.extra ? { extra: input.extra } : {}),
-      ...(grouping ? { grouping } : {}),
-    });
+    ran = await adapter.callOperation(run);
   } catch (error) {
     throw rows ? missingRow(await atRequestRows(readable, error)) : missingRow(error);
   }
   // A `412` on the caller's token.
-  if (answer === null) throw await stale(keyOf(readable, rows![0]!));
+  if (ran === null) throw await stale(keyOf(readable, rows![0]!));
+  const table = { adapter, type: readable.type };
+  const answer = servedAnswer(ran, run, adapter.options.connection?.(), table);
   return rows ? rowsAnswer(readable, rows, answer, stale) : answer;
 }
 
@@ -378,12 +383,14 @@ export class ODataOperationsController {
     // A request without a body gives no parameters (`@Body()` reads it as "").
     const { params } = input;
     // Called on no rows: never `null`, which is a row's version mismatch.
-    return space.callOperation({
+    const run = {
       operation,
       params: (params === undefined || params === null || (params as unknown) === ""
         ? {}
         : params) as Record<string, unknown>,
       ...(input.extra ? { extra: input.extra } : {}),
-    }) as Promise<ODataCallAnswer<R>>;
+    };
+    const answer = (await space.callOperation(run)) as ODataCallAnswer;
+    return servedAnswer(answer, run, space.connection) as ODataCallAnswer<R>;
   }
 }

@@ -1,3 +1,5 @@
+import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
+
 import { formatKey } from "../codec/key";
 import { isObject } from "../edm/names";
 import type { OperationModel, ServiceModel } from "../edm/model";
@@ -140,6 +142,38 @@ export function runParameters(
     // An ambiguous name: the run itself refuses it.
     return [];
   }
+}
+
+/** What an operation returns, where that is an entity or a complex value, or several. */
+export interface ODataRunResult {
+  /** The declaration of the connection's types it is one of. */
+  type: TAtscriptAnnotatedType;
+  /** An entity: the qualified name of its type, and its entity set when the service names it. */
+  entityType?: string;
+  entitySet?: string;
+}
+
+/**
+ * What the operation {@link runOperation} finds for `input` returns, as the connection's types
+ * declare it: what a host cuts the answer's `value` back by. `undefined` for a plain value, for
+ * nothing, and for an operation the connection does not find.
+ */
+export function runResult(
+  connection: ODataOperationConnection,
+  input: ODataRunInput,
+): ODataRunResult | undefined {
+  const { found } = find(operationsOf(connection), namedBy(input));
+  let result = found?.result;
+  while (result?.kind === "array") result = result.of;
+  const type = result?.kind === "ref" ? connection.types[result.name] : undefined;
+  if (!found || !type) return undefined;
+  const model = operationOf(connection.service.model, found);
+  if (model?.returnType?.type.kind !== "entity") return { type };
+  return {
+    type,
+    entityType: model.returnType.type.name,
+    ...(model.returnEntitySet === undefined ? {} : { entitySet: model.returnEntitySet }),
+  };
 }
 
 /** The model of the operation {@link runOperation} finds for `input`, if the connection has it. */
