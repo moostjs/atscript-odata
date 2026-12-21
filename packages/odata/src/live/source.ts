@@ -24,6 +24,8 @@ import {
   type ODataOperationVerdict,
 } from "../operations/verdict";
 import type { ODataSendInit } from "../transport";
+import { failure } from "../transport/exchange";
+import { waitFor } from "../transport/transport";
 import { digestOf, metadataDigest } from "./digest";
 import { driftMessage, driftOf, isNoDrift, type ODataDrift } from "./drift";
 import {
@@ -135,11 +137,13 @@ export interface ODataSource {
   readonly connection: ODataConnection | undefined;
   /**
    * Reads the live documents and makes the types live (see {@link createODataSource}). One read
-   * serves every caller; a failed one is not kept, so the next call reads again. Resolves with
-   * the same connection ever after.
+   * serves every caller; a failed one is not kept, so the next call reads again. `init.signal`
+   * ends the waiting of its caller only: the read goes on for the others. Resolves with the same
+   * connection ever after.
    *
-   * @throws what reading `$metadata` throws (`ODataError`, the parser's `Error`), and `Error` when
-   * the generated module is already connected to other documents.
+   * @throws what reading `$metadata` throws (`ODataError`, the parser's `Error`), `ODataError` of
+   * kind `aborted` to a caller whose signal aborts, and `Error` when the generated module is
+   * already connected to other documents.
    */
   connect(init?: ODataSendInit): Promise<ODataConnection>;
 }
@@ -490,7 +494,11 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
     },
     connect(init) {
       if (connection) return Promise.resolve(connection);
-      pending ??= read(init).then(
+      const { signal, ...shared } = init ?? {};
+      const line = { method: "GET", url: `${settings.baseUrl}/$metadata` };
+      if (signal?.aborted) return Promise.reject(failure(signal.reason, signal, line));
+      // One read serves every caller, so no caller's signal ends it: each stops waiting by its own.
+      pending ??= read(shared).then(
         (result) => {
           connection = result;
           pending = undefined;
@@ -501,7 +509,7 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
           throw error;
         },
       );
-      return pending;
+      return waitFor(pending, signal, line);
     },
   };
 }

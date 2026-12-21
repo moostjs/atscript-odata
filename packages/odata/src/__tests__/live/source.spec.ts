@@ -507,6 +507,36 @@ describe("createODataSource over a generated module", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("ends the waiting of a caller whose signal aborts, not the read the others share", async () => {
+    const project = await compileProject(XML);
+    let answer = (_: Response) => {};
+    let calls = 0;
+    const source = createODataSource({
+      baseUrl: ROOT,
+      fetch: (_url, init) => {
+        calls++;
+        return new Promise((resolve, reject) => {
+          answer = resolve;
+          init.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        });
+      },
+      model: project.model,
+      types: project.types,
+    });
+    const controller = new AbortController();
+    const aborted = source.connect({ signal: controller.signal });
+    const other = source.connect();
+    controller.abort();
+    await expect(aborted).rejects.toMatchObject({ name: "ODataError", kind: "aborted" });
+    // A call made with a signal that has aborted reads nothing.
+    await expect(source.connect({ signal: controller.signal })).rejects.toMatchObject({
+      kind: "aborted",
+    });
+    answer(new Response(XML, { headers: { "content-type": "application/xml" } }));
+    expect((await other).fast).toBe(true);
+    expect(calls).toBe(1);
+  });
+
   it("refuses types without the model module's build record", async () => {
     const project = await compileProject(XML);
     const { build: _build, ...model } = project.model;

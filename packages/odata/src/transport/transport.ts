@@ -312,7 +312,7 @@ function demandsToken(answer: Exchange): boolean {
 }
 
 /** Awaits a promise shared with other callers, giving up when this caller's signal aborts. */
-function waitFor<T>(
+export function waitFor<T>(
   shared: Promise<T>,
   signal: AbortSignal | undefined,
   request: ODataRequestLine,
