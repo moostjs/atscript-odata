@@ -162,6 +162,38 @@ interface PreparedRow {
 /** Controls a table sends that mean nothing to a read here; they are accepted and ignored. */
 const IGNORED_CONTROLS = ["$actions"];
 
+/**
+ * The metadata of a settled target, shared by its clients: the factory makes a client per call,
+ * and building, serializing and digesting it for each would cost every write several
+ * milliseconds.
+ */
+interface SharedMeta {
+  target: ODataClientTarget;
+  entitySet: string;
+  url: string;
+  meta?: Promise<MetaResponse>;
+  etag?: string;
+  validator?: Promise<ClientValidator>;
+}
+
+/** The {@link SharedMeta} of a type: that of the target the type was last settled in. */
+const sharedMetas = new WeakMap<TAtscriptAnnotatedType, SharedMeta>();
+
+/** The metadata the clients of `target` share: another service, view or URL has its own. */
+function sharedMeta(target: ODataClientTarget, entitySet: string, url: string): SharedMeta {
+  const known = sharedMetas.get(target.type);
+  const same =
+    known?.entitySet === entitySet &&
+    known.url === url &&
+    known.target.service === target.service &&
+    known.target.operations === target.operations &&
+    known.target.view === target.view;
+  if (same) return known;
+  const shared: SharedMeta = { target, entitySet, url };
+  sharedMetas.set(target.type, shared);
+  return shared;
+}
+
 /** Where a call given `{ batch }` keeps its ticket, on its own copy of the options. */
 const TICKET = Symbol("batch ticket");
 
@@ -287,9 +319,8 @@ class ODataEntityClient implements ClientLike<
    */
   private token?: string;
   private described?: EntitySetDescription;
-  private loadedMeta?: Promise<MetaResponse>;
-  private loadedEtag?: string;
-  private loadedValidator?: Promise<ClientValidator>;
+  /** Known once the client is connected. */
+  private shared?: SharedMeta;
   private loadedActions?: SetAction[];
   private loadedIgnored?: { fields?: IgnoredFields };
 
@@ -333,6 +364,7 @@ class ODataEntityClient implements ClientLike<
 
   private settle(target: ODataClientTarget): void {
     this.target = target;
+    this.shared = sharedMeta(target, this.entitySet, this.url);
     this.token = versionTokenOf(target.type);
     this.errorContext = { ...this.errorContext, model: target.service.model };
   }
@@ -541,31 +573,31 @@ class ODataEntityClient implements ClientLike<
 
   // ── Metadata ───────────────────────────────────────────────────────────────────────────────
 
+  /** Built once for all clients of the target, until `invalidateMeta()` of one of them. */
   meta(): Promise<MetaResponse> {
-    if (!this.loadedMeta) {
-      const loading = this.ready().then(() => {
-        const meta = buildMeta({
-          model: this.service.model,
-          entitySet: this.entitySet,
-          type: this.type,
-          context: this.service.context,
-          actions: this.actions.map((action) => action.info),
-          ...(this.view ? { view: this.view } : {}),
-        });
-        this.loadedEtag = `W/"meta-${metadataDigest(JSON.stringify(meta))}"`;
-        return meta;
+    const { shared } = this;
+    if (!shared) return this.ready().then(() => this.meta());
+    if (shared.meta) return shared.meta;
+    try {
+      const meta = buildMeta({
+        model: this.service.model,
+        entitySet: this.entitySet,
+        type: this.type,
+        context: this.service.context,
+        actions: this.actions.map((action) => action.info),
+        ...(this.view ? { view: this.view } : {}),
       });
+      shared.etag = `W/"meta-${metadataDigest(JSON.stringify(meta))}"`;
+      shared.meta = Promise.resolve(meta);
+      return shared.meta;
+    } catch (error) {
       // A failure is not kept: the next call tries again.
-      loading.catch(() => {
-        if (this.loadedMeta === loading) this.loadedMeta = undefined;
-      });
-      this.loadedMeta = loading;
+      return Promise.reject(error as Error);
     }
-    return this.loadedMeta;
   }
 
   metaEtag(): string | undefined {
-    return this.loadedEtag;
+    return this.shared?.etag;
   }
 
   /** The metadata is built locally and never revalidated over HTTP: there is no store. */
@@ -574,13 +606,17 @@ class ODataEntityClient implements ClientLike<
   }
 
   invalidateMeta(): void {
-    this.loadedMeta = undefined;
-    this.loadedEtag = undefined;
-    this.loadedValidator = undefined;
+    const { shared } = this;
+    if (!shared) return;
+    delete shared.meta;
+    delete shared.etag;
+    delete shared.validator;
   }
 
-  getValidator(): Promise<ClientValidator> {
-    if (!this.loadedValidator) {
+  async getValidator(): Promise<ClientValidator> {
+    await this.ready();
+    const shared = this.shared!;
+    if (!shared.validator) {
       // Loaded on demand, as db-client does, to keep the validator out of an app's first chunk.
       const loading: Promise<ClientValidator> = Promise.all([
         this.meta(),
@@ -588,12 +624,12 @@ class ODataEntityClient implements ClientLike<
       ])
         .then(([meta, { createClientValidator }]) => createClientValidator(meta))
         .catch((error: unknown) => {
-          if (this.loadedValidator === loading) this.loadedValidator = undefined;
+          if (shared.validator === loading) delete shared.validator;
           throw error;
         });
-      this.loadedValidator = loading;
+      shared.validator = loading;
     }
-    return this.loadedValidator;
+    return shared.validator;
   }
 
   // ── Actions: the operations of the live service bound to the set's type ─────────────────

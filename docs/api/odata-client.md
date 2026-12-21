@@ -49,16 +49,16 @@ A client of a view ([`ODataClientTarget`](#odataclienttarget) `view`) reads the 
 
 A client of a live service connects before its first call (see [`ODataClientOptions`](#odataclientoptions) `connect`). Until then `service` and `type` throw an `Error`; every method works and connects first.
 
-| `Client` member                                                          | `ODataClient`                                                                              |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()`             | Built from the service model and the entity set's type ([`buildMeta`](#buildmeta))         |
-| `query()`, `count()`, `pages()`, `one()`                                 | OData reads; `one()` resolves `null` for a missing entity                                  |
-| `insert()`, `update()`, `replace()`, `remove()`                          | OData writes where the entity set allows them; see [Writes and concurrency](/guide/writes) |
-| `preflight(data, mode)`                                                  | A write's checks without the request; see [Checking a write](/guide/writes#preflight)      |
-| `aggregate()`                                                            | One OData v4 `$apply` request; see [Aggregation](/guide/aggregation)                       |
-| `geoSearch()`, `geoPages()`, `actionOnQuery()`, `countActionTarget()`    | Reject with `ClientError` 400 `NOT_SUPPORTED`, no call made                                |
-| `action()`, `getActionForm()`, `availableActions()`, `$actions` on reads | The operations bound to the set's type, with `operations` (see below)                      |
-| `getActionFormTexts()`                                                   | `undefined`: the forms carry their labels                                                  |
+| `Client` member                                                          | `ODataClient`                                                                                                                                |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()`             | Built from the service model and the entity set's type ([`buildMeta`](#buildmeta)), once for all clients of the set until `invalidateMeta()` |
+| `query()`, `count()`, `pages()`, `one()`                                 | OData reads; `one()` resolves `null` for a missing entity                                                                                    |
+| `insert()`, `update()`, `replace()`, `remove()`                          | OData writes where the entity set allows them; see [Writes and concurrency](/guide/writes)                                                   |
+| `preflight(data, mode)`                                                  | A write's checks without the request; see [Checking a write](/guide/writes#preflight)                                                        |
+| `aggregate()`                                                            | One OData v4 `$apply` request; see [Aggregation](/guide/aggregation)                                                                         |
+| `geoSearch()`, `geoPages()`, `actionOnQuery()`, `countActionTarget()`    | Reject with `ClientError` 400 `NOT_SUPPORTED`, no call made                                                                                  |
+| `action()`, `getActionForm()`, `availableActions()`, `$actions` on reads | The operations bound to the set's type, with `operations` (see below)                                                                        |
+| `getActionFormTexts()`                                                   | `undefined`: the forms carry their labels                                                                                                    |
 
 **Actions.** With the service's [`operations`](#odataclientoptions) (the factory passes them), the operations of the live service bound to the set's type are the client's db actions, as a Moost server's generated base declares them (see [Operations in the browser](/guide/operations#in-the-browser)):
 

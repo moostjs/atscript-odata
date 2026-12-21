@@ -413,6 +413,8 @@ interface View {
   /** What the thin check found on first sight (`clientView`). */
   checked: ODataClientView;
   compute?: THostComputeFn;
+  /** Checked again against the live entry, with its computation: what its clients read by. */
+  live?: ODataClientView;
 }
 
 /** A registered service: its targets once known, and the source a live one is read through. */
@@ -624,10 +626,13 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
         if (!view) return clientTarget(target);
         // Checked again against the live entry. Without its computation the client stays
         // unconnected, as moost-db's controller fails to construct: the next call looks again.
-        const read = clientView(view.type, target.type, view.compute);
-        const missing = missingComputation(read, view.type);
-        if (missing) throw missing;
-        return { ...clientTarget(target), type: view.type, view: read };
+        if (!view.live) {
+          const read = clientView(view.type, target.type, view.compute);
+          const missing = missingComputation(read, view.type);
+          if (missing) throw missing;
+          view.live = read;
+        }
+        return { ...clientTarget(target), type: view.type, view: view.live };
       },
     });
   }) as ODataClientFactory;

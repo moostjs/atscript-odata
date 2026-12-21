@@ -97,6 +97,23 @@ describe("createODataClientFactory: routing", () => {
     setDefaultClientFactory(forUi);
   });
 
+  it("builds the metadata and the validator of a set once for all its clients", async () => {
+    const { factory } = ordersFactory();
+    const client = (set: string) => factory(`/odata/orders/${set}`);
+    const meta = await client("OrderSet").meta();
+    const validator = await client("OrderSet").getValidator();
+    expect(await client("OrderSet").meta()).toBe(meta);
+    expect(await client("OrderSet").getValidator()).toBe(validator);
+    expect(await client("CustomerSet").meta()).not.toBe(meta);
+    // `invalidateMeta()` has it built again, for every client of the set.
+    const other = client("OrderSet");
+    client("OrderSet").invalidateMeta();
+    expect(other.metaEtag()).toBeUndefined();
+    expect(await other.meta()).not.toBe(meta);
+    expect(await other.meta()).toEqual(meta);
+    expect(await other.getValidator()).not.toBe(validator);
+  });
+
   it("sends every other URL to the fallback: by default a plain db-client Client", () => {
     const { factory } = ordersFactory();
     for (const url of [
