@@ -224,13 +224,24 @@ unscoped.
 protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
   const error = super.validateControls(controls, type);
   if (error) return error;
-  for (const entry of (controls.$with ?? []) as WithRelation[]) {
-    const scope = { SalesOrg: currentSalesOrg() };
-    entry.filter = entry.filter ? { $and: [scope, entry.filter] } : scope;
-  }
+  scopeRelations(controls.$with);
   return undefined;
 }
 ```
+
+```ts
+/** Adds the scope to every relation of $with, and to the relations inside it. */
+function scopeRelations(relations: unknown): void {
+  for (const relation of (relations ?? []) as WithRelation[]) {
+    const scope = { SalesOrg: currentSalesOrg() };
+    relation.filter = relation.filter ? { $and: [scope, relation.filter] } : scope;
+    scopeRelations(relation.controls?.$with);
+  }
+}
+```
+
+Relations nest (`$with=Items($with=Product)`, or dotted, `$with=Items.Product`, which reaches the
+hook nested in the same way): scope every level, or the inner rows come unscoped.
 
 An authorization layer (resources, scopes and actions), custom endpoints, actions and the other
 hooks of moost-db (`guardWrite`, `applyMetaOverlay`, …) sit on these classes as on any moost-db

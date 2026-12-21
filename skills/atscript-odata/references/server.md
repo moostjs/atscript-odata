@@ -159,11 +159,17 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
   protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
     const error = super.validateControls(controls, type);
     if (error) return error;
-    for (const entry of (controls.$with ?? []) as WithRelation[]) {
-      const scope = { SalesOrg: currentSalesOrg() }; // $with rows: transformFilter does not reach them
-      entry.filter = entry.filter ? { $and: [scope, entry.filter] } : scope;
-    }
+    scopeRelations(controls.$with); // $with rows: transformFilter does not reach them
     return undefined;
+  }
+}
+
+// Every level: `$with=Items($with=Product)`; a dotted `$with=Items.Product` arrives nested too.
+function scopeRelations(relations: unknown): void {
+  for (const relation of (relations ?? []) as WithRelation[]) {
+    const scope = { SalesOrg: currentSalesOrg() };
+    relation.filter = relation.filter ? { $and: [scope, relation.filter] } : scope;
+    scopeRelations(relation.controls?.$with);
   }
 }
 ```

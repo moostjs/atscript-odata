@@ -1,6 +1,7 @@
 import { ClientError } from "@atscript/db-client";
-import { ReadableController } from "@atscript/moost-db";
+import { ReadableController, type TDbControlsType } from "@atscript/moost-db";
 import type { WithRelation } from "@uniqu/core";
+import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { ODataReadableController } from "../index";
@@ -257,6 +258,50 @@ describe("reads through the REST controllers", () => {
     expect(answer.body).toMatchObject({ number: "1", customer: { name: "Acme" } });
     expect(service.net.paths()).toEqual([
       `Orders(id=${ID})?$expand=customer($filter=name eq 'Acme';$select=name,id)`,
+    ]);
+  });
+
+  it("sends the scope of the documented base class with every relation, nested and dotted ones too", async () => {
+    // "Your own base class" of docs/guide/server.md.
+    const currentOrder = 10248;
+    function scopeRelations(relations: unknown): void {
+      for (const relation of (relations ?? []) as WithRelation[]) {
+        const scope = { OrderID: currentOrder };
+        relation.filter = relation.filter ? { $and: [scope, relation.filter] } : scope;
+        scopeRelations(relation.controls?.$with);
+      }
+    }
+    @Inherit()
+    class SalesTable extends ODataReadableController<any> {
+      protected override validateControls(
+        controls: Record<string, unknown>,
+        type: TDbControlsType,
+      ) {
+        const error = super.validateControls(controls, type);
+        if (error) return error;
+        scopeRelations(controls.$with);
+        return undefined;
+      }
+    }
+    const service = served("northwind-v4.xml", HOST, (call) =>
+      json(call.path.startsWith("Orders(") ? { OrderID: 10248 } : { value: [], "@odata.count": 0 }),
+    );
+    const server = await serve((app) =>
+      app.registerControllers(
+        readableController(service.table("Order"), "sap/Orders", SalesTable),
+        readableController(service.table("Order_Detail"), "sap/Details", SalesTable),
+      ),
+    );
+
+    await server.get("/sap/Details/query?$with=Order($with=Order_Details(Quantity>5))");
+    await server.get("/sap/Details/pages?$with=Order.Order_Details");
+    await server.get("/sap/Orders/one/10248?$with=Order_Details.Order.Order_Details");
+
+    const scope = "$filter=OrderID eq 10248";
+    expect(service.net.paths().map((path) => /\$expand=(.*)$/.exec(path)?.[1])).toEqual([
+      `Order(${scope};$expand=Order_Details($filter=(OrderID eq 10248 and Quantity gt 5)))`,
+      `Order(${scope};$expand=Order_Details(${scope}))`,
+      `Order_Details(${scope};$expand=Order(${scope};$expand=Order_Details(${scope})))`,
     ]);
   });
 

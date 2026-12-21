@@ -294,11 +294,17 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
   protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
     const error = super.validateControls(controls, type);
     if (error) return error;
-    for (const entry of (controls.$with ?? []) as WithRelation[]) {
-      const scope = { SalesOrg: currentSalesOrg() };
-      entry.filter = entry.filter ? { $and: [scope, entry.filter] } : scope;
-    }
+    scopeRelations(controls.$with);
     return undefined;
+  }
+}
+
+/** Adds the scope to every relation of $with, and to the relations inside it. */
+function scopeRelations(relations: unknown): void {
+  for (const relation of (relations ?? []) as WithRelation[]) {
+    const scope = { SalesOrg: currentSalesOrg() };
+    relation.filter = relation.filter ? { $and: [scope, relation.filter] } : scope;
+    scopeRelations(relation.controls?.$with);
   }
 }
 
@@ -306,7 +312,7 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
 export class OrderSetController extends SalesTable<typeof sales.Order> {}
 ```
 
-Give the read-only sets an `ODataReadableController` subclass with the same read hooks. A relation scope goes to the service inside the expansion (`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no filter in an expansion, such a request is refused with `400` `NOT_SUPPORTED`, never answered unscoped.
+Give the read-only sets an `ODataReadableController` subclass with the same read hooks. Relations nest (`$with=Items($with=Product)`; the dotted `$with=Items.Product` reaches the hook nested in the same way), so the scope is added at every level: one left out answers that level's rows unscoped. A related set without the scoped property needs a scope of its own, chosen by `relation.name`. A relation scope goes to the service inside the expansion (`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no filter in an expansion, such a request is refused with `400` `NOT_SUPPORTED`, never answered unscoped.
 
 The other hooks of Moost DB (`guardWrite`, `applyMetaOverlay`, `returnRepresentation`, …), custom endpoints and an authorization layer such as [Aooth](https://aooth.moost.org)'s `@ArbacResource` / `@ArbacAction` sit on these classes as on any Moost DB controller. The bases implement `prepareRequest` (the gone-set check, and the check of the build's operations): an override calls `await super.prepareRequest(ctx)` first. See [Moost DB customization](https://db.atscript.dev/http/customization).
 
