@@ -464,6 +464,23 @@ describe("delete", () => {
 });
 
 describe("payload rules", () => {
+  it("send an empty collection for null, which OData forbids, in a complex value too", () => {
+    const nested = structuredClone(tripPin());
+    nested.complexTypes["Trippin.Location"]!.properties.Address!.collection = true;
+    const data = { Emails: null, HomeAddress: { Address: null, City: null }, AddressInfo: null };
+    const body = { Emails: [], HomeAddress: { Address: [], City: null }, AddressInfo: [] };
+    const key = { UserName: "r" };
+    const spec = { entitySet: "People", data, key };
+    for (const plan of [planCreate, planUpdate, planReplace]) {
+      expect(plan(spec, nested, STD_V4).request.body).toMatchObject(body);
+    }
+    // Inside the items of a collection as well.
+    const items = { AddressInfo: [{ Address: null }] };
+    expect(planUpdate({ ...spec, data: items }, nested, STD_V4).request.body).toMatchObject({
+      AddressInfo: [{ Address: [] }],
+    });
+  });
+
   /** CAP's `cuid` key (`Core.ComputedDefaultValue`) next to a key the service always computes. */
   const capKeys = () =>
     parseMetadata(`

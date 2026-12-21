@@ -76,6 +76,11 @@ function prune(
       dropped.push(label);
       continue;
     }
+    if (value === null && property.collection) {
+      // A collection is never null (CSDL, Nullable): emptied, it is the empty one.
+      pruned.kept[name] = [];
+      continue;
+    }
     pruned.kept[name] =
       property.type.kind === "complex"
         ? pruneComplex(value, property, mode, env, label, dropped)
@@ -121,6 +126,7 @@ function typeAnnotation(typeName: string, env: WriteEnv): string | undefined {
  * Builds the JSON payload of one entity.
  *
  * - `undefined` members are left out
+ * - `null` for a collection-valued property goes out as the empty collection, in a complex value too
  * - declared properties are encoded by type (`encodeEntity`), complex values included
  * - `computed` properties never go out; `immutable` ones not in an update or replace;
  *   `updateOnly` ones not in a create. They are dropped and listed in `dropped`
