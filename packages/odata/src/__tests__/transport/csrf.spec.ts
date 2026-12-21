@@ -322,6 +322,29 @@ describe("CSRF token", () => {
       expect(net.calls.slice(2).map((call) => call.headers["x-csrf-token"])).toEqual(["A", "B"]);
     });
 
+    it("a token fetch that hangs holds up no write after the one that gave up on it", async () => {
+      let answer!: (response: Response) => void;
+      const hung = new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+      const net = scriptedFetch(() => hung, tokenReply("T2"), empty(204), empty(204));
+      const transport = v2(net.fetch);
+      const impatient = new AbortController();
+      const waiting = transport.send(DELETE, { signal: impatient.signal });
+      const patient = transport.send(CREATE);
+      impatient.abort();
+      await expect(waiting).rejects.toMatchObject({ kind: "aborted" });
+
+      await transport.send(DELETE);
+      expect(net.log().slice(0, 2)).toEqual([`HEAD ${ROOT}/`, `HEAD ${ROOT}/`]);
+      expect(net.calls[2]!.headers["x-csrf-token"]).toBe("T2");
+      // The write that kept waiting gets the first fetch's answer.
+      answer(tokenReply("T1"));
+      await patient;
+      expect(net.calls[3]!.headers["x-csrf-token"]).toBe("T1");
+      net.done();
+    });
+
     it("a failed token fetch fails every waiting write and is tried again later", async () => {
       const net = scriptedFetch(new TypeError("fetch failed"), tokenReply("T"), empty(204));
       const transport = v2(net.fetch);

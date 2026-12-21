@@ -224,11 +224,17 @@ export function createTransport(options: ODataTransportOptions): ODataTransport 
       return undefined;
     }
     let pending = tokenFetches.get(session);
+    const forget = (fetching: typeof pending): void => {
+      if (tokenFetches.get(session) === fetching) tokenFetches.delete(session);
+    };
     if (!pending) {
-      pending = fetchToken(use, init.headers).finally(() => tokenFetches.delete(session));
+      const fetching = fetchToken(use, init.headers).finally(() => forget(fetching));
+      pending = fetching;
       tokenFetches.set(session, pending);
     }
-    return waitFor(pending, signal, tokenRequest);
+    // A write that gave up waiting may have waited for a connection that hangs: the next one
+    // starts a fetch of its own.
+    return waitFor(pending, signal, tokenRequest, () => forget(pending));
   }
 
   /** Sends a request with the given protocol defaults, handling the CSRF token for a write. */
@@ -311,16 +317,23 @@ function demandsToken(answer: Exchange): boolean {
   return answer.status === 403 && /^\s*required\s*$/i.test(answer.headers["x-csrf-token"] ?? "");
 }
 
-/** Awaits a promise shared with other callers, giving up when this caller's signal aborts. */
+/**
+ * Awaits a promise shared with other callers, giving up when this caller's signal aborts
+ * (`gaveUp` is told).
+ */
 export function waitFor<T>(
   shared: Promise<T>,
   signal: AbortSignal | undefined,
   request: ODataRequestLine,
+  gaveUp?: () => void,
 ): Promise<T> {
   if (!signal) return shared;
   return new Promise<T>((resolve, reject) => {
     // The fetch goes on for the other callers; only this one stops waiting.
-    const onAbort = (): void => reject(failure(signal.reason, signal, request));
+    const onAbort = (): void => {
+      gaveUp?.();
+      reject(failure(signal.reason, signal, request));
+    };
     signal.addEventListener("abort", onAbort, { once: true });
     shared.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
   });
