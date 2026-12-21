@@ -1,12 +1,9 @@
 import type { ServiceModel } from "../edm/model";
-import { parseMetadata } from "../edm/parse";
 import {
   failedInPassing,
-  mergeValueHelps,
-  valueHelpReferences,
   valueHelpTarget,
   type ValueHelpDocument,
-} from "../edm/value-help";
+} from "../edm/value-help-document";
 import { isODataError, type ODataSendInit } from "../transport";
 import { resolveServiceRoot } from "../transport/url";
 import { createODataService, transportOf } from "./service";
@@ -85,6 +82,7 @@ export async function readServiceDocuments(
   init?: ODataSendInit,
 ): Promise<ServiceDocuments> {
   const xml = await readMetadataDocument(options, init);
+  const { parseMetadata, valueHelpReferences } = await import("../live/slow-path");
   const model = parseMetadata(xml, { onWarning: options.onWarning });
   const documents = await readValueHelpDocuments(options, valueHelpReferences(model), init);
   return { xml, model, documents };
@@ -110,5 +108,6 @@ export async function connectODataService(
   init?: ODataSendInit,
 ): Promise<ODataService> {
   const { model, documents } = await readServiceDocuments(options, init);
+  const { mergeValueHelps } = await import("../live/slow-path");
   return createODataService({ ...options, model: mergeValueHelps(model, documents) });
 }

@@ -131,7 +131,12 @@ describe("the generated service model module", () => {
     const { build, ...model } = module.model;
     expect(model).toEqual(pruneModel(shop()));
     // What it was built from: the hosts compare the live documents with it.
-    expect(build).toEqual({ service: "shop", metadata: metadataDigest("shop"), valueHelps: {} });
+    expect(build).toEqual({
+      service: "shop",
+      selected: [],
+      metadata: metadataDigest("shop"),
+      valueHelps: {},
+    });
     expect(module.default).toBe(module.model);
   });
 

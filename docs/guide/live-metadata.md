@@ -64,6 +64,7 @@ The browser runs on whatever the live service has. It takes the fast or the slow
 - **Operations follow the live service too**: one only it has is listed and callable by name, one it dropped is gone (see [Operations](./operations#when-the-service-changes-in-the-browser)).
 - **What it dropped is gone.** Code of yours that still uses a property the live service dropped fails at runtime: a read that names it is refused with `ClientError` 400 (`UNKNOWN_FIELD` on the entry), before any request. An entity set gone live answers every call with `ClientError` 404 `NOT_FOUND`, and a write the set no longer allows is refused with `ClientError` 400 `NOT_SUPPORTED` (see [Errors](./errors#at-a-glance)).
 - **To find such code**, [save the `$metadata` again](./generating-models#save-the-metadata) and rebuild: the TypeScript compiler then names every use of what is gone.
+- **The code of the slow path loads on demand.** The `$metadata` parser and what comes after it are a chunk of their own in your build, which the app requests only when the live documents differ (or without a generated model).
 
 ## Drift report
 

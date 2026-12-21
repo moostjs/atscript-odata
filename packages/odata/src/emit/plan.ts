@@ -48,6 +48,7 @@ import type {
   SkippedItem,
   SkippedKind,
 } from "./types";
+import { VERSION_TOKEN } from "./version-token";
 
 /** Why a part of a value-help service's type is left out. */
 const VH_ONLY =
@@ -167,13 +168,6 @@ interface Candidate {
   /** Declarations the result names, which join the selection. */
   resultRefs: string[];
 }
-
-/**
- * The name of the version token of an entity set with optimistic concurrency. Services do not
- * name properties so (v2 JSON keeps `__` for its own members: `__metadata`, `__deferred`); one
- * that does gets no token, and the plan reports it.
- */
-export const VERSION_TOKEN = "__etag";
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 

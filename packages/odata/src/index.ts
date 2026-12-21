@@ -6,13 +6,12 @@ export {
   type ParseWarning,
   type ParseWarningCode,
 } from "./edm/parse";
+export { mergeValueHelps, valueHelpReferences } from "./edm/value-help";
 export {
-  mergeValueHelps,
-  valueHelpReferences,
   valueHelpTarget,
   type ValueHelpDocument,
   type ValueHelpTarget,
-} from "./edm/value-help";
+} from "./edm/value-help-document";
 export * from "./emit";
 export type * from "./protocol";
 export { defaultDialectName, dialectFor, resolveDialect } from "./dialect";

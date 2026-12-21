@@ -1,41 +1,20 @@
-import {
-  invalidateCompiledValidators,
-  isAnnotatedType,
-  isSameProp,
-  type AtscriptRef,
-  type TAtscriptAnnotatedType,
-} from "@atscript/typescript/utils";
+import { isAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 
-import type { ServiceModel, ServiceModelBuild } from "../edm/model";
-import { parseMetadata } from "../edm/parse";
-import { mergeValueHelps, valueHelpReferences, type ValueHelpDocument } from "../edm/value-help";
-import { buildServiceTypes, buildTypes, type BuiltTypes } from "../emit/build-types";
-import { planService } from "../emit/plan";
+import type { ServiceModel } from "../edm/model";
+import type { ValueHelpDocument } from "../edm/value-help-document";
+import type { BuiltTypes } from "../emit/build-types";
 import type { ServicePlan } from "../emit/types";
+import type { ODataOperationVerdict } from "../operations/verdict";
 import { readMetadataDocument, readValueHelpDocuments } from "../service/connect";
 import { createODataService } from "../service/service";
 import type { ODataConnectOptions, ODataService } from "../service/types";
-import {
-  operationsDrift,
-  operationVerdicts,
-  type ODataOperationVerdict,
-} from "../operations/verdict";
 import type { ODataSendInit } from "../transport";
 import { failure } from "../transport/exchange";
 import { waitFor } from "../transport/transport";
 import { digestOf, metadataDigest } from "./digest";
-import { driftMessage, driftOf, isNoDrift, noDrift, type ODataDrift } from "./drift";
-import {
-  copyEntries,
-  overlayEntries,
-  realias,
-  replayOverlay,
-  type DroppedEntry,
-  type OverlayEntry,
-} from "./overlay";
+import type { ODataDrift } from "./drift";
+import type { Rebuilt } from "./rebuild";
 import { keepSavedValueHelps, takenAsSaved, unreadableDocuments } from "./saved-value-helps";
-
-type Node = TAtscriptAnnotatedType;
 
 /** Options of {@link createODataSource}. */
 export interface ODataSourceOptions extends ODataConnectOptions {
@@ -152,26 +131,12 @@ interface Binding {
   key: string;
   model: ServiceModel;
   types: BuiltTypes;
-  plan?: ServicePlan;
-  fast: boolean;
-  /** Slow path: the app's `annotate` changes that could not be carried over. */
-  dropped?: string[];
-  /** Slow path: the drift, once a source with `onDrift` asked for it. */
-  drift?: ODataDrift;
-  /** Slow path: the operation verdicts, once a source with `verdicts` asked for them. */
-  verdicts?: Record<string, ODataOperationVerdict>;
-  /** Slow path: the plan of the saved model, which verdicts and drift judge `plan` against. */
-  savedPlan?: ServicePlan;
-  /** Slow path: the compiled properties of each generated interface, before the rebuild. */
-  compiled?: ReadonlyMap<Node, ReadonlyMap<string, Node>>;
-  /** Slow path: whether an annotation value refers only to declarations the live service has. */
-  keep?: (value: unknown) => boolean;
-  /**
-   * The views {@link ODataConnection.rebase} has seen, each with its properties as compiled (what
-   * its copies are judged against); `undefined` for one left as it was.
-   */
-  rebased: WeakMap<Node, ReadonlyMap<string, Node> | undefined>;
+  /** Slow path: the module as rebuilt from the live model. */
+  rebuilt?: Rebuilt;
 }
+
+/** The part of a connection the fast path does without, loaded when it is needed. */
+const slowPath = () => import("./slow-path");
 
 const bindings = new WeakMap<object, Binding>();
 
@@ -186,93 +151,6 @@ function declarationsOf(types: Record<string, unknown>): BuiltTypes {
   return out;
 }
 
-/** The type references (functions) inside an annotation value. */
-function referencesIn(
-  value: unknown,
-  out: TAtscriptAnnotatedType[] = [],
-): TAtscriptAnnotatedType[] {
-  if (typeof value === "function") {
-    const type = (value as () => unknown)();
-    if (isAnnotatedType(type)) out.push(type);
-  } else if (Array.isArray(value)) {
-    for (const item of value) referencesIn(item, out);
-  } else if (value && typeof value === "object") {
-    for (const item of Object.values(value)) referencesIn(item, out);
-  }
-  return out;
-}
-
-/**
- * The build's selection as it applies to `model`: without the entity sets it does not have. The
- * live service may have dropped one (the drift reports it), and the saved model leaves out the
- * draft machinery's, which a selection may name.
- */
-function selectionIn(model: ServiceModel, build: ServiceModelBuild): ServiceModelBuild {
-  const { entitySets } = build;
-  if (!entitySets) return build;
-  return { ...build, entitySets: entitySets.filter((set) => Object.hasOwn(model.entitySets, set)) };
-}
-
-const droppedText = (entries: DroppedEntry[]): string[] =>
-  entries.map(({ path, keys }) => `${path} (${keys.join(", ")})`);
-
-/**
- * The view an `annotate … as` copy (or an alias) of a view is a copy of (`ref.field === ""`, as
- * Atscript DB reads a copy's fields); `undefined` for any other type.
- */
-function copiedView(type: Node): Node | undefined {
-  const source = type.ref?.field === "" ? type.ref.type() : undefined;
-  return source?.metadata.has("db.view.for" as never) ? source : undefined;
-}
-
-/** See {@link ODataConnection.rebase}. */
-function rebase(binding: Binding, view: Node): void {
-  const { compiled, rebased } = binding;
-  if (!compiled || rebased.has(view)) return;
-  const source = copiedView(view);
-  if (source) return rebaseCopy(binding, view, source);
-  rebased.set(view, undefined);
-  // `@db.view.for` as the compiler stores a type reference (atscript-db's `viewEntryType`).
-  const ref = view.metadata.get("db.view.for" as never) as AtscriptRef | undefined;
-  const target = ref && (typeof ref === "function" ? ref : ref.type)();
-  const before = target && compiled.get(target);
-  if (!before || view.type.kind !== "object" || target.type.kind !== "object") return;
-  const { props } = view.type;
-  rebased.set(view, new Map(props));
-  const own: [string, Node][] = [];
-  const changes: OverlayEntry[] = [];
-  for (const [name, node] of props) {
-    const old = before.get(name);
-    if (!old || !isSameProp(old, node)) own.push([name, node]);
-    // An `annotate` block's node over the inherited one: its changes, for the live one.
-    else if (node !== old) changes.push(...copyEntries(node, old, [[name, 1]]));
-  }
-  props.clear();
-  for (const [name, node] of target.type.props) props.set(name, node);
-  for (const [name, node] of own) props.set(name, node);
-  replayOverlay(view.id ?? "view", view, changes, binding.keep!);
-  invalidateCompiledValidators();
-}
-
-/**
- * A copy of a view follows its view: once the view is rebased, the copy is made a copy of it
- * again (as `copies` does for a copy of a generated declaration), with the annotations it adds to
- * the view as compiled. A copy that adds none to properties shares its view's and follows it
- * already.
- */
-function rebaseCopy(binding: Binding, copy: Node, view: Node): void {
-  rebase(binding, view);
-  const before = binding.rebased.get(view);
-  if (!before || copy.type === view.type || copy.type.kind !== "object") {
-    binding.rebased.set(copy, before);
-    return;
-  }
-  binding.rebased.set(copy, new Map(copy.type.props));
-  const compiledView = { metadata: view.metadata, type: { ...view.type, props: before } } as Node;
-  realias(copy.id ?? "copy", copy, view, copyEntries(copy, compiledView), binding.keep!);
-  invalidateCompiledValidators();
-}
-
 /**
  * Creates the live source of a service. `connect()` reads the live `$metadata` and the
  * value-help documents (in `language`), then:
@@ -280,8 +158,7 @@ function rebaseCopy(binding: Binding, copy: Node, view: Node): void {
  * - **fast path**: every document has the digest the saved model records (`model.build`), and
  *   every reference the build could not read still cannot be read. A value-help document the build
  *   read that fails twice for a passing reason (no answer, `408`, `429`, `5xx`) counts as
- *   unchanged. The engine runs on the saved
- *   model; the generated classes stay as compiled.
+ *   unchanged. The engine runs on the saved model; the generated classes stay as compiled.
  * - **slow path** otherwise: the live documents are parsed and planned as at build time, the
  *   changes the app's `annotate` blocks made to the generated classes are taken, the classes are
  *   rebuilt in place from the live plan and the changes written on them again. With `onDrift`
@@ -342,24 +219,26 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
           digestOfRead(reference, documents[reference]) === build.valueHelps[reference],
       );
 
+    let slow = fast ? undefined : await slowPath();
     let model: ServiceModel;
     /** The documents the live service references. */
     let used: Documents = documents;
-    if (fast) {
+    if (!slow) {
       model = saved!;
     } else {
-      const live = parseMetadata(xml, { onWarning });
-      const wanted = valueHelpReferences(live);
+      const live = slow.parseMetadata(xml, { onWarning });
+      const wanted = slow.valueHelpReferences(live);
       const missing = wanted.filter((reference) => !Object.hasOwn(documents, reference));
       const all = { ...documents, ...(await readValueHelpDocuments(reading, missing, init)) };
       used = Object.fromEntries(wanted.map((reference) => [reference, all[reference]]));
-      model = mergeValueHelps(live, used);
+      model = slow.mergeValueHelps(live, used);
       if (saved) keepSavedValueHelps(model, saved, asSaved);
     }
 
-    if (!compiled) {
-      const built = buildServiceTypes(model, { service: name!, entitySets });
-      return { name: name!, service: engine(model), types: built.types, plan: built.plan, fast };
+    if (!compiled || !build) {
+      slow ??= await slowPath();
+      const { types, plan } = slow.buildServiceTypes(model, { service: name!, entitySets });
+      return { name: name!, service: engine(model), types, plan, fast };
     }
 
     const key = JSON.stringify([
@@ -375,119 +254,37 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
       );
     }
     if (!binding) {
-      binding = fast
-        ? { key, model, types: declarationsOf(compiled), fast: true, rebased: new WeakMap() }
-        : rebuild(model, key);
+      const generated = { name: name!, model: saved!, build, module: compiled, copies };
+      const rebuilt = slow?.rebuild(model, generated);
+      binding = {
+        key,
+        model,
+        types: rebuilt?.types ?? declarationsOf(compiled),
+        ...(rebuilt ? { rebuilt } : {}),
+      };
       bindings.set(compiled, binding);
     }
-    // Each source with `onDrift` gets the report, also over a module another source bound.
-    const result = withService(binding, unreadableDocuments(used, build!, asSaved));
-    if (onDrift && result.drift && !isNoDrift(result.drift)) {
-      onDrift(result.drift, driftMessage(name!, result.drift));
-    }
-    return result;
-  }
 
-  function withService(binding: Binding, unreadable: string[]): ODataConnection {
-    const { plan, savedPlan, dropped } = binding;
-    let judged: Record<string, ODataOperationVerdict> | undefined;
-    let drift: ODataDrift | undefined;
-    if (plan && savedPlan && dropped) {
-      const before = { plan: savedPlan, model: saved! };
-      const after = { plan, model: binding.model };
-      if (verdicts) judged = binding.verdicts ??= operationVerdicts(before, after);
-      if (onDrift) {
-        drift = binding.drift ??= driftOf(before, after, dropped);
-        if (judged) drift = { ...drift, operations: operationsDrift(judged, savedPlan, plan) };
-      }
+    // What this source asked to be told, also over a module another source bound.
+    const unreadable = onDrift ? unreadableDocuments(used, build, asSaved) : [];
+    if (unreadable.length > 0) slow ??= await slowPath();
+    const { rebuilt } = binding;
+    const findings =
+      slow?.findingsOf(rebuilt, { drift: !!onDrift, verdicts: !!verdicts, unreadable }) ?? {};
+    const { drift } = findings;
+    if (onDrift && drift && !slow!.isNoDrift(drift)) {
+      onDrift(drift, slow!.driftMessage(name!, drift));
     }
-    if (onDrift && unreadable.length > 0) drift = { ...(drift ?? noDrift()), unreadable };
-    const refusals = judged
-      ? Object.fromEntries(Object.entries(judged).filter(([, v]) => v.verdict !== "compatible"))
-      : undefined;
     return {
       name: name!,
       service: engine(binding.model),
       types: binding.types,
-      fast: binding.fast,
-      ...(plan ? { plan } : {}),
-      ...(drift ? { drift } : {}),
-      ...(refusals ? { refusals } : {}),
-      rebase: (view) => rebase(binding, view),
-    };
-  }
-
-  /** The slow path over the generated module: overlay, rebuild in place, replay. */
-  function rebuild(model: ServiceModel, key: string): Binding {
-    const module = compiled!;
-    const savedPlan = planService(saved!, selectionIn(saved!, build!));
-    const baseline = buildTypes(savedPlan);
-    const names = [...savedPlan.aliases, ...savedPlan.interfaces]
-      .map((declaration) => declaration.name)
-      .filter((declaration) => isAnnotatedType(module[declaration]));
-    const entries = new Map<string, OverlayEntry[]>();
-    for (const declaration of names) {
-      const found = overlayEntries(
-        declaration,
-        module[declaration] as TAtscriptAnnotatedType,
-        baseline[declaration]!,
-        savedPlan,
-        module,
-      );
-      if (found.length > 0) entries.set(declaration, found);
-    }
-    const copied = copies.map((copy) => {
-      const target = copy.ref?.type();
-      const of = names.find((declaration) => module[declaration] === target);
-      if (!of || copy.ref?.field) {
-        throw new Error(
-          `OData service "${name}": "${copy.id ?? "a copy"}" in \`copies\` is no \`annotate … as\` copy of a declaration of its generated module`,
-        );
-      }
-      return { copy, of, entries: copyEntries(copy, target!) };
-    });
-
-    // What an owned view of a declaration took at import: its properties, before the rebuild.
-    const before = new Map<Node, ReadonlyMap<string, Node>>();
-    for (const { name: declaration } of savedPlan.interfaces) {
-      const type = module[declaration];
-      if (isAnnotatedType(type) && type.type.kind === "object") {
-        before.set(type, new Map(type.type.props));
-      }
-    }
-    const livePlan = planService(model, selectionIn(model, build!));
-    const types = buildTypes(livePlan, { into: module });
-    const live = new Set(Object.keys(types));
-    const generated = new Set(names);
-    const keep = (value: unknown) =>
-      referencesIn(value).every((type) => !generated.has(type.id ?? "") || live.has(type.id!));
-    const dropped: DroppedEntry[] = [];
-    for (const [declaration, found] of entries) {
-      if (live.has(declaration))
-        dropped.push(...replayOverlay(declaration, types[declaration]!, found, keep));
-      else
-        dropped.push({
-          path: declaration,
-          keys: found.flatMap((entry) => entry.annotations.map((a) => a.key)),
-        });
-    }
-    for (const { copy, of, entries: own } of copied) {
-      const copyName = copy.id ?? of;
-      if (live.has(of)) dropped.push(...realias(copyName, copy, types[of]!, own, keep));
-      else dropped.push({ path: copyName, keys: ["(copy of a declaration gone live)"] });
-    }
-    invalidateCompiledValidators();
-    return {
-      key,
-      model,
-      types,
-      plan: livePlan,
-      fast: false,
-      dropped: droppedText(dropped),
-      savedPlan,
-      compiled: before,
-      keep,
-      rebased: new WeakMap(),
+      fast,
+      ...(rebuilt ? { plan: rebuilt.plan } : {}),
+      ...findings,
+      rebase: (view) => {
+        if (rebuilt) slow!.rebase(rebuilt.views, view);
+      },
     };
   }
 

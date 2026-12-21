@@ -299,7 +299,7 @@ interface ODataOperationConnection {
   readonly service: ODataService;
   /** The declarations by name, the operation types among them. */
   readonly types: BuiltTypes;
-  /** What the types were built from; without it the engine's model is planned once. */
+  /** What the types were built from; without it the selection of the model's build record counts, else the model is planned once. */
   readonly plan?: ServicePlan;
   /** The build's operations the live service no longer fits, by <Name>Params. */
   readonly refusals?: Readonly<Record<string, ODataOperationVerdict>>;
@@ -420,7 +420,7 @@ Each [`PlanOperation`](#model-and-plan-types) names its `<Name>Params` type, the
 function operationsOf(connection: ODataOperationConnection): PlanOperation[];
 ```
 
-The operations a connection runs, as [`runOperation`](#runoperation) finds them: its plan's (on the slow path the live selection, live-only operations included), or on the fast path, without a plan, the [selection](#selectoperations) of its engine's model by the build record, planned once per model. The browser client lists its actions from it.
+The operations a connection runs, as [`runOperation`](#runoperation) finds them: its plan's (on the slow path the live selection, live-only operations included), or on the fast path, without a plan, the selection the build record of its engine's model holds (`model.build.selected`); a model without one is planned for it, once ([`selectOperations`](#selectoperations)). The browser client lists its actions from it.
 
 ### `operationOf`
 
@@ -2660,6 +2660,8 @@ interface ServiceModelBuild {
   entitySets?: string[];
   /** The operations the generation left out (the plugin's `operations`); absent: none named. */
   operations?: { exclude: string[] };
+  /** The operations the generation selected; absent: the hosts plan the model for them. */
+  selected?: PlanOperation[];
   /** The language the documents were saved in (the plugin's `language`). */
   language?: string;
   /** metadataDigest of the saved $metadata. */
@@ -2669,7 +2671,7 @@ interface ServiceModelBuild {
 }
 ```
 
-The build record the plugin writes into the model of a model module. The app never writes it. A [live source](#createodatasource) compares the live documents with these digests (the fast path), plans the live model with the same `service`, `entitySets` and `operations`, and reads the metadata in `language`.
+The build record the plugin writes into the model of a model module. The app never writes it. A [live source](#createodatasource) compares the live documents with these digests (the fast path), plans the live model with the same `service`, `entitySets` and `operations`, offers the operations in `selected` on the fast path, and reads the metadata in `language`.
 
 The plan types describe what the generator emits (see [`planService`](#planservice)):
 

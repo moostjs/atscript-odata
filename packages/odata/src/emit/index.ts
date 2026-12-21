@@ -1,4 +1,5 @@
-export { planService, VERSION_TOKEN } from "./plan";
+export { planService } from "./plan";
+export { VERSION_TOKEN } from "./version-token";
 export { printAs } from "./print-as";
 export { pruneModel, type PruneModelOptions } from "./prune-model";
 export { printModelModule, type PrintModelOptions } from "./print-model";

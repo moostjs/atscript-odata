@@ -1,3 +1,4 @@
+import type { PlanOperation } from "../emit/types";
 import type { ODataVersion } from "./version";
 
 /**
@@ -110,6 +111,11 @@ export interface ServiceModelBuild {
   entitySets?: string[];
   /** The operations the generation left out (the plugin's `operations`); absent: none named. */
   operations?: { exclude: string[] };
+  /**
+   * The operations the generation selected (`ServicePlan.operations`): what the hosts offer on
+   * the fast path. Absent: they plan the model for them.
+   */
+  selected?: PlanOperation[];
   /**
    * The language the documents were saved in (the plugin's `language`), asked for with every
    * metadata read. Absent: none was named.

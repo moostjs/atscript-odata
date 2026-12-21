@@ -21,10 +21,21 @@ export type OperationSelection = Partial<
  */
 export function selectOperations(
   model: ServiceModel,
-  build: OperationSelection = model.build ?? {},
+  build: OperationSelection = model.build ? selectionIn(model, model.build) : {},
 ): PlanOperation[] {
   // A build record is plan options as it is: `planService` reads only its selection.
   return planService(model, { ...build, service: build.service ?? "" }).operations;
+}
+
+/**
+ * The build's selection as it applies to `model`: without the entity sets it does not have. The
+ * live service may have dropped one (the drift reports it), and the saved model leaves out the
+ * draft machinery's, which a selection may name.
+ */
+export function selectionIn(model: ServiceModel, build: ServiceModelBuild): ServiceModelBuild {
+  const { entitySets } = build;
+  if (!entitySets) return build;
+  return { ...build, entitySets: entitySets.filter((set) => Object.hasOwn(model.entitySets, set)) };
 }
 
 /**

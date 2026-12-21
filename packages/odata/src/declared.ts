@@ -4,7 +4,7 @@ import { resolveType, structuredMembers } from "./codec/types";
 import { draftMembers } from "./draft/members";
 import type { EdmPrimitive, PropertyModel, ServiceModel } from "./edm/model";
 import { isObject, own } from "./edm/names";
-import { VERSION_TOKEN } from "./emit/plan";
+import { VERSION_TOKEN } from "./emit/version-token";
 
 /**
  * What an annotated type declares of an entity. A service returns more than that: properties a

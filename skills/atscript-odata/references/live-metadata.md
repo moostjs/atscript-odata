@@ -35,11 +35,11 @@ await app.init();
 | the same, but value-help documents failed twice in passing (no answer, `408`, `429`, `5xx`) | **fast**: they count as unchanged, pickers kept; the server's drift report names them                                                           |
 | anything else                                                                               | **slow**: parse + plan as at build time, rebuild the generated classes in place, replay the app's `annotate` changes; server only: report drift |
 
-`model.build` (`service`, `entitySets?`, `language?`, `metadata` digest, `valueHelps` digests, `null` = not saved) is written by the generator; never write it. Digests ignore line ends, a BOM and whitespace between tags.
+`model.build` (`service`, `entitySets?`, `selected` operations, `language?`, `metadata` digest, `valueHelps` digests, `null` = not saved) is written by the generator; never write it. Digests ignore line ends, a BOM and whitespace between tags.
 
 ## Browser: live as it is
 
-The browser runs on whatever the live service has: no drift report, no diff against the saved model, nothing hidden, nothing logged. The registration has no `onDrift`; `factory.connect()` connections have no `drift`. Live-only properties, sets and writes show up in `meta()`, tables and forms. Code that uses a property the live service dropped fails at runtime (a read naming it: `ClientError` 400, entry `UNKNOWN_FIELD`). To find such code, re-fetch the `$metadata` and rebuild: `tsc` names the uses.
+The browser runs on whatever the live service has: no drift report, no diff against the saved model, nothing hidden, nothing logged. The registration has no `onDrift`; `factory.connect()` connections have no `drift`. The slow path's code (the `$metadata` parser) is a chunk of its own, loaded only when needed. Live-only properties, sets and writes show up in `meta()`, tables and forms. Code that uses a property the live service dropped fails at runtime (a read naming it: `ClientError` 400, entry `UNKNOWN_FIELD`). To find such code, re-fetch the `$metadata` and rebuild: `tsc` names the uses.
 
 ## Drift report (Moost server only)
 

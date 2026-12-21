@@ -2,6 +2,8 @@ import { serializeAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/t
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { createODataSource, type ODataDrift } from "../../live";
+import { operationsOf } from "../../operations";
+import { createODataService } from "../../service";
 import { removeTempDirs } from "../emit/compile";
 import { SALES_V2 } from "../operations/fixtures";
 import { compileProject, HOST, routedFetch } from "./helpers";
@@ -152,6 +154,28 @@ describe("the operations of a live source", () => {
     expect(drifts[0]![1]).toContain(
       "operation(s) changed incompatibly: CopyOrder: parameter SourceOrder Edm.String → Edm.Int32",
     );
+  });
+
+  it("offers on the fast path what the generation selected, and plans a model that does not say", async () => {
+    const { model, types } = await compileProject(SALES_V2);
+    const { service } = await createODataSource({
+      baseUrl: ROOT,
+      fetch: routedFetch({ "/svc/$metadata": SALES_V2 }).fetch,
+      model,
+      types,
+    }).connect();
+    const selected = operationsOf({ service, types });
+    expect(selected).toBe(model.build!.selected);
+    expect(selected.map((op) => op.type)).toContain("ReleaseOrderParams");
+
+    // A module generated without the list.
+    const { selected: _selected, ...build } = model.build!;
+    const older = createODataService({ baseUrl: ROOT, model: { ...model, build } });
+    expect(operationsOf({ service: older, types })).toEqual(selected);
+    // Its selection may name the draft machinery's set, which the saved model leaves out.
+    const naming = { ...build, entitySets: [...Object.keys(model.entitySets), "DraftSet"] };
+    const drafts = createODataService({ baseUrl: ROOT, model: { ...model, build: naming } });
+    expect(operationsOf({ service: drafts, types })).toEqual(selected);
   });
 
   it("compares nothing on the fast path, also with `verdicts`", async () => {

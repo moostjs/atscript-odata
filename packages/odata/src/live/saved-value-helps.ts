@@ -1,6 +1,10 @@
 import type { ServiceModel, ServiceModelBuild } from "../edm/model";
 import { own } from "../edm/names";
-import { failedInPassing, valueHelpTarget, type ValueHelpDocument } from "../edm/value-help";
+import {
+  failedInPassing,
+  valueHelpTarget,
+  type ValueHelpDocument,
+} from "../edm/value-help-document";
 
 type Documents = Record<string, ValueHelpDocument | undefined>;
 

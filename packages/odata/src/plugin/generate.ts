@@ -12,7 +12,8 @@ import path from "node:path";
 
 import { answersTo } from "../edm/operations";
 import { parseMetadata, type ParseWarning } from "../edm/parse";
-import { mergeValueHelps, valueHelpReferences, type ValueHelpDocument } from "../edm/value-help";
+import { mergeValueHelps, valueHelpReferences } from "../edm/value-help";
+import type { ValueHelpDocument } from "../edm/value-help-document";
 import { planService } from "../emit/plan";
 import { printAs } from "../emit/print-as";
 import { printControllersModule, type PrintedControllers } from "../emit/print-controllers";
@@ -430,6 +431,7 @@ function generateService(
       const pruned = pruneByPlan(model, plan, selection.entitySets);
       pruned.build = {
         ...selection,
+        selected: plan.operations,
         ...(service.language ? { language: service.language } : {}),
         metadata: metadataDigest(xml),
         valueHelps: Object.fromEntries(

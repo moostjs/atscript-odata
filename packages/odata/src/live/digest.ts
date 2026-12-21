@@ -1,4 +1,4 @@
-import type { ValueHelpDocument } from "../edm/value-help";
+import type { ValueHelpDocument } from "../edm/value-help-document";
 
 /**
  * The digest of a `$metadata` document: what the generator records and the hosts compare a live

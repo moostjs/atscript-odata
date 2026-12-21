@@ -4,7 +4,7 @@ import { formatKey } from "../codec/key";
 import { isObject } from "../edm/names";
 import type { OperationModel, ServiceModel } from "../edm/model";
 import type { BuiltTypes } from "../emit/build-types";
-import { VERSION_TOKEN } from "../emit/plan";
+import { VERSION_TOKEN } from "../emit/version-token";
 import type { PlanOperation, ServicePlan } from "../emit/types";
 import type { ODataMessage } from "../protocol";
 import { describeEntitySet, type EntitySetDescription } from "../query";
@@ -35,7 +35,10 @@ export interface ODataOperationConnection {
   readonly service: ODataService;
   /** The declarations by name: the operation types (`<Name>Params`) among them. */
   readonly types: BuiltTypes;
-  /** What the types were built from; when absent, the engine's model is planned once. */
+  /**
+   * What the types were built from; when absent, the selection of the model's build record counts,
+   * else the engine's model is planned once.
+   */
   readonly plan?: ServicePlan;
   /**
    * The operations of the build the live service no longer fits, by `<Name>Params` type: a
@@ -204,18 +207,19 @@ function namedBy(input: ODataRunInput): Named {
   };
 }
 
-/** The selection of a connection without a plan (the fast path), planned once per model. */
+/** The selection of a model whose build record does not hold it, planned once per model. */
 const selections = new WeakMap<ServiceModel, PlanOperation[]>();
 
 /**
  * The operations a connection runs, as {@link runOperation} finds them: its plan's
  * (`plan.operations`: the live selection on the slow path), or, without a plan (the fast path,
- * where the live model is the saved one), the selection of its engine's model by the build
- * record (`selectOperations`), planned once per model.
+ * where the live model is the saved one), the selection the build record of its engine's model
+ * holds (`build.selected`); a model without one is planned for it, once (`selectOperations`).
  */
 export function operationsOf(connection: ODataOperationConnection): PlanOperation[] {
   if (connection.plan) return connection.plan.operations;
   const { model } = connection.service;
+  if (model.build?.selected) return model.build.selected;
   let selection = selections.get(model);
   if (!selection) {
     selection = selectOperations(model);

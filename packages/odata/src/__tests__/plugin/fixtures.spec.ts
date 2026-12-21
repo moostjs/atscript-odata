@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import type { ServiceModel } from "../../edm/model";
 import { parseMetadata } from "../../edm/parse";
 import { valueHelpReferences } from "../../edm/value-help";
+import { planService } from "../../emit/plan";
 import { pruneModel } from "../../emit/prune-model";
 import { metadataDigest } from "../../live/digest";
 import { odataPlugin } from "../../plugin";
@@ -50,6 +51,7 @@ describe("odataPlugin on the metadata fixtures", () => {
     // What the hosts compare the live documents with, and plan them by.
     expect(build).toEqual({
       service: "fixture",
+      selected: planService(parsed, { service: "fixture" }).operations,
       metadata: metadataDigest(xml),
       valueHelps: Object.fromEntries(valueHelpReferences(parsed).map((ref) => [ref, null])),
     });

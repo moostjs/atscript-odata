@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ServiceModel } from "../../edm/model";
-import { mergeValueHelps, valueHelpReferences, valueHelpTarget } from "../../edm/value-help";
+import { mergeValueHelps, valueHelpReferences } from "../../edm/value-help";
+import { valueHelpTarget } from "../../edm/value-help-document";
 import { ORDERS_NS, valueHelpFixture } from "./helpers";
 
 const REF = (service: string, property: string) =>
