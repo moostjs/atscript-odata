@@ -122,6 +122,11 @@ export interface ODataTransport {
    */
   readonly csrf?: boolean;
   /**
+   * Whether the `headers` option is a function, so the calls may act for different end users.
+   * Absent on a transport that does not say.
+   */
+  readonly headersPerCall?: boolean;
+  /**
    * Sends a request and resolves with the response of a `2xx` answer. Everything else rejects
    * with an `ODataError`. The messages of a `sap-message` (v2) or `sap-messages` (v4) response
    * header are returned as `messages`: the leading message first, then its details.

@@ -135,7 +135,8 @@ export interface ODataClientOptions {
    * Applied to every OData call of this client: session, headers, read option overrides. Without
    * a `session` the calls are made with the one session the clients of the service share (see
    * {@link ODataClient}): the service's own, else one per service, so a CSRF token is fetched once
-   * and reused.
+   * and reused. On a server whose service computes its `headers` per call they share none: a
+   * session stands for one user, so pass one per user here.
    */
   call?: ODataCallInit;
 }
@@ -167,6 +168,13 @@ const TICKET = Symbol("batch ticket");
 type CallOptions = ODataClientCallOptions & { [TICKET]?: BatchTicket };
 
 /**
+ * Whether the calls of a service may act for several end users: its `headers` are computed per
+ * call, and there is no browser, whose one user they would be (no `document`: a server process).
+ */
+export const actsForSeveral = (headersPerCall: boolean | undefined): boolean =>
+  headersPerCall === true && typeof document === "undefined";
+
+/**
  * The session of the clients of a service whose call defaults name none: one per service, the
  * one the service was created with (its transport's), else created on first use, held by the
  * service object. In a browser the cookies are the browser's and the session keeps the CSRF
@@ -175,13 +183,19 @@ type CallOptions = ODataClientCallOptions & { [TICKET]?: BatchTicket };
  */
 const sessions = new WeakMap<ODataService, ODataSession>();
 
-/** The session the clients of `service` share: the service's own, else one created on first use. */
-export function sharedSession(service: ODataService): ODataSession {
-  let session = sessions.get(service);
+/**
+ * The session the clients of `service` share: the service's own, else one created on first use.
+ * None where the calls may act for several users ({@link actsForSeveral}): a shared one would send
+ * the cookies of one user with the calls of another. The transport then keeps nothing between
+ * calls (see its `session` option).
+ */
+export function sharedSession(service: ODataService): ODataSession | undefined {
+  let session = sessions.get(service) ?? service.transport.session;
   if (!session) {
-    session = service.transport.session ?? createSession();
-    sessions.set(service, session);
+    if (actsForSeveral(service.transport.headersPerCall)) return undefined;
+    session = createSession();
   }
+  sessions.set(service, session);
   return session;
 }
 
@@ -204,7 +218,8 @@ export function callInit(
   locale: string | undefined,
 ): ODataCallInit {
   const init: ODataCallInit = { ...defaults };
-  init.session ??= sharedSession(service);
+  const session = init.session ?? sharedSession(service);
+  if (session) init.session = session;
   if (opts?.signal) init.signal = opts.signal;
   if (opts?.batch === false) init.batch = false;
   return withLocale(init, locale);
@@ -1323,7 +1338,8 @@ class ODataEntityClient implements ClientLike<
  * `$replace`, field operators, related entities in an update or replace, `onConflict: "ignore"`.
  *
  * Every call is made with a session (`call.session`, else the session the service was created
- * with, else one per service), so the CSRF token is fetched once.
+ * with, else one per service), so the CSRF token is fetched once. Without a browser, a service
+ * whose `headers` is a function gets none of its own: its calls may act for several users.
  *
  * Batching: the read and write methods take `batch` in their options
  * ({@link ODataClientCallOptions}). Absent, the call is

@@ -26,6 +26,7 @@ import { isAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/typescri
 
 import { createClientBatch, type ODataClientBatch, type ODataClientCallOptions } from "./batch";
 import {
+  actsForSeveral,
   callInit,
   ODataClient,
   shareSession,
@@ -70,11 +71,12 @@ export const DEFAULT_ODATA_PREFIX = "/odata";
  * Its calls are auto-batched (`batch.auto` of the service options, on here by default): the
  * calls of one synchronous pass go out as one `$batch`, unless the service's `$metadata` says
  * `Capabilities.BatchSupported` is false or the service answers a `$batch` `404`, `405` or `501`.
- * `batch: false` turns it off for the service.
+ * `batch: false` turns it off for the service. Off too without a browser when `headers` is a
+ * function and no `session` is given: the calls of a pass may then act for different users.
  */
 export type LiveServiceRegistration = Omit<ODataSourceOptions, "onDrift" | "verdicts" | "batch"> & {
   /**
-   * `$batch` settings: `maxParts` (default 100), `auto` (default `true`). `false`: no `$batch`
+   * `$batch` settings: `maxParts` (default 100), `auto` (default `true`, see above). `false`: no `$batch`
    * unless one is asked for: every call goes out alone (unless it is given a batch of
    * `createBatch()`), an action on several rows one call per row (refused when it is applied all
    * or none, grouping `changeSet`), an array insert one create per row. The registration's
@@ -489,7 +491,8 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
       if (metadata.get(HTTP_PATH) !== target.url) metadata.set(HTTP_PATH, target.url);
       if (valueHelpService !== undefined) {
         // Its reads go with the session of the service that references it.
-        shareSession(target.service, sharedSession(service));
+        const session = sharedSession(service);
+        if (session) shareSession(target.service, session);
       }
     }
     return targets;
@@ -519,10 +522,14 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
         ...live
       } = registration as LiveServiceRegistration &
         Pick<ODataSourceOptions, "onDrift" | "verdicts">;
-      // Auto-batching is the browser's default, as UI5's.
+      // Auto-batching is the browser's default, as UI5's: the calls of one user. On a server whose
+      // calls may act for several (no session says for whom), a pass would go out with the headers
+      // of one of them.
+      const session = options.call?.session ?? live.session;
+      const auto = session !== undefined || !actsForSeveral(typeof live.headers === "function");
       const source = createODataSource({
         ...live,
-        batch: batch === false ? false : { auto: true, ...batch },
+        batch: batch === false ? false : { auto, ...batch },
       });
       entry = { name: source.name, source, views: new Map(), copies: new Set() };
     }

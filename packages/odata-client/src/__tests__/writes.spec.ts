@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import {
   ClientError,
   ClientValidationError,
@@ -15,9 +17,11 @@ import {
   ODataError,
   ODataWriteError,
   parseMetadata,
+  type ODataFetch,
+  type ODataSession,
 } from "@atscript/odata";
 import { defineAnnotatedType, type TAtscriptTypeObject } from "@atscript/typescript/utils";
-import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 
 import {
   createODataClientFactory,
@@ -2007,6 +2011,60 @@ describe("sessions and the CSRF token", () => {
       });
     },
   );
+
+  describe("of a service whose headers are a function, which may act for a user per call", () => {
+    const user = new AsyncLocalStorage<string>();
+    /** A factory over a service answering each user a cookie of their own. */
+    const factoryOf = (options: { session?: ODataSession } = {}) => {
+      const calls: { url: string; user?: string; cookie?: string }[] = [];
+      const fetch: ODataFetch = async (url, init) => {
+        const headers = init.headers as Record<string, string>;
+        if (url.endsWith("$metadata")) {
+          return text(fixtureXml("gateway-v2-synthetic.xml"), "application/xml");
+        }
+        calls.push({ url, user: headers["X-User"], cookie: headers.Cookie });
+        return json(
+          { d: { results: [] } },
+          { headers: { "set-cookie": `ticket=${headers["X-User"]}; path=/` } },
+        );
+      };
+      const headers = () => ({ "X-User": user.getStore() ?? "nobody" });
+      const odata = createODataClientFactory({
+        services: [{ name: "orders", baseUrl: GATEWAY_ROOT, fetch, headers, ...options }],
+      });
+      const read = (name: string) =>
+        user.run(name, () => odata("/odata/orders/CustomerSet").query());
+      return { calls, odata, read };
+    };
+
+    it("shares nothing between the calls on a server", async () => {
+      const { calls, odata, read } = factoryOf();
+      await odata.connect();
+      await Promise.all([read("alice"), read("bob")]);
+      await read("bob");
+      expect(calls.map((call) => [call.user, call.cookie])).toEqual([
+        ["alice", undefined],
+        ["bob", undefined],
+        ["bob", undefined],
+      ]);
+      // A plain read each: no pass of two users is one $batch.
+      expect(calls.every((call) => call.url.includes("/CustomerSet?"))).toBe(true);
+    });
+
+    it("uses the session it is given, and shares one in a browser", async () => {
+      const given = factoryOf({ session: createSession() });
+      await given.read("alice");
+      await given.read("alice");
+      expect(given.calls[1]!.cookie).toBe("ticket=alice");
+
+      vi.stubGlobal("document", {});
+      const inBrowser = factoryOf();
+      await inBrowser.read("alice");
+      await inBrowser.read("alice");
+      vi.unstubAllGlobals();
+      expect(inBrowser.calls[1]!.cookie).toBe("ticket=alice");
+    });
+  });
 
   it("uses the session a service was connected with", async () => {
     const session = createSession();

@@ -154,6 +154,8 @@ The login is the browser's: whoever is signed in to the system (or redirected th
 
 Every call is made with a session, so the CSRF token a write needs is fetched once and reused. The session is the `session` of the factory's `call` option when it names one, else the `session` of the registration, else one per service that all its clients share. In a browser the cookies themselves are the browser's.
 
+The client also runs in Node. In a server process that calls for several users (server-side rendering, for example), create one factory per user, each with a `session` of its own (`createSession()` of `@atscript/odata`). Without a session, a registration whose `headers` is a function shares nothing between its calls there: no cookies, no CSRF token, no auto-batching.
+
 ## Batching
 
 The clients batch by default, as UI5 does. The calls made in one synchronous pass (a table page and the dropdowns of its filter bar, a form and its value lists) go out as one OData `$batch` on the next macrotask, instead of one request each:

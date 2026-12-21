@@ -305,6 +305,7 @@ export function createTransport(options: ODataTransportOptions): ODataTransport 
     dialect,
     ...session,
     csrf: csrfEnabled,
+    headersPerCall: perCallHeaders,
     send,
     fetchMetadata,
     url,

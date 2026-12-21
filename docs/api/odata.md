@@ -2510,6 +2510,7 @@ interface ODataTransport {
   readonly dialect: ODataDialect;
   readonly session?: ODataSession;
   readonly csrf?: boolean;
+  readonly headersPerCall?: boolean;
   send(request: ODataRequest, init?: ODataSendInit): Promise<ODataResponse>;
   fetchMetadata(init?: ODataSendInit, language?: string): Promise<string>;
   url(request: ODataRequest): string;
