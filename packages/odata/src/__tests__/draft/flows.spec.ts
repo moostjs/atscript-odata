@@ -374,17 +374,18 @@ describe("draft flows: a RAP node", () => {
   });
 });
 
-describe("draft flows: messages of a save", () => {
-  const told = (message: string, target?: string) => ({
-    message,
-    severity: "warning",
-    ...(target === undefined ? {} : { target }),
-  });
-  const saying = (answer: ODataResponse, ...messages: ReturnType<typeof told>[]) => ({
-    ...answer,
-    messages,
-  });
+/** A warning of a draft step, and an answer that carries some. */
+const told = (message: string, target?: string) => ({
+  message,
+  severity: "warning",
+  ...(target === undefined ? {} : { target }),
+});
+const saying = (answer: ODataResponse, ...messages: ReturnType<typeof told>[]) => ({
+  ...answer,
+  messages,
+});
 
+describe("draft flows: messages of a save", () => {
   it("collects those of the change, Prepare and Activate, each once, at the written row", async () => {
     const flow = fakeFlow(CAP, [
       saying(ok(board(false), {}, 201), told("Edit's own")),
