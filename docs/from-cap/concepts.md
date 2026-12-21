@@ -90,7 +90,7 @@ The other side lists the dependents with [`@db.rel.from`](/guide/annotations#db-
 
 ## Views and projections
 
-A projection that renames or picks columns, or a `select from` with joins, maps to an Atscript DB view: `@db.view` with `@db.view.for` (the entry table), `@db.view.joins`, `@db.view.filter`. A projection that only restricts what a service exposes is often simpler as a controller over the table itself, with `transformFilter` for the rows and `hasField` for the columns. See [Atscript DB views](https://db.atscript.dev/views/).
+A projection that renames or picks columns, or a `select from` with joins, maps to an Atscript DB view: `@db.view` with `@db.view.for` (the entry table), [`@db.view.joins`](/guide/annotations#db-view-joins), [`@db.view.filter`](/guide/annotations#db-view-filter). A projection that only restricts what a service exposes is often simpler as a controller over the table itself, with `transformFilter` for the rows and `hasField` for the columns. See [Atscript DB views](https://db.atscript.dev/views/).
 
 A projection that a service reads and writes, with `virtual` elements its handlers fill after each read, maps to a [writable view](https://db.atscript.dev/views/writable-views): it `extends` the table and declares each such element as a [host-computed field](https://db.atscript.dev/views/host-computed) (`@db.compute.host`), which the controller fills in `computeHost`. One controller then reads through the view and writes to the table. Over an OData service the same view works on both hosts: see [Views and computed columns](/guide/browser-client#computed-columns).
 
@@ -100,7 +100,7 @@ The `@UI` vocabulary describes SAP Fiori® elements floorplans; Atscript UI read
 
 - labels and descriptions: `@meta.label`, `@meta.description`;
 - table columns and their order: [`@ui.table.*`](/guide/annotations#ui-tables); form fields, order, groups and placeholders: [`@ui.form.*`](/guide/annotations#ui-forms);
-- value helps: `@ui.valueHelp` with `.fill` and `.column`, and every foreign key; texts next to codes: `@ui.valueLabel`; the text of a dictionary's rows, which every code bound to it shows and a picker lists a row by: `@ui.dict.label`; fixed values: `@ui.type 'select'`.
+- value helps: `@ui.valueHelp` with `.fill` and `.column`, and every foreign key; texts next to codes: `@ui.valueLabel`; the text of a dictionary's rows, which every code bound to it shows and a picker lists a row by: `@ui.dict.label`; fixed values: [`@ui.type 'select'`](/guide/annotations#ui-type).
 
 See [Atscript UI form annotations](https://ui.atscript.dev/forms/annotations) and [table annotations](https://ui.atscript.dev/tables/annotations).
 
@@ -119,7 +119,7 @@ An SAP CAP service exposes entities over OData. In Atscript each table gets a Mo
 See [Moost DB customization](https://db.atscript.dev/http/customization) and [actions](https://db.atscript.dev/http/actions).
 
 ::: info OData is not served
-Atscript DB controllers serve Atscript DB's own REST protocol, not OData. Atscript UI and your own apps use it through `@atscript/db-client`; a consumer that needs OData (an integration with SAP S/4HANA®, a Fiori elements app) keeps talking to an SAP CAP or other OData service.
+Atscript DB controllers serve Atscript DB's own REST protocol, not OData. Atscript UI and your own apps use it through `@atscript/db-client`; a consumer that needs OData (an integration with SAP S/4HANA®, an SAP Fiori elements app) keeps talking to an SAP CAP or other OData service.
 :::
 
 ## Authorization

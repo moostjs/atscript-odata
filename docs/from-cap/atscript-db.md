@@ -64,7 +64,7 @@ The same on Authors and Genres. [`@db.space 'catalog'`](/guide/annotations#db-sp
 +    createdAt?: number.timestamp.created // was: string.isoDate
 ```
 
-The same for `modifiedAt` (`number.timestamp.updated`), and `@db.default.store` goes from `createdBy` and `modifiedBy` too. It meant "the service fills it" ([`@db.default.store`](/guide/annotations#db-default-store)). Now Atscript DB sets the times by their types: `number.timestamp.created` on insert, `number.timestamp.updated` on every update. Nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)). [`@ui.form.hidden`](/guide/annotations#ui-form-hidden) keeps the four fields out of the form.
+The same for `modifiedAt` (`number.timestamp.updated`), and [`@db.default.store`](/guide/annotations#db-default-store) goes from `createdBy` and `modifiedBy` too. It meant "the service fills it". Now Atscript DB sets the times by their types: `number.timestamp.created` on insert, `number.timestamp.updated` on every update. Nothing fills the users, since nobody signs in ([`onWrite`](#managed-in-onwrite)). [`@ui.form.hidden`](/guide/annotations#ui-form-hidden) keeps the four fields out of the form.
 
 ### An integer version instead of SAP CAP's ETag {#the-version}
 
@@ -86,7 +86,7 @@ The same for `modifiedAt` (`number.timestamp.updated`), and `@db.default.store` 
      @expect.min 0
 ```
 
-And `@db.default 'EUR'` on `currency`. [`@db.default`](/guide/annotations#db-default) is what an insert stores when it leaves the field out, which the service did before. [`@meta.default`](/guide/annotations#meta-default) stays, so the form still starts with it ([defaults](https://db.atscript.dev/api/defaults)).
+And [`@db.default 'EUR'`](/guide/annotations#db-default) on `currency`: what an insert stores when it leaves the field out, which the service did before. [`@meta.default`](/guide/annotations#meta-default) stays, so the form still starts with it ([defaults](https://db.atscript.dev/api/defaults)).
 
 ### A full-text index for the search box {#full-text-index}
 
@@ -118,7 +118,7 @@ Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file t
 
 ### What stays as generated in the copy {#what-stays}
 
-Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The descriptions of `createdBy` and `modifiedBy` stay (`@meta.description "User's unique ID"`, from SAP CAP's `User` type). So do the dictionary labels ([`@ui.dict.label`](/guide/annotations#ui-dict-label)): on the names, from SAP CAP's `author.name` and `genre.name`, so the page still shows names for the codes; and on `title`, from `ID @Common.Text: title`, so the Restock dialog still names a book by its title, then its key. Keep the field names: screens, saved table presets and filters refer to them.
+Everything else: keys, labels, lengths, precision, required fields, ranges, relations, `BooksRestockParams`, and the value helps, which now name the tables of this file. The descriptions of `createdBy` and `modifiedBy` stay ([`@meta.description "User's unique ID"`](/guide/annotations#meta-description), from SAP CAP's `User` type). So do the dictionary labels ([`@ui.dict.label`](/guide/annotations#ui-dict-label)): on the names, from SAP CAP's `author.name` and `genre.name`, so the page still shows names for the codes; and on `title`, from `ID @Common.Text: title`, so the Restock dialog still names a book by its title, then its key. Keep the field names: screens, saved table presets and filters refer to them.
 
 ### What else your own copy may need {#more-to-change}
 

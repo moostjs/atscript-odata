@@ -132,7 +132,7 @@ export interface CoffeeRow extends Coffee {
 - [`@db.view.writable`](/guide/annotations#db-view-writable): `CoffeeRow` is the read model of Coffees. The controller reads through it and writes to the entity set, which is why it `extends Coffee`.
 - [`@db.space 'roastery'`](/guide/annotations#db-space): binds the view to the space, since interface annotations do not travel through `extends`.
 - [`@db.compute.host 'ID'`](/guide/annotations#db-compute-host): Sold is not in the service, so the controller fills it after each read.
-- [`@db.unit 'kg'`](/guide/annotations#db-unit), `@meta.label` and `@ui.table.width`: the column is headed Sold, shows kg after the number and starts 11 characters wide.
+- [`@db.unit 'kg'`](/guide/annotations#db-unit), [`@meta.label`](/guide/annotations#meta-label) and [`@ui.table.width`](/guide/annotations#ui-table-width): the column is headed Sold, shows kg after the number and starts 11 characters wide.
 
 The Coffees controller binds the view, extends the generated `CoffeesBase`, and fills Sold in [`computeHost`](https://db.atscript.dev/http/customization#computehost), the method Moost DB calls after each read of a view with host-computed fields. It makes one `aggregate()` on OrderItems per page of rows:
 

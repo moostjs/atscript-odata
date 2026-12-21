@@ -229,7 +229,7 @@ export interface CoffeeRow extends Coffee {
 - [`@db.view.writable`](/guide/annotations#db-view-writable): reads go through the view and saves go to Coffees, which is why it `extends Coffee`.
 - [`@db.space 'roastery'`](/guide/annotations#db-space): the service it belongs to. A view doesn't take it over from the type it extends.
 - [`@db.compute.host 'ID'`](/guide/annotations#db-compute-host): Sold is not in the service, so the host fills it after each read, from the row's `ID`.
-- [`@db.unit 'kg'`](/guide/annotations#db-unit), `@meta.label` and `@ui.table.width`: the column is headed Sold, shows kg after the number and starts 11 characters wide.
+- [`@db.unit 'kg'`](/guide/annotations#db-unit), [`@meta.label`](/guide/annotations#meta-label) and `@ui.table.width`: the column is headed Sold, shows kg after the number and starts 11 characters wide.
 
 [`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/odata.ts) computes it, after `setDefaultClientFactory(odata)`, with one `aggregate()` on OrderItems per page of rows. The body is the [Moost](/guide/atscript-primer#moost) app's `computeHost`; only the handle that reads OrderItems differs:
 

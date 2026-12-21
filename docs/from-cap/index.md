@@ -127,7 +127,7 @@ You don't write the model from scratch. The `.as` file generated in steps 1 and 
 **What you do:**
 
 1. Copy the generated `catalog.as` into a file of yours, `src/models/bookshop.as`, and change a few lines to make it tables of your own. In the example, 12 of the copy's 104 lines of code went and 15 came, each marked `// was: …`:
-   - no `@db.space` naming the OData service;
+   - no [`@db.space`](/guide/annotations#db-space) naming the OData service;
    - audit times that Atscript DB fills;
    - a version number in place of the ETag;
    - defaults that the database fills;

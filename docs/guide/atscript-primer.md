@@ -23,7 +23,7 @@ export interface Order {
 ```
 
 - **An `interface`** lists fields and their types. Next to `string`, `number` and `boolean`, Atscript has more precise types, such as `decimal` (exact, held as a string), `number.int.int32`, `string.uuid` and `string.date`. [Edm types](./generating-models#edm-types) shows which Edm type becomes which.
-- **An annotation** (`@family.name value`) gives the field or interface below it a meaning. It plays the part of an OData vocabulary term (`Common.Label` becomes `@meta.label`), but it sits right on the field it describes.
+- **An annotation** (`@family.name value`) gives the field or interface below it a meaning. It plays the part of an OData vocabulary term (`Common.Label` becomes [`@meta.label`](./annotations#meta-label)), but it sits right on the field it describes.
 - **The compiler** turns a `.as` file into TypeScript types (a `.as.d.ts` file, which `asc -f dts` writes) and a JavaScript module that keeps the annotations at runtime and validates data against them. In a Vite app, `unplugin-atscript` compiles them as you go. Your code imports a `.as` file like any module: `import { Order } from "./odata/sales.as"`.
 - **Plugins** in `atscript.config.ts` declare the annotations a project can use, so a misspelled one is a build error, right in your editor.
 
@@ -77,7 +77,7 @@ export class OrderSetController extends ODataTableController<typeof sales.Order>
 ```
 
 - **A controller** is a class whose decorators tell Moost what it serves. `@TableController` comes from Moost DB, the HTTP side of Atscript DB: it serves one table as REST endpoints (`/query`, `/pages`, `/one`, `/meta` and the writes), which Atscript UI calls. `ODataTableController` is the base class Atscript OData adds, so that table is your entity set.
-- **A space** (`DbSpace`) is Atscript DB's set of tables over one data source. `createODataSpace()` makes one over your service, a table per entity set, and `provideDbSpace(space, "sales")` registers it under the name the generated types carry in `@db.space 'sales'`. That's how `@TableController(sales.Order, …)` finds its table.
+- **A space** (`DbSpace`) is Atscript DB's set of tables over one data source. `createODataSpace()` makes one over your service, a table per entity set, and `provideDbSpace(space, "sales")` registers it under the name the generated types carry in [`@db.space 'sales'`](./annotations#db-space). That's how `@TableController(sales.Order, …)` finds its table.
 
 More in [Moost Server](./server), and in Moost's own [What is Moost?](https://moost.org/moost/what)
 
