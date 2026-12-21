@@ -77,7 +77,7 @@ The fixed form `{ name, service, types }` (an engine of `createODataService`) is
 
 | Option        | Use                                                                              |
 | ------------- | -------------------------------------------------------------------------------- |
-| `baseUrl`     | Service root, absolute or root-relative                                          |
+| `baseUrl`     | Service root, absolute or root-relative, without `?…` (goes into `query`)        |
 | `query`       | `{ "sap-client": "100" }`; sent with every call incl. CSRF fetch and `$metadata` |
 | `headers`     | Static, or a function per request (refreshing bearer token)                      |
 | `credentials` | `"include"` for cross-origin cookies (only if the service allows CORS)           |

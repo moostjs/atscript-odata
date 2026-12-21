@@ -20,7 +20,8 @@ export type ODataHeadersHook = (
 export interface ODataTransportOptions {
   /**
    * Service root, absolute (`https://host/sap/opu/odata/sap/ZSRV`) or root-relative
-   * (`/sap/opu/odata/sap/ZSRV`). A trailing slash is tolerated.
+   * (`/sap/opu/odata/sap/ZSRV`). A trailing slash is tolerated; a query string is refused, its
+   * options go into {@link query}.
    */
   baseUrl: string;
   /**

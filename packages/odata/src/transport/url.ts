@@ -35,6 +35,22 @@ export function normalizeBaseUrl(baseUrl: string): string {
 }
 
 /**
+ * The service root of the `baseUrl` option.
+ *
+ * @throws TypeError for one with a query string or a fragment: every request path would be
+ * written behind it.
+ */
+export function serviceRoot(baseUrl: string): string {
+  if (/[?#]/.test(baseUrl)) {
+    throw new TypeError(
+      `baseUrl "${baseUrl}" must be the service root alone: pass what follows "?" in the "query" ` +
+        'option, for example query: { "sap-client": "100" }',
+    );
+  }
+  return normalizeBaseUrl(baseUrl);
+}
+
+/**
  * The root of a service whose `$metadata` URL is `path/$metadata` relative to the `$metadata`
  * URL of the service at `root` (a `Common.ValueListReferences` URL without `/$metadata`): `..`
  * and `.` segments are applied to `root`, an absolute URL or a root-relative path is taken as it

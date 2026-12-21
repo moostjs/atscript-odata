@@ -36,7 +36,7 @@ import {
   type ODataTransport,
   type ODataTransportOptions,
 } from "./types";
-import { buildUrl, normalizeBaseUrl, toQueryPairs } from "./url";
+import { buildUrl, serviceRoot, toQueryPairs } from "./url";
 
 /** The state one `send` works with. */
 interface SessionUse {
@@ -56,7 +56,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
  */
 export function createTransport(options: ODataTransportOptions): ODataTransport {
   const { version, dialect } = options;
-  const root = normalizeBaseUrl(options.baseUrl);
+  const root = serviceRoot(options.baseUrl);
   const scope = cookieScope(root);
   const staticQuery = toQueryPairs(options.query);
   const privateSession = createSession();

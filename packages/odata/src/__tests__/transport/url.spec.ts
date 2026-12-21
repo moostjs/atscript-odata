@@ -36,6 +36,14 @@ describe("transport URL building", () => {
     );
   });
 
+  it("refuses a service root with a query string or a fragment", () => {
+    for (const baseUrl of [`${ROOT}/?sap-client=100`, `${ROOT}#x`]) {
+      expect(() => createTransport({ baseUrl, dialect: SAP, fetch: neverFetch })).toThrow(
+        /must be the service root alone: .* in the "query" option/,
+      );
+    }
+  });
+
   it("does not encode the path again", () => {
     const path = "Orders(OrderID='A%2F1',Created=datetime'2024-06-12T10%3A15%3A00')/Items";
     expect(v2(neverFetch).url({ method: "GET", path })).toBe(`${ROOT}/${path}`);
