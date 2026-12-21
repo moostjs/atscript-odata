@@ -168,8 +168,11 @@ export interface ODataTransport {
   url(request: ODataRequest): string;
 }
 
-/** How long a CSRF token is reused before a new one is fetched: three minutes. */
-export const DEFAULT_CSRF_TTL = 180_000;
+/**
+ * How long a CSRF token is reused before a new one is fetched: 15 minutes, below the session
+ * timeouts of common services. A token the service dropped earlier is refused and fetched anew.
+ */
+export const DEFAULT_CSRF_TTL = 15 * 60 * 1000;
 
 /**
  * @internal The answers of a service that has no endpoint for a request: `404`, `405`, `501`. A

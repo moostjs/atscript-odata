@@ -103,8 +103,8 @@ describe("CSRF token", () => {
     net.done();
   });
 
-  it("is fetched again once the TTL has passed (three minutes by default)", async () => {
-    expect(DEFAULT_CSRF_TTL).toBe(180_000);
+  it("is fetched again once the TTL has passed (15 minutes by default)", async () => {
+    expect(DEFAULT_CSRF_TTL).toBe(900_000);
     const net = scriptedFetch(tokenReply("TOKEN-1"), empty(204), tokenReply("TOKEN-2"), empty(204));
     const transport = v2(net.fetch);
     await transport.send(DELETE);

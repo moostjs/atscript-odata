@@ -172,7 +172,7 @@ const [page, customers, currencies] = await Promise.all([
 - **A read whose URL is longer than 4,096 characters** goes out as a `$batch` of its one request, alone or not, paging links too: SAP Gateway and the proxies in front of it refuse long request lines (SAP documents 8,000 characters for an OData V4 URL), and a filter of 100 UUID keys is about 7,500. It answers as the GET would. Not with the opt-outs below: such a read then goes as a GET.
 - **One `$batch` per service root, session and headers.** On SAP Gateway a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.
 - **A write validates its payload first**, and reads it before writing where it carries no `__etag` (see [Writes](./writes#version-tokens)): it joins the pass in which it is ready.
-- The `$batch` request is a write: the first one of a session fetches the CSRF token, which is then reused for three minutes.
+- The `$batch` request is a write: the first one of a session fetches the CSRF token, which is then reused for 15 minutes.
 - **A write to a draft-enabled set never joins a batch**, auto-batched or given one, changesets included: its steps depend on each other's answers, so it runs alone after the batch, in call order, and is not atomic with the batch's other writes ([Draft-enabled Sets](./drafts#limits)).
 - **A call of several rows makes its own `$batch`**: an array `insert` (a changeset per row, see [Writes](./writes#several-rows-at-once)) and an action on several rows (see [Operations](./operations#several-rows)). The registration's `batch: false` sends their rows one by one too; an array `insert` given `{ batch: false }` as well.
 

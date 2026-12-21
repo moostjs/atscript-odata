@@ -1161,7 +1161,7 @@ How many pages one `read` follows before it fails with `PAGE_LIMIT`, unless `max
 ### `DEFAULT_CSRF_TTL`
 
 ```ts
-const DEFAULT_CSRF_TTL = 180000; // three minutes
+const DEFAULT_CSRF_TTL = 900000; // 15 minutes
 ```
 
 How long a fetched CSRF token is reused before a new one is fetched.

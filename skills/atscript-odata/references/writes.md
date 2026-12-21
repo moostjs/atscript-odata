@@ -109,7 +109,7 @@ Browser client `client.preflight(data, mode)` — `mode` `"insert"` | `"patch"` 
 
 ## CSRF
 
-Transport fetches a token with `HEAD` on the service root before the first unsafe request, reuses it 3 minutes (`DEFAULT_CSRF_TTL`), refetches and retries once on `403` + `x-csrf-token: required`. Token is bound to the session cookie:
+Transport fetches a token with `HEAD` on the service root before the first unsafe request, reuses it 15 minutes (`DEFAULT_CSRF_TTL`), refetches and retries once on `403` + `x-csrf-token: required`. Token is bound to the session cookie:
 
 - Browser: automatic (one session per service; cookies are the browser's).
 - Server: the space keeps a session per credential; a write without credentials or with `sessions: false` → `DbError` `STORE_FAILED` (cause's `hint: "session-required"`) → `502`.
