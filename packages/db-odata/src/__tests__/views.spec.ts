@@ -197,4 +197,30 @@ describe("a complex property of a view's entry", () => {
     expect(await view.findMany(q())).toEqual([person]);
     expect(s.net.urls()).toEqual(["People?$select=UserName,HomeAddress"]);
   });
+
+  // Skipped until the `@atscript/db` floor holds its fix: up to 0.1.230 the adapter it reads a
+  // managed view through hands on the entry's whole complex value, which this package cannot see
+  // (it is given the entry's type, not the view's).
+  it.skip("is cut to the members the view declares", async () => {
+    const supplier = {
+      ID: 0,
+      Name: "Exotic Liquids",
+      Address: { Street: "NE 228th", City: "Sammamish", Country: "USA" },
+    };
+    const s = stack("odata-v2.xml", DEMO_V2, [v2([supplier]), v2([supplier])]);
+    const props = propsOf(s.types.Supplier!);
+    const address = defineAnnotatedType("object")
+      .prop("City", propsOf(props.get("Address")!).get("City")!)
+      .optional().$type;
+    const view = s.space.getView(
+      viewOf(s.types.Supplier!, "SupplierCities", {
+        fields: ["ID"],
+        extra: (handle) => handle.prop("Address", address),
+      }),
+    );
+    expect(await view.findMany(q())).toEqual([{ ID: 0, Address: { City: "Sammamish" } }]);
+    expect(await view.findMany(q({}, { $select: ["Address"] }))).toEqual([
+      { Address: { City: "Sammamish" } },
+    ]);
+  });
 });
