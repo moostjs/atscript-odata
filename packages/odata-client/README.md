@@ -24,7 +24,7 @@
 paging, value-help pickers and forms work against an OData v2 or v4 service with no Atscript
 server in between. It is a `ClientLike` of `@atscript/db-client` (every public member of
 `Client`), not a subclass: `instanceof Client` is false, and code that types a client as
-`ClientLike`, as atscript-ui's client factories do since 0.1.190, takes it as it is.
+`ClientLike`, as atscript-ui's client factories do, takes it as it is.
 
 ## Installation
 
@@ -140,15 +140,16 @@ The value-help services are in the generated model module: register the service 
 
 ## What works
 
-| `Client` member                                              | `ODataClient`                                             |
-| ------------------------------------------------------------ | --------------------------------------------------------- |
-| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()` | Built from the service model and the entity set's type    |
-| `query()`, `count()`, `pages()`, `one()`                     | OData reads; `one()` resolves `null` for a missing entity |
-| `insert()`, `update()`, `replace()`, `remove()`              | OData writes, where the service allows them (see below)   |
-| `aggregate()`                                                | One OData v4 `$apply` request (see below)                 |
-| `geoSearch()`, `geoPages()`                                  | Reject: `ClientError` 400, code `NOT_SUPPORTED`           |
-| `action()`, `getActionForm()`, `availableActions()`          | The service's operations bound to the set (see below)     |
-| `actionOnQuery()`, `countActionTarget()`                     | Reject: `ClientError` 400, code `NOT_SUPPORTED`           |
+| `Client` member                                              | `ODataClient`                                                                                                          |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()` | Built from the service model and the entity set's type                                                                 |
+| `query()`, `count()`, `pages()`, `one()`                     | OData reads; `one()` resolves `null` for a missing entity                                                              |
+| `insert()`, `update()`, `replace()`, `remove()`              | OData writes, where the service allows them (see below)                                                                |
+| `preflight()`                                                | The checks of a write, without the request (see [Checking a write](https://odata.atscript.dev/guide/writes#preflight)) |
+| `aggregate()`                                                | One OData v4 `$apply` request (see below)                                                                              |
+| `geoSearch()`, `geoPages()`                                  | Reject: `ClientError` 400, code `NOT_SUPPORTED`                                                                        |
+| `action()`, `getActionForm()`, `availableActions()`          | The service's operations bound to the set (see below)                                                                  |
+| `actionOnQuery()`, `countActionTarget()`                     | Reject: `ClientError` 400, code `NOT_SUPPORTED`                                                                        |
 
 Rows come in the order an atscript-db backend over the same service returns them: a sort gets the
 key properties it leaves out appended in the direction of its last key, and `pages()` without a
@@ -346,7 +347,7 @@ the service.
 
 `$cas` on a set without a token, with an integer version, or on an insert is refused
 (`CAS_NOT_SUPPORTED`). A token in the row of an insert is not sent. An atscript-ui edit form
-(0.1.190 and later) sends the token of the row it loaded as `$cas`, so its save detects conflicts.
+sends the token of the row it loaded as `$cas`, so its save detects conflicts.
 
 ### Sessions and CSRF
 

@@ -36,15 +36,15 @@ A set without `$apply` lists no aggregate functions in its metadata, so Atscript
 
 ## What is sent
 
-| Atscript DB                        | `$apply`                                                                   |
-| ---------------------------------- | -------------------------------------------------------------------------- |
-| `filter`                           | `filter(<filter>)` first                                                   |
-| `$groupBy`                         | `groupby((<properties>), …)`                                               |
-| `{ $fn, $field, $as }`             | `aggregate(<field> with sum\|min\|max\|average\|countdistinct as <alias>)` |
-| `{ $fn: "count" }` without a field | `$count as <alias>`                                                        |
-| `$having`                          | `filter(<having>)` after the grouping                                      |
-| `$sort`, `$skip`, `$limit`         | `$orderby`, `$skip`, `$top`, applied to the groups                         |
-| `$count`                           | `$top=0&$count=true`: answers `[{ count }]`, the number of groups          |
+| Atscript DB                     | `$apply`                                                                   |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `filter`                        | `filter(<filter>)` first                                                   |
+| `$groupBy`                      | `groupby((<properties>), …)`                                               |
+| `{ $fn, $field, $as }`          | `aggregate(<field> with sum\|min\|max\|average\|countdistinct as <alias>)` |
+| `{ $fn: "count", $field: "*" }` | `$count as <alias>`                                                        |
+| `$having`                       | `filter(<having>)` after the grouping                                      |
+| `$sort`, `$skip`, `$limit`      | `$orderby`, `$skip`, `$top`, applied to the groups                         |
+| `$count`                        | `$top=0&$count=true`: answers `[{ count }]`, the number of groups          |
 
 - **A related row** of a to-one navigation filters the rows as in reads: `{ order: { $some: { status_code: { $ne: "X" } } } }` is `filter((order ne null and order/status_code ne 'X'))`, on both hosts. On a to-many navigation the server refuses it (`REL_FILTER_NOT_SUPPORTED`); see [Filtering by a related row](./relations#filtering-by-a-related-row).
 - `$groupBy: []` is one row over every matching row, also when no row matches.
@@ -71,7 +71,7 @@ const kg = all?.kg ?? 0; // all.kg is number | null, all.lines a number
 
 ## Functions
 
-An SAP service here is one an SAP S/4HANA® or SAP® Gateway system produced (see [Dialects and Vendors](./dialects)).
+An SAP® service here is one an SAP S/4HANA® or SAP® Gateway system produced (see [Dialects and Vendors](./dialects)).
 
 | Function                   | SAP service | Other services |
 | -------------------------- | ----------- | -------------- |

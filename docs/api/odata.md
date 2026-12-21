@@ -21,7 +21,7 @@ Most applications use nothing of this page directly. They hand the generated `mo
 
 Values on the Atscript side are what the generated types declare: a `decimal` as a string, a date-only value as `YYYY-MM-DD`, a v2 `Edm.DateTime` as epoch milliseconds, an `Edm.DateTimeOffset` as an ISO string. Property paths use `.` between segments (`Address.City`).
 
-"An SAP service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
+"An SAP® service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 
 ## Live metadata
 
@@ -310,7 +310,7 @@ What [`runOperation`](#runoperation) runs on: an [`ODataConnection`](#odataconne
 type ODataOperationGrouping = "isolated" | "changeSet";
 ```
 
-How an operation called on several rows sends them in their one `$batch`: each row's call in a changeset of its own, each row with its own outcome (`isolated`, Fiori Elements' default), or all in one changeset, which the service applies all or none (`changeSet`). The parser reads it from the `InvocationGrouping` of the `UI.DataFieldForAction` naming the operation (`OperationModel.grouping`). See [Several rows](/guide/operations#several-rows).
+How an operation called on several rows sends them in their one `$batch`: each row's call in a changeset of its own, each row with its own outcome (`isolated`, SAP Fiori elements' default), or all in one changeset, which the service applies all or none (`changeSet`). The parser reads it from the `InvocationGrouping` of the `UI.DataFieldForAction` naming the operation (`OperationModel.grouping`). See [Several rows](/guide/operations#several-rows).
 
 ### `ODataCallAnswer`
 
@@ -432,7 +432,7 @@ The operation of the service model a selected operation is, by its name and bind
 function operationWrites(operation: OperationModel | undefined): boolean;
 ```
 
-Whether a call of an operation writes: its method is no `GET` (a v4 action, a v2 import that is not a `GET`). Only such a call sends a row's `__etag` as `If-Match`, as Fiori Elements does; every other call bound to a set with a version token (a function, an operation on the collection) sends `If-Match: *` instead ([`runOperation`](#runoperation)), so it needs no token. `false` for `undefined`. The runner, the generated bases and the browser client decide by it.
+Whether a call of an operation writes: its method is no `GET` (a v4 action, a v2 import that is not a `GET`). Only such a call sends a row's `__etag` as `If-Match`, as SAP Fiori elements does; every other call bound to a set with a version token (a function, an operation on the collection) sends `If-Match: *` instead ([`runOperation`](#runoperation)), so it needs no token. `false` for `undefined`. The runner, the generated bases and the browser client decide by it.
 
 ### `sendsRowToken`
 
@@ -1285,10 +1285,13 @@ Decides what to emit for a service: interfaces, aliases, their properties, types
 ### `printAs`
 
 ```ts
-function printAs(plan: ServicePlan, options?: { notes?: readonly string[] }): string;
+function printAs(
+  plan: ServicePlan,
+  options?: { notes?: readonly string[]; source?: string },
+): string;
 ```
 
-Writes a plan as Atscript source: the `.as` file the plugin writes, including the trailing list of what the types cannot express. `notes` are lines of the trailer after that list, each written as `// Note: …` (the plugin adds one when a service names no `language`). The same plan and notes always give the same text.
+Writes a plan as Atscript source: the `.as` file the plugin writes, including the trailing list of what the types cannot express. `notes` are lines of the trailer after that list, each written as `// Note: …` (the plugin adds one when a service names no `language`). `source` is the path of the saved `$metadata` from the written file (`./sales.xml`), which the header names. The same plan and notes always give the same text.
 
 ### `printModelModule`
 
@@ -1304,6 +1307,8 @@ interface PrintModelOptions {
   plan?: ServicePlan;
   /** How the module imports the .as file, type-only ("./sales.as"). Required with a plan that has operations. */
   types?: string;
+  /** The saved $metadata file, relative to the module ("./sales.xml"): named in the header. */
+  source?: string;
 }
 ```
 
@@ -1325,6 +1330,8 @@ interface PrintControllersOptions {
   model: string;
   /** Entity sets whose base extends ODataTableController; the others ODataReadableController. */
   writable?: readonly string[];
+  /** The saved $metadata file, relative to the module ("./sales.xml"): named in the header. */
+  source?: string;
 }
 
 interface PrintedControllers {
@@ -2220,6 +2227,8 @@ interface UpdateSpec {
   entitySet: string;
   key: Record<string, unknown>;
   data: Record<string, unknown>;
+  /** Sent as If-Match; "*" overwrites whatever is there. Without it no If-Match is sent. */
+  etag?: string;
 }
 type DeleteSpec = Omit<UpdateSpec, "data">;
 interface WriteTarget {
@@ -2420,6 +2429,8 @@ interface ParsedErrorBody {
   code?: string;
   target?: string;
   severity?: string;
+  /** v4: @Core.ContentID of the error itself. */
+  contentId?: string;
   details: ODataMessage[];
 }
 ```
@@ -2495,7 +2506,7 @@ interface AnnotationArgDef {
   userText?: boolean;
 }
 interface PlanPrimitiveDef {
-  designType: "string" | "number" | "boolean" | "decimal";
+  designType: "string" | "number" | "boolean" | "decimal" | "long";
   tags: string[];
   annotations: PlanAnnotation[];
 }

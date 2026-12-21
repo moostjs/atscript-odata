@@ -21,11 +21,11 @@ odataPlugin({
 ```
 
 ```ts
-// server/main.ts
+// src/server/main.ts
 import { TableController, provideDbSpace } from "@atscript/moost-db";
 import { Controller, Inherit } from "moost";
-import * as sales from "../src/odata/sales.as";
-import { OrderSetBase, SalesOperationsBase } from "../src/odata/sales.controllers.gen";
+import * as sales from "../odata/sales.as";
+import { OrderSetBase, SalesOperationsBase } from "../odata/sales.controllers.gen";
 
 provideDbSpace(space, "sales");
 
@@ -98,7 +98,7 @@ op_ReleaseOrder(
 Everything on it is Moost DB's own action machinery, its options written from the metadata at build:
 
 - **`label`**: the operation's label (`sap:label`, `Common.Label`, or the label of a `UI.DataFieldForAction` naming it), else its name.
-- **The availability gate** of an operation on rows: the service's availability path (v2 `sap:applicable-path`, v4 `Core.OperationAvailable`) as `requiredFields`, and `disabled` where it is `false`. A row it says no to is skipped (`onDisabledRows: "skip"`, as Fiori Elements continues with the applicable rows); `null` is unknown, and the service decides.
+- **The availability gate** of an operation on rows: the service's availability path (v2 `sap:applicable-path`, v4 `Core.OperationAvailable`) as `requiredFields`, and `disabled` where it is `false`. A row it says no to is skipped (`onDisabledRows: "skip"`, as SAP® Fiori elements continues with the applicable rows); `null` is unknown, and the service decides.
 - **`__etag`** among `requiredFields` on a set with a version token, for an operation that writes (a v4 action, a v2 import that is not a `GET`): the row load reads it, and the call sends it as `If-Match`. A function sends `If-Match: *` instead (see below), so its row load does not read it.
 - **[`@DbActionIDs()`](https://db.atscript.dev/http/actions#dbactionid-dbactionids)** in place of `@DbActionRows()` where there is nothing to read: no availability path and no token to send (and on a set whose reads must filter outside its key). The ids are the key alone, and no row is read before the call.
 - **[`@InputForm`](https://db.atscript.dev/http/actions#input-form)** where the operation has parameters to fill in: the form is the live `<Name>Params` type. An operation without them opens no dialog.
@@ -141,7 +141,7 @@ POST /api/sales/ops/GetPrice                     { "Material": "M-100" }
 - **A refused call's messages are reported by field**, as a write's: a message whose target names a parameter of the operation is at that parameter, the field of the input form (`percent`), for a bound operation as for an unbound one; one that names a property of the bound entity (`in/Price`, `Price`) at that property. Both hosts map them alike.
 - **The `__etag` is the server's own read**, from the row load right before the call: a caller sends ids, which carry no token. A `412` means the row changed between that load and the call; the server answers Moost DB's `409` `VERSION_MISMATCH` with the entity's current token, as for a stale write (or `404` when the entity is gone), and does not retry.
 - **Ids without a row load** on a set with a version token (a set whose reads must filter outside its key, see [below](#limitations)): the server reads the entity's ETag right before the call, and reads it again after a `412`, three attempts, then `503` `SERIALIZATION_FAILURE`. A row that read does not find is Moost DB's `404` `NOT_FOUND`, and its call is not sent. So is a row the service answers `404` on the call.
-- **A function** (a v4 bound function, a v2 `GET` import) called on a row of a set with a version token sends `If-Match: *`: it writes nothing, so there is no change to lose, and `*` asserts only that the entity exists. SAP CAP refuses a bound call without `If-Match` (`428`); with `*` it answers the function, or `404` for a row that is gone. A `412` to `*` says the same, since `*` holds for any entity that exists: both hosts answer it `404` `NOT_FOUND`, never a version mismatch or a retry. No token is read first and the row's own `__etag` is not sent (Fiori Elements sends none on a function). On a set without a version token it sends none.
+- **A function** (a v4 bound function, a v2 `GET` import) called on a row of a set with a version token sends `If-Match: *`: it writes nothing, so there is no change to lose, and `*` asserts only that the entity exists. SAP CAP refuses a bound call without `If-Match` (`428`); with `*` it answers the function, or `404` for a row that is gone. A `412` to `*` says the same, since `*` holds for any entity that exists: both hosts answer it `404` `NOT_FOUND`, never a version mismatch or a retry. No token is read first and the row's own `__etag` is not sent (SAP Fiori elements sends none on a function). On a set without a version token it sends none.
 - **An operation on the collection** (no row, an action or a function, a v2 import bound to the set without the key) of a set with a version token sends `If-Match: *` too: there is no row whose token it could send, and SAP CAP refuses a call bound to the collection of a set with an ETag without one (`428`). On a set without a version token it sends none.
 - **The operations base** takes the parameters as the body; a body that is not the type (a missing required parameter, a name the operation does not declare) is refused with `400` before any call. A request without a body gives no parameters.
 
@@ -167,14 +167,14 @@ The [Moost server app](https://moost.demo.odata.atscript.dev/) calls Bestsellers
 
 ## Several rows
 
-A db action on rows called on several ids goes out as one OData `$batch`, as Fiori Elements runs an action on a table's selection: one round trip, one CSRF token. How the rows share it is the operation's **grouping**, the one its `@ODataOperation` carries:
+A db action on rows called on several ids goes out as one OData `$batch`, as SAP Fiori elements runs an action on a table's selection: one round trip, one CSRF token. How the rows share it is the operation's **grouping**, the one its `@ODataOperation` carries:
 
 | Grouping                 | The `$batch`                                                                                  | When a row fails                          |
 | ------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | `isolated` (the default) | Each row's call in a changeset of its own; on OData v4 with `Prefer: odata.continue-on-error` | The other rows still run and stay applied |
 | `changeSet`              | Every row's call in one changeset                                                             | The service applies none                  |
 
-The build takes the grouping from the `InvocationGrouping` of the `UI.DataFieldForAction` naming the operation (a `UI.LineItem` first, the table's toolbar); without one, `isolated`, Fiori Elements' default. OData v2 metadata almost never states one: set it in an override (see [Overriding](#overriding)).
+The build takes the grouping from the `InvocationGrouping` of the `UI.DataFieldForAction` naming the operation (a `UI.LineItem` first, the table's toolbar); without one, `isolated`, SAP Fiori elements' default. OData v2 metadata almost never states one: set it in an override (see [Overriding](#overriding)).
 
 ::: tip See it live
 On [confirmed orders](https://moost.demo.odata.atscript.dev/orders?status_code='C') in the Moost server app, select several and Ship them: one `$batch`, and a row the service refuses fails alone. Code: [`roastery.controllers.gen.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/generated/roastery.controllers.gen.ts).
@@ -216,7 +216,7 @@ The answer is Moost DB's action target summary, which Atscript UI recognises, wi
 
 - **A row's `__etag`** is the row load's: a `412` on it is that row's `409` `VERSION_MISMATCH` (in `failed`, `reason: "version_mismatch"`), as for one row.
 - **A message names a row** of a refused changeset by the Content-ID of its request on OData v4, and on OData v2, which sends none, by a target that is the row's key path (`/OrderSet('4500000002')`). SAP CAP's v2 adapter writes no such target: there every message is the whole run's.
-- **Skipped rows**: the rows the availability gate says no to are listed in `skipped` and never sent, as Fiori Elements continues with the applicable rows; none left is Moost DB's `409`.
+- **Skipped rows**: the rows the availability gate says no to are listed in `skipped` and never sent, as SAP Fiori elements continues with the applicable rows; none left is Moost DB's `409`.
 - **One row** goes out as one plain call, answered with the summary.
 - **A function** (a v4 bound function, a v2 `GET` import) goes out a part per row, whatever the grouping.
 - **Ids without a row load** on a set with a version token: their ETags are read first, in a `$batch` of their own, and each row's call goes with the ETag read (`*` for an entity that comes without one, and for every row of a set that cannot be read from the root). A `412` then is that row's `503` `SERIALIZATION_FAILURE`, not retried. A row whose read finds no entity is never sent: it is that row's `404` `NOT_FOUND`. Under `changeSet` a row whose ETag cannot be read, or that does not exist, refuses the run before its changeset goes out, nothing applied, answered as a refused changeset with that row's error at the row (`[1]`).
@@ -250,7 +250,7 @@ export class OrderSetController extends OrderSetBase {
 export class SalesOperations extends SalesOperationsBase {
   // OData v2: a parameter the import does not declare, set in code.
   override op_GetPrice(params: sales.GetPriceParams) {
-    return this.runOperation({ params, extra: { Context: "SD" } });
+    return this.runOperation<string>({ params, extra: { Context: "SD" } });
   }
 }
 ```
@@ -278,7 +278,7 @@ An unbound operation has no UI of its own. To offer one as a row or toolbar butt
 import { DbAction, DbActionRow, InputForm, TableController } from "@atscript/moost-db";
 import { ODataOperation } from "@atscript/moost-odata";
 import { Post } from "@moostjs/event-http";
-import { ops } from "../src/odata/sales.model.gen";
+import { ops } from "../odata/sales.model.gen";
 
 @TableController(sales.Order, "api/sales/OrderSet")
 export class OrderSetController extends OrderSetBase {
@@ -422,7 +422,7 @@ On [Orders](https://moost.demo.odata.atscript.dev/orders) in the Moost server ap
 ## Limitations
 
 - At most 50 rows per call. Under `isolated` a failed row leaves the others applied; the run answers its summary, which Atscript UI does not show yet (your `@action` handler does).
-- No value help on parameters, no confirmation text (`Common.IsActionCritical`), no draft operations. No confirmation before the skipped rows of a run, as Fiori Elements asks.
+- No value help on parameters, no confirmation text (`Common.IsActionCritical`), no draft operations. No confirmation before the skipped rows of a run, as SAP Fiori elements asks.
 - A set whose reads must filter on a property outside its key (`sap:required-in-filter`, `Capabilities.FilterRestrictions.RequiredProperties`) cannot have its rows read by key: its actions take the ids without a row load, get no availability gate, and read the ETag right before the call.
 - An availability path no row can be checked by (one of a v2 import on the table, one that names no Boolean) is listed in the generation result and not gated.
 - Labels are those of the saved `$metadata`, and few OData v2 imports carry one: the others show their name. Relabel in an override.

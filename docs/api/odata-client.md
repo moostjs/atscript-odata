@@ -10,7 +10,7 @@ Complete export reference for `@atscript/odata-client`. See [The browser client]
 pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
 ```
 
-Two entry points: `.`, browser and Node, and [`/vite`](#atscript-odata-client-vite), a Vite plugin for an app deployed into an SAP system. The client stands in for the `Client` of [`@atscript/db-client`](https://db.atscript.dev/http/client): [Atscript UI](https://ui.atscript.dev) tables, filters, forms and value helps work against an OData v2 or v4 service with no Atscript server in between.
+Two entry points: `.`, browser and Node, and [`/vite`](#atscript-odata-client-vite), a Vite plugin for an app deployed into an SAP® system. The client stands in for the `Client` of [`@atscript/db-client`](https://db.atscript.dev/http/client): [Atscript UI](https://ui.atscript.dev) tables, filters, forms and value helps work against an OData v2 or v4 service with no Atscript server in between.
 
 ## Classes
 
