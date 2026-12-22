@@ -104,9 +104,12 @@ class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<
   // Scope the rows an update or a replace changes: transformFilter does not reach them.
   protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
     if (ctx.action === "insert" || ctx.action === "insertMany") return;
-    const filter = this.transformFilter({ $or: ctx.rows.map((_, i) => ctx.filterFor(i)!) });
+    // A row without its key has no filter: the table refuses it.
+    const rows = ctx.rows.map((_, i) => ctx.filterFor(i)).filter((filter) => filter !== null);
+    if (rows.length === 0) return;
+    const filter = this.transformFilter({ $or: rows });
     const inScope = await this.table.findMany({ filter, controls: {} } as never);
-    if (inScope.length < ctx.rows.length) throw notFoundError();
+    if (inScope.length < rows.length) throw notFoundError();
   }
 
   // Scope the related rows $with reads: transformFilter does not reach them.
@@ -337,6 +340,27 @@ describe("the SalesTable recipe of the guide", () => {
       expect(s.rows.get("3")!.Note).toBe("old");
     },
   );
+});
+
+describe("a row without its key", () => {
+  it("is refused as without the recipe's hooks, and nothing is sent", async () => {
+    const s = await start(() => {
+      @TableController(generated.types.Order as never, "orders")
+      class OrdersController extends SalesTable<any> {}
+      @TableController(generated.types.Order as never, "plain")
+      class PlainController extends ODataTableController<any> {}
+      return [OrdersController, PlainController];
+    });
+    for (const method of ["PATCH", "PUT"]) {
+      for (const body of [{ Note: "x" }, [{ OrderId: "1", Note: "x" }, { Note: "x" }]]) {
+        const answer = await s.send(method, "/orders", body);
+        const plain = await s.send(method, "/plain", body);
+        expect(answer.status).toBe(400);
+        expect([answer.status, answer.body]).toEqual([plain.status, plain.body]);
+      }
+    }
+    expect(s.changes()).toEqual([]);
+  });
 });
 
 describe("actions of a controller with a row scope", () => {

@@ -218,9 +218,12 @@ function scopedBy(Base: any, scope: FilterExpr): any {
     // The guard of the guide's recipe.
     async guardWrite(ctx: TDbWriteGuardContext<any>) {
       if (ctx.action === "insert" || ctx.action === "insertMany") return;
-      const filter = this.transformFilter({ $or: ctx.rows.map((_, i) => ctx.filterFor(i)!) });
+      // A row without its key has no filter: the table refuses it.
+      const rows = ctx.rows.map((_, i) => ctx.filterFor(i)).filter((filter) => filter !== null);
+      if (rows.length === 0) return;
+      const filter = this.transformFilter({ $or: rows });
       const inScope = await (this as any).table.findMany({ filter, controls: {} });
-      if (inScope.length < ctx.rows.length) throw notFoundError();
+      if (inScope.length < rows.length) throw notFoundError();
     }
   }
   return Scoped;
