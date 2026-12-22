@@ -84,7 +84,7 @@ A navigation without exactly one target table (to a type no entity set serves, s
 
 - **A value in a `@db.rel.store` navigation is refused** on every write (`NAV_STORE_WRITE`), on both hosts.
 - **The browser client** creates the related entities of an insert with it, through a navigation with a foreign key, as one OData deep insert. Related entities in an update or replace are refused (`UNSUPPORTED_DEEP_UPDATE`).
-- **The server** splits a nested write into one write per row and entity set, as Atscript DB does on every adapter: no OData deep insert, and no rollback when a later row fails. Atscript DB takes a nested write only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit) allows, and a generated type declares none (`0`): an insert with related rows is refused with `400` `DEPTH_EXCEEDED` ("Nested write depth 1 exceeds declared @db.depth.limit 0 at 'Items'") until you raise it in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it) the server imports:
+- **The server** splits a nested write into one write per row and entity set, as Atscript DB does on every adapter: no OData deep insert, and no rollback when a later row fails. Atscript DB takes a nested write only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit) allows, and a generated type declares none (`0`): a request that carries related rows is refused with `400` `DEPTH_EXCEEDED` ("Nested write depth 1 exceeds declared @db.depth.limit 0 at 'Items'") before anything is sent. That holds for the rows of a to-many relation and for the one of a to-one (`{ "OrderId": "1", "Customer": { "City": "Oslo" } }`), even when it holds only its key: link a row by its foreign key (`"CustomerId": "C1"`). To allow related rows, raise the limit in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it) the server imports:
 
 ```atscript
 // src/odata/sales-ui.as
@@ -94,7 +94,11 @@ import { Order } from './sales'
 annotate Order {}   // on Order itself, no field entries
 ```
 
-The browser client needs no limit: its deep insert is one OData request.
+::: warning The limit opens the related sets to the caller
+Whoever may write the order may then write every row its relations reach, one level down, and no hook of the related set's own controller runs: no scope, no `onWrite`, no `guardWrite`. Refuse the relations you don't want in the `onWrite` of the controller that takes the request.
+:::
+
+A to-one row in a table call of your own code needs no limit. The browser client needs none either: its deep insert is one OData request.
 
 See [Writes and Concurrency](./writes) for the rest of the write rules.
 

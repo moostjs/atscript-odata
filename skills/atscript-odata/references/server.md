@@ -189,6 +189,8 @@ Never scope writes by `onWrite` alone: without `guardWrite` an update of a forei
 
 Child rows scoped by their parent (v4): `transformFilter` → `{ $and: [filter, { Order: { $some: { SalesOrg } } }] }`; the `guardWrite` above holds as it is. Also check in it the parent the rows name (`ctx.rows[i].OrderId`, inserts too) with a `findMany` on the parent table under its scope. v2 and to-many relations: `400` `REL_FILTER_NOT_SUPPORTED` on every request.
 
+Related rows inside a write body never meet their own controller's hooks: keep generated types at no `@db.depth.limit` (refused, `400` `DEPTH_EXCEEDED`), or check them in the hooks of the controller that takes them ([relations.md](relations.md#relations-in-writes)).
+
 Never scope only the first level of `$with`: the inner relations are then answered unscoped. A related set without the scoped property needs a scope of its own (by `relation.name`).
 
 **What a row holds**: what its type declares, whatever the service sends. A type with fewer properties than its set (external view `@db.view 'Set'`, your own `@db.table` interface) or an `@db.ignore` field (no write sends it either) → the read names the declared ones in `$select`; undeclared (open-type) properties are left out; related rows, value-help routes and an insert's returned row alike. An operation's returned entities are cut the same way, `@db.writeOnly` fields too, but `hasField` / `transformProjection` do not run on them ([operations.md](operations.md)).
