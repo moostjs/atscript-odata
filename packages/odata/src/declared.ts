@@ -1,9 +1,10 @@
 import type { TAtscriptAnnotatedType, TAtscriptTypeObject } from "@atscript/typescript/utils";
 
-import { resolveType, structuredMembers } from "./codec/types";
+import { structuredMembers } from "./codec/types";
 import { draftMembers } from "./draft/members";
-import type { EdmPrimitive, PropertyModel, ServiceModel } from "./edm/model";
+import type { PropertyModel, ServiceModel } from "./edm/model";
 import { isObject, own } from "./edm/names";
+import { propertyProblem } from "./emit/untyped";
 import { VERSION_TOKEN } from "./emit/version-token";
 
 /**
@@ -146,22 +147,6 @@ export function hidesFields(declared: DeclaredFields, seen = new Set<DeclaredFie
   );
 }
 
-/** The Edm types with no Atscript type: the generator emits no property of one. */
-const WITHOUT_TYPE: ReadonlySet<EdmPrimitive> = new Set<EdmPrimitive>([
-  "Stream",
-  "Geography",
-  "Geometry",
-  "Untyped",
-]);
-
-/** Whether the generator has a type for the property, so that a full type declares it. */
-function hasType({ type }: PropertyModel, model: ServiceModel): boolean {
-  const resolved = resolveType(type, model);
-  if (resolved.kind === "primitive") return !WITHOUT_TYPE.has(resolved.name);
-  if (resolved.kind === "enum") return resolved.enumType !== undefined;
-  return own(model.complexTypes, resolved.name) !== undefined;
-}
-
 /**
  * What a read without `$select` asks for when the type leaves properties of the entity out: the
  * properties it declares, in its order. `undefined` when it leaves none out: the read asks for
@@ -186,7 +171,9 @@ export function declaredSelect(
     const { name } = property;
     if (fields.has(name)) return false;
     if (hidden.has(name)) return true;
-    return leftOut === "undeclared" && !machinery?.has(name) && hasType(property, model);
+    // One the generator emits nothing for is missing in every type: the app left nothing out.
+    if (leftOut === "hidden" || machinery?.has(name)) return false;
+    return propertyProblem(property, model) === undefined;
   };
   if (!Object.values(properties).some(lacks)) return undefined;
   return [...fields.keys()].filter((name) => own(properties, name) !== undefined);

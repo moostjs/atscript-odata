@@ -30,7 +30,12 @@ function loadedWith(...entries: string[]): Set<string> {
 
 describe("the fast path", () => {
   it("loads nothing of the slow one: not the parser, the value-help merge, the builder, the drift", () => {
-    const loaded = loadedWith("live/source.ts", "operations/run.ts", "service/index.ts");
+    const loaded = loadedWith(
+      "live/source.ts",
+      "operations/run.ts",
+      "service/index.ts",
+      "declared.ts",
+    );
     expect(loaded).toContain("query/read.ts");
     const slow = [
       "live/slow-path.ts",

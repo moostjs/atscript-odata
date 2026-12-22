@@ -30,7 +30,7 @@ import {
   type OperationBinding,
 } from "../edm/operations";
 import { annotate } from "./annotations";
-import { isInheritedName, NameRegistry, nameTypes } from "./names";
+import { NameRegistry, nameTypes } from "./names";
 import { PLAN_PRIMITIVES, type PlanPrimitiveDef } from "./primitives";
 import { isIdentifier, isPrintableText, printableText } from "./text";
 import type {
@@ -48,15 +48,18 @@ import type {
   SkippedItem,
   SkippedKind,
 } from "./types";
+import {
+  EDM_PRIMITIVES,
+  INHERITED,
+  isInheritedName,
+  propertyProblem,
+  typeProblem,
+} from "./untyped";
 import { VERSION_TOKEN } from "./version-token";
 
 /** Why a part of a value-help service's type is left out. */
 const VH_ONLY =
   "of a value-help service only the primitive properties of the entity types a value help binds are emitted";
-
-/** Why a member is left out: see {@link isInheritedName}. */
-const INHERITED =
-  "every JavaScript object inherits a member of that name, so no type can declare it";
 
 /**
  * Decides what to emit for a service: which interfaces and aliases, their properties, types and
@@ -182,33 +185,6 @@ function timePattern(fraction: number): string {
   const digits = Math.min(Math.max(Math.trunc(fraction), 0), 12);
   return `^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d${digits > 0 ? `(?:\\.\\d{1,${digits}})?` : ""}$`;
 }
-
-/**
- * The Atscript primitive of each Edm type that has one. A date-only `DateTime` (v2
- * `sap:display-format="Date"`) is a `string.date`. An `Edm.String` stays a `string` whatever it
- * holds: an email address (`Communication.IsEmailAddress`, v2 `sap:semantics="email"`) gets no
- * `string.email`, whose pattern would refuse the `""` a service sends for an unfilled one.
- */
-const PRIMITIVES = new Map<EdmPrimitive, PlanPrimitive>([
-  ["String", "string"],
-  ["Binary", "string"],
-  ["Time", "string"],
-  ["TimeOfDay", "string"],
-  ["Duration", "string"],
-  ["Boolean", "boolean"],
-  ["Byte", "number.int.uint8"],
-  ["SByte", "number.int.int8"],
-  ["Int16", "number.int.int16"],
-  ["Int32", "number.int.int32"],
-  ["Int64", "long"],
-  ["Decimal", "decimal"],
-  ["Double", "number.double"],
-  ["Single", "number.single"],
-  ["Guid", "string.uuid"],
-  ["DateTime", "number.timestamp"],
-  ["DateTimeOffset", "string.isoDate"],
-  ["Date", "string.date"],
-]);
 
 /** The Edm number types: what an SAP service stores 0 for when a create leaves it out. */
 const NUMBER_EDM: ReadonlySet<EdmPrimitive> = new Set<EdmPrimitive>([
@@ -883,42 +859,31 @@ class Planner {
 
   private resolveElement(prop: Typed): Element | string {
     const { type } = prop;
+    const problem = typeProblem(prop, this.model);
+    if (problem !== undefined) return problem;
     switch (type.kind) {
-      case "primitive":
-        return this.scalarElement(type.name, prop);
       case "typeDefinition": {
-        const definition = this.model.typeDefinitions[type.name];
-        if (!definition) return `type definition ${type.name} is not declared in this service`;
+        const definition = this.model.typeDefinitions[type.name]!;
         const facets: TypeFacets = { ...definition };
         for (const facet of ["maxLength", "precision", "scale", "unicode", "srid"] as const) {
           if (prop[facet] !== undefined) Object.assign(facets, { [facet]: prop[facet] });
         }
         return this.scalarElement(definition.underlyingType, prop, facets);
       }
-      case "enum": {
-        const alias = this.enums.get(type.name);
-        return alias
-          ? { type: { kind: "ref", name: alias.name } }
-          : `enumeration type ${type.name} is not declared in this service`;
-      }
+      case "enum":
+        return { type: { kind: "ref", name: this.enums.get(type.name)!.name } };
       case "complex": {
-        const complex = this.types.get(type.name);
-        return complex?.kind === "complex"
-          ? { type: { kind: "ref", name: complex.name }, complex }
-          : `complex type ${type.name} is not declared in this service`;
+        const complex = this.types.get(type.name)!;
+        return { type: { kind: "ref", name: complex.name }, complex };
       }
       default:
-        return "a structural property cannot hold an entity; only navigation properties can";
+        return this.scalarElement(type.name as EdmPrimitive, prop);
     }
   }
 
-  private scalarElement(
-    edm: EdmPrimitive,
-    prop: Typed,
-    facets: TypeFacets = prop,
-  ): Element | string {
-    const primitive = edm === "DateTime" && prop.dateOnly ? "string.date" : PRIMITIVES.get(edm);
-    if (!primitive) return `Edm.${edm} has no Atscript type`;
+  private scalarElement(edm: EdmPrimitive, prop: Typed, facets: TypeFacets = prop): Element {
+    const primitive =
+      edm === "DateTime" && prop.dateOnly ? "string.date" : EDM_PRIMITIVES.get(edm)!;
     return { type: { kind: "primitive", name: primitive }, scalar: { edm, primitive, facets } };
   }
 
@@ -937,7 +902,7 @@ class Planner {
     const skip = (kind: SkippedKind, what: string, why: string) =>
       this.skip(kind, where, what, why, [node.name]);
 
-    const element = isInheritedName(prop.name) ? INHERITED : this.element(prop);
+    const element = propertyProblem(prop, this.model) ?? this.element(prop);
     if (typeof element === "string") {
       skip("property", "property", element);
       return undefined;

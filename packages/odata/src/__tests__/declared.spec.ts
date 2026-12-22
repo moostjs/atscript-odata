@@ -58,6 +58,28 @@ describe("declaredSelect", () => {
     },
   );
 
+  it("leaves a generated type without $select whose service has a property no type can declare", () => {
+    const service = model("odata-v2.xml");
+    const { entityType } = service.entitySets.Suppliers!;
+    const { properties } = service.entityTypes[entityType]!;
+    // One by its name, one by its type.
+    Object.assign(properties, {
+      constructor: { ...properties.Name!, name: "constructor" },
+      Photo: { ...properties.Name!, name: "Photo", type: { kind: "primitive", name: "Stream" } },
+    });
+    const { types } = buildServiceTypes(service, { service: "test" });
+    const declared = declaredFields(types.Supplier!);
+    expect(declared.fields.has("constructor") || declared.fields.has("Photo")).toBe(false);
+    expect(declaredSelect(declared, service, entityType, "undeclared")).toBeUndefined();
+    // What the service sends of them is not handed on.
+    const rows = [{ Name: "Anna", constructor: "x", Photo: "y" }];
+    keepDeclared(rows, declared);
+    expect(rows).toEqual([{ Name: "Anna" }]);
+    // A type that leaves out one of the others still asks for its own.
+    const few = declaredFields(pick(types.Supplier!, "Name"));
+    expect(declaredSelect(few, service, entityType, "undeclared")).toEqual(["Name"]);
+  });
+
   it("names the declared properties of a type with fewer, and only those the set has", () => {
     const service = model("odata-v2.xml");
     const { types } = buildServiceTypes(service, { service: "test" });
