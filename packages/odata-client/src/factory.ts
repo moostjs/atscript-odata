@@ -76,8 +76,8 @@ export const DEFAULT_ODATA_PREFIX = "/odata";
  */
 export type LiveServiceRegistration = Omit<ODataSourceOptions, "onDrift" | "verdicts" | "batch"> & {
   /**
-   * `$batch` settings: `maxParts` (default 100), `auto` (default `true`, see above). `false`: no `$batch`
-   * unless one is asked for: every call goes out alone (unless it is given a batch of
+   * `$batch` settings: `maxParts` (default 100), `auto` (default `true`, see above). `false`: no
+   * `$batch` unless one is asked for: every call goes out alone (unless it is given a batch of
    * `createBatch()`), an action on several rows one call per row (refused when it is applied all
    * or none, grouping `changeSet`), an array insert one create per row. The registration's
    * services (its value-help services too) are created with the engine's `batch: false`, so its

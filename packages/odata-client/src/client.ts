@@ -799,9 +799,10 @@ class ODataEntityClient implements ClientLike<
   /**
    * The rows an action on rows is called on, from the ids: each one's key, and for an operation
    * that writes on a set with a version token its current token, read in one collection read per
-   * {@link TOKEN_ROWS} rows (the key filter, `$select` of the key), as a Moost server's row load reads it right before the
-   * call. A row that read does not find is a 404, as a Moost server answers an id its row load
-   * does not find (on an action without an availability gate). One id and one row read
+   * {@link TOKEN_ROWS} rows (the key filter, `$select` of the key), as a Moost server's row load
+   * reads it right before the call. A row that read does not find is a 404, as a Moost server
+   * answers an id its row load does not find (on an action without an availability gate). One id
+   * and one row read
    * is that id's row, whatever literal form the id was written in; several are matched by their
    * keys as the codec writes them, a decimal part by value (`exactKey`: `1.5` is `1.50`). A set
    * whose reads must filter on another property cannot be read by key: the runner reads each

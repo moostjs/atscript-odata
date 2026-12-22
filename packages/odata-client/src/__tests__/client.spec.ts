@@ -554,21 +554,17 @@ describe("pages", () => {
 
   it("pages a set that cannot count by the rows known: one row more tells of a next page", async () => {
     // CustomerSet is sap:countable="false".
-    const row = (id: string) => ({ CustomerId: id });
-    const fixture = gateway([
-      v2Rows([row("1"), row("2"), row("3")]),
-      v2Rows([row("3")]),
-      v2Rows([]),
-    ]);
+    const [one, two, three] = ["1", "2", "3"].map((CustomerId) => ({ CustomerId }));
+    const fixture = gateway([v2Rows([one!, two!, three!]), v2Rows([three!]), v2Rows([])]);
     const client = clientOf(fixture, "CustomerSet", "Customer");
     expect(await client.pages({}, 1, 2)).toEqual({
-      data: [row("1"), row("2")],
+      data: [one, two],
       page: 1,
       itemsPerPage: 2,
       pages: 2,
       count: 3,
     });
-    expect(await client.pages({}, 2, 2)).toMatchObject({ data: [row("3")], pages: 2, count: 3 });
+    expect(await client.pages({}, 2, 2)).toMatchObject({ data: [three], pages: 2, count: 3 });
     expect(await client.pages({}, 1, 2)).toMatchObject({ data: [], pages: 0, count: 0 });
     expect(fixture.net.urls().map((url) => url.split("?")[1])).toEqual([
       "$top=3&$orderby=CustomerId asc",

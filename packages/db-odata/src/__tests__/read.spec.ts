@@ -613,15 +613,15 @@ describe("count", () => {
 
 describe("a page with its count", () => {
   it("pages a set that cannot count by the rows known", async () => {
-    const row = (id: string) => ({ CustomerId: id });
+    const [one, two, three] = ["1", "2", "3"].map((CustomerId) => ({ CustomerId }));
     const { table, net } = stack("gateway-v2-synthetic.xml", GATEWAY, [
-      v2([row("1"), row("2"), row("3")]),
-      v2([row("3")]),
+      v2([one!, two!, three!]),
+      v2([three!]),
     ]);
     const page = ($skip: number) =>
       table("Customer").findManyWithCount(q({}, { $skip, $limit: 2 }));
-    expect(await page(0)).toEqual({ data: [row("1"), row("2")], count: 3 });
-    expect(await page(2)).toEqual({ data: [row("3")], count: 3 });
+    expect(await page(0)).toEqual({ data: [one, two], count: 3 });
+    expect(await page(2)).toEqual({ data: [three], count: 3 });
     expect(net.urls()).toEqual(["CustomerSet?$top=3", "CustomerSet?$top=3&$skip=2"]);
   });
 });
