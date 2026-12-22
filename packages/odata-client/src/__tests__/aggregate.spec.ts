@@ -225,6 +225,19 @@ describe("aggregate", () => {
     expect(rows).toEqual([{ Currency: "EUR" }, { Currency: "USD" }]);
   });
 
+  it("takes an empty $select for the group keys, and refuses one that excludes", async () => {
+    const f = lineItems([v4Rows([{ Currency: "EUR" }])]);
+    const read = ($select: unknown) =>
+      f.client.aggregate({ controls: { $groupBy: ["Currency"], $select } } as never);
+
+    expect(await read([])).toEqual([{ Currency: "EUR" }]);
+    expect(decoded(f)).toEqual(["LineItems?$apply=groupby((Currency))"]);
+
+    const error = (await rejection(() => read({ Currency: 0 }))) as ClientError;
+    expect(error.body).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$select" }] });
+    expect(f.net.urls()).toHaveLength(1);
+  });
+
   it("serves atscript-ui's distinct-values picker", async () => {
     const f = lineItems([v4Rows([{ Partner: "P1" }, { Partner: "P2" }])]);
 

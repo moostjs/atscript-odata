@@ -80,6 +80,21 @@ describe("aggregation through moost-db's /query", () => {
     ]);
   });
 
+  it("takes an empty $select for the group keys, and refuses one that excludes", async () => {
+    const { server, net, space, types } = await lineItems({ value: [{ Currency: "EUR" }] });
+    const controls = { $groupBy: ["Currency"], $select: [] };
+
+    expect(await space.getTable(types.LineItemsType!).aggregate({ controls } as never)).toEqual([
+      { Currency: "EUR" },
+    ]);
+    expect(net.paths()).toEqual(["LineItems?$apply=groupby((Currency))"]);
+
+    const refused = await server.get("/sap/LineItems/query?$groupBy=Currency&$select=-Currency");
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$select" }] });
+    expect(net.paths()).toHaveLength(1);
+  });
+
   it("answers a grouped read the engine cannot express with 400 NOT_SUPPORTED", async () => {
     const { server, net } = await lineItems({ value: [] });
 
