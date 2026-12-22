@@ -2,7 +2,7 @@
 
 ## 0.0.20 (2026-12-22)
 
-A full review of the packages: data that was missing or shown when it should not be, saves that reported the wrong result, and a browser client about 35 KB (gzip) lighter in an app's first download. Built and tested on Atscript 0.2.48, Atscript DB 0.1.231, Atscript UI 0.1.233, Moost 0.7.25 and Wooks 0.8.15.
+A full review of the packages: data that was missing or shown when it should not be, saves that reported the wrong result, and a browser client about 32 KB (gzip) lighter in an app's first download (the whole client: 151 KB before, 120 KB after). Built and tested on Atscript 0.2.48, Atscript DB 0.1.231, Atscript UI 0.1.233, Moost 0.7.25 and Wooks 0.8.15.
 
 ### Security
 
@@ -15,7 +15,7 @@ A full review of the packages: data that was missing or shown when it should not
 
 ### Breaking (preview)
 
-- Peer dependencies: uniqu 0.6.0 (`@uniqu/core`), Atscript 0.2.48 (`@atscript/core`, `@atscript/typescript`) and Atscript DB 0.1.231 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). Atscript UI 0.1.218, Moost 0.7.21 and Wooks 0.8.14 stay, but `@atscript/moost-db` 0.1.231 itself asks for Moost 0.7.25 and Wooks 0.8.15 on a Moost server. Build your models with `unplugin-atscript` 0.2.48 and regenerate them.
+- Peer dependencies: uniqu 0.6.0 (`@uniqu/core`), Atscript 0.2.48 (`@atscript/core`, `@atscript/typescript`), Atscript DB 0.1.231 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), and on a Moost server Moost 0.7.25 (`moost`, `@moostjs/event-http`) and Wooks 0.8.15 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript UI 0.1.218 stays. Build your models with `unplugin-atscript` 0.2.48 and regenerate them.
 - Moost server, with Atscript DB 0.1.231: a request nests `$with` at most four levels, a create or replace without a required foreign key is refused with `400` (mark a key the service fills with `@db.default.store`), and a filter value with a comma needs quotes in the URL (`name='a,b'`). With Wooks 0.8.15, `cookie(name)` of `currentIncomingRequest()` is case-sensitive.
 - Moost server: properties a service sends without declaring them (open types), and navigations nobody asked for, are left out of rows. An operation's `details` carry no `longtextUrl`.
 - The space's `headers` function takes no argument and is called once per table operation, not per HTTP call.
