@@ -2499,6 +2499,7 @@ function parseSapMessages(headers: Record<string, string>): ODataMessage[] | und
 function encodeQueryValue(value: string): string;
 function encodeQueryName(name: string): string;
 function headersKey(headers: Record<string, string> | undefined): string;
+function credentialHeaders(headers: Record<string, string> | undefined): Record<string, string>;
 function withLocale<I extends { headers?: Record<string, string> }>(
   init: I,
   locale: string | undefined,
@@ -2549,14 +2550,15 @@ interface ParsedErrorBody {
 }
 ```
 
-| Export                                | Does                                                                                                                                                         |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createTransport`                     | The HTTP transport of one service: CSRF fetch and one retry, cookies in the call's session, error parsing into `ODataError`. The engine creates one for you. |
-| `parseErrorBody`                      | Reads an error body of any shape: OData v2 JSON and XML, v4 JSON, other JSON, HTML, text.                                                                    |
-| `parseSapMessages`                    | Reads the `sap-message` (v2) or `sap-messages` (v4) response header.                                                                                         |
-| `encodeQueryValue`, `encodeQueryName` | Percent-encode a raw query option value or name.                                                                                                             |
-| `headersKey`                          | The headers of a call as one comparable text (names in lower case, sorted): calls with the same key may share one `$batch` request, which carries one set.   |
-| `withLocale`                          | `init` with the locale as `Accept-Language`, unless its headers name one (they win) or there is none: how both hosts send the locale.                        |
+| Export                                | Does                                                                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTransport`                     | The HTTP transport of one service: CSRF fetch and one retry, cookies in the call's session, error parsing into `ODataError`. The engine creates one for you.                 |
+| `parseErrorBody`                      | Reads an error body of any shape: OData v2 JSON and XML, v4 JSON, other JSON, HTML, text.                                                                                    |
+| `parseSapMessages`                    | Reads the `sap-message` (v2) or `sap-messages` (v4) response header.                                                                                                         |
+| `encodeQueryValue`, `encodeQueryName` | Percent-encode a raw query option value or name.                                                                                                                             |
+| `headersKey`                          | The headers of a call as one comparable text (names in lower case, sorted): calls with the same key may share one `$batch` request, which carries one set.                   |
+| `credentialHeaders`                   | The headers of a call that may say who calls: all but `Accept-Language` and trace headers (`traceparent`, `tracestate`, `x-request-id`, `x-correlation-id`, `sap-passport`). |
+| `withLocale`                          | `init` with the locale as `Accept-Language`, unless its headers name one (they win) or there is none: how both hosts send the locale.                                        |
 
 `fetchMetadata` reads `$metadata` and resolves with the XML text, sent without version headers. With a `language` it asks for the document in it, as the query option `sap-language` (over one of the `query` option) and as `Accept-Language` (over one of the headers). It rejects with `ODataError` `unexpected-content` for an answer that is not XML.
 

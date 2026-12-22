@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 
-import { createSession, type ODataCallInit, type ODataSession } from "@atscript/odata";
+import {
+  createSession,
+  credentialHeaders,
+  headersKey,
+  type ODataCallInit,
+  type ODataSession,
+} from "@atscript/odata";
 
 /** How long an unused session is kept unless `ttl` says otherwise: 30 minutes. */
 export const DEFAULT_SESSION_TTL = 30 * 60_000;
@@ -20,20 +26,6 @@ export interface ODataSessionOptions {
    */
   max?: number;
 }
-
-/**
- * Headers that are no credentials: they do not tell sessions apart. The language, and the ones a
- * server passes on to trace a request (W3C Trace Context, request and correlation ids, SAP
- * Passport), which are new with every request.
- */
-const NOT_CREDENTIALS: ReadonlySet<string> = new Set([
-  "accept-language",
-  "traceparent",
-  "tracestate",
-  "x-request-id",
-  "x-correlation-id",
-  "sap-passport",
-]);
 
 function positive(value: number | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -76,12 +68,9 @@ export function sessionKeeper(
 
   return (init) => {
     if (init.session) return init;
-    const credentials = Object.entries(init.headers ?? {})
-      .map(([name, value]) => [name.toLowerCase(), value] as const)
-      .filter(([name]) => !NOT_CREDENTIALS.has(name))
-      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    if (credentials.length === 0 && !staticCredentials) return init;
-    const key = createHash("sha256").update(JSON.stringify(credentials)).digest("hex");
+    const credentials = credentialHeaders(init.headers);
+    if (Object.keys(credentials).length === 0 && !staticCredentials) return init;
+    const key = createHash("sha256").update(headersKey(credentials)).digest("hex");
     return { ...init, session: get(key) };
   };
 }

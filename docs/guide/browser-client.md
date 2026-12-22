@@ -154,7 +154,7 @@ The login is the browser's: whoever is signed in to the system (or redirected th
 
 Every call is made with a session, so the CSRF token a write needs is fetched once and reused. The session is the `session` of the factory's `call` option when it names one, else the `session` of the registration, else one per service that all its clients share. In a browser the cookies themselves are the browser's.
 
-The client also runs in Node. In a server process that calls for several users (server-side rendering, for example), create one factory per user, each with a `session` of its own (`createSession()` of `@atscript/odata`). Without a session, a registration whose `headers` is a function shares nothing between its calls there: no cookies, no CSRF token, no auto-batching.
+The client also runs in Node. In a server process that calls for several users (server-side rendering, for example), create one factory per user, each with a `session` of its own (`createSession()` of `@atscript/odata`). Without a session, calls that may act for different users share nothing there: no cookies, no CSRF token, no auto-batching. Those are the calls of a registration whose `headers` is a function, and of a client or factory whose `call.headers` hold more than `Accept-Language` and trace headers (`Authorization`, for example).
 
 ## Batching
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ODataRequest } from "../../protocol";
-import { createTransport } from "../../transport";
+import { createTransport, credentialHeaders } from "../../transport";
 import {
   empty,
   json,
@@ -321,4 +321,20 @@ describe("the headers hook", () => {
     await expect(transport.send(READ)).rejects.toBe(denied);
     expect(net.calls).toHaveLength(0);
   });
+});
+
+it("credentialHeaders leaves out the language and what traces a request, in any case", () => {
+  expect(
+    credentialHeaders({
+      "accept-language": "de",
+      TraceParent: "00-1",
+      tracestate: "a=b",
+      "X-Request-ID": "1",
+      "x-correlation-id": "2",
+      "SAP-PASSPORT": "3",
+      Authorization: "Bearer a",
+      "X-User": "alice",
+    }),
+  ).toEqual({ Authorization: "Bearer a", "X-User": "alice" });
+  expect(credentialHeaders(undefined)).toEqual({});
 });

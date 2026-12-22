@@ -63,6 +63,23 @@ export function setHeader(map: HeaderMap, name: string, value: string): void {
 }
 
 /**
+ * The language, and what a server passes on to trace a request (W3C Trace Context, request and
+ * correlation ids, SAP Passport), which is new with every request.
+ */
+const NO_CREDENTIALS =
+  /^(?:accept-language|traceparent|tracestate|x-request-id|x-correlation-id|sap-passport)$/i;
+
+/**
+ * The headers of a call that may say who calls: all but `Accept-Language` and the ones that trace a
+ * request. Both hosts tell the callers of a server process apart by them.
+ */
+export function credentialHeaders(
+  headers: Record<string, string> | undefined,
+): Record<string, string> {
+  return withoutHeaders(headers, NO_CREDENTIALS);
+}
+
+/**
  * The headers of a call as one comparable text: names in lower case, sorted. Two calls with the
  * same key send the same headers: what one `$batch` request, which carries one set, may hold.
  */

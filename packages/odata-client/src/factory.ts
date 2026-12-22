@@ -72,7 +72,8 @@ export const DEFAULT_ODATA_PREFIX = "/odata";
  * calls of one synchronous pass go out as one `$batch`, unless the service's `$metadata` says
  * `Capabilities.BatchSupported` is false or the service answers a `$batch` `404`, `405` or `501`.
  * `batch: false` turns it off for the service. Off too without a browser when `headers` is a
- * function and no `session` is given: the calls of a pass may then act for different users.
+ * function, or the factory's `call.headers` hold credentials, and no `session` is given: the calls
+ * of a pass may then act for different users.
  */
 export type LiveServiceRegistration = Omit<ODataSourceOptions, "onDrift" | "verdicts" | "batch"> & {
   /**
@@ -528,7 +529,9 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
       // calls may act for several (no session says for whom), a pass would go out with the headers
       // of one of them.
       const session = options.call?.session ?? live.session;
-      const auto = session !== undefined || !actsForSeveral(typeof live.headers === "function");
+      const auto =
+        session !== undefined ||
+        !actsForSeveral(typeof live.headers === "function", options.call?.headers);
       const source = createODataSource({
         ...live,
         batch: batch === false ? false : { auto, ...batch },

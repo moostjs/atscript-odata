@@ -23,4 +23,4 @@ export {
   type ParsedErrorBody,
 } from "./errors";
 export { encodeQueryName, encodeQueryValue } from "./url";
-export { headersKey, withLocale } from "./headers";
+export { credentialHeaders, headersKey, withLocale } from "./headers";

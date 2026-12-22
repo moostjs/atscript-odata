@@ -25,6 +25,7 @@ import {
   pageRead,
   runParameters,
   sendEach,
+  credentialHeaders,
   withLocale,
   type EntitySetDescription,
   type ODataCallInit,
@@ -136,8 +137,9 @@ export interface ODataClientOptions {
    * Applied to every OData call of this client: session, headers, read option overrides. Without
    * a `session` the calls are made with the one session the clients of the service share (see
    * {@link ODataClient}): the service's own, else one per service, so a CSRF token is fetched once
-   * and reused. On a server whose service computes its `headers` per call they share none: a
-   * session stands for one user, so pass one per user here.
+   * and reused. In a server process, a service that computes its `headers` per call and a client
+   * whose `headers` here hold credentials use only the service's own: a session stands for one
+   * user, so pass one per user here.
    */
   call?: ODataCallInit;
 }
@@ -210,10 +212,15 @@ type CallOptions = ODataClientCallOptions & { [TICKET]?: BatchTicket };
 
 /**
  * Whether the calls of a service may act for several end users: its `headers` are computed per
- * call, and there is no browser, whose one user they would be (no `document`: a server process).
+ * call, or the call defaults (`callHeaders`) carry credentials of their own, and there is no
+ * browser, whose one user they would be (no `document`: a server process).
  */
-export const actsForSeveral = (headersPerCall: boolean | undefined): boolean =>
-  headersPerCall === true && typeof document === "undefined";
+export const actsForSeveral = (
+  headersPerCall: boolean | undefined,
+  callHeaders: Record<string, string> | undefined,
+): boolean =>
+  typeof document === "undefined" &&
+  (headersPerCall === true || Object.keys(credentialHeaders(callHeaders)).length > 0);
 
 /**
  * The session of the clients of a service whose call defaults name none: one per service, the
@@ -224,17 +231,26 @@ export const actsForSeveral = (headersPerCall: boolean | undefined): boolean =>
  */
 const sessions = new WeakMap<ODataService, ODataSession>();
 
+/** The sessions created here, which nobody chose: not for calls that may act for several users. */
+const implicit = new WeakSet<ODataSession>();
+
 /**
  * The session the clients of `service` share: the service's own, else one created on first use.
- * None where the calls may act for several users ({@link actsForSeveral}): a shared one would send
- * the cookies of one user with the calls of another. The transport then keeps nothing between
- * calls (see its `session` option).
+ * Only the service's own where the calls, made with `callHeaders`, may act for several users
+ * ({@link actsForSeveral}): one created here would send the cookies of one user with the calls of
+ * another. Without a session the transport keeps nothing between calls (see its `session` option).
  */
-export function sharedSession(service: ODataService): ODataSession | undefined {
+export function sharedSession(
+  service: ODataService,
+  callHeaders?: Record<string, string>,
+): ODataSession | undefined {
   let session = sessions.get(service) ?? service.transport.session;
+  if (actsForSeveral(service.transport.headersPerCall, callHeaders)) {
+    return session && !implicit.has(session) ? session : undefined;
+  }
   if (!session) {
-    if (actsForSeveral(service.transport.headersPerCall)) return undefined;
     session = createSession();
+    implicit.add(session);
   }
   sessions.set(service, session);
   return session;
@@ -259,7 +275,7 @@ export function callInit(
   locale: string | undefined,
 ): ODataCallInit {
   const init: ODataCallInit = { ...defaults };
-  const session = init.session ?? sharedSession(service);
+  const session = init.session ?? sharedSession(service, defaults.headers);
   if (session) init.session = session;
   if (opts?.signal) init.signal = opts.signal;
   if (opts?.batch === false) init.batch = false;

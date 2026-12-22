@@ -2067,6 +2067,92 @@ describe("sessions and the CSRF token", () => {
     });
   });
 
+  describe("of clients whose call headers hold credentials, over one engine", () => {
+    /** An engine answering each caller a cookie of their own, and a client per caller. */
+    const engine = (options: { session?: ODataSession } = {}) => {
+      const calls: { method: string; user?: string; cookie?: string; token?: string }[] = [];
+      const fetch: ODataFetch = async (_url, init) => {
+        const headers = init.headers as Record<string, string>;
+        const user = headers.Authorization;
+        calls.push({
+          method: init.method ?? "GET",
+          user,
+          cookie: headers.Cookie,
+          token: headers["X-CSRF-Token"],
+        });
+        const answer = { "set-cookie": `ticket=${user}; path=/`, "x-csrf-token": `T-${user}` };
+        return init.method === "POST"
+          ? json({ d: orderWire("4500000007") }, { status: 201, headers: answer })
+          : json({ d: { results: [] } }, { headers: answer });
+      };
+      const gw = gatewayModel();
+      const service = createODataService({ baseUrl: GATEWAY_ROOT, model: gw, fetch, ...options });
+      const type = buildServiceTypes(gw, { service: "orders" }).types.Order!;
+      const as = (headers?: Record<string, string>) =>
+        new ODataClient({ service, entitySet: "OrderSet", type, call: { headers } });
+      return { calls, as };
+    };
+
+    it("shares neither cookies nor token between them on a server", async () => {
+      const { calls, as } = engine();
+      // A client without credentials has the shared session; the others do not join it.
+      await as({ "Accept-Language": "de", traceparent: "00-1" }).query();
+      await as({ "accept-language": "de" }).query();
+      expect(calls[1]!.cookie).toBe("ticket=undefined");
+      calls.length = 0;
+
+      for (const user of ["alice", "bob", "alice"]) {
+        await as({ Authorization: user }).query();
+        await as({ Authorization: user }).insert({ CustomerId: "C1" });
+      }
+      for (const call of calls) {
+        expect([undefined, `ticket=${call.user}`]).toContain(call.cookie);
+        if (call.method === "POST") expect(call.token).toBe(`T-${call.user}`);
+      }
+      expect(calls.filter((call) => call.method === "POST")).toHaveLength(3);
+    });
+
+    it("uses the service's session, and shares one in a browser", async () => {
+      const given = engine({ session: createSession() });
+      await given.as({ Authorization: "alice" }).query();
+      await given.as({ Authorization: "alice" }).query();
+      expect(given.calls[1]!.cookie).toBe("ticket=alice");
+
+      vi.stubGlobal("document", {});
+      const inBrowser = engine();
+      await inBrowser.as({ Authorization: "alice" }).query();
+      await inBrowser.as({ Authorization: "alice" }).query();
+      vi.unstubAllGlobals();
+      expect(inBrowser.calls[1]!.cookie).toBe("ticket=alice");
+    });
+
+    it("sends no pass of a factory with such headers as one $batch, unless it has a session", async () => {
+      const urls = async (call: { headers: Record<string, string>; session?: ODataSession }) => {
+        const sent: string[] = [];
+        const fetch: ODataFetch = async (url) => {
+          if (url.endsWith("$metadata")) {
+            return text(fixtureXml("gateway-v2-synthetic.xml"), "application/xml");
+          }
+          sent.push(url);
+          return json({ d: { results: [] } });
+        };
+        const odata = createODataClientFactory({
+          services: [{ name: "orders", baseUrl: GATEWAY_ROOT, fetch }],
+          call,
+        });
+        await odata.connect();
+        const read = () => odata("/odata/orders/CustomerSet").query();
+        await Promise.allSettled([read(), read()]);
+        return sent;
+      };
+      const headers = { Authorization: "alice" };
+      const batch = `${GATEWAY_ROOT}/$batch`;
+      expect((await urls({ headers })).every((url) => url.includes("/CustomerSet?"))).toBe(true);
+      expect(await urls({ headers, session: createSession() })).toContain(batch);
+      expect(await urls({ headers: { "Accept-Language": "de" } })).toContain(batch);
+    });
+  });
+
   it("uses the session a service was connected with", async () => {
     const session = createSession();
     const net = scriptedFetch(

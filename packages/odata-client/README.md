@@ -355,7 +355,8 @@ Every call is made with a session, so the CSRF token a write needs is fetched on
 the `session` of the `call` option when it names one, else the `session` of the registration,
 else one session per service that all its clients share. In a browser the cookies are the
 browser's. In a server process that calls for several users, create one factory per user, each
-with a `session` of its own: a `headers` function without one shares nothing between calls there.
+with a `session` of its own: a `headers` function, or `call.headers` with more than
+`Accept-Language` and trace headers, without one shares nothing between calls there.
 
 ## Batching
 
