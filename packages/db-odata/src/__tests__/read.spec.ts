@@ -32,6 +32,16 @@ const ORDER = {
   ShipCountry: "France",
 };
 
+const addressIn = (Address: string, Name: string) => ({
+  Address,
+  City: { Name, CountryRegion: "US", Region: "WA" },
+});
+/** A person with two addresses. */
+const person = () => ({
+  UserName: "r",
+  AddressInfo: [addressIn("187 Suffolk Ln.", "Boise"), addressIn("1 Main St.", "Lander")],
+});
+
 describe("find by id", () => {
   it("reads a single key by key predicate", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, [v2One(ORDER)]);
@@ -800,20 +810,64 @@ describe("complex types as nested objects", () => {
     ]);
   });
 
-  it("selects the members left of a complex value on v4, and refuses to cut a collection", async () => {
+  describe("of a part of a collection of complex values, which the service sends as a whole", () => {
+    const people = () => stack("TripPinRESTierService.xml", TRIPPIN, [v4([person()])]);
+
+    it("asks for the collection once and cuts its items to the selected members", async () => {
+      const { table, net } = people();
+      const $select = ["UserName", "AddressInfo.Address", "AddressInfo.City.Name"];
+      expect(await table("Person").findMany(q({}, { $select }))).toEqual([
+        {
+          UserName: "r",
+          AddressInfo: [
+            { Address: "187 Suffolk Ln.", City: { Name: "Boise" } },
+            { Address: "1 Main St.", City: { Name: "Lander" } },
+          ],
+        },
+      ]);
+      expect(net.urls()).toEqual(["People?$select=UserName,AddressInfo"]);
+    });
+
+    it("cuts the excluded members out of every item", async () => {
+      const { table, net } = people();
+      const $select = { "AddressInfo.Address": 0, "AddressInfo.City.Region": 0 };
+      const [row] = await table("Person").findMany(q({}, { $select }));
+      expect(row).toEqual({
+        UserName: "r",
+        AddressInfo: [
+          { City: { Name: "Boise", CountryRegion: "US" } },
+          { City: { Name: "Lander", CountryRegion: "US" } },
+        ],
+      });
+      expect(net.urls()[0]).toMatch(/,AddressInfo[,&]|,AddressInfo$/);
+    });
+
+    it("cuts the items of a related row's collection", async () => {
+      for (const $select of [["AddressInfo.City.Name"], { "AddressInfo.Address": 0 }]) {
+        const { table } = stack("TripPinRESTierService.xml", TRIPPIN, [
+          v4([{ UserName: "a", Friends: [person()] }]),
+        ]);
+        const $with = [{ name: "Friends", controls: { $select } }];
+        const [row] = await table("Person").findMany(q({}, { $with }));
+        expect(JSON.stringify(row)).toContain("Boise");
+        expect(JSON.stringify(row)).not.toContain("Suffolk");
+      }
+    });
+
+    it("refuses a member the items do not have", async () => {
+      const { table, net } = people();
+      for (const $select of [["AddressInfo.Zip"], { "AddressInfo.Zip": 0 }]) {
+        await rejection(() => table("Person").findMany(q({}, { $select })));
+      }
+      expect(net.calls).toHaveLength(0);
+    });
+  });
+
+  it("selects the members left of a complex value on v4", async () => {
     const { table, net } = stack("TripPinRESTierService.xml", TRIPPIN, [v4([])]);
     await table("Person").findMany(q({}, { $select: { "HomeAddress.City": 0 } }));
     expect(net.urls()[0]).toContain(",HomeAddress/Address,");
     expect(net.urls()[0]).not.toContain("HomeAddress/City");
-    expect(
-      await rejection(() =>
-        table("Person").findMany(q({}, { $select: { "AddressInfo.Address": 0 } })),
-      ),
-    ).toMatchObject({
-      code: "INVALID_QUERY",
-      errors: [{ path: "$select", code: "UNSUPPORTED_CONTROL" }],
-    });
-    expect(net.calls).toHaveLength(1);
   });
 
   it("selects, filters and sorts through two levels on v4", async () => {

@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { propsOf } from "../../../odata/src/__tests__/view-type";
 import { ODataTableController } from "../index";
 import {
+  HOST,
+  json,
   NORTHWIND,
   readableController,
   serve,
@@ -78,5 +80,68 @@ describe("a row a Moost server answers holds what its type declares", () => {
       returning: true,
     });
     expect(inserted).toEqual({ insertedId: 1, row });
+  });
+});
+
+/** A person whose address holds two members no answer may show. */
+const person = (UserName: string) => ({
+  UserName,
+  AddressInfo: [
+    {
+      Address: "SECRET-1",
+      City: { Name: "Boise", CountryRegion: "SECRET-2", Region: "ID" },
+    },
+  ],
+});
+
+describe("a member inside a collection of complex values", () => {
+  const TRIPPIN = `${HOST}/trippin`;
+  /** The routes over People, with the street and the country of an address annotated. */
+  async function people(annotation: string) {
+    const row = () => ({ ...person("r"), Friends: [person("f")] });
+    const service = served("TripPinRESTierService.xml", TRIPPIN, ({ path }) =>
+      path.startsWith("People(") ? json(row()) : json({ value: [row()], "@odata.count": 1 }),
+    );
+    const { type } = propsOf(service.types.Person!).get("AddressInfo")!;
+    const address = propsOf((type as { of: TAtscriptAnnotatedType }).of);
+    const country = propsOf(address.get("City")!).get("CountryRegion")!;
+    for (const node of [address.get("Address")!, country]) {
+      (node.metadata as Map<string, unknown>).set(annotation, true);
+    }
+    const server = await serve((app) =>
+      app.registerControllers(readableController(service.table("Person"), "p")),
+    );
+    return { server, service };
+  }
+
+  it.each(["db.writeOnly", "db.ignore"])("marked @%s reaches no answer", async (annotation) => {
+    const { server, service } = await people(annotation);
+    const AddressInfo = [{ City: { Name: "Boise", Region: "ID" } }];
+
+    for (const query of [
+      "",
+      "$select=AddressInfo",
+      "$select=UserName",
+      "$select=UserName,AddressInfo",
+      "$select=-FirstName",
+      "$with=Friends",
+      "$with=Friends($select=AddressInfo)",
+      "$select=UserName&$with=Friends($select=-FirstName)",
+    ]) {
+      for (const route of ["query", "pages", "one/r"]) {
+        const { status, body } = await server.get(`/p/${route}?${query}`);
+        expect([route, query, status]).toEqual([route, query, 200]);
+        expect(JSON.stringify(body)).not.toContain("SECRET");
+        const row = route === "query" ? body[0] : route === "pages" ? body.data[0] : body;
+        expect(row.AddressInfo).toEqual(
+          query.startsWith("$select=UserName") && !query.includes("AddressInfo")
+            ? undefined
+            : AddressInfo,
+        );
+        if (query.includes("$with")) expect(row.Friends[0].AddressInfo).toEqual(AddressInfo);
+      }
+    }
+    // The service sends a collection as a whole only: no path into it is asked for.
+    for (const path of service.net.paths()) expect(path).not.toContain("AddressInfo/");
   });
 });

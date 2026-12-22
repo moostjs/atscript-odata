@@ -1,7 +1,6 @@
 import { isPlainObject, type DbQuery, type FilterExpr, type UniquSelect } from "@atscript/db";
 import {
   keepDeclared,
-  ODataQueryError,
   type DeclaredFields,
   type ExpandSpec,
   type OrderBySpec,
@@ -40,6 +39,11 @@ export interface ReadShape {
    * v2), so rows are cut back to these paths.
    */
   projection?: string[][];
+  /**
+   * The paths an exclusion `$select` leaves out of the items of a collection of complex values,
+   * split into segments: the service sends a collection as a whole only.
+   */
+  omitted?: string[][];
   /**
    * The relations of `$with`, read in the same request as expansions: each with the shape of
    * its own table's read, which its related rows are cut back to (keeping their key, see
@@ -112,33 +116,38 @@ export function keyOf(
 const covers = (ancestor: string, path: string): boolean =>
   path === ancestor || path.startsWith(`${ancestor}.`);
 
+/** What a `$select` asks the service for, and what its rows are cut back to. */
+interface Selection {
+  /** The paths to ask for: a collection of complex values as a whole. */
+  request: string[];
+  /** The paths the rows keep, into the items of a collection too. */
+  projection: string[];
+  /** The paths the items of a collection go without. */
+  omitted: string[];
+}
+
 /**
- * The paths a `$select` asks for, with no path listed under a selected parent.
- *
- * @throws ODataQueryError `UNSUPPORTED_CONTROL` for an excluded member of a collection of complex
- * values, which is read as a whole.
+ * Reads a `$select`, with no path listed under a selected parent. The service sends a collection
+ * of complex values as a whole only: a path into one asks for the collection, and its items are
+ * cut after the read ({@link shapeRows}).
  */
-function selectedPaths(select: UniquSelect, leaves: readonly string[]): string[] | undefined {
+function selectionOf(select: UniquSelect, leaves: readonly string[]): Selection | undefined {
   const projection = select.asProjection;
   if (!projection) return undefined;
   const entries = Object.entries(projection);
+  const collectionOf = (path: string) => leaves.find((leaf) => leaf !== path && covers(leaf, path));
   if (entries[0]![1] === 1) {
     const included = entries.filter(([, flag]) => flag === 1).map(([path]) => path);
-    return included.filter(
+    const kept = included.filter(
       (path) => !included.some((other) => other !== path && covers(other, path)),
     );
+    const request = [...new Set(kept.map((path) => collectionOf(path) ?? path))];
+    return { request, projection: kept, omitted: [] };
   }
   const excluded = entries.filter(([, flag]) => flag === 0).map(([path]) => path);
-  for (const path of excluded) {
-    const collection = leaves.find((leaf) => leaf !== path && covers(leaf, path));
-    if (collection === undefined) continue;
-    throw new ODataQueryError(
-      "UNSUPPORTED_CONTROL",
-      `$select: "${path}" cannot be left out: the service selects "${collection}" as a whole only`,
-      { path: "$select" },
-    );
-  }
-  return leaves.filter((leaf) => !excluded.some((path) => covers(path, leaf)));
+  const kept = leaves.filter((leaf) => !excluded.some((path) => covers(path, leaf)));
+  const omitted = excluded.filter((path) => collectionOf(path) !== undefined);
+  return { request: kept, projection: kept, omitted };
 }
 
 /**
@@ -164,7 +173,8 @@ function count(value: unknown): number | undefined {
  * Translates what the table layer hands an adapter into a {@link ReadSpec}:
  *
  * - `filter` is passed on as it is: paths use `.` between segments on both sides
- * - `$select` → `select` (an exclusion projection becomes the remaining leaves), without the
+ * - `$select` → `select` (an exclusion projection becomes the remaining leaves, a path into a
+ *   collection of complex values the collection), without the
  *   version token, which the service does not have: the adapter fills it from the ETag; without
  *   one, `context.select`: what a type declares that leaves properties of the set out
  * - `$sort` → `orderBy`, without the key properties the service cannot sort by
@@ -180,10 +190,12 @@ export function readShapeOf(query: DbQuery, context: ReadContext): ReadShape {
   if (query.filter && Object.keys(query.filter).length > 0) spec.filter = query.filter;
 
   const shape: ReadShape = { spec, declared: context.declared };
-  const select = controls.$select ? selectedPaths(controls.$select, context.leaves) : undefined;
-  if (select) {
-    spec.select = select.filter((path) => path !== context.token);
-    shape.projection = select.map((path) => path.split("."));
+  const selection = controls.$select ? selectionOf(controls.$select, context.leaves) : undefined;
+  if (selection) {
+    const { request, projection, omitted } = selection;
+    spec.select = request.filter((path) => path !== context.token);
+    shape.projection = projection.map((path) => path.split("."));
+    if (omitted.length > 0) shape.omitted = omitted.map((path) => path.split("."));
   } else if (context.select) {
     spec.select = [...context.select];
   }
@@ -241,6 +253,10 @@ export function withRelations(shape: ReadShape, relations: RelationShape[]): Rea
   return shape;
 }
 
+/**
+ * Copies the value at a path, through nested objects and the items of collections: called for
+ * several paths, it merges them, item by item.
+ */
 function copyPath(
   from: Record<string, unknown>,
   to: Record<string, unknown>,
@@ -250,6 +266,17 @@ function copyPath(
   const name = segments[depth]!;
   if (!Object.hasOwn(from, name)) return;
   const value = from[name];
+  if (depth < segments.length - 1 && Array.isArray(value)) {
+    const known = to[name];
+    const items = Array.isArray(known)
+      ? known
+      : value.map((item) => (isPlainObject(item) ? {} : item));
+    to[name] = items;
+    for (const [i, item] of value.entries()) {
+      if (isPlainObject(item)) copyPath(item, items[i], segments, depth + 1);
+    }
+    return;
+  }
   if (depth === segments.length - 1 || !isPlainObject(value)) {
     to[name] = value;
     return;
@@ -257,6 +284,17 @@ function copyPath(
   const target = isPlainObject(to[name]) ? to[name] : {};
   to[name] = target;
   copyPath(value, target, segments, depth + 1);
+}
+
+/** Takes the value at a path out, in place, through nested objects and the items of collections. */
+function dropPath(from: unknown, segments: string[], depth = 0): void {
+  if (Array.isArray(from)) {
+    for (const item of from) dropPath(item, segments, depth);
+  } else if (isPlainObject(from)) {
+    const name = segments[depth]!;
+    if (depth === segments.length - 1) delete from[name];
+    else dropPath(from[name], segments, depth + 1);
+  }
 }
 
 /** The rows with only the selected paths; the rows themselves when everything is selected. */
@@ -283,6 +321,7 @@ export function shapeRows(
   shape: ReadShape,
 ): Record<string, unknown>[] {
   const shaped = projectRows(rows, shape.projection);
+  for (const segments of shape.omitted ?? []) dropPath(shaped, segments);
   const relations = shape.relations ?? [];
   keepDeclared(
     shaped,
