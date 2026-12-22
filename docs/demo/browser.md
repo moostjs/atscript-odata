@@ -142,21 +142,24 @@ Each wraps its control in Atscript UI's `AsFieldShell`, so its label, error and 
 The app is yours down to its brand: Roastery's look is a palette, two fonts and a few images, plus a handful of shortcut overrides, on the same Atscript UI components. The palette is in [`uno.config.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/uno.config.ts):
 
 ```ts
-presets: asPresetVunor({
-  baseRadius: "8px",
-  palette: {
-    // roast caramel, espresso, taupe; bag kraft, coffee cherry, leaf; crema
-    colors: {
-      primary: "#a5592a", neutral: "#3a2418", grey: "#76645a",
-      secondary: "#c49b68", error: "#c0283a", good: "#3c7d46",
-      warn: { color: "#e3a33a", flatness: 0.5 },
+presets: [
+  ...asPresetVunor({
+    baseRadius: "8px",
+    palette: {
+      // roast caramel, espresso, taupe; bag kraft, coffee cherry, leaf; crema
+      colors: {
+        primary: "#a5592a", neutral: "#3a2418", grey: "#76645a",
+        secondary: "#c49b68", error: "#c0283a", good: "#3c7d46",
+        warn: { color: "#e3a33a", flatness: 0.5 },
+      },
+      darkest: 0.16, // a deep espresso dark theme
+      layersDepth: 0.1, // the page a shade below its panels
+      // the surfaces keep the coffee's hue
+      layerPalette: { desaturate: 0.5, saturate: { dark: 0.3 } },
     },
-    darkest: 0.16, // a deep espresso dark theme
-    layersDepth: 0.1, // the page a shade below its panels
-    // the surfaces keep the coffee's hue
-    layerPalette: { desaturate: 0.5, saturate: { dark: 0.3 } },
-  },
-}),
+  }),
+  presetVunorVue(), // the styles of @vunor/vue's components: the toasts
+],
 ```
 
 Vunor derives every surface from it, in light and dark: the app's own shortcuts, and Atscript UI's tables, forms, menus and dialogs. The rest is files:
@@ -173,7 +176,7 @@ const app = defineShortcuts({
   "as-confirm-dialog-overlay": { "": "!bg-neutral-dark-0/58 dark:!bg-black/68" },
 });
 export default defineConfig({
-  presets: asPresetVunor({ … }),
+  presets: [...asPresetVunor({ … }), presetVunorVue()],
   // the app's shortcuts last, so they win
   shortcuts: [vunorShortcuts(mergeVunorShortcuts([allShortcuts, app]))],
 });
