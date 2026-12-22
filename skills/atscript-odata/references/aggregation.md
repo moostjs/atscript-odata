@@ -39,7 +39,7 @@ Moost server over HTTP: `GET /api/fin/LineItems/query?CompanyCode=1000&$groupBy=
 | `$sort`/`$skip`/`$limit`        | `$orderby`/`$skip`/`$top` on groups                                         |
 | `$count`                        | `$top=0&$count=true` → `[{ count }]` = number of groups                     |
 
-Grouping without aggregates = distinct values. Rows hold grouped fields (complex members nested) and aliases, typed by the query; decimals and longs are strings (`sum`/`min`/`max` of a decimal typed `decimal`; of an `Edm.Int64` its integer text, typed `long`; `avg` of either decimal text, typed `DecimalText`); counts are numbers. An aggregate over no value is `null`, a count `0`: in a `$groupBy: []` read matching no row, and for an optional field empty in a whole group. The row types carry that `| null` → `row.kg ?? 0` where a number is needed. An alias the service could mistake for a property is sent renamed and returned under yours.
+Grouping without aggregates = distinct values. `$select` is a list: absent or `[]` = the `$groupBy` fields; a field map → `400`, and so is a read with neither a `$groupBy` field nor an aggregate. Rows hold grouped fields (complex members nested) and aliases, typed by the query; decimals and longs are strings (`sum`/`min`/`max` of a decimal typed `decimal`; of an `Edm.Int64` its integer text, typed `long`; `avg` of either decimal text, typed `DecimalText`); counts are numbers. An aggregate over no value is `null`, a count `0`: in a `$groupBy: []` read matching no row, and for an optional field empty in a whole group. The row types carry that `| null` → `row.kg ?? 0` where a number is needed. An alias the service could mistake for a property is sent renamed and returned under yours.
 
 ## Functions
 

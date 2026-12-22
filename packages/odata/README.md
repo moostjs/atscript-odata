@@ -28,7 +28,7 @@ pnpm add -D unplugin-atscript
 ```
 
 Needs Atscript 0.2.48 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`),
-`@atscript/db` 0.1.231 or newer, `@atscript/ui` 0.1.218 or newer and `@uniqu/core` 0.6.0 or newer.
+`@atscript/db` 0.1.232 or newer, `@atscript/ui` 0.1.218 or newer and `@uniqu/core` 0.6.1 or newer.
 
 The generated `.as` files use annotations of `@atscript/db` and `@atscript/ui`, so the build needs
 their plugins next to this one; both hosts need them at runtime too. The packages of each host are
