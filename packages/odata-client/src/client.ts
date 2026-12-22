@@ -458,6 +458,7 @@ class ODataEntityClient implements ClientLike<
   aggregate(query?: any, opts?: ODataClientCallOptions): Promise<any> {
     return this.guarded(opts, async (call) => {
       refuseHostFields(this.view, query as Uniquery | undefined, true);
+      this.ignored?.refuse(query as Uniquery | undefined, true);
       const spec = aggregateSpecFromUniquery(this.entitySet, query as Uniquery | undefined, {
         ignoreControls: IGNORED_CONTROLS,
       });
@@ -1273,6 +1274,7 @@ class ODataEntityClient implements ClientLike<
 
   private spec(query: Uniquery | undefined): ReadSpec {
     refuseHostFields(this.view, query);
+    this.ignored?.refuse(query);
     const spec = readSpecFromUniquery(this.entitySet, withoutExcluded(query, this.token), {
       model: this.service.model,
       ignoreControls: IGNORED_CONTROLS,

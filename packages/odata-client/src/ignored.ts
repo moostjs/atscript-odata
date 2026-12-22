@@ -11,6 +11,8 @@ import {
 import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import type { Uniquery } from "@uniqu/core";
 
+import { namedFields, type NamingQuery } from "./named-fields";
+
 type Row = Record<string, unknown>;
 type Controls = Record<string, unknown>;
 
@@ -28,6 +30,13 @@ export interface IgnoredFields {
    * for any field the service lacks.
    */
   narrow(query: Uniquery | undefined): Uniquery | undefined;
+  /**
+   * Refuses a query that uses an ignored field: in a filter or a sort, those of `$with` entries
+   * too, or in a grouped read (see `namedFields`).
+   *
+   * @throws ODataQueryError `UNKNOWN_PROPERTY`, as for any field the service lacks.
+   */
+  refuse(query: NamingQuery | undefined, grouped?: boolean): void;
   /** Takes the fields out of the rows, in place: a service may send what was not asked for. */
   drop(rows: Row[]): void;
   /** The rows of a write without the fields, as Atscript DB drops them: without notice. */
@@ -45,14 +54,33 @@ function copied<T>(value: T): T {
   ) as T;
 }
 
-/** Whether a path names an ignored field, or one inside it. */
+/** Whether a path names an ignored field, or one inside it, of the row or of a related one. */
 function isHidden(path: string, declared: DeclaredFields): boolean {
   let level: DeclaredFields | null | undefined = declared;
   for (const name of path.split(".")) {
     if (level?.hidden.has(name)) return true;
-    level = level?.fields.get(name);
+    level = level?.fields.get(name) ?? level?.relations.get(name);
   }
   return false;
+}
+
+const unknownField = (path: string) =>
+  new ODataQueryError("UNKNOWN_PROPERTY", `Unknown field "${path}"`, { path });
+
+function refuseUses(
+  query: NamingQuery | undefined,
+  declared: DeclaredFields,
+  grouped: boolean,
+): void {
+  for (const { field } of namedFields(query, grouped)) {
+    if (isHidden(field, declared)) throw unknownField(field);
+  }
+  const { $with } = (query?.controls ?? {}) as Controls;
+  if (!Array.isArray($with)) return;
+  for (const entry of $with as (NamingQuery & { name?: string })[]) {
+    const related = declared.relations.get(entry?.name as string);
+    if (related) refuseUses(entry, related, false);
+  }
 }
 
 /**
@@ -75,7 +103,7 @@ function selectOf(
   const included = flags.filter(([, flag]) => flag === 1 || flag === true);
   for (const [path] of included) {
     if (typeof path === "string" && isHidden(path, declared)) {
-      throw new ODataQueryError("UNKNOWN_PROPERTY", `Unknown field "${path}"`, { path });
+      throw unknownField(path);
     }
   }
   if (ignored.length === 0 || included.length > 0 || flags.length === 0) return select;
@@ -119,6 +147,7 @@ export function ignoredFields(
   if (!hidesFields(declared)) return undefined;
   const entityType = model.entitySets[entitySet]?.entityType;
   return {
+    refuse: (query, grouped = false) => refuseUses(query, declared, grouped),
     narrow: (query) => narrowed(query, declared, entityType, model),
     drop: (rows) => dropHidden(rows, declared),
     strip: (rows) => {

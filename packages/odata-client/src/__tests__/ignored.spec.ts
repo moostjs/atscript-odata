@@ -112,6 +112,85 @@ describe("an @db.ignore property in the browser", () => {
     expect(paths()).toEqual([]);
   });
 
+  it.each<[string, string, string, object]>([
+    [
+      "a filter",
+      "Coffee",
+      "costPrice",
+      { filter: { $or: [{ ID: 1 }, { costPrice: { $gt: 5 } }] } },
+    ],
+    ["a sort", "Coffee", "costPrice", { controls: { $sort: { costPrice: -1 } } }],
+    [
+      "a filter through a relation",
+      "OrderItem",
+      "coffee.costPrice",
+      { filter: { "coffee.costPrice": 9 } },
+    ],
+    [
+      "a filter of related rows",
+      "Order",
+      "items.coffee.costPrice",
+      { filter: { items: { $some: { "coffee.costPrice": 9 } } } },
+    ],
+    [
+      "the filter of a relation read with the rows",
+      "OrderItem",
+      "costPrice",
+      { controls: { $with: [{ name: "coffee", filter: { costPrice: 9 } }] } },
+    ],
+    [
+      "the sort of a relation read with the rows",
+      "OrderItem",
+      "costPrice",
+      { controls: { $with: [{ name: "coffee", controls: { $sort: { costPrice: 1 } } }] } },
+    ],
+  ])("is refused in %s, as in a $select", async (_use, type, field, query) => {
+    const { client, paths } = roastery([]);
+    const refusal = {
+      status: 400,
+      body: {
+        message: `Unknown field "${field}"`,
+        errors: [{ path: field, code: "UNKNOWN_FIELD" }],
+      },
+    };
+    expect(await rejection(() => client(type).query(query as never))).toMatchObject(refusal);
+    expect(await rejection(() => client(type).pages(query as never, 1, 10))).toMatchObject(refusal);
+    if ("filter" in query) {
+      expect(await rejection(() => client(type).count(query as never))).toMatchObject(refusal);
+    }
+    expect(paths()).toEqual([]);
+  });
+
+  it.each<[string, object, object?]>([
+    ["$groupBy", { $select: ["costPrice"], $groupBy: ["costPrice"] }],
+    [
+      "an aggregate",
+      { $select: ["name", { $fn: "sum", $field: "costPrice", $as: "sum" }], $groupBy: ["name"] },
+    ],
+    ["the filter", { $select: ["name"], $groupBy: ["name"] }, { costPrice: 9 }],
+  ])("is refused in %s of a grouped read", async (_use, controls, filter = {}) => {
+    const { client, paths } = roastery([]);
+    const refused = await rejection(() =>
+      client("Coffee").aggregate({ filter, controls } as never),
+    );
+    expect(refused).toMatchObject({
+      status: 400,
+      body: {
+        message: 'Unknown field "costPrice"',
+        errors: [{ path: "costPrice", code: "UNKNOWN_FIELD" }],
+      },
+    });
+    expect(paths()).toEqual([]);
+  });
+
+  it("may give its name to an aggregate, which is no use of the field", async () => {
+    const { client, paths } = roastery([v4Rows([])]);
+    const $select = ["name", { $fn: "sum", $field: "stockKg", $as: "costPrice" }];
+    const controls = { $select, $groupBy: ["name"], $sort: { costPrice: -1 } };
+    await client("Coffee").aggregate({ controls } as never);
+    expect(paths()).toHaveLength(1);
+  });
+
   it("is left out of the row an insert returns", async () => {
     const { client } = roastery([token("T1"), json(COFFEE, { status: 201 })]);
     const coffee = {

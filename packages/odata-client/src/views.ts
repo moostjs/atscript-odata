@@ -8,9 +8,9 @@ import {
 } from "@atscript/db/meta";
 import { ODataQueryError } from "@atscript/odata";
 import { isSameProp, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
-import { isBucketExpr, resolveAlias, type ComputedExpr } from "@uniqu/core";
 
-import { hostFieldRefused, type HostFieldUse } from "./errors";
+import { hostFieldRefused } from "./errors";
+import { namedFields, type NamingQuery } from "./named-fields";
 import { dropPath } from "./operations";
 
 type Node = TAtscriptAnnotatedType;
@@ -179,76 +179,21 @@ export function servedHosts(view: ODataClientView, type: Node): readonly string[
   return planHostSelect(source, undefined, visibleIn(type)).requested;
 }
 
-/** The fields a filter compares, through `$and`, `$or` and `$not`; a relation's own are not. */
-function filterFields(filter: unknown, out: string[] = []): string[] {
-  if (Array.isArray(filter)) {
-    for (const item of filter) filterFields(item, out);
-  } else if (filter && typeof filter === "object") {
-    for (const [key, value] of Object.entries(filter)) {
-      if (key === "$and" || key === "$or" || key === "$not") filterFields(value, out);
-      else if (!key.startsWith("$")) out.push(key);
-    }
-  }
-  return out;
-}
-
-/** The aliases of computed `$select` entries (`$as`, else uniqu's default alias). */
-const aliasesOf = (items: ComputedExpr[]) => new Set<unknown>(items.map(resolveAlias));
-
-/** `fields` without the names in `aliases`. */
-const unaliased = (fields: unknown[], aliases: ReadonlySet<unknown>) =>
-  fields.filter((field) => !aliases.has(field));
-
 /**
- * Refuses a host field of `view` where a read cannot use it (it exists only after the read): in the
- * filter, `$sort`, and in a grouped read (`aggregate`) the plain fields of `$select`, `$groupBy`,
- * `$having`, an aggregate's `$field` and `$where` (a filter) and a calendar bucket's `$field`. The
- * alias of a computed `$select` entry names no field: `$sort` and `$having` may use it (a bucket's
- * `$groupBy` too). Checked in moost-db's order (`collectQueryPaths`), before the query is translated.
+ * Refuses a host field of `view` where a read cannot use it (it exists only after the read): see
+ * {@link namedFields}. Checked before the query is translated.
  *
  * @throws ClientError 400 `FIELD_HOST_COMPUTED`, `params: { field, op }`, as moost-db answers.
  */
 export function refuseHostFields(
   view: ODataClientView | undefined,
-  query: { filter?: unknown; controls?: object } | undefined,
+  query: NamingQuery | undefined,
   grouped = false,
 ): void {
-  if (!view || view.hosts.size === 0 || !query) return;
-  const { hosts } = view;
-  const check = (fields: Iterable<unknown>, use: HostFieldUse) => {
-    for (const field of fields) {
-      if (typeof field === "string" && hosts.has(field)) throw hostFieldRefused(field, use);
-    }
-  };
-  const controls = (query.controls ?? {}) as Record<string, unknown>;
-  const select = grouped ? ((controls.$select as unknown[] | undefined) ?? []) : [];
-  const computed = select.filter(
-    (item): item is ComputedExpr & { $where?: unknown; $field?: unknown } =>
-      item !== null && typeof item === "object",
-  );
-  const buckets = computed.filter(isBucketExpr);
-  const aggregates = computed.filter((item) => !isBucketExpr(item));
-  const aliases = aliasesOf(computed);
-  check(
-    [...filterFields(query.filter), ...aggregates.flatMap((item) => filterFields(item.$where))],
-    "filter",
-  );
-  check(unaliased(Object.keys((controls.$sort as object | undefined) ?? {}), aliases), "sort");
-  if (!grouped) return;
-  check(select, "groupedSelect");
-  check(
-    unaliased((controls.$groupBy as unknown[] | undefined) ?? [], aliasesOf(buckets)),
-    "groupBy",
-  );
-  check(unaliased(filterFields(controls.$having), aliases), "having");
-  check(
-    aggregates.flatMap((item) => [item.$field].flat()),
-    "aggregate",
-  );
-  check(
-    buckets.map((item) => item.$field),
-    "bucket",
-  );
+  if (!view || view.hosts.size === 0) return;
+  for (const { field, use } of namedFields(query, grouped)) {
+    if (view.hosts.has(field)) throw hostFieldRefused(field, use);
+  }
 }
 
 /** A planned read of a view: the `$select` to send, and what finishes the rows it reads. */
