@@ -41,6 +41,8 @@ src/
   model/coffee-row.as     YOURS: the Sold column, a view of Coffees
   server/space.ts         YOURS: the service as a DB space
   server/controllers.ts   YOURS: a controller per entity set
+  server/users.ts         YOURS: the two sample users
+  server/rules.ts         YOURS: what each may see and do
   server/limits.ts        YOURS: request and write limits per visitor
   server/logger.ts        YOURS: one line per warning or error
   server/main.ts          YOURS: connect, register, start
@@ -88,20 +90,26 @@ An order's café is set only when the order is placed, as in the [browser app](.
 
 ## The controllers
 
-[`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts) declares a controller per entity set the page writes. Coffees and Orders extend their generated bases, Cafés and OrderItems `ODataTableController`, and the unbound operations get one of their own:
+[`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts) declares a controller per entity set the page writes. Coffees and Orders extend their generated bases, Cafés and OrderItems `ODataTableController`, and the unbound operations get one of their own. `forUser()` adds the rules of the [two sample users](#sample-users) to a base:
 
 ```ts
 @TableController(roastery.Order, "api/roastery/Orders")
-export class OrdersController extends OrdersBase {}
+export class OrdersController extends forUser(OrdersBase, { rows: inCountry }) {}
 
 @Inherit()
 @Controller("api/roastery/ops")
-export class OperationsController extends RoasteryOperationsBase {}
+export class OperationsController extends RoasteryOperationsBase {
+  @Inherit()
+  override op_receiveBeans(params: roastery.receiveBeansParams) {
+    managersOnly();
+    return super.op_receiveBeans(params);
+  }
+}
 ```
 
 - `@TableController(type, path)` is Moost DB's decorator: it serves the table of that type at the path, for reads and writes. `OrdersBase` adds the service's bound actions.
 - `@Controller(path)` is Moost's own decorator for a plain set of routes: here a POST route per unbound operation.
-- `@Inherit()` lets the class take over the routes of the base it extends; without it, none of them is bound. See [Moost: metadata inheritance](https://moost.org/moost/meta/inherit#controller-inheritance).
+- `@Inherit()` lets a class take over the routes of the base it extends, and an overridden method the route of the base's; without it, they are not bound. See [Moost: metadata inheritance](https://moost.org/moost/meta/inherit#controller-inheritance).
 
 The code lists the forms and filters pick from get read-only controllers from `valueHelpControllers`, in `main.ts`: a value help appears only when its target has a controller. See [Moost Server](/guide/server) and [Value-help controllers](/guide/server#value-help-controllers).
 
@@ -136,7 +144,7 @@ export interface CoffeeRow extends Coffee {
 - [`@db.compute.host 'ID'`](/guide/annotations#db-compute-host): Sold is not in the service, so the controller fills it after each read.
 - [`@db.unit 'kg'`](/guide/annotations#db-unit), [`@meta.label`](/guide/annotations#meta-label) and [`@ui.table.width`](/guide/annotations#ui-table-width): the column is headed Sold, shows kg after the number and starts 11 characters wide.
 
-The Coffees controller binds the view, extends the generated `CoffeesBase`, and fills Sold in [`computeHost`](https://db.atscript.dev/http/customization#computehost), the method Moost DB calls after each read of a view with host-computed fields. It makes one `aggregate()` on OrderItems per page of rows:
+The Coffees controller binds the view, extends the generated `CoffeesBase` (with the [users' rules](#sample-users)), and fills Sold in [`computeHost`](https://db.atscript.dev/http/customization#computehost), the method Moost DB calls after each read of a view with host-computed fields. It makes one `aggregate()` on OrderItems per page of rows:
 
 ```ts
 import { TableController, type TDbComputeHostContext } from "@atscript/moost-db";
@@ -145,7 +153,9 @@ import { CoffeeRow } from "../model/coffee-row.as";
 /** Coffees as the page reads them (CoffeeRow): reads through the view, writes to the Coffees entity set.
  *  https://odata.atscript.dev/guide/server#computed-columns */
 @TableController(CoffeeRow, "api/roastery/CoffeeRows")
-export class CoffeesController extends CoffeesBase {
+export class CoffeesController extends forUser(CoffeesBase, {
+  managers: ["insert", "replace", "update", "remove", "action"],
+}) {
   // Sold: one aggregate() on OrderItems per page of rows. The browser app fills it with the same body (src/odata.ts).
   protected override async computeHost(
     rows: Partial<CoffeeRow>[],
@@ -173,6 +183,21 @@ export class CoffeesController extends CoffeesBase {
 - The base's actions (Retire, Stock value) still work on the view's rows, which are the entity set's: see [Views and computed columns](/guide/server#computed-columns).
 - A filter or sort on Sold is refused `400` `FIELD_HOST_COMPUTED`; the table offers neither, since `/meta`, the description of the table Atscript UI reads, marks it.
 
+## Two sample users {#sample-users}
+
+The menu in the header switches between two users of the same page:
+
+- **Marco, manager** (the default) sees and does everything.
+- **Lena, sales Germany** works with the cafés in Germany, the orders that ship there and their items. She creates and edits them, and confirms, ships and cancels the orders. Deleting a café and changing coffees are a manager's job: coffees are read-only for her, without their actions. Sold and the bestsellers count every country's orders for both.
+
+The service knows neither of them, only the server's one technical user. The rules are yours, in [`src/server/rules.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/rules.ts): `forUser(Base, { rows, managers })` returns the controller's base with hooks of [Moost DB](https://db.atscript.dev/http/customization) added. `rows` is the filter for what sales works with, `managers` the requests only a manager may make:
+
+- `prepareRequest` refuses Lena what only a manager may do, and `transformFilter` narrows the rows of reads, actions and deletes.
+- `validateControls` narrows the related rows of `$with`, and `guardWrite` checks the rows an update changes and the café or order a write names.
+- `applyMetaOverlay` makes `/meta` say the same, so Atscript UI shows Lena no button for a manager's job.
+
+There is no sign-in: a cookie names the user, so anyone may be anyone. In a real app, `currentUser()` in [`src/server/users.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/users.ts) is where you return the signed-in user, for example with [Aooth's auth guard](https://aooth.moost.org/moost/auth-guard). For the pattern step by step, see [Your own base class](/guide/server#your-own-base-class).
+
 ## Server startup {#startup}
 
 [`src/server/main.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/main.ts) connects to the service first, trying for 30 seconds, then registers the controllers, then calls `app.init()`, which creates them:
@@ -181,6 +206,7 @@ export class CoffeesController extends CoffeesBase {
 app.registerControllers(
   ...own,
   OperationsController,
+  MeController, // GET /api/me: the current user, for the header
   ...valueHelpControllers(space, { prefix: "api", own }),
 );
 await app.init();

@@ -4,7 +4,7 @@ outline: deep
 
 # Demo Apps
 
-Two apps over one OData v4 service, the wholesale desk of a coffee roaster. They have the same screens: Overview, Coffees, Orders with a page per order, and Cafés. Each repo is one approach, end to end, and runs on its own.
+Two apps over one OData v4 service, the wholesale desk of a coffee roaster. They have the same screens: Overview, Coffees, Orders with a page per order, and Cafés. Each repo is one approach, end to end, and runs on its own. The Moost app also has two sample users with rules of their own, which you switch between in its header.
 
 Keep your OData service as it is, and the app is entirely yours, down to its brand. These two wear Roastery's: a palette, two fonts and a few images on the same Atscript UI components.
 
@@ -23,7 +23,7 @@ Read the browser app for path 1 and the Moost app for path 2; [Choose Your Path]
 
 ## What the apps show
 
-The paths are the same in both apps; the links open the browser app. Coffee 17 and orders 1091 (confirmed) and 1096 (new) are there after every reset.
+The paths are the same in both apps; unless a row says otherwise, the links open the browser app. Coffee 17 and orders 1091 (confirmed) and 1096 (new) are there after every reset.
 
 | Feature                          | Where                                                                                                                                                                                                       | Guide                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -43,6 +43,7 @@ The paths are the same in both apps; the links open the browser app. Coffee 17 a
 | Your own look                    | Every screen and dialog: Roastery's palette, fonts and images; see [Your own look](./browser#your-own-look)                                                                                                 | [Atscript UI: styling](https://ui.atscript.dev/styling/)                           |
 | Scrolling, columns, CSV          | Any list: scroll the whole set, Columns, Export CSV                                                                                                                                                         | [Atscript UI: pagination](https://ui.atscript.dev/tables/pagination)               |
 | Typed calls                      | [Overview](https://browser.demo.odata.atscript.dev/): its reads and the Bestsellers call, checked against the generated types and handles                                                                   | [Type Safety](/guide/type-safety)                                                  |
+| Users and rules of your own      | The [Moost server app](https://moost.demo.odata.atscript.dev/orders) only: switch to Lena in the header, and Orders lists only those that ship to Germany                                                   | [Two sample users](./moost#sample-users)                                           |
 
 ## The demo OData service {#the-service}
 

@@ -375,6 +375,10 @@ The other hooks of Moost DB (`guardWrite`, `applyMetaOverlay`, `returnRepresenta
 
 A column the service does not have goes into a view of the entity set, and the controller fills it in `computeHost`: see [Views and computed columns](#computed-columns).
 
+::: tip See it live
+The [Moost server app](https://moost.demo.odata.atscript.dev/orders) has two sample users: switch to Lena, sales Germany, in the header, and Orders and Cafés keep to her country. Its rules are such hooks, added to each controller's base by one function. Code: [`src/server/rules.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/rules.ts). More in [Two sample users](/demo/moost#sample-users).
+:::
+
 ## Views and computed columns {#computed-columns}
 
 An Atscript DB view over an OData table is read through its entity set. `ODataAdapter` has no native views (`supportsNativeViews()` is `false`), so Atscript DB reads a managed view ([`@db.view.for`](./annotations#db-view-for)) through its entry table, selecting the view's columns. The view's own columns are then [host-computed fields](https://db.atscript.dev/views/host-computed), which the controller fills after each read, and a [writable view](https://db.atscript.dev/http/writable-views) writes back to the entity set.
@@ -388,7 +392,10 @@ import { CoffeeRow } from "../model/coffee-row.as";
 /** Coffees as the page reads them (CoffeeRow): reads through the view, writes to the Coffees entity set.
  *  https://odata.atscript.dev/guide/server#computed-columns */
 @TableController(CoffeeRow, "api/roastery/CoffeeRows")
-export class CoffeesController extends CoffeesBase {
+// forUser adds the demo's rules for its users; without any: extends CoffeesBase
+export class CoffeesController extends forUser(CoffeesBase, {
+  managers: ["insert", "replace", "update", "remove", "action"],
+}) {
   // Sold: one aggregate() on OrderItems per page of rows. The browser app fills it with the same body (src/odata.ts).
   protected override async computeHost(
     rows: Partial<CoffeeRow>[],
