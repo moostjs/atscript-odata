@@ -16,9 +16,9 @@ export interface IncomingRequest {
   /** One header as a single string; `name` in any case. */
   header(name: string): string | undefined;
   /**
-   * The value of one cookie of the `Cookie` header, as Wooks' `useCookies` reads it: the name in
-   * any case, the header split only at `"; "`, percent-decoding undone, a quoted value with its
-   * quotes; `undefined` for a missing or empty one.
+   * The value of one cookie of the `Cookie` header, as Wooks' `useCookies` reads it: the name is
+   * case-sensitive, the header split only at `"; "`, percent-encoding undone, a quoted value keeps
+   * its quotes; `undefined` for a missing or empty one.
    */
   cookie(name: string): string | undefined;
 }

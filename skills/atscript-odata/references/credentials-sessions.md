@@ -59,16 +59,16 @@ const perTenant: ODataAuth = async () => {
 
 ## Rules
 
-| #   | Rule                                                                                                                                                                                                                                                     |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Authorization of end users is the server's job (guards, scopes, moost-db hooks, Aooth) — the service cannot tell users apart. The technical user needs the rights of everything served.                                                                  |
-| 2   | Never forward the incoming `Authorization` header or cookies; there is no strategy for it.                                                                                                                                                               |
-| 3   | Refused credentials are the server's fault: service `401`/`403` → `502` `STORE_FAILED`; an HTML login page or a redirected write → `502` `STORE_FAILED` ([errors.md](errors.md)).                                                                        |
-| 4   | A write without a session (no credentials, or `sessions: false`) → `502` `STORE_FAILED`, the remedy in the logged cause ([invariants.md](invariants.md) #8).                                                                                             |
-| 5   | Keep `ttl` ≤ the service's own session idle timeout.                                                                                                                                                                                                     |
-| 6   | Credentials stay on the server (env / secret store), never in the browser bundle.                                                                                                                                                                        |
-| 7   | Outside an HTTP request (the start read, jobs, scripts) `currentIncomingRequest()` has no headers. `cookie(name)` is Wooks' `useCookies`: name matched in any case, split only at `"; "`, an empty value → `undefined`, a quoted value keeps its quotes. |
-| 8   | An error thrown by a strategy reaches the caller unchanged; throw an `HttpError` to choose the status.                                                                                                                                                   |
+| #   | Rule                                                                                                                                                                                                                                                |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Authorization of end users is the server's job (guards, scopes, moost-db hooks, Aooth) — the service cannot tell users apart. The technical user needs the rights of everything served.                                                             |
+| 2   | Never forward the incoming `Authorization` header or cookies; there is no strategy for it.                                                                                                                                                          |
+| 3   | Refused credentials are the server's fault: service `401`/`403` → `502` `STORE_FAILED`; an HTML login page or a redirected write → `502` `STORE_FAILED` ([errors.md](errors.md)).                                                                   |
+| 4   | A write without a session (no credentials, or `sessions: false`) → `502` `STORE_FAILED`, the remedy in the logged cause ([invariants.md](invariants.md) #8).                                                                                        |
+| 5   | Keep `ttl` ≤ the service's own session idle timeout.                                                                                                                                                                                                |
+| 6   | Credentials stay on the server (env / secret store), never in the browser bundle.                                                                                                                                                                   |
+| 7   | Outside an HTTP request (the start read, jobs, scripts) `currentIncomingRequest()` has no headers. `cookie(name)` is Wooks' `useCookies`: case-sensitive name, split only at `"; "`, an empty value → `undefined`, a quoted value keeps its quotes. |
+| 8   | An error thrown by a strategy reaches the caller unchanged; throw an `HttpError` to choose the status.                                                                                                                                              |
 
 ## Key imports
 

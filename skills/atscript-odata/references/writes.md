@@ -77,13 +77,13 @@ Allowed writes come from one function, `writeRefusal` / `allowedWrites` of `@ats
 
 Both hosts alike (engine callers: `completePatch(patch, type)` of `@atscript/odata`):
 
-| In an update                                                        | Sent                                                                                                                     |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| complex value, optional member omitted or `undefined`               | `null`, at every level (OData would merge and keep the old value)                                                        |
-| complex value under `@db.patch.strategy "merge"`                    | the given members only; one that sets nothing is not sent                                                                |
-| `@db.writeOnly` member omitted (own mark, an ancestor's, or inside) | left out: the service keeps it; explicit `null` (or `null` for the value around it) clears it                            |
-| collection                                                          | whole (plain array or `$replace`); `null` → `[]`; `@db.writeOnly` members inside its items are lost if not sent          |
-| `@db.ignore` field, flat or nested                                  | dropped without an error, also from insert, replace and `preflight`'s payload; nothing else in the patch → no write sent |
+| In an update                                                        | Sent                                                                                                                                                                             |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| complex value, optional member omitted or `undefined`               | `null`, at every level (OData would merge and keep the old value)                                                                                                                |
+| complex value under `@db.patch.strategy "merge"`                    | the given members only; one that sets nothing is not sent                                                                                                                        |
+| `@db.writeOnly` member omitted (own mark, an ancestor's, or inside) | left out: the service keeps it; explicit `null` (or `null` for the value around it) clears it                                                                                    |
+| collection                                                          | whole (plain array or `$replace`); `null` → `[]`; `@db.writeOnly` members inside its items are lost if not sent, and HTTP reads of a Moost server leave the whole collection out |
+| `@db.ignore` field, flat or nested                                  | dropped without an error, also from insert, replace and `preflight`'s payload; nothing else in the patch → no write sent                                                         |
 
 **Replace (`PUT`)** resets everything it leaves out, write-only fields too: send them or use an update.
 

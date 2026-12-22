@@ -388,7 +388,7 @@ interface IncomingRequest {
   readonly event: EventContext | undefined;
   /** One header as a single string; name in any case. */
   header(name: string): string | undefined;
-  /** One cookie, as Wooks' useCookies reads it: name in any case, split at "; ", "" → undefined. */
+  /** One cookie, as Wooks' useCookies reads it: case-sensitive name, split at "; ", "" → undefined. */
   cookie(name: string): string | undefined;
 }
 ```
