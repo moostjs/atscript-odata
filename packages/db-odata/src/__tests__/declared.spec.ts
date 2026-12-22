@@ -46,6 +46,8 @@ function handWritten(
   return handle.id("HandWritten").$type;
 }
 
+const done = () => new Response(null, { status: 204 });
+
 const ignore = (node: TAtscriptAnnotatedType) =>
   (node.metadata as Map<string, unknown>).set("db.ignore", true);
 
@@ -161,6 +163,64 @@ describe("a property marked @db.ignore", () => {
     expect(await t.table("ZDEMO_COUNTRY_VHType").findMany(q())).toEqual([{ Country: "DE" }]);
     expect(s.net.urls()[0]).toMatch(/\/ZDEMO_COUNTRY_VH$/);
     expect(t.net.urls()[0]).toMatch(/\/ZDEMO_COUNTRY_VH\?\$select=Country$/);
+  });
+});
+
+// Skipped until the `@atscript/db` floor holds its fix: up to 0.1.230 the table layer drops an
+// `@db.ignore` field from an insert and a replace at the top level only, and from no update. Its next
+// release drops it from every write, nested ones too, before the adapter is called.
+describe.skip("a write of a row with @db.ignore fields", () => {
+  const person = {
+    UserName: "r",
+    FirstName: "R",
+    LastName: "W",
+    Gender: "Male",
+    FavoriteFeature: "Feature1",
+    Features: [],
+  };
+  /** TripPin's people: `note` and `HomeAddress.hint` the app's own, two properties marked. */
+  function people(...script: Reply[]) {
+    const s = stack("TripPinRESTierService.xml", TRIPPIN, script, { service: { csrf: false } });
+    const props = propsOf(s.types.Person!);
+    const home = propsOf(props.get("HomeAddress")!);
+    for (const [level, name] of [
+      [props, "note"],
+      [home, "hint"],
+    ] as const) {
+      const own = defineAnnotatedType().designType("string").optional().$type;
+      (level as Map<string, TAtscriptAnnotatedType>).set(name, own);
+      ignore(own);
+    }
+    ignore(props.get("MiddleName")!);
+    ignore(home.get("City")!);
+    const bodies = () =>
+      s.net.calls.map((call) => {
+        const { "@odata.type": _type, ...body } = call.body as Record<string, unknown>;
+        return body;
+      });
+    return { ...s, table: s.table("Person"), bodies };
+  }
+  const own = {
+    note: "n",
+    MiddleName: "M",
+    HomeAddress: { Address: "A", hint: "h", City: { Name: "Boise" } },
+  };
+  it("leaves them out of an insert, a replace and an update, flat and nested", async () => {
+    const { table, bodies } = people(done(), done(), done());
+    await table.insertOne({ ...person, ...own } as never);
+    await table.replaceOne({ ...person, ...own } as never);
+    await table.updateOne({ UserName: "r", ...own } as never);
+    expect(bodies()).toEqual([
+      { ...person, HomeAddress: { Address: "A" } },
+      { ...person, HomeAddress: { Address: "A" } },
+      { HomeAddress: { Address: "A" } },
+    ]);
+  });
+
+  it("sends no change for an update that holds nothing else", async () => {
+    const { table, net } = people(json({ UserName: "r" }));
+    await table.updateOne({ UserName: "r", note: "n", MiddleName: "M" } as never);
+    expect(net.calls.map((call) => call.method)).toEqual(["GET"]);
   });
 });
 
