@@ -116,7 +116,8 @@ export interface ODataSource {
   /**
    * Reads the live documents and makes the types live (see {@link createODataSource}). One read
    * serves every caller; a failed one is not kept, so the next call reads again. `init.signal`
-   * ends the waiting of its caller only: the read goes on for the others. Resolves with the same
+   * ends the waiting of its caller only: the read goes on while another caller waits; when the
+   * last one has given up it is cancelled, and the next call reads anew. Resolves with the same
    * connection ever after.
    *
    * @throws what reading `$metadata` throws (`ODataError`, the parser's `Error`), `ODataError` of
@@ -124,6 +125,15 @@ export interface ODataSource {
    * already connected to other documents.
    */
   connect(init?: ODataSendInit): Promise<ODataConnection>;
+}
+
+/** A read of the live documents under way, and the callers it serves. */
+interface Reading {
+  result: Promise<ODataConnection>;
+  /** The callers that have not given up. */
+  waiting: number;
+  /** Cancels the read, once nobody waits for it. */
+  cancel: AbortController;
 }
 
 /** What a generated module was connected to: one live state per module and process. */
@@ -199,9 +209,22 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
   const engine = (model: ServiceModel) => createODataService({ ...settings, model });
 
   let connection: ODataConnection | undefined;
-  let pending: Promise<ODataConnection> | undefined;
+  let pending: Reading | undefined;
 
-  async function read(init?: ODataSendInit): Promise<ODataConnection> {
+  /** Starts a read; it is kept in `pending` until it ends or its last caller gives up. */
+  function start(init: ODataSendInit): Reading {
+    const cancel = new AbortController();
+    const settled = () => {
+      if (pending === reading) pending = undefined;
+    };
+    const result = read({ ...init, signal: cancel.signal })
+      .then((made) => (connection ??= made))
+      .finally(settled);
+    const reading: Reading = { result, waiting: 0, cancel };
+    return reading;
+  }
+
+  async function read(init: ODataSendInit): Promise<ODataConnection> {
     const references = build ? Object.keys(build.valueHelps) : [];
     const [xml, documents] = await Promise.all([
       readMetadataDocument(reading, init),
@@ -297,22 +320,18 @@ export function createODataSource(options: ODataSourceOptions): ODataSource {
     },
     connect(init) {
       if (connection) return Promise.resolve(connection);
-      const { signal, ...shared } = init ?? {};
+      const { signal, ...rest } = init ?? {};
       const line = { method: "GET", url: `${settings.baseUrl}/$metadata` };
       if (signal?.aborted) return Promise.reject(failure(signal.reason, signal, line));
-      // One read serves every caller, so no caller's signal ends it: each stops waiting by its own.
-      pending ??= read(shared).then(
-        (result) => {
-          connection = result;
-          pending = undefined;
-          return result;
-        },
-        (error: unknown) => {
-          pending = undefined;
-          throw error;
-        },
-      );
-      return waitFor(pending, signal, line);
+      // One read serves every caller, so no caller's signal ends it: each stops waiting by its own,
+      // and the last one to leave cancels it (it may hang).
+      const reading = (pending ??= start(rest));
+      reading.waiting++;
+      return waitFor(reading.result, signal, line, () => {
+        if (--reading.waiting > 0) return;
+        if (pending === reading) pending = undefined;
+        reading.cancel.abort(signal!.reason);
+      });
     },
   };
 }

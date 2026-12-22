@@ -572,6 +572,37 @@ describe("createODataSource over a generated module", () => {
     expect(calls).toBe(1);
   });
 
+  it("cancels a read all callers gave up, and reads anew on the next call", async () => {
+    const project = await compileProject(XML);
+    const signals: AbortSignal[] = [];
+    let hangs = true;
+    const source = createODataSource({
+      baseUrl: ROOT,
+      fetch: (_url, init) => {
+        signals.push(init.signal!);
+        // A connection that hangs, and does not even hear that the read is cancelled.
+        if (hangs) return new Promise(() => undefined);
+        return Promise.resolve(
+          new Response(XML, { headers: { "content-type": "application/xml" } }),
+        );
+      },
+      model: project.model,
+      types: project.types,
+    });
+    const [first, second] = [new AbortController(), new AbortController()];
+    const one = source.connect({ signal: first.signal });
+    const two = source.connect({ signal: second.signal });
+    first.abort();
+    await expect(one).rejects.toMatchObject({ kind: "aborted" });
+    expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+    second.abort();
+    await expect(two).rejects.toMatchObject({ kind: "aborted" });
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    hangs = false;
+    expect((await source.connect({ signal: AbortSignal.timeout(5000) })).fast).toBe(true);
+    expect(signals).toHaveLength(2);
+  });
+
   it("refuses types without the model module's build record", async () => {
     const project = await compileProject(XML);
     const { build: _build, ...model } = project.model;

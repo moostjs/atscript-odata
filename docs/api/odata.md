@@ -108,7 +108,7 @@ interface ODataSource {
 }
 ```
 
-`connect(init)` reads with the session and headers of `init`. One read serves every caller; a failed one is not kept, so the next call reads again. `init.signal` ends the waiting of its own caller only (`ODataError`, kind `aborted`): the read goes on for the others. Once it succeeded it resolves with the same connection ever after. Rejects with what reading `$metadata` throws ([`ODataError`](#odataerror), the parser's `Error` for an answer that is no `$metadata` document), and with `Error` when the generated module is already connected to other documents.
+`connect(init)` reads with the session and headers of `init`. One read serves every caller; a failed one is not kept, so the next call reads again. `init.signal` ends the waiting of its own caller only (`ODataError`, kind `aborted`): the read goes on while another caller waits. When the last one has given up, the read is cancelled, and the next call reads anew: a `$metadata` request that hangs blocks nobody who connects with a signal (`AbortSignal.timeout(…)`). Once it succeeded it resolves with the same connection ever after. Rejects with what reading `$metadata` throws ([`ODataError`](#odataerror), the parser's `Error` for an answer that is no `$metadata` document), and with `Error` when the generated module is already connected to other documents.
 
 ### `ODataConnection`
 
