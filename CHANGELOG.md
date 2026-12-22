@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.21 (2026-12-22)
+
+A security fix. Built and tested on Atscript 0.2.48, Atscript DB 0.1.232, Atscript UI 0.1.233, uniqu 0.6.1, Moost 0.7.25 and Wooks 0.8.15.
+
+### Security
+
+- Moost server: a request could read fields it must not see. A crafted `$select` that named a field and excluded others (`$select=Phone,-CompanyName`) returned `@db.writeOnly` fields, on `/query`, `/pages` and `/one`, and of related rows inside `$with`. A `$select` of write-only fields only returned the fields a `transformProjection` hook hides. The flaw is in Atscript DB up to 0.1.231, and **upgrading `@atscript/db` and `@atscript/moost-db` to 0.1.232 is what closes it**; this release requires that version. If you can't take this release yet, upgrade those two: 0.0.20 accepts them. The browser client was not affected: it reads with the user's own session.
+- Moost server: a `transformProjection` hook that answered its `$select` map with `true` and `false` instead of `1` and `0` had every field read, write-only ones included. The map is now read as Atscript DB reads it, in your own table calls too. This one was in `@atscript/db-odata` and is fixed here.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript DB 0.1.232 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and uniqu 0.6.1 (`@uniqu/core`). The others stay.
+- Moost server, with Atscript DB 0.1.232: a `$select` that both names and excludes fields is refused with `400`. One of write-only or hidden fields only answers the key, or a `400` on a view without one. An exclusion of every field is refused for related rows and on such a view; elsewhere it answers the key. A grouped read's `$select` is a list, and a read with neither a `$groupBy` field nor an aggregate is refused with `INVALID_QUERY`. A controller whose row key is `@db.writeOnly` does not start.
+
 ## 0.0.20 (2026-12-22)
 
 A full review of the packages: data that was missing or shown when it should not be, saves that reported the wrong result, and a browser client about 32 KB (gzip) lighter in an app's first download (the whole client: 151 KB before, 120 KB after). Built and tested on Atscript 0.2.48, Atscript DB 0.1.231, Atscript UI 0.1.233, Moost 0.7.25 and Wooks 0.8.15.
