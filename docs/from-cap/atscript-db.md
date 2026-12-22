@@ -254,13 +254,12 @@ async restock(
   @DbActionRows() rows: (Pick<Books, "ID" | "stock"> | undefined)[],
   @InputForm(BooksRestockParams) params: BooksRestockParams,
 ) {
-  const books = rows.map((row) => {
+  const ids = rows.map((row) => {
     if (!row) throw notFoundError();
-    const stock = (row.stock ?? 0) + params.quantity;
-    if (stock > 9999) throw new HttpError(400, "Stock can't go above 9999");
-    return { ID: row.ID, stock };
+    if ((row.stock ?? 0) + params.quantity > 9999) throw new HttpError(400, "Stock can't go above 9999");
+    return row.ID;
   });
-  for (const book of books) await this.table.updateOne(book);
+  for (const ID of ids) await this.table.updateOne({ ID, stock: $inc(params.quantity) });
 }
 ```
 
@@ -268,6 +267,7 @@ async restock(
 - **`@DbAction("restock", { … })`**: makes the method a db action, listed in the books' `/meta`, so Atscript UI shows a Restock button. `requiredFields` loads `stock` with each row.
 - **`@DbActionRows()`**: the selected books, loaded for the method; a deleted one comes as `undefined`.
 - **`@InputForm(BooksRestockParams)`**: the action's form; Atscript UI asks for the quantity, and the server validates it.
+- **[`$inc`](https://db.atscript.dev/api/update-patch#field-ops)** (from `@atscript/db/ops`): the database adds the quantity, so two restocks at once both count.
 
 Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock past 9999, checking every book before changing any. The page shows the same Restock button, and its dialog names the book by its title: `Emma (b7e2d4a0-…)` ([actions](https://db.atscript.dev/http/actions)).
 

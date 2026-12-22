@@ -41,6 +41,8 @@ src/
   model/coffee-row.as     YOURS: the Sold column, a view of Coffees
   server/space.ts         YOURS: the service as a DB space
   server/controllers.ts   YOURS: a controller per entity set
+  server/limits.ts        YOURS: request and write limits per visitor
+  server/logger.ts        YOURS: one line per warning or error
   server/main.ts          YOURS: connect, register, start
   ui/api.ts               YOURS: the page's clients and calls
   ui/                     YOURS: the screens
@@ -184,7 +186,7 @@ app.registerControllers(
 await app.init();
 ```
 
-It also gives each visitor a request budget with [Aooth's rate limits](https://aooth.moost.org/moost/rate-limit). See [Connecting](/guide/server#connecting).
+Each visitor has a budget of requests and a smaller one of writes, set in [`src/server/limits.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/limits.ts) with [Aooth's rate limits](https://aooth.moost.org/moost/rate-limit). See [Connecting](/guide/server#connecting).
 
 ## Pointing the page at the server {#the-page}
 

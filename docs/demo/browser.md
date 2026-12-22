@@ -38,9 +38,9 @@ src/
   model/roastery.ui.as  YOURS: annotate blocks
   model/coffee-row.as   YOURS: the Sold column, a view of Coffees
   odata.ts              YOURS: the client factory, and how Sold is computed
-  main.ts               YOURS: live $metadata, then mount
+  main.ts               YOURS: mounts the app; its first screen waits for the live $metadata
   routes.ts, screens/   YOURS: the screens and their typed configs
-  components/, lib/     YOURS: toolbar, form, cells, toasts, the dialog
+  components/, lib/     YOURS: toolbar, form, cells, toasts, the dialog, the guard of unsaved edits
   components/forms/     YOURS: the custom form fields
   styles/app.css        YOURS: layout and type, the fonts' @font-face
 ```
@@ -70,7 +70,7 @@ The service sets an order's café only when the order is placed (`Core.Immutable
 
 ## Your UI hints
 
-What the service does not say, the app adds in [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as): column widths, the form grid, hidden fields and custom cells. They are [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it): annotations the app adds to the generated types from a file of its own, so a regeneration keeps them. The coffee's ID column draws the bag:
+What the service does not say, the app adds in [`src/model/roastery.ui.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/roastery.ui.as): column widths, the form grid, hidden fields and the custom cells of fields. They are [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it): annotations the app adds to the generated types from a file of its own, so a regeneration keeps them. The coffee's ID column, which shows its bag and its name:
 
 ```atscript
 export annotate Coffee {
@@ -91,20 +91,22 @@ export annotate Coffee {
 - [`@ui.table.selectWith`](/guide/annotations#ui-table-selectwith): each one reads a field along with the ID, even when that field's column is hidden. The bag is drawn from the origin, the process and the roast.
 - [`@ui.table.width`](/guide/annotations#ui-table-width) and [`@ui.table.fill`](/guide/annotations#ui-table-fill): the column starts 28 characters wide and takes the spare width of a wide table.
 
-The cell itself goes on the ID of `CoffeeRow`, the Coffees list's type, in [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/model/coffee-row.as): an annotation on `Coffee.ID` carries over to every field that references `Coffee.ID`, such as an order item's `coffee_ID`.
+The bag itself is drawn by [`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue), in the table's `#cell-ID` slot, where every list shows a record's name as a link to it.
+
+A cell that belongs to a field rather than to a screen is named in the same file. The Roast column shows five dots instead of a number:
 
 ```atscript
-annotate CoffeeRow {
-    @ui.table.component 'coffee'  // a cell of the app's own
-    ID
+export annotate Coffee {
+    @ui.table.component 'roast'  // a cell of the app's own
+    roastLevel
 }
 ```
 
-[`@ui.table.component`](/guide/annotations#ui-table-component) `'coffee'` names [`CoffeeCell.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/CoffeeCell.vue). The cell types its `row` prop by the set's type, `Partial<Coffee>`: partial, since a page may not select every field. `export` lets [`coffee-row.as`](#a-column-the-page-adds) import `Coffee` from this file, hints included. See [Enrich the generated types](/guide/generating-models#enrich-the-generated-types) and [Atscript UI: custom cells](https://ui.atscript.dev/tables/custom-cells).
+[`@ui.table.component`](/guide/annotations#ui-table-component) `'roast'` names [`RoastCell.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RoastCell.vue), which `ListScreen.vue` registers by that name and passes to `<AsTableRoot :components>`. An order's status pill, `StatusCell.vue`, works the same way. The cell types its `row` prop by the set's type, `Partial<Coffee>`: partial, since a page may not select every field. `export` lets [`coffee-row.as`](#a-column-the-page-adds) import `Coffee` from this file, hints included, so the Coffees list gets the cell too. See [Enrich the generated types](/guide/generating-models#enrich-the-generated-types) and [Atscript UI: custom cells](https://ui.atscript.dev/tables/custom-cells).
 
 ### Custom form fields
 
-Five form fields are drawn by the app's own components: open [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17), or an item of [order 1091](https://browser.demo.odata.atscript.dev/orders/1091). Each is one line in `roastery.ui.as`, a [`@ui.form.component`](/guide/annotations#ui-form-component) that names the component:
+Five form fields are drawn by the app's own components: open [Coffee 17](https://browser.demo.odata.atscript.dev/coffees/17), or an item of [order 1096](https://browser.demo.odata.atscript.dev/orders/1096), a new order (the items of a confirmed one are read-only). Each is one line in `roastery.ui.as`, a [`@ui.form.component`](/guide/annotations#ui-form-component) that names the component:
 
 ```atscript
 export annotate Coffee {
@@ -192,11 +194,16 @@ export const odata = createODataClientFactory({
 setDefaultClientFactory(odata);
 ```
 
-A table or form is given `odata.urlOf(roastery.Coffee)`, `/odata/roastery/Coffees`: a name the factory answers, not a URL that is fetched. The calls go to `baseUrl`. In code, `odata.client(roastery.Order)` is the set's client, typed by the type. [`src/main.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/main.ts) reads the live `$metadata` before the first screen renders:
+A table or form is given `odata.urlOf(roastery.Coffee)`, `/odata/roastery/Coffees`: a name the factory answers, not a URL that is fetched. The calls go to `baseUrl`. In code, `odata.client(roastery.Order)` is the set's client, typed by the type. [`src/main.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/main.ts) mounts the app at once, so the header shows while the live `$metadata` is read, and the router holds the first screen until it is there:
 
 ```ts
-await odata.connect().catch(() => (service.down = true));
+const connected = odata.connect().catch(() => (service.down = true));
+const router = createRouter({ history: createWebHistory(), routes });
+router.beforeEach(async () => void (await connected));
+createApp(App).use(router).mount("#app");
 ```
+
+When the service cannot be read, `App.vue` says so instead of showing a screen.
 
 See [Browser Client](/guide/browser-client), [Typed clients](/guide/browser-client#typed-clients) and [Live Metadata](/guide/live-metadata).
 
@@ -327,7 +334,7 @@ See [Operations in the browser](/guide/operations#in-the-browser) and [Several r
 
 1. Put its URL in the `generate` script of `package.json`, and run `pnpm generate`.
 2. Set `ODATA_URL` to it.
-3. If its path is not `/odata/v4/roastery` (for example `/sap/opu/odata/sap/…`), change `baseUrl` in `src/odata.ts` and the proxied path in `vite.config.ts`.
+3. In development that is all: Vite's proxy sends the page's `/odata/v4/roastery` to `ODATA_URL`, whatever its path. In production, have your web server do the same, or set `baseUrl` in `src/odata.ts` to the service's own path.
 4. Write `annotate` blocks and screens for its types.
 
 The page calls the service on its own origin, with the user's session: see [Reaching the service](/guide/browser-client#reaching-the-service). The [Quick Start](/guide/quick-start) builds the same setup from scratch.
