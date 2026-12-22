@@ -268,11 +268,11 @@ A value-help set named like a set of the service itself gets an interface with a
 
 ## Your own base class
 
-Hooks, the methods of Moost DB's controllers you override to change a request (`transformFilter` scopes the reads, `onWrite` changes a write), go into a class of your own between yours and ours when the entity sets of a service share them. Moost hands routes and constructor injection down only through classes marked `@Inherit()`:
+Hooks, the methods of Moost DB's controllers you override to change a request (`transformFilter` scopes the rows, `onWrite` changes a write), go into a class of your own between yours and ours when the entity sets of a service share them. Moost hands routes and constructor injection down only through classes marked `@Inherit()`:
 
 ```ts
 import type { FilterExpr, TDbWriteAction } from "@atscript/db";
-import type { TDbControlsType } from "@atscript/moost-db";
+import { notFoundError, type TDbControlsType, type TDbWriteGuardContext } from "@atscript/moost-db";
 import { ODataTableController } from "@atscript/moost-odata";
 import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import type { WithRelation } from "@uniqu/core";
@@ -280,14 +280,22 @@ import { Inherit } from "moost";
 
 @Inherit()
 export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
-  // Scope the controller's own rows.
+  // Scope the controller's own rows: reads, deletes and actions.
   protected override transformFilter(filter: FilterExpr): FilterExpr {
     return { ...filter, SalesOrg: currentSalesOrg() };
   }
 
-  // Stamp every write.
+  // Stamp every write: no row is created in, or moved to, another sales organization.
   protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
-    return { ...(data as object), SalesOrg: currentSalesOrg() };
+    const stamp = (row: object) => ({ ...row, SalesOrg: currentSalesOrg() });
+    return Array.isArray(data) ? data.map(stamp) : stamp(data as object);
+  }
+
+  // Scope the rows an update or a replace changes: transformFilter does not reach them.
+  protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
+    if (ctx.action === "insert" || ctx.action === "insertMany") return;
+    const stored = await ctx.currentAll();
+    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
   }
 
   // Scope the related rows $with reads: transformFilter does not reach them.
@@ -311,6 +319,19 @@ function scopeRelations(relations: unknown): void {
 @TableController(sales.Order, "api/sales/OrderSet")
 export class OrderSetController extends SalesTable<typeof sales.Order> {}
 ```
+
+What the scope does to a row outside it:
+
+| Request                           | Answer                                                                                                          |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `/query`, `/pages`                | the row is left out                                                                                             |
+| `/one`, `DELETE`, update, replace | `404` `NOT_FOUND`, as for a row that does not exist; an array update or replace with one such row sends nothing |
+| an action on ids                  | Moost DB's answer to an id of no row: `409`, or the row is skipped (`onDisabledRows: "skip"`)                   |
+| an action on all matching rows    | runs on the matching rows of the scope only                                                                     |
+
+`onWrite` alone is not enough: without `guardWrite`, an update of a row outside the scope would stamp it, and so move it into the caller's scope.
+
+A delete reads the row by its key and the scope first, and sends the ETag of that read as `If-Match`: a row that leaves the scope in between is not deleted. An entity set without ETags leaves that moment open. So does an update without the row's version token: `guardWrite` reads the row, and the service is asked right after.
 
 Give the read-only sets an `ODataReadableController` subclass with the same read hooks. Relations nest (`$with=Items($with=Product)`; the dotted `$with=Items.Product` reaches the hook nested in the same way), so the scope is added at every level: one left out answers that level's rows unscoped. A related set without the scoped property needs a scope of its own, chosen by `relation.name`. A relation scope goes to the service inside the expansion (`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no filter in an expansion, such a request is refused with `400` `NOT_SUPPORTED`, never answered unscoped.
 
@@ -449,6 +470,7 @@ A generated module holds one live version per process (see [Live Metadata](./liv
 - Guard the value-help routes through `base` or a global interceptor — they read as the technical user, for anyone who reaches them.
 - Mark your own base class with `@Inherit()` — a plain subclass used as a controller base breaks routing.
 - Call `await super.prepareRequest(ctx)` first in an override of `prepareRequest` — skipping it lets a set gone live answer `500` instead of `404`, and an operation the live service no longer fits reach its row load.
+- Scope updates in `guardWrite` — `transformFilter` scopes reads, deletes and actions, not updates and replaces.
 - Scope relations in `validateControls` — don't rely on `transformFilter` for rows `$with` reads.
 - Serve a computed column through a writable view over the set's generated base, filled in `computeHost` — the base's checks and db actions keep working on the view's rows.
 - Get views after `await space.connect()` — a view got before it keeps the saved structure.

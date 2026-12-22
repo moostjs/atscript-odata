@@ -194,6 +194,7 @@ mark it:
 
 ```ts
 import type { FilterExpr, TDbWriteAction } from "@atscript/db";
+import { notFoundError, type TDbWriteGuardContext } from "@atscript/moost-db";
 import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import { Inherit } from "moost";
 
@@ -203,7 +204,13 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
     return { ...filter, SalesOrg: currentSalesOrg() };
   }
   protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
-    return { ...(data as object), SalesOrg: currentSalesOrg() };
+    const stamp = (row: object) => ({ ...row, SalesOrg: currentSalesOrg() });
+    return Array.isArray(data) ? data.map(stamp) : stamp(data as object);
+  }
+  protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
+    if (ctx.action === "insert" || ctx.action === "insertMany") return;
+    const stored = await ctx.currentAll();
+    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
   }
 }
 
@@ -213,7 +220,11 @@ export class OrderSetController extends SalesTable<typeof sales.Order> {}
 
 Give the read-only sets an `ODataReadableController` subclass with the same read hooks.
 
-`transformFilter` scopes the controller's own rows, not the related rows `$with` reads. Scope a
+`transformFilter` scopes the controller's own rows in reads, deletes and actions. Updates and
+replaces it does not reach: `guardWrite` answers one of a row outside the scope with `404`, before
+anything is sent (`onWrite` alone would stamp the row into the caller's scope).
+
+`transformFilter` does not reach the related rows `$with` reads either. Scope a
 relation in `validateControls`, as moost-db documents it, by conjoining the scope into the
 `$with` entry. The adapter reads relations inside the request (`$expand`), so the scope goes to
 the service with the expansion (`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no

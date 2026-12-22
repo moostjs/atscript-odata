@@ -142,7 +142,7 @@ Shared hooks go into a class between yours and ours, marked `@Inherit()` (Moost 
 
 ```ts
 import type { FilterExpr, TDbWriteAction } from "@atscript/db";
-import type { TDbControlsType } from "@atscript/moost-db";
+import { notFoundError, type TDbControlsType, type TDbWriteGuardContext } from "@atscript/moost-db";
 import { ODataTableController } from "@atscript/moost-odata";
 import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import type { WithRelation } from "@uniqu/core";
@@ -151,10 +151,17 @@ import { Inherit } from "moost";
 @Inherit()
 export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
   protected override transformFilter(filter: FilterExpr): FilterExpr {
-    return { ...filter, SalesOrg: currentSalesOrg() }; // own rows only
+    return { ...filter, SalesOrg: currentSalesOrg() }; // own rows: reads, deletes, actions
   }
   protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
-    return { ...(data as object), SalesOrg: currentSalesOrg() };
+    const stamp = (row: object) => ({ ...row, SalesOrg: currentSalesOrg() });
+    return Array.isArray(data) ? data.map(stamp) : stamp(data as object); // array writes too
+  }
+  protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
+    // update / replace: transformFilter does not reach them
+    if (ctx.action === "insert" || ctx.action === "insertMany") return;
+    const stored = await ctx.currentAll();
+    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
   }
   protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
     const error = super.validateControls(controls, type);
@@ -173,6 +180,8 @@ function scopeRelations(relations: unknown): void {
   }
 }
 ```
+
+Never scope writes by `onWrite` alone: without `guardWrite` an update of a foreign row stamps it into the caller's scope. Outside the scope: `/one`, `DELETE`, update, replace → `404`; an action's id → as an id of no row (`409`, or skipped). A scoped `DELETE` reads the row by key + scope, then deletes with that read's ETag (no ETag → a small window stays).
 
 Never scope only the first level of `$with`: the inner relations are then answered unscoped. A related set without the scoped property needs a scope of its own (by `relation.name`).
 
