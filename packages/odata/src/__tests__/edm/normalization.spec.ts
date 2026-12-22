@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { PropertyModel, ServiceModel } from "../../edm/model";
 import { parseMetadata } from "../../edm/parse";
+import { planService } from "../../emit/plan";
 import { NS } from "./helpers";
 
 /** A v4 document with one schema `n`; vocabulary terms use the well-known aliases. */
@@ -54,6 +55,81 @@ function property(annotations: string, type = "Edm.String"): PropertyModel {
     </EntityContainer>`);
   return model.entityTypes["n.T"]!.properties.p!;
 }
+
+describe("a type definition's labels, texts and bounds", () => {
+  const model = parse(`
+    <TypeDefinition Name="Percent" UnderlyingType="Edm.Int32">
+      ${label("Percentage")}
+      ${note("Of the whole")}
+      <Annotation Term="Common.QuickInfo" String="In percent"/>
+      <Annotation Term="Core.Computed" Bool="true"/>
+      <Annotation Term="Validation.Minimum" Int="0">
+        <Annotation Term="Validation.Exclusive" Bool="true"/>
+      </Annotation>
+      <Annotation Term="Validation.Maximum" Int="100"/>
+    </TypeDefinition>
+    <EntityType Name="T">
+      <Key><PropertyRef Name="id"/></Key>
+      <Property Name="id" Type="Edm.Int32" Nullable="false"/>
+      <Property Name="plain" Type="n.Percent"/>
+      <Property Name="own" Type="n.Percent">
+        ${label("Discount")}
+        <Annotation Term="Validation.Minimum" Int="5"/>
+      </Property>
+      <Property Name="named" Type="n.Percent">
+        <Annotation Term="Org.OData.Display.V1.DisplayName" String="Rebate"/>
+      </Property>
+    </EntityType>
+    <Action Name="Set"><Parameter Name="value" Type="n.Percent"/></Action>
+    <EntityContainer Name="C">
+      <EntitySet Name="Ts" EntityType="n.T"/>
+      <ActionImport Name="Set" Action="n.Set"/>
+    </EntityContainer>`);
+  const { plain, own, named } = model.entityTypes["n.T"]!.properties;
+
+  it("reach a property of it", () => {
+    expect(plain).toMatchObject({
+      label: "Percentage",
+      description: "Of the whole",
+      quickInfo: "In percent",
+      minimum: { value: 0, exclusive: true },
+      maximum: { value: 100 },
+      // What a definition says of the value's life in an entity is no text and no bound.
+      computed: false,
+      annotations: {},
+    });
+  });
+
+  it("yield to what the property states itself", () => {
+    expect(own).toMatchObject({
+      label: "Discount",
+      minimum: { value: 5 },
+      maximum: { value: 100 },
+    });
+    expect(own!.minimum).not.toHaveProperty("exclusive");
+    expect(named!.label).toBe("Rebate");
+  });
+
+  it("reach a parameter, and the generated types", () => {
+    expect(model.operations[0]!.parameters[0]).toMatchObject({
+      label: "Percentage",
+      maximum: { value: 100 },
+    });
+    const plan = planService(model, { service: "s" });
+    const keys = (iface: string, name: string) =>
+      plan.interfaces
+        .find((i) => i.name === iface)!
+        .props.find((p) => p.name === name)!
+        .annotations.map((a) => a.key);
+    expect(keys("T", "plain")).toEqual([
+      "meta.label",
+      "meta.description",
+      "expect.exclusiveMin",
+      "expect.max",
+    ]);
+    expect(keys("SetParams", "value")).toEqual(["meta.label", "expect.exclusiveMin", "expect.max"]);
+  });
+});
 
 describe("property semantics from vocabulary terms", () => {
   it.each([

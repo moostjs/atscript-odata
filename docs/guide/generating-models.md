@@ -169,27 +169,28 @@ An entity type served by several entity sets is emitted once as a plain interfac
 
 ### Edm types
 
-| Edm                                         | Atscript                                        | Note                                                 |
-| ------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- |
-| `String`                                    | `string`                                        |                                                      |
-| `Boolean`                                   | `boolean`                                       |                                                      |
-| `Byte`, `SByte`, `Int16`, `Int32`           | `number.int.uint8`, `.int8`, `.int16`, `.int32` |                                                      |
-| `Int64`                                     | `long`                                          | exact 64-bit integer, a string of its digits         |
-| `Decimal`                                   | `decimal`                                       | a string on the wire, in your rows and in TypeScript |
-| `Double`, `Single`                          | `number.double`, `number.single`                |                                                      |
-| `Guid`                                      | `string.uuid`                                   |                                                      |
-| `DateTime` (v2) with a date-only format     | `string.date`                                   | `YYYY-MM-DD`, read in UTC                            |
-| `DateTime` (v2), otherwise                  | `number.timestamp`                              | epoch milliseconds; the value has no time zone       |
-| `DateTimeOffset`                            | `string.isoDate`                                |                                                      |
-| `Date` (v4)                                 | `string.date`                                   |                                                      |
-| `TimeOfDay` (v4), `Time` (v2)               | `string` with an `HH:MM:SS` pattern             |                                                      |
-| `Duration`                                  | `string` with an ISO 8601 duration pattern      |                                                      |
-| `Binary`                                    | `string`                                        | base64                                               |
-| enumeration                                 | a union of the member names                     | a flags enumeration becomes `string`                 |
-| complex type                                | a named interface                               |                                                      |
-| `Collection(T)`                             | `T[]`                                           |                                                      |
-| nullable                                    | an optional property (`?`)                      | unless its field control is `Mandatory`              |
-| `Stream`, geography and geometry, `Untyped` | left out                                        | listed in the trailer                                |
+| Edm                                         | Atscript                                        | Note                                                                          |
+| ------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| `String`                                    | `string`                                        |                                                                               |
+| `Boolean`                                   | `boolean`                                       |                                                                               |
+| `Byte`, `SByte`, `Int16`, `Int32`           | `number.int.uint8`, `.int8`, `.int16`, `.int32` |                                                                               |
+| `Int64`                                     | `long`                                          | exact 64-bit integer, a string of its digits                                  |
+| `Decimal`                                   | `decimal`                                       | a string on the wire, in your rows and in TypeScript                          |
+| `Double`, `Single`                          | `number.double`, `number.single`                |                                                                               |
+| `Guid`                                      | `string.uuid`                                   |                                                                               |
+| `DateTime` (v2) with a date-only format     | `string.date`                                   | `YYYY-MM-DD`, read in UTC                                                     |
+| `DateTime` (v2), otherwise                  | `number.timestamp`                              | epoch milliseconds; the value has no time zone                                |
+| `DateTimeOffset`                            | `string.isoDate`                                |                                                                               |
+| `Date` (v4)                                 | `string.date`                                   |                                                                               |
+| `TimeOfDay` (v4), `Time` (v2)               | `string` with an `HH:MM:SS` pattern             |                                                                               |
+| `Duration`                                  | `string` with an ISO 8601 duration pattern      |                                                                               |
+| `Binary`                                    | `string`                                        | base64                                                                        |
+| enumeration                                 | a union of the member names                     | a flags enumeration becomes `string`                                          |
+| type definition (v4)                        | the type it is over                             | with its facets, labels, texts and bounds, unless the property states its own |
+| complex type                                | a named interface                               |                                                                               |
+| `Collection(T)`                             | `T[]`                                           |                                                                               |
+| nullable                                    | an optional property (`?`)                      | unless its field control is `Mandatory`                                       |
+| `Stream`, geography and geometry, `Untyped` | left out                                        | listed in the trailer                                                         |
 
 The codecs convert between the wire form of each OData version and these values, both ways: your code sees the same row whether the service speaks v2 or v4.
 

@@ -11,6 +11,8 @@ import type {
   PropertyModel,
   PropertySemantics,
   TextArrangement,
+  TypeDefinitionModel,
+  TypedElement,
   ValueBound,
   ValueListModel,
   ValueListParameter,
@@ -350,6 +352,41 @@ export function applySapSetAttributes(set: EntitySetModel, sap: Record<string, s
 
 function assign<T, K extends keyof T>(target: T, key: K, value: T[K] | undefined): void {
   if (value !== undefined) target[key] = value;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vocabulary annotations: type definitions
+
+/** What a value takes over from its type definition: the terms that state one fact, per fact. */
+const DEFINITION_TERMS: readonly (readonly string[])[] = [
+  [TERM.label, TERM.displayName],
+  [TERM.heading],
+  [TERM.quickInfo],
+  [TERM.description],
+  [TERM.minimum],
+  [TERM.maximum],
+];
+
+/**
+ * Gives a property or parameter of a type definition the labels, texts and value bounds of the
+ * definition it does not state itself, as annotations of its own (CSDL lets a type definition's
+ * label propagate to the properties using it). Before its annotations are folded.
+ */
+export function inheritFromDefinition(
+  element: TypedElement & { annotations: AnnotationMap },
+  definitions: Record<string, TypeDefinitionModel>,
+): void {
+  if (element.type.kind !== "typeDefinition") return;
+  const stated = own(definitions, element.type.name)?.annotations;
+  const { annotations } = element;
+  for (const terms of DEFINITION_TERMS) {
+    if (terms.some((term) => own(annotations, term) !== undefined)) continue;
+    // A bound goes with its `Validation.Exclusive`.
+    for (const key of terms.flatMap((term) => [term, term + TERM.exclusive])) {
+      const value = own(stated, key);
+      if (value !== undefined) annotations[key] = value;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

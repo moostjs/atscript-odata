@@ -21,6 +21,7 @@ import {
   applyTypeAnnotations,
   containerDeclaresApply,
   foldValueLists,
+  inheritFromDefinition,
   isRecord,
   operationLocalName,
   readOperationRecords,
@@ -394,6 +395,7 @@ function fold(ctx: ParseContext): void {
     const key = "key" in type ? type.key : [];
     for (const property of Object.values(type.properties)) {
       const before = property.unit;
+      inheritFromDefinition(property, model.typeDefinitions);
       applyPropertyAnnotations(
         property,
         arrangement,
@@ -415,6 +417,9 @@ function fold(ctx: ParseContext): void {
   }
 
   for (const { model: operation, bindingParameter } of ctx.operations) {
+    for (const parameter of operation.parameters) {
+      inheritFromDefinition(parameter, model.typeDefinitions);
+    }
     applyOperationAnnotations(operation, bindingParameter);
   }
 
