@@ -71,12 +71,13 @@ async function shippers() {
   return { server, service };
 }
 
+const minus = (names: string[]) => names.map((name) => `-${name}`);
+
 /** Every `$select` over `fields`: included, excluded, and the two mixed, each field first once. */
 function selects(fields: string[]): string[] {
   const sets: string[][] = [[]];
   for (const field of fields) sets.push(...sets.map((set) => [...set, field]));
   const orders = sets.slice(1).flatMap((set) => set.map((f) => [f, ...set.filter((o) => o !== f)]));
-  const minus = (names: string[]) => names.map((name) => `-${name}`);
   const all = orders.flatMap(([first, ...rest]) => [
     [first, ...rest],
     minus([first!, ...rest]),
