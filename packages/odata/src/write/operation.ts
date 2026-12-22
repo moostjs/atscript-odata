@@ -200,7 +200,9 @@ function unsupported(name: string, why: string): ODataWriteError {
  * Parameters are written in declared order. On v4 a parameter the operation does not declare is
  * refused. Leaving out one that is neither nullable nor optional (`Core.OptionalParameter`) is
  * refused on both. A nullable one left out of a v4 function call goes out as `null`: the parameters
- * of the URL say which overload is called, and only an optional one may be missing there.
+ * of the URL say which overload is called, and only an optional one may be missing there. A
+ * collection is never `null`: left out of a function call it stays out, and `null` for one in an
+ * action's body goes out as the empty collection.
  *
  * @throws ODataWriteError when the call does not single out an operation or does not fit it.
  */
@@ -265,7 +267,7 @@ export function planOperation(
   for (const parameter of declared) {
     if (given.has(parameter.name)) {
       ordered.push([parameter.name, given.get(parameter.name), parameter]);
-    } else if (complete && parameter.optional !== true) {
+    } else if (complete && parameter.optional !== true && !parameter.collection) {
       ordered.push([parameter.name, null, parameter]);
     }
   }
@@ -304,7 +306,8 @@ export function planOperation(
     } else {
       const body: Record<string, unknown> = {};
       for (const [name, value, parameter] of ordered) {
-        body[name] = encodeParameter(name, () => encodeValue(value, parameter, env.ctx, env.model));
+        const sent = value === null && parameter.collection ? [] : value;
+        body[name] = encodeParameter(name, () => encodeValue(sent, parameter, env.ctx, env.model));
       }
       request.body = body;
     }

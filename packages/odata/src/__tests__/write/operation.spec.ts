@@ -194,6 +194,14 @@ describe("v4 functions", () => {
         STD_V4,
       ).path,
     ).toBe("GetNearestAirport(lat=1,lon=2,around=null,codes=null)");
+    // A collection is never null: left out, it stays out.
+    expect(
+      buildOperationRequest(
+        { operation: "GetNearestAirport", parameters: { lat: 1, lon: 2 } },
+        model,
+        STD_V4,
+      ).path,
+    ).toBe("GetNearestAirport(lat=1,lon=2,around=null)");
   });
 });
 
@@ -254,6 +262,25 @@ describe("v4 actions", () => {
         body: { reason: "late" },
       });
     }
+  });
+
+  it("send an empty collection for a null one, and leave out one not given", () => {
+    const model = structuredClone(taskService());
+    const operation = model.operations.find((op) => op.localName === "CompleteTask")!;
+    operation.parameters.push({
+      name: "Tags",
+      type: { kind: "primitive", name: "String" },
+      collection: true,
+      nullable: true,
+      annotations: {},
+    });
+    const body = (parameters: Record<string, unknown>) =>
+      buildOperationRequest({ operation: "CompleteTask", parameters }, model, STD_V4).body;
+    expect(body({ ...complete.parameters, Tags: null })).toEqual({
+      ...complete.parameters,
+      Tags: [],
+    });
+    expect(body(complete.parameters)).toEqual(complete.parameters);
   });
 
   it("encode body parameters by their declared types", () => {
