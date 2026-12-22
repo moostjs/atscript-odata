@@ -27,7 +27,8 @@ catalog:
 
 catalogs:
   # The published peer floors (peerDependencies: "catalog:peer"): the oldest release the code
-  # needs. Raise one only for a feature or fix the packages rely on, not with every round.
+  # and the other peers need (moost-db asks for its own Moost and Wooks). Raise one only for a
+  # feature or fix the packages rely on, or when a raised peer asks for it, not with every round.
   peer:
     "@atscript/core": ^0.2.48
     "@atscript/db": ^0.1.231
@@ -35,12 +36,12 @@ catalogs:
     "@atscript/moost-db": ^0.1.231
     "@atscript/typescript": ^0.2.48
     "@atscript/ui": ^0.1.218
-    "@moostjs/event-http": ^0.7.21
+    "@moostjs/event-http": ^0.7.25
     "@uniqu/core": ^0.6.0
-    "@wooksjs/event-core": ^0.8.14
-    "@wooksjs/event-http": ^0.8.14
-    "@wooksjs/http-body": ^0.8.14
-    "moost": ^0.7.21
+    "@wooksjs/event-core": ^0.8.15
+    "@wooksjs/event-http": ^0.8.15
+    "@wooksjs/http-body": ^0.8.15
+    "moost": ^0.7.25
 
 catalogMode: prefer
 
