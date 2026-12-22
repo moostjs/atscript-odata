@@ -153,7 +153,7 @@ Left out, and listed at the end of the `.as` file:
 
 The text of an entity type's single key property, when it is a string property of the same type,
 gets `@ui.dict.label` with the key's arrangement: every code bound to the entity set (a foreign
-key, a value help) shows with that text (Atscript UI 0.1.207), and a picker lists the rows by it.
+key, a value help) shows with that text, and a picker lists the rows by it.
 
 A code's text through its to-one navigation (SAP CAP's `author_ID @Common.Text: author.name`, v2
 `sap:text="to_Author/Name"`) is the text of its dictionary row, when the code is bound to the
