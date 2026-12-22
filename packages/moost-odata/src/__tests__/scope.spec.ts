@@ -15,6 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/
 
 import { ODataTableController } from "../index";
 import { generateService, removeCompiled, type GeneratedService } from "./compile";
+import { matches } from "./filter";
 import {
   batchingOData,
   HOST,
@@ -103,8 +104,9 @@ class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<
   // Scope the rows an update or a replace changes: transformFilter does not reach them.
   protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
     if (ctx.action === "insert" || ctx.action === "insertMany") return;
-    const stored = await ctx.currentAll();
-    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
+    const filter = this.transformFilter({ $or: ctx.rows.map((_, i) => ctx.filterFor(i)!) });
+    const inScope = await this.table.findMany({ filter, controls: {} } as never);
+    if (inScope.length < ctx.rows.length) throw notFoundError();
   }
 
   // Scope the related rows $with reads: transformFilter does not reach them.
@@ -130,33 +132,6 @@ interface Row {
   SalesOrg: string;
   Note: string;
   version: number;
-}
-
-/** The operands of an operator of a `$filter`, outside parentheses. */
-const parts = (text: string, by: string): string[] => {
-  const found: string[] = [];
-  let depth = 0;
-  let from = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "(") depth++;
-    else if (text[i] === ")") depth--;
-    else if (depth === 0 && text.startsWith(by, i)) {
-      found.push(text.slice(from, i));
-      from = i + by.length;
-    }
-  }
-  return [...found, text.slice(from)];
-};
-
-/** Whether a row matches a `$filter` of equalities, `and`, `or` and parentheses. */
-function matches(row: Row, filter: string): boolean {
-  const any = parts(filter, " or ");
-  if (any.length > 1) return any.some((part) => matches(row, part));
-  const all = parts(filter, " and ");
-  if (all.length > 1) return all.every((part) => matches(row, part));
-  if (filter.startsWith("(")) return matches(row, filter.slice(1, -1));
-  const [, name, value] = /^(\w+) eq '(.*)'$/.exec(filter)!;
-  return row[name as "OrderId"] === value;
 }
 
 let generated: GeneratedService;
@@ -204,7 +179,9 @@ function sales() {
         return json(wire(row), { status: 201 });
       }
       const filter = url.searchParams.get("$filter");
-      const found = [...rows.values()].filter((row) => !filter || matches(row, filter));
+      const found = [...rows.values()].filter(
+        (row) => !filter || matches(filter, (name) => row[name as keyof Row]),
+      );
       return json({ value: found.map(wire), "@odata.count": found.length });
     }
     const row = rows.get(id);

@@ -955,15 +955,16 @@ export class ODataAdapter extends BaseDbAdapter {
    * entity that comes without an ETag is deleted by its key right after the read, which leaves
    * that moment open.
    */
-  private removeMatching(
+  private async removeMatching(
     filter: FilterExpr,
     key: Record<string, unknown>,
     init: ODataSendInit,
   ): Promise<boolean> {
     const { name: entitySet } = this.entitySet;
+    // Whole, as every read for an ETag: a service may compute it from any property.
+    const read: ReadSpec = { entitySet, filter: this.odataFilter(filter), top: 1 };
     return retryWhileChanged(async () => {
-      // Whole, as every read for an ETag: a service may compute it from any property.
-      const { rows, etags } = await this.service.read({ entitySet, filter, top: 1 }, init);
+      const { rows, etags } = await this.service.read(read, init);
       if (rows.length === 0) return false;
       const etag = etags?.[0];
       if (etag === undefined) return this.removeByKey(key, init);

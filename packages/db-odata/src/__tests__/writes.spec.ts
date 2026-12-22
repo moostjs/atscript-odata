@@ -18,6 +18,7 @@ import {
   stack,
   text,
   v2,
+  v4,
   v2Error,
   v2One,
   type RecordedCall,
@@ -863,6 +864,18 @@ describe("deleting an entity", () => {
         ["GET", "Shippers?$top=1&$filter=(ShipperID eq 1 and CompanyName eq 'Speedy')"],
         ["DELETE", "Shippers(ShipperID=1)"],
       ]);
+    });
+
+    it("asks for a scope through a to-one relation as any read does", async () => {
+      const s = stack("northwind-v4.xml", NORTHWIND_V4, [v4([]), v4([])], plain);
+      const scope = { Customer: { $some: { Country: "Norway" } } };
+      const orders = s.table("Order");
+      await orders.deleteOne(1 as never, { scope } as never);
+      const filter = { $and: [{ OrderID: 1 }, scope] };
+      await orders.findMany({ filter, controls: { $limit: 1 } } as never);
+      const [removal, read] = s.net.urls();
+      expect(removal).toContain("Customer/Country eq 'Norway'");
+      expect(removal).toBe(read);
     });
 
     it("sends the plain delete for a scope that is the key again", async () => {
