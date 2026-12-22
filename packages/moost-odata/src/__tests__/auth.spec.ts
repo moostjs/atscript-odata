@@ -211,6 +211,7 @@ describe("the request a call is made for", () => {
       seen.push([
         request.header("X-Tenant"),
         request.cookie("sid"),
+        request.cookie("SID"),
         request.cookie("quoted"),
         request.cookie("missing"),
         request.event !== undefined,
@@ -223,8 +224,8 @@ describe("the request a call is made for", () => {
       cookie: 'other=1; sid=a%20b; quoted="q"',
     });
 
-    // Wooks' `useCookies`: a quoted value keeps its quotes.
-    expect(seen).toEqual([["t1", "a b", '"q"', undefined, true]]);
+    // Wooks' `useCookies`: names are case-sensitive, a quoted value keeps its quotes.
+    expect(seen).toEqual([["t1", "a b", undefined, '"q"', undefined, true]]);
   });
 
   it("has no request outside an HTTP event, where a technical user still works", async () => {

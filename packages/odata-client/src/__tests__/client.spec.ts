@@ -241,6 +241,20 @@ describe("query", () => {
     expect(fixture.net.urls()).toEqual([`${NORTHWIND_V2}/Orders?$top=1&$expand=Customer`]);
   });
 
+  it("sends a $with of five levels, one more than a Moost server takes over HTTP", async () => {
+    const fixture = northwindV4([v4Rows([])]);
+    type Entry = { name: string; controls?: { $with: Entry[] } };
+    const names = ["Order", "Order_Details", "Order", "Order_Details", "Order"];
+    const $with = names.reduceRight<Entry[]>(
+      (inner, name) => [inner.length > 0 ? { name, controls: { $with: inner } } : { name }],
+      [],
+    );
+    await clientOf(fixture, "Order_Details", "Order_Detail").query({ controls: { $with } });
+    expect(fixture.net.urls()[0]).toContain(
+      "$expand=Order($expand=Order_Details($expand=Order($expand=Order_Details($expand=Order))))",
+    );
+  });
+
   it("expands a relation without a foreign key the same way, with its options on v4", async () => {
     const fixture = northwindV4([
       v4Rows([{ CustomerID: "ALFKI", Orders: [{ OrderID: 10643, ShipCountry: "Germany" }] }]),

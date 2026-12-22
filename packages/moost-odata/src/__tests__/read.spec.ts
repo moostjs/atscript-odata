@@ -305,6 +305,22 @@ describe("reads through the REST controllers", () => {
     ]);
   });
 
+  it("takes a $with of at most four levels from a request; the browser client has no such limit", async () => {
+    const service = served("northwind-v4.xml", HOST, () => json({ value: [] }));
+    const server = await serve((app) =>
+      app.registerControllers(readableController(service.table("Order_Detail"), "sap/Details")),
+    );
+
+    const four = "Order.Order_Details.Order.Order_Details";
+    expect((await server.get(`/sap/Details/query?$with=${four}`)).status).toBe(200);
+    expect(service.net.paths()).toHaveLength(1);
+
+    const five = await server.get(`/sap/Details/query?$with=${four}.Order`);
+    expect(five.status).toBe(400);
+    expect(five.body).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$with" }] });
+    expect(service.net.paths()).toHaveLength(1);
+  });
+
   it("refuses a scoped relation OData v2 cannot filter instead of reading it unscoped", async () => {
     const service = served("northwind-v2.xml", NORTHWIND, northwindRoute);
     @ReadableController(service.table("Order"), "sap/Orders")

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { parseMetadata } from "@atscript/odata";
+import type { TAtscriptTypeObject } from "@atscript/typescript/utils";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { HOST, json, serve, served, stopServers, tableController } from "./helpers";
@@ -13,8 +14,11 @@ const STORED = { ID: 1, coffee_ID: 5, order_ID: 7, "@odata.etag": 'W/"1"' };
 
 afterEach(stopServers);
 
-/** The orders and their items, `limits` the `@db.depth.limit` of a type by its name. */
-async function orders(limits: Record<string, number> = {}) {
+/**
+ * The orders and their items, `limits` the `@db.depth.limit` of a type by its name; `storeFills`:
+ * the coffee of an item marked `@db.default.store`.
+ */
+async function orders(limits: Record<string, number> = {}, storeFills = false) {
   const service = served(parseMetadata(XML), `${HOST}/roastery`, ({ method, path, body }) => {
     if (method === "HEAD") return new Response(null);
     if (method !== "GET") return json({ ...(body as object), ID: 9 }, { status: 201 });
@@ -22,6 +26,10 @@ async function orders(limits: Record<string, number> = {}) {
   });
   for (const [type, limit] of Object.entries(limits)) {
     (service.types[type]!.metadata as Map<string, unknown>).set("db.depth.limit", limit);
+  }
+  if (storeFills) {
+    const { props } = service.types.OrderItem!.type as TAtscriptTypeObject;
+    (props.get("coffee_ID")!.metadata as Map<string, unknown>).set("db.default.store", true);
   }
   const app = await serve((moost) =>
     moost.registerControllers(
@@ -120,5 +128,30 @@ describe("the related rows of a write request", () => {
     expect(answer.sent.filter((line) => !/^(GET|HEAD)/.test(line))).toEqual([
       "PATCH OrderItems(ID=1)",
     ]);
+  });
+});
+
+describe("a write request without a required foreign key", () => {
+  const { coffee_ID: _, ...row } = item;
+
+  it("is refused at the key, and nothing is sent", async () => {
+    const { send } = await orders();
+    for (const [method, body, at] of [
+      ["POST", row, "coffee_ID"],
+      ["PUT", row, "coffee_ID"],
+      ["POST", [item, row], "[1].coffee_ID"],
+    ] as const) {
+      const answer = await send(method, "/items", body);
+      expect(answer.status).toBe(400);
+      expect(answer.body.errors).toMatchObject([{ path: at }]);
+      expect(answer.sent).toEqual([]);
+    }
+  });
+
+  it("is sent where the type says the service fills it (@db.default.store)", async () => {
+    const { send } = await orders({}, true);
+    const answer = await send("POST", "/items", row);
+    expect(answer.status).toBe(201);
+    expect(answer.sent).toContain("POST OrderItems");
   });
 });

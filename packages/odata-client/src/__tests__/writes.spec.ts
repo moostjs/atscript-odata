@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { readFileSync } from "node:fs";
 
 import {
   ClientError,
@@ -216,6 +217,16 @@ describe("insert", () => {
     });
     expect(log(fixture.net)).toEqual([`HEAD ${NORTHWIND_V4}/`, `POST ${NORTHWIND_V4}/Customers`]);
     expect(fixture.net.calls[1]!.headers.prefer).toBe("return=representation");
+  });
+
+  it("posts a row without a required foreign key: the service decides (a Moost server refuses it)", async () => {
+    const root = "https://odata.example.com/odata/v4/roastery";
+    const xml = readFileSync(new URL("fixtures/roastery/roastery.xml", import.meta.url), "utf8");
+    const row = { order_ID: 7, quantityKg: 1, unitPrice: "1" };
+    const script = [json({ ...row, ID: 9 }, { status: 201 })];
+    const f = fixture(parseMetadata(xml), root, script, { csrf: false });
+    expect(await clientOf(f, "OrderItems", "OrderItem").insert(row)).toEqual({ insertedId: 9 });
+    expect(bodyOf(f.net.calls[0])).toEqual(row);
   });
 
   it("answers the key object of a composite key, from the answer's headers or the row", async () => {
