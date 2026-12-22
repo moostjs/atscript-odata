@@ -98,6 +98,7 @@ A live service ([`LiveServiceRegistration`](#liveserviceregistration)) is read o
 - **Before the read**, a URL of the service gets a client that connects first.
 - **An entity set the live service lacks** answers every call with `ClientError` 404 `NOT_FOUND`.
 - **A failed read is not kept**: the next call reads again, so a user who signs in again needs no reload. Its error is what a data call throws for the same failure (`ClientError` with the status, 401 `UNEXPECTED_CONTENT` for a login page, `TransportError` for no answer or an answer that is no `$metadata`).
+- **A read that hangs** ends with the calls that wait for it: once every one of them has given up by its `signal`, the read is cancelled and the next call reads again. A call without a `signal`, and `connect()`, wait as long as the read takes.
 - **`db.http.path`.** Once a service is connected (a fixed one: at once), the factory writes each entity set's URL into its type as `db.http.path`. That is how atscript-ui finds the target of a foreign key or of a `@ui.valueHelp`. A type object carries one URL: registering it with a second factory under another prefix or name re-points it.
 - **Views.** A thin view of an entity set's type (`@db.view.for`) is served at `<prefix>/<service>/<view name>` once the factory has seen it (`urlOf`, `client`, `computeHost`), its URL written into it as `db.http.path`. Its client reads the entity set as the view, its host fields computed by [`computeHost`](#odataclientfactory). An owned view follows its entity set's live type ([`ODataConnection.rebase`](./odata#odataconnection)).
 
@@ -467,7 +468,7 @@ interface ODataClientOptions {
   /** The annotated type of the entity set: compiled or built at runtime; or `connect` instead. */
   type?: TAtscriptAnnotatedType;
   /** Resolves with the service and the type when they are not known yet. */
-  connect?: () => Promise<ODataClientTarget>;
+  connect?: (init: { signal?: AbortSignal }) => Promise<ODataClientTarget>;
   /** Names the client in errors. Default: the type's db.http.path, else the entity set name. */
   url?: string;
   /** Sent as Accept-Language with every call; a function is read per call. */
@@ -481,7 +482,7 @@ interface ODataClientOptions {
 }
 ```
 
-The options of `new ODataClient(…)`. Pass `service` and `type`, or `connect`: the factory passes `connect` for a live service. `connect` is asked before every call until it resolves; a rejection is the call's. The constructor throws without either. `operations` is a connection of the service ([`ODataOperationConnection`](./odata#odataoperationconnection): the engine, the types, the plan off the fast path); without it the client has no actions. Over a service created with `batch: false` (what the factory creates for a live registration with `batch: false`) the client makes no `$batch` of its own: an action on several rows goes one call per row, an array insert one create per row. A client you create yourself says it on its service: `new ODataClient({ service: createODataService({ model, baseUrl, batch: false }), entitySet, type })`.
+The options of `new ODataClient(…)`. Pass `service` and `type`, or `connect`: the factory passes `connect` for a live service. `connect` is asked before every call until it resolves; a rejection is the call's. It gets the `signal` of the call, which stops waiting once it aborts. The constructor throws without either. `operations` is a connection of the service ([`ODataOperationConnection`](./odata#odataoperationconnection): the engine, the types, the plan off the fast path); without it the client has no actions. Over a service created with `batch: false` (what the factory creates for a live registration with `batch: false`) the client makes no `$batch` of its own: an action on several rows goes one call per row, an array insert one create per row. A client you create yourself says it on its service: `new ODataClient({ service: createODataService({ model, baseUrl, batch: false }), entitySet, type })`.
 
 ### `ODataClientTarget`
 

@@ -43,6 +43,7 @@ A registration with `model` and `types` is live: the factory reads the service's
 - **The clients connect on their first call anyway**, and all clients of a service share one read. An app that skips `connect()` still gets correct data calls; only a type it used before the connection is the saved one.
 - **Before the read**, a URL of a live service already gets a client. An entity set the live service lacks answers every call with `ClientError` 404 `NOT_FOUND`.
 - **A failed read is not kept**: the next call reads again, so a user who signs in again needs no reload. A failure rejects `connect()` and every call of the service's clients as a data call would: a `ClientError` with the service's status, `401` `UNEXPECTED_CONTENT` for a login page, a `TransportError` when nothing answers or the answer is no `$metadata`.
+- **A read that hangs is cancelled when nobody waits for it any more**: give your calls a `signal` (`{ signal: AbortSignal.timeout(10_000) }`), and once all waiting calls have given up, the next one reads again.
 
 The read goes out with the browser's login, like every call: the user must be allowed to read the service's `$metadata`.
 

@@ -72,6 +72,67 @@ afterEach(() => {
 
 afterAll(removeCompiled);
 
+describe("createODataClientFactory: a $metadata read that hangs", () => {
+  /** A live service whose first `hanging` reads of the `$metadata` never answer. */
+  function hangingFactory(hanging: number) {
+    const reads: { signal: AbortSignal; headers: Record<string, string> }[] = [];
+    const factory = createODataClientFactory({
+      services: [
+        {
+          name: "orders",
+          baseUrl: GATEWAY_ROOT,
+          fetch: (url, init) => {
+            if (!url.endsWith("$metadata")) return Promise.resolve(v2Rows([]));
+            reads.push({ signal: init.signal!, headers: init.headers as Record<string, string> });
+            return reads.length > hanging
+              ? Promise.resolve(text(fixtureXml("gateway-v2-synthetic.xml"), "application/xml"))
+              : new Promise(() => undefined);
+          },
+          batch: false,
+        },
+      ],
+      call: { headers: { Authorization: "Bearer caller" } },
+    });
+    const query = (signal?: AbortSignal) =>
+      factory("/odata/orders/CustomerSet").query({}, { signal });
+    return { factory, reads, query };
+  }
+
+  it("is cancelled once every call waiting for it gave up, and the next call reads again", async () => {
+    const { reads, query } = hangingFactory(1);
+    const view = new AbortController();
+    const one = rejection(() => query(AbortSignal.timeout(20)));
+    const two = rejection(() => query(view.signal));
+    expect(await one).toMatchObject({ name: "TransportError", aborted: true });
+    // The other call still waits: one read serves both.
+    expect(reads.map(({ signal }) => signal.aborted)).toEqual([false]);
+    view.abort();
+    expect(await two).toMatchObject({ name: "TransportError", aborted: true });
+    expect(reads.map(({ signal }) => signal.aborted)).toEqual([true]);
+
+    expect(await query(AbortSignal.timeout(5000))).toEqual([]);
+    expect(await query()).toEqual([]);
+    expect(reads).toHaveLength(2);
+    // The read is shared: no call's credentials go with it.
+    for (const { headers } of reads) expect(headers).not.toHaveProperty("Authorization");
+  });
+
+  it("is given up by an operation call alike", async () => {
+    const { factory, reads, query } = hangingFactory(1);
+    const signal = AbortSignal.timeout(20);
+    await rejection(() => factory.callByName("GetPrice", {}, { signal }));
+    expect(reads.map((read) => read.signal.aborted)).toEqual([true]);
+    expect(await query()).toEqual([]);
+  });
+
+  it("goes on for a call without a signal", async () => {
+    const { reads, query } = hangingFactory(1);
+    void query();
+    await rejection(() => query(AbortSignal.timeout(20)));
+    expect(reads.map(({ signal }) => signal.aborted)).toEqual([false]);
+  });
+});
+
 describe("createODataClientFactory: routing", () => {
   it("resolves <prefix>/<service>/<EntitySet> to an ODataClient of that entity set", () => {
     const { factory, service, types } = ordersFactory();

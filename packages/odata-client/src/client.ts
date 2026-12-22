@@ -114,9 +114,10 @@ export interface ODataClientOptions {
   /**
    * Resolves with the service and the type when they are not known yet (a live registration of
    * the client factory, which reads the `$metadata` first). Asked before every call until it
-   * resolves; a rejection is the call's.
+   * resolves; a rejection is the call's. `signal` is the call's own: once it aborts, the call no
+   * longer waits (nothing else of the call is handed over: what it resolves with is shared).
    */
-  connect?: () => Promise<ODataClientTarget>;
+  connect?: (init: { signal?: AbortSignal }) => Promise<ODataClientTarget>;
   /**
    * The URL atscript-ui knows this entity set by. Nothing is fetched from it: it names the client
    * in errors. Default: the type's `db.http.path`, else the entity set name.
@@ -332,7 +333,7 @@ class ODataEntityClient implements ClientLike<
   readonly url: string;
 
   private target?: ODataClientTarget;
-  private readonly connect?: () => Promise<ODataClientTarget>;
+  private readonly connect?: ODataClientOptions["connect"];
   private readonly locale: ODataClientOptions["locale"];
   private readonly queryLimit: number;
   private readonly callDefaults: ODataCallInit;
@@ -397,9 +398,9 @@ class ODataEntityClient implements ClientLike<
     return this.target?.view;
   }
 
-  /** Resolves once the service and the type are known. */
-  private async ready(): Promise<void> {
-    if (!this.target) this.settle(await this.connect!());
+  /** Resolves once the service and the type are known. `signal`: of the call that waits for them. */
+  private async ready(signal?: AbortSignal): Promise<void> {
+    if (!this.target) this.settle(await this.connect!({ signal }));
   }
 
   // ── Reads ──────────────────────────────────────────────────────────────────────────────────
@@ -1171,7 +1172,7 @@ class ODataEntityClient implements ClientLike<
     const call: CallOptions | undefined = ticket ? { ...opts, [TICKET]: ticket } : opts;
     const promise = (async () => {
       try {
-        await unlessAborted(this.ready(), opts?.signal, this.url);
+        await unlessAborted(this.ready(opts?.signal), opts?.signal, this.url);
         return await run(call);
       } catch (error) {
         throw toClientError(error, this.errorContext);

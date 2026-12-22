@@ -542,12 +542,16 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
     registered.set(entry.name, entry);
   }
 
-  /** Connects a live service and finds its targets; a fixed one has them. */
-  async function connected(entry: Registered): Promise<Map<string, Target>> {
+  /**
+   * Connects a live service and finds its targets; a fixed one has them. `signal` is that of the
+   * call that waits: a read of the live documents every waiting call has given up is cancelled. The
+   * read serves all of them, so nothing else of a call goes with it.
+   */
+  async function connected(entry: Registered, signal?: AbortSignal): Promise<Map<string, Target>> {
     if (entry.targets) return entry.targets;
     let connection: LiveServiceConnection;
     try {
-      connection = await entry.source!.connect();
+      connection = await entry.source!.connect({ signal });
     } catch (error) {
       const mapped = toClientError(error);
       throw mapped === error
@@ -622,8 +626,8 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
     if (known) return new ODataClient({ ...common, ...clientTarget(known) });
     return new ODataClient({
       ...common,
-      connect: async () => {
-        const target = (await connected(entry)).get(key);
+      connect: async ({ signal }) => {
+        const target = (await connected(entry, signal)).get(key);
         // What a Moost server answers for a set the live service no longer has.
         if (!target) throw notFound();
         if (!view) return clientTarget(target);
@@ -795,7 +799,8 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
     const entry = registered.get(service);
     if (!entry) throw new Error(`No service "${service}" is registered`);
     try {
-      await unlessAborted(connected(entry), opts?.signal, `${entry.name}/$metadata`);
+      const signal = opts?.signal;
+      await unlessAborted(connected(entry, signal), signal, `${entry.name}/$metadata`);
     } catch (error) {
       throw toClientError(error);
     }
