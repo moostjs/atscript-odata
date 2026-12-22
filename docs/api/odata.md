@@ -19,7 +19,7 @@ pnpm add -D unplugin-atscript
 
 Most applications use nothing of this page directly. They hand the generated `model` and the generated module (`import * as sales from "./odata/sales.as"`) to a host, [`@atscript/odata-client`](./odata-client) in the browser or [`@atscript/db-odata`](./db-odata) on a server, and the host connects a [live source](#live-metadata) over them: typed at build time, live at runtime (see [Live metadata](/guide/live-metadata)). `createODataService` and `connectODataService` are the low-level engines, for tests, scripts and tools. The [building blocks](#building-blocks) are for writing a host of your own.
 
-Values on the Atscript side are what the generated types declare: a `decimal` as a string, a date-only value as `YYYY-MM-DD`, a v2 `Edm.DateTime` as epoch milliseconds, an `Edm.DateTimeOffset` as an ISO string. Property paths use `.` between segments (`Address.City`).
+Values on the Atscript side are what the generated types declare: a `decimal` as a string, a date-only value as `YYYY-MM-DD`, a v2 `Edm.DateTime` as epoch milliseconds, an `Edm.DateTimeOffset` as an ISO string. A date-only value is also taken as a `Date` or an ISO date-time (its UTC day), not as a number or bare digits (`20240131`): `ODataValueError`. Property paths use `.` between segments (`Address.City`).
 
 "An SAP® service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 

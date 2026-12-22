@@ -82,18 +82,21 @@ describe("v2 dates and times", () => {
     expect(encodeValue("2024-01-31", type, SAP_V2)).toBe(`/Date(${midnight})/`);
     expect(encodeValue("0001-01-01", type, SAP_V2)).toBe("/Date(-62135596800000)/");
     // A time of day handed in for a calendar date is cut off.
-    expect(encodeValue(INSTANT, type, SAP_V2)).toBe(`/Date(${midnight})/`);
+    expect(encodeValue(new Date(INSTANT), type, SAP_V2)).toBe(`/Date(${midnight})/`);
   });
 
-  it("refuses a calendar date given as a bare digit string, as ABAP writes one", () => {
+  it("refuses a calendar date given as bare digits, as ABAP writes one, or as epoch milliseconds", () => {
     const dates = [
       [primitive("DateTime", { dateOnly: true }), SAP_V2],
       [primitive("Date"), SAP_V4],
     ] as const;
     for (const [type, ctx] of dates) {
       for (const write of [encodeValue, formatLiteral]) {
-        expect(() => write("20240131", type, ctx)).toThrow(ODataValueError);
-        expect(() => write(INSTANT, type, ctx)).not.toThrow();
+        // An unquoted value of a URL query arrives as a number.
+        for (const value of ["20240131", 20240131, INSTANT]) {
+          expect(() => write(value, type, ctx)).toThrow(ODataValueError);
+        }
+        expect(() => write(new Date(INSTANT), type, ctx)).not.toThrow();
       }
     }
     // A timestamp takes epoch milliseconds as text.

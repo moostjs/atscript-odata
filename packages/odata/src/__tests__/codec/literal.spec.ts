@@ -154,7 +154,7 @@ describe("formatLiteral", () => {
   it("writes a date-only v2 DateTime at midnight UTC", () => {
     const type = primitive("DateTime", { dateOnly: true });
     expect(formatLiteral("2024-01-31", type, SAP_V2)).toBe("datetime'2024-01-31T00:00:00'");
-    expect(formatLiteral(Date.UTC(2024, 0, 31, 22, 15), type, SAP_V2)).toBe(
+    expect(formatLiteral(new Date(Date.UTC(2024, 0, 31, 22, 15)), type, SAP_V2)).toBe(
       "datetime'2024-01-31T00:00:00'",
     );
     expect(formatLiteral("9999-12-31", type, SAP_V2)).toBe("datetime'9999-12-31T00:00:00'");
