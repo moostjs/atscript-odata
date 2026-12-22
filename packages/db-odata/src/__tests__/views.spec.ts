@@ -198,10 +198,7 @@ describe("a complex property of a view's entry", () => {
     expect(s.net.urls()).toEqual(["People?$select=UserName,HomeAddress"]);
   });
 
-  // Skipped until the `@atscript/db` floor holds its fix: up to 0.1.230 the adapter it reads a
-  // managed view through hands on the entry's whole complex value, which this package cannot see
-  // (it is given the entry's type, not the view's).
-  it.skip("is cut to the members the view declares", async () => {
+  it("is cut to the members the view declares", async () => {
     const supplier = {
       ID: 0,
       Name: "Exotic Liquids",

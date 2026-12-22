@@ -60,9 +60,7 @@ const coffee = {
 };
 const item = { ID: 1, order_ID: 7, coffee_ID: 5, quantityKg: 1, unitPrice: "1" };
 
-// Skipped until the `@atscript/moost-db` floor holds it: up to 0.1.230 the write endpoints write the
-// row of a to-one relation without asking `@db.depth.limit`. Its next release refuses it.
-describe.skip("a write request that carries a related to-one row", () => {
+describe("a write request that carries a related to-one row", () => {
   it.each<[string, string, string, unknown, string?]>([
     ["an update", "PATCH", "/items", { ID: 1, coffee: { name: "HACK" } }],
     ["an update, by its key", "PATCH", "/items", { ID: 1, coffee: { ID: 5 } }],

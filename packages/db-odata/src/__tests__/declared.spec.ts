@@ -166,10 +166,7 @@ describe("a property marked @db.ignore", () => {
   });
 });
 
-// Skipped until the `@atscript/db` floor holds its fix: up to 0.1.230 the table layer drops an
-// `@db.ignore` field from an insert and a replace at the top level only, and from no update. Its next
-// release drops it from every write, nested ones too, before the adapter is called.
-describe.skip("a write of a row with @db.ignore fields", () => {
+describe("a write of a row with @db.ignore fields", () => {
   const person = {
     UserName: "r",
     FirstName: "R",

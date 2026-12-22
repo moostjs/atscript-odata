@@ -114,9 +114,12 @@ describe("a member inside a collection of complex values", () => {
     return { server, service };
   }
 
-  it.each(["db.writeOnly", "db.ignore"])("marked @%s reaches no answer", async (annotation) => {
+  // A write-only member seals the whole collection over HTTP, as in every readable of Atscript DB.
+  it.each([
+    ["db.writeOnly", undefined],
+    ["db.ignore", [{ City: { Name: "Boise", Region: "ID" } }]],
+  ])("marked @%s reaches no answer", async (annotation, AddressInfo) => {
     const { server, service } = await people(annotation);
-    const AddressInfo = [{ City: { Name: "Boise", Region: "ID" } }];
 
     for (const query of [
       "",
