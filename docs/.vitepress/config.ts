@@ -293,6 +293,14 @@ export default defineConfig({
   lastUpdated: true,
   cleanUrls: true,
 
+  sitemap: { hostname: HOST },
+  // One address per page for search engines: the same as in the sitemap.
+  transformHead: ({ pageData }) => {
+    if (pageData.isNotFound) return [];
+    const path = pageData.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
+    return [["link", { rel: "canonical", href: `${HOST}/${path}` }]];
+  },
+
   vite: {
     plugins: [
       llmstxtPlugin({
