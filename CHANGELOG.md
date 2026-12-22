@@ -2,12 +2,13 @@
 
 ## 0.0.21 (2026-12-22)
 
-A security fix. Built and tested on Atscript 0.2.48, Atscript DB 0.1.232, Atscript UI 0.1.233, uniqu 0.6.1, Moost 0.7.25 and Wooks 0.8.15.
+A security fix. Built and tested on Atscript 0.2.48, Atscript DB 0.1.234, Atscript UI 0.1.236, uniqu 0.6.1, Moost 0.7.25 and Wooks 0.8.15.
 
 ### Security
 
 - Moost server: a request could read fields it must not see. A crafted `$select` that named a field and excluded others (`$select=Phone,-CompanyName`) returned `@db.writeOnly` fields, on `/query`, `/pages` and `/one`, and of related rows inside `$with`. A `$select` of write-only fields only returned the fields a `transformProjection` hook hides. The flaw is in Atscript DB up to 0.1.231, and **upgrading `@atscript/db` and `@atscript/moost-db` to 0.1.232 is what closes it**; this release requires that version. If you can't take this release yet, upgrade those two: 0.0.20 accepts them. The browser client was not affected: it reads with the user's own session.
 - Moost server: a `transformProjection` hook that answered its `$select` map with `true` and `false` instead of `1` and `0` had every field read, write-only ones included. The map is now read as Atscript DB reads it, in your own table calls too. This one was in `@atscript/db-odata` and is fixed here.
+- Moost server: one short URL with a repeated `$select` could use up the server's memory. It is refused with `400`. The flaw is in `@uniqu/url` up to 0.6.0 and closed in 0.6.1, which `@atscript/moost-db` 0.1.232 asks for.
 
 ### Breaking (preview)
 
