@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { propsOf, viewOf } from "../../../odata/src/__tests__/view-type";
 import { createODataClientFactory, type ODataClient } from "../index";
-import { fixture, json, rejection, token, v4Rows, type Reply } from "./helpers";
+import { fixture, json, model, rejection, token, TRIPPIN, v4Rows, type Reply } from "./helpers";
 
 const ROOT = "https://odata.example.com/odata/v4/roastery";
 const XML = readFileSync(new URL("fixtures/roastery/roastery.xml", import.meta.url), "utf8");
@@ -65,6 +65,39 @@ describe("an @db.ignore property in the browser", () => {
       `OrderItems?$top=1000&$expand=coffee($select=${SELECT})`,
       `OrderItems?$top=1000&$expand=coffee($select=${SELECT})`,
     ]);
+  });
+
+  it("is left out of a page of related rows the service sends separately", async () => {
+    const item = (ID: number) => ({ ID, order_ID: 7, coffee: { ...COFFEE } });
+    const { client, paths } = roastery([
+      v4Rows([{ ID: 7, items: [item(1)], "items@odata.nextLink": "Orders(7)/items?$skiptoken=1" }]),
+      v4Rows([item(2)]),
+    ]);
+    const items = { name: "items", controls: { $with: ["coffee"] } };
+    expect(await client("Order").query({ controls: { $with: [items] } } as never)).toEqual([
+      {
+        ID: 7,
+        items: [
+          { ID: 1, order_ID: 7, coffee: KEPT },
+          { ID: 2, order_ID: 7, coffee: KEPT },
+        ],
+      },
+    ]);
+    expect(paths()[1]).toBe("Orders(7)/items?$skiptoken=1");
+  });
+
+  it("stays out of a $select that leaves out a member of a complex property", async () => {
+    const f = fixture(model("TripPinRESTierService.xml"), TRIPPIN, [v4Rows([])], {}, "trippin");
+    ignore(f.types.Person!, "LastName");
+    const people = createODataClientFactory({
+      services: [{ name: "trippin", service: f.service, types: f.types }],
+    }).client(f.types.Person as never) as unknown as ODataClient;
+    await people.query({ controls: { $select: { "HomeAddress.City": 0 } } } as never);
+    const select = new URL(f.net.urls()[0]!).searchParams.get("$select")!.split(",");
+    expect(select).toContain("HomeAddress/Address");
+    expect(select).toContain("FirstName");
+    expect(select).not.toContain("HomeAddress");
+    expect(select).not.toContain("LastName");
   });
 
   it("is refused in a $select, as any unknown field", async () => {

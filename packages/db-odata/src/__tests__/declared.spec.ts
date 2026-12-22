@@ -109,6 +109,27 @@ describe("a type with fewer properties than its entity set", () => {
 });
 
 describe("a property marked @db.ignore", () => {
+  it("is left out of related rows, also of a page of them the service sends separately", async () => {
+    const item = (ID: number) => ({ ID, order_ID: 7, quantityKg: 2, unitPrice: 9, extra: "x" });
+    const s = roastery(
+      v4([{ ID: 7, items: [item(1)], "items@odata.nextLink": "Orders(7)/items?$skiptoken=1" }]),
+      v4([item(2)]),
+    );
+    ignore(propsOf(s.types.OrderItem!).get("unitPrice")!);
+
+    const read = q({}, { $select: ["ID"], $with: [{ name: "items" }] });
+    const [order] = await s.space.getTable(s.types.Order!).findMany(read);
+
+    expect(s.net.urls()).toHaveLength(2);
+    expect(order).toEqual({
+      ID: 7,
+      items: [
+        { ID: 1, order_ID: 7, quantityKg: 2 },
+        { ID: 2, order_ID: 7, quantityKg: 2 },
+      ],
+    });
+  });
+
   it("is neither asked for nor handed on, related rows included", async () => {
     const item = { ID: 7, coffee_ID: 1, coffee: { ...COFFEE } };
     const s = roastery(v4([{ ...COFFEE }]), v4([item]));

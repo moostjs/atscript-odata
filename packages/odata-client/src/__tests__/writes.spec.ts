@@ -2192,7 +2192,7 @@ describe("what a write says of complex values, write-only and ignored fields", (
       HomeAddress: ["db.patch.strategy", "merge"],
     };
     const { client, net } = people(annotate, [json({ UserName: "r" })]);
-    const patch = { UserName: "r", note: "n", HomeAddress: { hint: "h" } };
+    const patch = { UserName: "r", note: "n", HomeAddress: { hint: "h" }, LastName: undefined };
     expect(await client.update(patch)).toEqual({ matchedCount: 1, modifiedCount: 0 });
     // The one call is the read of whether the row is there.
     expect(net.calls.map((call) => call.method)).toEqual(["GET"]);

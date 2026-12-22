@@ -296,15 +296,15 @@ describe("the collection an operation answers in pages", () => {
 
   it("is read to its end: a function's", async () => {
     const pages = {
-      "GET TopCustomers(count=3)": {
+      "GET TopCustomers(count=3,region=null)": {
         value: [{ name: "A" }],
-        "@odata.nextLink": "TopCustomers(count=3)?$skiptoken=1",
+        "@odata.nextLink": "TopCustomers(count=3,region=null)?$skiptoken=1",
       },
-      "GET TopCustomers(count=3)?$skiptoken=1": {
+      "GET TopCustomers(count=3,region=null)?$skiptoken=1": {
         value: [{ name: "B" }],
-        "@odata.nextLink": `${ROOT}/TopCustomers(count=3)?$skiptoken=2`,
+        "@odata.nextLink": `${ROOT}/TopCustomers(count=3,region=null)?$skiptoken=2`,
       },
-      "GET TopCustomers(count=3)?$skiptoken=2": { value: [{ name: "C" }] },
+      "GET TopCustomers(count=3,region=null)?$skiptoken=2": { value: [{ name: "C" }] },
     };
     const { service } = over(shop(), ROOT, pages);
     const { value } = await service.call("TopCustomers", { count: 3 });
