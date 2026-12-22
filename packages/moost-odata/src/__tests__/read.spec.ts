@@ -305,6 +305,18 @@ describe("reads through the REST controllers", () => {
     ]);
   });
 
+  it("sends a list of values in the filter of a $with entry with the expansion", async () => {
+    const service = served("northwind-v4.xml", HOST, () => json({ value: [] }));
+    const server = await serve((app) =>
+      app.registerControllers(readableController(service.table("Order"), "sap/Orders")),
+    );
+    const { status } = await server.get("/sap/Orders/query?$with=Order_Details(Quantity{12,15})");
+    expect(status).toBe(200);
+    expect(service.net.paths()[0]).toContain(
+      "$expand=Order_Details($filter=(Quantity eq 12 or Quantity eq 15))",
+    );
+  });
+
   it("takes a $with of at most four levels from a request; the browser client has no such limit", async () => {
     const service = served("northwind-v4.xml", HOST, () => json({ value: [] }));
     const server = await serve((app) =>

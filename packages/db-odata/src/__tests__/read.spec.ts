@@ -676,6 +676,14 @@ describe("$select", () => {
     ]);
   });
 
+  it("refuses an exclusion of every field, a complex one named as a whole", async () => {
+    const { table, net } = stack("odata-v2.xml", DEMO_V2, []);
+    const $select = { ID: 0, Name: 0, Address: 0, Concurrency: 0, __etag: 0 };
+    const error = await rejection(() => table("Supplier").findMany(q({}, { $select })));
+    expect(error).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$select" }] });
+    expect(net.urls()).toEqual([]);
+  });
+
   it("takes the remaining fields from the stored fields: no navigation or part of one", async () => {
     // Order/customer of the synthetic v4 service is a relation without a foreign key.
     const { table, net } = stack("v4-features-synthetic.xml", FEATURES, [v4([])]);

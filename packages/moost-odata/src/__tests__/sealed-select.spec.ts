@@ -187,3 +187,18 @@ describe("a $select that leaves nothing it may read", () => {
     expect(service.net.paths()).toEqual([]);
   });
 });
+
+// WHY: a number excluded after a list was taken for an index of it, so a short URL made an array
+// as long as the number says, on every read.
+it("a $select repeated with an excluded number is refused, however it is nested", async () => {
+  const { server, service } = await shippers();
+  const select = "$select=ShipperID&$select=-300000";
+  for (const read of ["query", "pages", "one/1"]) {
+    for (const path of [`/s/${read}?${select}`, `/o/${read}?$with=Shipper(${select})`]) {
+      const { status, body } = await server.get(path);
+      expect([path, status]).toEqual([path, 400]);
+      expect(JSON.stringify(body).length).toBeLessThan(1000);
+    }
+  }
+  expect(service.net.paths()).toEqual([]);
+});
