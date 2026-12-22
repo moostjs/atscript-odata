@@ -209,8 +209,9 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
   }
   protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
     if (ctx.action === "insert" || ctx.action === "insertMany") return;
-    const stored = await ctx.currentAll();
-    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
+    const filter = this.transformFilter({ $or: ctx.rows.map((_, i) => ctx.filterFor(i)!) });
+    const inScope = await this.table.findMany({ filter, controls: {} } as never);
+    if (inScope.length < ctx.rows.length) throw notFoundError();
   }
 }
 

@@ -294,8 +294,9 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
   // Scope the rows an update or a replace changes: transformFilter does not reach them.
   protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
     if (ctx.action === "insert" || ctx.action === "insertMany") return;
-    const stored = await ctx.currentAll();
-    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
+    const filter = this.transformFilter({ $or: ctx.rows.map((_, i) => ctx.filterFor(i)!) });
+    const inScope = await this.table.findMany({ filter, controls: {} } as never);
+    if (inScope.length < ctx.rows.length) throw notFoundError();
   }
 
   // Scope the related rows $with reads: transformFilter does not reach them.
@@ -332,6 +333,36 @@ What the scope does to a row outside it:
 `onWrite` alone is not enough: without `guardWrite`, an update of a row outside the scope would stamp it, and so move it into the caller's scope.
 
 A delete reads the row by its key and the scope first, and sends the ETag of that read as `If-Match`: a row that leaves the scope in between is not deleted. An entity set without ETags leaves that moment open. So does an update without the row's version token: `guardWrite` reads the row, and the service is asked right after.
+
+**Child rows scoped by their parent.** On OData v4 the scope may go through a to-one relation. `guardWrite` asks with the same scope, so it holds for these rows as it is; what it cannot see is the parent a new or changed row names:
+
+```ts
+@TableController(sales.OrderItem, "api/sales/OrderItemSet")
+export class OrderItemSetController extends SalesTable<typeof sales.OrderItem> {
+  // The items of the caller's orders.
+  protected override transformFilter(filter: FilterExpr): FilterExpr {
+    return { $and: [filter, { Order: { $some: { SalesOrg: currentSalesOrg() } } }] };
+  }
+
+  // An item holds no SalesOrg to stamp.
+  protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
+    return data;
+  }
+
+  // The rows themselves, and the orders they are put under.
+  protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
+    await super.guardWrite(ctx);
+    const named = ctx.rows.map((row) => row.OrderId).filter((id) => id !== undefined);
+    const orders = [...new Set(named)];
+    if (orders.length === 0) return;
+    const filter = { OrderId: { $in: orders }, SalesOrg: currentSalesOrg() };
+    const found = await space.getTable(sales.Order).findMany({ filter, controls: {} });
+    if (found.length < orders.length) throw notFoundError();
+  }
+}
+```
+
+OData v2 has no filter by a relation: such a scope is refused with `400` `REL_FILTER_NOT_SUPPORTED` on every request, never dropped. So is one through a to-many relation, on both versions.
 
 Give the read-only sets an `ODataReadableController` subclass with the same read hooks. Relations nest (`$with=Items($with=Product)`; the dotted `$with=Items.Product` reaches the hook nested in the same way), so the scope is added at every level: one left out answers that level's rows unscoped. A related set without the scoped property needs a scope of its own, chosen by `relation.name`. A relation scope goes to the service inside the expansion (`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no filter in an expansion, such a request is refused with `400` `NOT_SUPPORTED`, never answered unscoped.
 

@@ -160,8 +160,9 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
   protected override async guardWrite(ctx: TDbWriteGuardContext<any>) {
     // update / replace: transformFilter does not reach them
     if (ctx.action === "insert" || ctx.action === "insertMany") return;
-    const stored = await ctx.currentAll();
-    if (stored.some((row) => row?.SalesOrg !== currentSalesOrg())) throw notFoundError();
+    const filter = this.transformFilter({ $or: ctx.rows.map((_, i) => ctx.filterFor(i)!) });
+    const inScope = await this.table.findMany({ filter, controls: {} } as never);
+    if (inScope.length < ctx.rows.length) throw notFoundError();
   }
   protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
     const error = super.validateControls(controls, type);
@@ -182,6 +183,8 @@ function scopeRelations(relations: unknown): void {
 ```
 
 Never scope writes by `onWrite` alone: without `guardWrite` an update of a foreign row stamps it into the caller's scope. Outside the scope: `/one`, `DELETE`, update, replace → `404`; an action's id → as an id of no row (`409`, or skipped). A scoped `DELETE` reads the row by key + scope, then deletes with that read's ETag (no ETag → a small window stays).
+
+Child rows scoped by their parent (v4): `transformFilter` → `{ $and: [filter, { Order: { $some: { SalesOrg } } }] }`; the `guardWrite` above holds as it is. Also check in it the parent the rows name (`ctx.rows[i].OrderId`, inserts too) with a `findMany` on the parent table under its scope. v2 and to-many relations: `400` `REL_FILTER_NOT_SUPPORTED` on every request.
 
 Never scope only the first level of `$with`: the inner relations are then answered unscoped. A related set without the scoped property needs a scope of its own (by `relation.name`).
 
