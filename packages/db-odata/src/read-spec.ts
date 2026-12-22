@@ -145,6 +145,9 @@ interface Selection {
   omitted: string[];
 }
 
+/** Whether a flag of a `$select` map includes its path: `true` counts as `1`, as in Atscript DB. */
+const isOn = (flag: unknown): boolean => flag === 1 || flag === true;
+
 /**
  * Reads a `$select`, with no path listed under a selected parent. The service sends a collection
  * of complex values as a whole only: a path into one asks for the collection, and its items are
@@ -155,15 +158,15 @@ function selectionOf(select: UniquSelect, leaves: readonly string[]): Selection 
   if (!projection) return undefined;
   const entries = Object.entries(projection);
   const collectionOf = (path: string) => leaves.find((leaf) => leaf !== path && covers(leaf, path));
-  if (entries[0]![1] === 1) {
-    const included = entries.filter(([, flag]) => flag === 1).map(([path]) => path);
+  if (isOn(entries[0]![1])) {
+    const included = entries.filter(([, flag]) => isOn(flag)).map(([path]) => path);
     const kept = included.filter(
       (path) => !included.some((other) => other !== path && covers(other, path)),
     );
     const request = [...new Set(kept.map((path) => collectionOf(path) ?? path))];
     return { request, projection: kept, omitted: [] };
   }
-  const excluded = entries.filter(([, flag]) => flag === 0).map(([path]) => path);
+  const excluded = entries.filter(([, flag]) => !isOn(flag)).map(([path]) => path);
   const kept = leaves.filter((leaf) => !excluded.some((path) => covers(path, leaf)));
   const omitted = excluded.filter((path) => collectionOf(path) !== undefined);
   return { request: kept, projection: kept, omitted };

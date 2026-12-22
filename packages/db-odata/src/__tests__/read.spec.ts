@@ -659,12 +659,21 @@ describe("$select", () => {
   it("turns an exclusion projection into the remaining fields", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, [
       v2([{ ShipperID: 1, CompanyName: "Speedy Express", Phone: "(503) 555-9831" }]),
+      v2([]),
+      v2([]),
     ]);
 
     expect(await table("Shipper").findMany(q({}, { $select: { Phone: 0 } }))).toEqual([
       { ShipperID: 1, CompanyName: "Speedy Express" },
     ]);
-    expect(net.urls()).toEqual(["Shippers?$select=ShipperID,CompanyName"]);
+    // `false` and `true` count as 0 and 1, as in Atscript DB.
+    await table("Shipper").findMany(q({}, { $select: { Phone: false } as never }));
+    await table("Shipper").findMany(q({}, { $select: { CompanyName: true } as never }));
+    expect(net.urls()).toEqual([
+      "Shippers?$select=ShipperID,CompanyName",
+      "Shippers?$select=ShipperID,CompanyName",
+      "Shippers?$select=CompanyName,ShipperID",
+    ]);
   });
 
   it("takes the remaining fields from the stored fields: no navigation or part of one", async () => {
