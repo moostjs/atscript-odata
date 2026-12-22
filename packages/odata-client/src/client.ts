@@ -180,6 +180,8 @@ interface SharedMeta {
   meta?: Promise<MetaResponse>;
   etag?: string;
   validator?: Promise<ClientValidator>;
+  /** The `@db.ignore` fields the type's rows can hold; `null`: there are none. */
+  ignored?: IgnoredFields | null;
 }
 
 /** The {@link SharedMeta} of a type: that of the target the type was last settled in. */
@@ -328,7 +330,6 @@ class ODataEntityClient implements ClientLike<
   /** Known once the client is connected. */
   private shared?: SharedMeta;
   private loadedActions?: SetAction[];
-  private loadedIgnored?: { fields?: IgnoredFields };
 
   constructor(options: ODataClientOptions) {
     const { service, type } = options;
@@ -617,6 +618,7 @@ class ODataEntityClient implements ClientLike<
     delete shared.meta;
     delete shared.etag;
     delete shared.validator;
+    delete shared.ignored;
   }
 
   async getValidator(): Promise<ClientValidator> {
@@ -1201,10 +1203,9 @@ class ODataEntityClient implements ClientLike<
 
   /** The `@db.ignore` fields the type's rows can hold; `undefined` when there are none. */
   private get ignored(): IgnoredFields | undefined {
-    this.loadedIgnored ??= {
-      fields: ignoredFields(this.type, this.service.model, this.entitySet),
-    };
-    return this.loadedIgnored.fields;
+    const shared = this.shared!;
+    shared.ignored ??= ignoredFields(this.type, this.service.model, this.entitySet) ?? null;
+    return shared.ignored ?? undefined;
   }
 
   /**
