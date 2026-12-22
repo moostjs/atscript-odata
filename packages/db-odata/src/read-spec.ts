@@ -72,13 +72,13 @@ function isKeyValue(value: unknown): boolean {
 
 /**
  * Collects the equalities a filter demands of every row it matches; whether they are all it
- * demands.
+ * demands. A condition without a value (`{ SalesOrg: undefined }`, a scope that found none) is none
+ * of them: it is left to the query layer, which refuses it.
  */
 function collectEqualities(filter: unknown, found: Map<string, unknown>): boolean {
   if (!isPlainObject(filter)) return false;
   let only = true;
   for (const [name, value] of Object.entries(filter)) {
-    if (value === undefined) continue;
     if (name === "$and" && Array.isArray(value)) {
       for (const member of value) only = collectEqualities(member, found) && only;
       continue;

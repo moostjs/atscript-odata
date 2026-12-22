@@ -870,6 +870,21 @@ describe("deleting an entity", () => {
       await s.table("Shipper").deleteOne(1 as never, { scope: { ShipperID: 1 } } as never);
       expect(lines(s)).toEqual([["DELETE", "Shippers(ShipperID=1)"]]);
     });
+
+    it("refuses a scope without a value: no row is read or deleted unscoped", async () => {
+      const s = writes("northwind-v2.xml", NORTHWIND, []);
+      const shippers = s.table("Shipper");
+      const none = { CompanyName: undefined };
+      const filter = { $and: [{ ShipperID: 1 }, none] };
+      const refused = { code: "INVALID_QUERY" };
+      expect(
+        await rejection(() => shippers.deleteOne(1 as never, { scope: none } as never)),
+      ).toMatchObject(refused);
+      expect(
+        await rejection(() => shippers.findOne({ filter, controls: {} } as never)),
+      ).toMatchObject(refused);
+      expect(s.net.calls).toHaveLength(0);
+    });
   });
 });
 
