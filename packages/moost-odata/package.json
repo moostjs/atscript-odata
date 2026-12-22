@@ -1,6 +1,6 @@
 {
   "name": "@atscript/moost-odata",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "description": "Moost integration for serving OData services as Atscript DB controllers.",
   "keywords": [
     "atscript",
