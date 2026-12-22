@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.0.20 (2026-12-22)
+
+A full review of the packages: data that was missing or shown when it should not be, saves that reported the wrong result, and a browser client about 35 KB (gzip) lighter in an app's first download. Built and tested on Atscript 0.2.48, Atscript DB 0.1.231, Atscript UI 0.1.233, Moost 0.7.25 and Wooks 0.8.15.
+
+### Security
+
+- A read answers only what its type declares. An external view or an interface of your own with fewer properties than its entity set, and a type with an `@db.ignore` field, returned the other properties when the request had no `$select`. Related rows and value helps included; the browser client leaves `@db.ignore` fields out too.
+- Moost server: the entities an operation returns come without their `@db.writeOnly`, `@db.ignore` and undeclared fields.
+- `createODataSpace({ headers: () => … })`: calls with different credentials no longer share a session and a CSRF token. The same for the browser client in a server process that serves several users: calls whose `headers` are computed, and clients whose `call.headers` hold credentials, share no cookies, no token and no `$batch` unless you give a session. Credentials from `init` were never affected.
+- Moost server: a scope or filter condition without a value (`{ SalesOrg: undefined }`, a user without an organization) beside the key is refused with `400`. It was dropped, and the row was read or deleted unscoped.
+- Moost server: a write request that carries a related to-one row (`{ ID: 1, coffee: { name: "…" } }`) is refused with `400` `DEPTH_EXCEEDED` unless the type declares `@db.depth.limit`, as one with to-many rows is. It changed the related row without any rule of that row's own controller (Atscript DB 0.1.231). Link a row by its foreign key.
+- Docs: the `SalesTable` recipe, which limits a user to their own rows, had two gaps. It now covers updates and replaces (`guardWrite`; without it, an update could change another organization's row and move it into the user's own) and the related rows at every level of `$with`. **If you copied it, copy it again** ([Your own base class](https://odata.atscript.dev/guide/server#your-own-base-class)): upgrading alone does not fix your copy.
+
+### Breaking (preview)
+
+- Peer dependencies: uniqu 0.6.0 (`@uniqu/core`), Atscript 0.2.48 (`@atscript/core`, `@atscript/typescript`) and Atscript DB 0.1.231 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). Atscript UI 0.1.218, Moost 0.7.21 and Wooks 0.8.14 stay, but `@atscript/moost-db` 0.1.231 itself asks for Moost 0.7.25 and Wooks 0.8.15 on a Moost server. Build your models with `unplugin-atscript` 0.2.48 and regenerate them.
+- Moost server, with Atscript DB 0.1.231: a request nests `$with` at most four levels, a create or replace without a required foreign key is refused with `400` (mark a key the service fills with `@db.default.store`), and a filter value with a comma needs quotes in the URL (`name='a,b'`). With Wooks 0.8.15, `cookie(name)` of `currentIncomingRequest()` is case-sensitive.
+- Moost server: properties a service sends without declaring them (open types), and navigations nobody asked for, are left out of rows. An operation's `details` carry no `longtextUrl`.
+- The space's `headers` function takes no argument and is called once per table operation, not per HTTP call.
+- A `baseUrl` with a query string is refused: pass the options in `query`.
+- A read whose related rows take more pages than `maxPages` fails with `PAGE_LIMIT`, where it returned a part of them.
+- An OData v4 function call sends a nullable parameter you leave out as `null`, unless it is `Core.OptionalParameter` or a collection.
+- An update or replace the service answers by creating the row (SAP CAP's `put_as_upsert`) counts as `{ matchedCount: 0 }`.
+- With `entitySets`, a type outside the selection no longer labels a dictionary in it (`@ui.dict.label`).
+
+### Added
+
+- `pages()` and `/pages` on a set that cannot count, on both hosts, with the count known so far, so its tables and pickers work; `count()` stays refused.
+- Labels, texts and bounds of an OData v4 type definition reach the properties and parameters that use it.
+- `ODataDrift.unreadable`: value-help documents that could not be read, with the reason.
+- `ODataClientOptions.connect` receives the `signal` of the call that connects.
+- `@atscript/odata`: `completePatch`, `pageRead`, `runResult`, `declaredFields`, `declaredSelect`, `keepDeclared`, `dropHidden`, `hidesFields`, `credentialHeaders`, `ODataWriteResult.created`, `ServiceModel.declarations`, `ServiceModelBuild.selected`, `DecodedEntity.partial`, `ODataTransport.headersPerCall`.
+
+### Changed
+
+- The `$metadata` parser and the rest of what only a changed service or a missing model needs load on demand. Regenerate your models to spare the browser the planning at start, too; older ones keep working.
+- A CSRF token is reused for 15 minutes by default (was 3).
+- The metadata and validator of a set are built once for all its clients; types with a base type decode faster.
+
+### Fixed
+
+Reads
+
+- Related rows a service sends in pages (`Nav@odata.nextLink`, `__next`) are read to their end, at every depth, on both hosts; the first page looked like all of them. The same for operations that return a collection.
+- `$select: { "Address.City": 0 }` leaves the member out in the browser too; an unknown excluded name is refused.
+- Moost server: a type with a `@db.writeOnly` member inside a collection of complex values can be read; over HTTP the whole collection is left out.
+- Moost server: a `$select` of members inside a collection of complex values asks the service for the collection and cuts its items to them.
+- Browser client: a filter, sort, grouping or aggregate by an `@db.ignore` field is refused as an unknown field, as on a Moost server.
+
+Writes
+
+- Browser client: emptying an optional member of a complex value is stored; it was reported as saved and kept its old value.
+- Moost server: `DELETE` works on a controller that overrides `transformFilter`; every one was refused with `400`. The same for a scope through a relation (`{ order: { $some: { … } } }`), on OData v4. A row outside the scope answers `404`; one inside is deleted with the ETag it was read with, so it can't leave the scope in between.
+- Moost server: an update no longer erases a `@db.writeOnly` member of a complex value that it leaves out.
+- `@db.ignore` fields are dropped from every write, inside complex values too.
+- `null` for a collection is sent as the empty collection, in an action's parameters too.
+- OData v2: an `Edm.DateTimeOffset` given with an offset is written as its instant; SAP CAP's v2 adapter stored it shifted.
+- A calendar date given as a number or a bare digit string (`20240131`) is refused, not read as a day in 1970. Pass `YYYY-MM-DD` or a `Date`. An `Edm.Int64` given as a number beyond 2^53 is refused, as in a filter.
+- An update whose values are all `undefined` writes nothing.
+- A CSRF token fetch that hangs no longer blocks the later writes of the session.
+- Array insert on a service without `$batch`: one row refused before sending no longer keeps the others from being sent.
+
+Drafts and errors
+
+- When two saves of one record by the same user meet, the one that loses its draft gets a `409` that says so, instead of "nothing matched" or a `404`. The service's own text is kept ([Two saves at once](https://odata.atscript.dev/guide/drafts#two-saves-at-once)).
+- A save whose draft another save replaced no longer deletes that other save's draft.
+- A save aborted or timed out while Edit runs no longer leaves a draft that locks out other users (OData v4); the caller gets the error at once, and the draft is cleared in the background.
+- A `409` keeps its field messages, and warnings of the change and of Prepare come back with the save.
+- SAP Gateway's "An exception was raised" no longer hides the real message.
+
+Metadata
+
+- An entity set named in `entitySets` that the live service dropped no longer makes `connect()` fail: the set answers `404` and the drift report names it.
+- With `entitySets`, your `annotate` changes and the drift report are right when a type has several entity sets.
+- A value-help document the service is too busy to answer is read once more, then taken as saved: the picker stays.
+- A service that says it has no `$batch` gets none when the app runs on the generated model.
+- A `$metadata` read that hangs no longer blocks every later call: it is cancelled once all waiting calls have given up by their `signal`, and the next call reads again.
+- One caller's abort no longer rejects `connect()` for the others; a call aborted while the service connects is answered at once.
+- A property, navigation or parameter named like a member every JavaScript object has (`constructor`, `toString`) is left out and listed in the trailer.
+- Capabilities of SAP value-help services that write `SAP__capabilties` are read.
+- `odata.call(ops.X.y, { row: { ID: 1 } })` compiles without `__etag` (after regenerating).
+
 ## 0.0.19 (2026-12-17)
 
 Built and tested on Atscript 0.2.47, Atscript DB 0.1.230, Atscript UI 0.1.232 and Moost 0.7.24. uniqu 0.5 adds `$size` (an array's length) and types a filter on an array field by its elements. Neither reaches the service: `$size` is refused on every field, and a collection-valued property (`Collection(...)`) stays non-filterable, on both hosts and before any call: nothing is turned into `/$count` or `any()` ([Limitations](https://odata.atscript.dev/guide/limitations#by-design)).
