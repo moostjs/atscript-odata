@@ -33,7 +33,7 @@ export declare class Coffee {
   modifiedAt?: string /* isoDate */
   __etag: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Coffee, Coffee>
+  static type: TAtscriptTypeObject<keyof Coffee & string, Coffee>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Coffee>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -82,6 +82,8 @@ export declare class Coffee {
   }
   
   static __pk: number /* int.int32 */
+  
+  static __version: "__etag"
 }
 
 /**
@@ -98,7 +100,7 @@ export declare class Cafe {
   modifiedAt?: string /* isoDate */
   __etag: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Cafe, Cafe>
+  static type: TAtscriptTypeObject<keyof Cafe & string, Cafe>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Cafe>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -127,6 +129,8 @@ export declare class Cafe {
   }
   
   static __pk: number /* int.int32 */
+  
+  static __version: "__etag"
 }
 
 /**
@@ -156,7 +160,7 @@ export declare class Order {
   items?: OrderItem[]
   cafe?: Cafe
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Order, Order>
+  static type: TAtscriptTypeObject<keyof Order & string, Order>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Order>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -214,6 +218,8 @@ export declare class Order {
   }
   
   static __pk: number /* int.int32 */
+  
+  static __version: "__etag"
 }
 
 /**
@@ -234,7 +240,7 @@ export declare class OrderItem {
   order?: Order
   coffee?: Coffee
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof OrderItem, OrderItem>
+  static type: TAtscriptTypeObject<keyof OrderItem & string, OrderItem>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof OrderItem>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -274,6 +280,8 @@ export declare class OrderItem {
   }
   
   static __pk: number /* int.int32 */
+  
+  static __version: "__etag"
 }
 
 /**
@@ -286,7 +294,7 @@ export declare class Country {
   isOrigin?: boolean
   isMarket?: boolean
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Country, Country>
+  static type: TAtscriptTypeObject<keyof Country & string, Country>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Country>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -319,7 +327,7 @@ export declare class Region {
   country_code?: string
   altitude?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Region, Region>
+  static type: TAtscriptTypeObject<keyof Region & string, Region>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Region>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -350,7 +358,7 @@ export declare class Process {
   code: string
   name?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Process, Process>
+  static type: TAtscriptTypeObject<keyof Process & string, Process>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Process>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -377,7 +385,7 @@ export declare class OrderStatus {
   code: string
   name?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof OrderStatus, OrderStatus>
+  static type: TAtscriptTypeObject<keyof OrderStatus & string, OrderStatus>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof OrderStatus>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -404,7 +412,7 @@ export declare class Currency {
   code: string
   name?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Currency, Currency>
+  static type: TAtscriptTypeObject<keyof Currency & string, Currency>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Currency>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -430,7 +438,7 @@ export declare class Currency {
 export declare class CoffeeRetireParams {
   reason?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof CoffeeRetireParams, CoffeeRetireParams>
+  static type: TAtscriptTypeObject<keyof CoffeeRetireParams & string, CoffeeRetireParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof CoffeeRetireParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -445,7 +453,7 @@ export declare class CoffeeRetireParams {
  */
 export declare class CoffeeStockValueParams {
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof CoffeeStockValueParams, CoffeeStockValueParams>
+  static type: TAtscriptTypeObject<keyof CoffeeStockValueParams & string, CoffeeStockValueParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof CoffeeStockValueParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -461,7 +469,7 @@ export declare class CoffeeStockValueParams {
 export declare class CoffeeRepriceParams {
   percent: decimal
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof CoffeeRepriceParams, CoffeeRepriceParams>
+  static type: TAtscriptTypeObject<keyof CoffeeRepriceParams & string, CoffeeRepriceParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof CoffeeRepriceParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -476,7 +484,7 @@ export declare class CoffeeRepriceParams {
  */
 export declare class OrderConfirmParams {
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof OrderConfirmParams, OrderConfirmParams>
+  static type: TAtscriptTypeObject<keyof OrderConfirmParams & string, OrderConfirmParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof OrderConfirmParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -491,7 +499,7 @@ export declare class OrderConfirmParams {
  */
 export declare class OrderShipParams {
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof OrderShipParams, OrderShipParams>
+  static type: TAtscriptTypeObject<keyof OrderShipParams & string, OrderShipParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof OrderShipParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -507,7 +515,7 @@ export declare class OrderShipParams {
 export declare class OrderCancelParams {
   reason?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof OrderCancelParams, OrderCancelParams>
+  static type: TAtscriptTypeObject<keyof OrderCancelParams & string, OrderCancelParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof OrderCancelParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -524,7 +532,7 @@ export declare class receiveBeansParams {
   coffee: number /* int.int32 */
   kg: number /* int.int32 */
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof receiveBeansParams, receiveBeansParams>
+  static type: TAtscriptTypeObject<keyof receiveBeansParams & string, receiveBeansParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof receiveBeansParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -541,7 +549,7 @@ export declare class bestsellersParams {
   weeks: number /* int.int32 */
   count: number /* int.int32 */
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof bestsellersParams, bestsellersParams>
+  static type: TAtscriptTypeObject<keyof bestsellersParams & string, bestsellersParams>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof bestsellersParams>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

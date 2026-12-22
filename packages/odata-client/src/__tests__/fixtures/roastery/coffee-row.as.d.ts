@@ -17,7 +17,7 @@ import { Coffee } from "./roastery.as"
 export declare class CoffeeRow extends Coffee {
   soldKg?: number /* int */
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof CoffeeRow, CoffeeRow>
+  static type: TAtscriptTypeObject<keyof CoffeeRow & string, CoffeeRow>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof CoffeeRow>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -68,6 +68,8 @@ export declare class CoffeeRow extends Coffee {
   }
   
   static __pk: number /* int.int32 */
+  
+  static __version: "__etag"
   
   /** Type-only: the table a write through this `@db.view.writable` view goes to. */
   static __write: typeof Coffee
