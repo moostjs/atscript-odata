@@ -6,7 +6,13 @@ import type { ODataRemoveResult, ODataWriteResult } from "../service/types";
 import { failure } from "../transport/exchange";
 import type { ODataSendInit } from "../transport/types";
 import { draftDescriptor, type DraftDescriptor } from "./descriptor";
-import { draftChange, draftCreate, draftRemove, type DraftFlowContext } from "./flows";
+import {
+  draftChange,
+  draftCreate,
+  draftRemove,
+  type DraftFlowContext,
+  type HoldTurn,
+} from "./flows";
 import { leftoverStrategy, type DraftLeftovers } from "./leftovers";
 
 /**
@@ -85,16 +91,21 @@ export function draftWrites(options: DraftWritesOptions): DraftWrites {
     root: string,
     key: Record<string, unknown>,
     first: ODataRequest,
-    run: () => Promise<T>,
+    run: (hold: HoldTurn) => Promise<T>,
   ): Promise<T> {
     const values = Object.keys(key)
       .toSorted()
       .map((name) => [name, String(key[name]).toLowerCase()]);
     const id = `${root}${JSON.stringify(values)}`;
     const before = turns.get(id) ?? Promise.resolve();
-    const result = waitTurn(before, signal, first).then(run);
-    // The turn ends after the ones before it, also when its write gave up waiting.
-    const turn = before.then(() => result).catch(() => undefined);
+    const held: Promise<unknown>[] = [];
+    const result = waitTurn(before, signal, first).then(() => run((work) => held.push(work)));
+    // The turn ends after the ones before it, also when its write gave up waiting, and after what
+    // its write left running (a discard).
+    const turn = before
+      .then(() => result)
+      .catch(() => undefined)
+      .then(() => Promise.allSettled(held));
     turns.set(id, turn);
     void turn.then(() => turns.get(id) === turn && turns.delete(id));
     return result;

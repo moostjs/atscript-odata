@@ -423,8 +423,8 @@ describe("draft flows: messages of a save", () => {
 });
 
 describe("draft flows: an Edit without an answer", () => {
-  const lost = (kind: "aborted" | "network" | "http") =>
-    new ODataError({ kind, status: 0, message: kind, request: { method: "POST", url: "x" } });
+  const lost = (kind: "aborted" | "network" | "http", method = "POST") =>
+    new ODataError({ kind, status: 0, message: kind, request: { method, url: "x" } });
   const save = (flow: ReturnType<typeof fakeFlow>) =>
     rejection(() =>
       draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
@@ -440,6 +440,14 @@ describe("draft flows: an Edit without an answer", () => {
         expect(flow.discardFailures).toEqual([]);
         flow.done();
       }
+    }
+  });
+
+  it("discards nothing when Edit never went out: the call ended while the CSRF token was fetched", async () => {
+    for (const kind of ["aborted", "network"] as const) {
+      const flow = fakeFlow(CAP, [lost(kind, "HEAD")]);
+      expect(await save(flow)).toMatchObject({ kind });
+      expect(flow.sent).toHaveLength(1);
     }
   });
 
@@ -479,19 +487,31 @@ describe("draft flows: another save of the same user replaced the draft", () => 
     for (const status of [404, 410, 412]) {
       for (const failing of [1, 2, 3]) {
         const gone = refused(status, "Not Found", { ifMatch: "*" });
-        // The discard finds no draft either: nothing to tell the host.
-        const replies = [...steps().slice(0, failing), gone, refused(404, "Not Found")];
-        const flow = fakeFlow(CAP, replies);
+        const flow = fakeFlow(CAP, [...steps().slice(0, failing), gone]);
         const error = await rejection(() =>
           draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
         );
         expect(error).toMatchObject(taken);
         expect((error as Error).cause).toMatchObject({ status, message: "Not Found" });
         expect(writeFailureOf(error)).toBeUndefined();
-        expect(flow.sent.at(-1)).toBe(`DELETE ${BOARD_DRAFT} [*]`);
-        expect(flow.discardFailures).toEqual([]);
+        // No discard: a draft there by now is the other save's.
+        expect(flow.sent.some((sent) => sent.startsWith("DELETE"))).toBe(false);
         flow.done();
       }
+    }
+  });
+
+  it("still discards after a 404 with a text of its own: the service refused, the draft is there", async () => {
+    for (const failing of [1, 2, 3]) {
+      const refusal = refused(404, "Supplier not found", { code: "404" });
+      const replies = [...steps().slice(0, failing), refusal, noContent()];
+      const flow = fakeFlow(CAP, replies);
+      const error = await rejection(() =>
+        draftChange(flow.context, boards(), { ID: BOARD }, { title: "T" }, "update", undefined),
+      );
+      expect((error as Error).message).toContain("Supplier not found");
+      expect(flow.sent.at(-1)).toBe(`DELETE ${BOARD_DRAFT} [*]`);
+      flow.done();
     }
   });
 
@@ -507,7 +527,6 @@ describe("draft flows: another save of the same user replaced the draft", () => 
     const flow = fakeFlow(CAP, [
       ok(board(false), { location: `../${BOARD_DRAFT}` }, 201),
       ok({ ID: CARD, board_ID: BOARD, IsActiveEntity: false }, {}, 201),
-      refused(404, "Not Found"),
       refused(404, "Not Found"),
     ]);
     const cards = draftDescriptor(CAP.model(), "Cards")!;

@@ -12,6 +12,7 @@ import {
   draftReplaced,
   isDraftConflict,
   isDraftGone,
+  isDraftLost,
   retargeted,
   savedMessages,
   type StepAnswers,
@@ -43,7 +44,7 @@ import * as steps from "./steps";
  * - A step on the draft carries `If-Match` as the descriptor's `draftMatch` says; a `DELETE` of a
  *   draft always `*`.
  * - A failure once a draft exists discards it (the root's `DiscardAction`, else `DELETE` on its
- *   key) and reports the failure; a discard that fails too is handed to `onDiscardFailure`. So does
+ *   key), unless a step on the root's draft found none (`isDraftLost`), and reports the failure; a discard that fails too is handed to `onDiscardFailure`. So does
  *   an Edit whose answer never came, where own drafts are discarded and the draft's key is known.
  * - An Edit or a root's `DELETE` refused because a draft or a lock exists is judged by the host's
  *   strategy: an own draft discarded and the request sent again, once (`discard`, the default),
@@ -57,6 +58,9 @@ import * as steps from "./steps";
  * where the descriptor says the key is the same (OData v4), else read from the active row's
  * `SiblingEntity` (OData v2, a key with `DraftUUID`), as SAP's own v2 clients find a draft.
  */
+
+/** Keeps the record's turn until the work is done, without the caller waiting for it. */
+export type HoldTurn = (work: Promise<unknown>) => void;
 
 export interface DraftFlowContext extends steps.StepContext {
   /** Sends one request of the write. */
@@ -80,7 +84,7 @@ export interface DraftFlowContext extends steps.StepContext {
     root: string,
     key: Record<string, unknown>,
     first: ODataRequest,
-    run: () => Promise<T>,
+    run: (hold: HoldTurn) => Promise<T>,
   ): Promise<T>;
 }
 
@@ -198,18 +202,21 @@ async function sendPastLeftover(
  * After an Edit whose answer never came (aborted, timed out, the connection lost): the service may
  * have made the draft all the same, which would lock out everyone else. Discards it where the host
  * discards own drafts and the draft's key is known without the answer; whether there was one, and
- * whether this went through, is nobody's concern.
+ * whether this went through, is nobody's concern. A call that ended before Edit went out (while
+ * the CSRF token was fetched: the error names that request) made no draft. The caller hears of its
+ * failure at once; the record's next save waits (`hold`).
  */
-async function discardUnanswered(
+function discardUnanswered(
   context: DraftFlowContext,
   root: DraftDescriptor,
   key: Record<string, unknown>,
-  error: unknown,
-): Promise<void> {
-  const unanswered = isODataError(error) && (error.kind === "aborted" || error.kind === "network");
+  { request, error, hold }: { request: ODataRequest; error: unknown; hold: HoldTurn },
+): void {
+  if (!isODataError(error) || (error.kind !== "aborted" && error.kind !== "network")) return;
+  if (error.request?.method !== request.method) return;
   const draft = derivedDraftKey(root, key);
-  if (!unanswered || !draft || !context.leftovers.judge({ createdByMe: true }).discard) return;
-  await context.sendDiscard(steps.discardStep(root, draft, context)).catch(() => undefined);
+  if (!draft || !context.leftovers.judge({ createdByMe: true }).discard) return;
+  hold(context.sendDiscard(steps.discardStep(root, draft, context)).catch(() => undefined));
 }
 
 /** Sends Edit of the root's active entity (past an own draft); resolves with its draft's key. */
@@ -218,11 +225,11 @@ async function edit(
   root: DraftDescriptor,
   key: Record<string, unknown>,
   request: ODataRequest,
-  written: string,
+  { written, hold }: { written: string; hold: HoldTurn },
 ): Promise<Record<string, unknown>> {
   const edited = await sendPastLeftover(context, root, key, request, written).catch(
-    async (error: unknown) => {
-      await discardUnanswered(context, root, key, error);
+    (error: unknown) => {
+      discardUnanswered(context, root, key, { request, error, hold });
       throw error;
     },
   );
@@ -272,21 +279,18 @@ function rowOf(
 }
 
 /**
- * Runs the steps on a draft that exists, up to Activate's answer; a failure discards it first.
- * What follows a successful Activate (reading its answer) is outside: the draft is gone then.
+ * Clears the root's draft after a failed step on it, before the caller hears of the failure; one
+ * whose call was aborted hears of it at once, and only the record's turn waits (`hold`).
  */
-async function onDraft<T>(
+async function clearDraft(
   context: DraftFlowContext,
   root: DraftDescriptor,
   draft: Record<string, unknown>,
-  run: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    await discard(context, root, draft);
-    throw error;
-  }
+  { error, hold }: { error: unknown; hold: HoldTurn },
+): Promise<void> {
+  const cleared = discard(context, root, draft);
+  if (isODataError(error) && error.kind === "aborted") hold(cleared);
+  else await cleared;
 }
 
 /** A saved row, by its app key. */
@@ -339,19 +343,23 @@ async function inRootDraft(
   const node = written.kind === "node";
   const root = node ? draftDescriptor(context.model, written.root)! : written;
   const { request } = steps.editStep(root, rootKey, node ? root.draftMatch : etag, context);
-  return context.serialize(root.set, rootKey, request, async () => {
-    const draft = await edit(context, root, rootKey, request, written.set);
-    return onDraft(context, root, draft, async () => {
-      const { keys, own } = await step.send(draft).catch(async (error: unknown) => {
-        throw await stepFailure(context, error, step.row, written.set);
-      });
-      const activated = await activate(context, root, draft, written, keys).catch(
-        (error: unknown) => {
-          throw draftReplaced(error, written.set);
-        },
-      );
+  return context.serialize(root.set, rootKey, request, async (hold) => {
+    const draft = await edit(context, root, rootKey, request, { written: written.set, hold });
+    // The row whose draft the step under way addresses: Prepare and Activate the root's.
+    let at = step.row;
+    // What follows a successful Activate (reading its answer) is outside: the draft is gone then.
+    try {
+      const { keys, own } = await step.send(draft);
+      at = { descriptor: root, key: rootKey };
+      const activated = await activate(context, root, draft, written, keys);
       return { keys, answers: { own, root: activated } };
-    });
+    } catch (error) {
+      const failure = await stepFailure(context, error, at, written.set);
+      if (at.descriptor.kind === "node" || !isDraftLost(error)) {
+        await clearDraft(context, root, draft, { error, hold });
+      }
+      throw failure;
+    }
   });
 }
 
@@ -486,8 +494,12 @@ export async function draftCreate(
         `${descriptor.set}: the service created a draft and named no key of it; it is left to the service's clean-up`,
       );
     }
-    const activated = await onDraft(context, descriptor, draft, () =>
-      activate(context, descriptor, draft, descriptor),
+    const activated = await activate(context, descriptor, draft, descriptor).catch(
+      async (error: unknown) => {
+        // A new row has no turn to keep: no other save knows its key.
+        await clearDraft(context, descriptor, draft, { error, hold: () => undefined });
+        throw error;
+      },
     );
     const answers = { own: created, root: activated };
     return withDropped(saved(context, answers, descriptor, planned.target), planned.dropped);

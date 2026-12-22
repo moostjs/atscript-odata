@@ -21,7 +21,7 @@ POST  OrderSet(OrderId='4500000001',IsActiveEntity=false)/<ns>.Prepare
 POST  OrderSet(OrderId='4500000001',IsActiveEntity=false)/<ns>.Activate  the draft becomes the saved row
 ```
 
-If a step fails once the draft exists, the draft is discarded and you get that step's error. A save that is aborted or times out clears its draft too. When that happens before Edit is answered, the draft can be cleared on OData v4 only (on v2 just the answer names it), and not under [`draftLeftovers: "report"`](#own-drafts): there it stays until your next save discards it or the service removes it. The browser client and a [Moost server](./atscript-primer#moost) work the same way.
+If a step fails once the draft exists, the draft is discarded and you get that step's error. A save that is aborted or times out fails at once and clears its draft in the background; the next save of that record waits for it. When that happens before Edit is answered, the draft can be cleared on OData v4 only (on v2 just the answer names it), and not under [`draftLeftovers: "report"`](#own-drafts): there it stays until your next save discards it or the service removes it. The browser client and a [Moost server](./atscript-primer#moost) work the same way.
 
 ::: tip See it live
 Orders and their items are draft-enabled on the demo service. Save an [order](https://browser.demo.odata.atscript.dev/orders/1091) in the browser app with the network tab open: the save goes out as Edit, `PATCH`, Prepare and Activate. The app's code has no draft in it. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue).
@@ -78,7 +78,8 @@ Then this can happen:
 
 - **One of the two saves gets a `409` `CONFLICT`**: "Another save of this record replaced this one's draft. Check the record and save again." It can be the first or the second. If the service gave a reason of its own, it follows in the message ("The service answered: Supplier not found"): a service that refuses a save with a `404` looks the same from outside.
 - **Its changes may be stored all the same**, saved along with the other's. That's why the message says to check: a new child row you simply send again can end up there twice.
-- **Both can succeed**, and the record holds the changes of both.
+- **Both can fail**, and nothing is stored: a save that the service refuses, or one of a child row, clears the draft it was working on, and that can be the other save's by then.
+- **Both can succeed**, and the record holds the changes of both, or only the last one's where they changed the same field.
 
 A version token on a root helps when one save is done before the other starts its Edit: the late one is a `409` `VERSION_MISMATCH`.
 

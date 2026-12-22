@@ -98,6 +98,7 @@ export function fakeFlow(
   const sent: string[] = [];
   const requests: ODataRequest[] = [];
   const discardFailures: unknown[] = [];
+  const held: Promise<unknown>[] = [];
   const script = [...replies];
   const answer = async (request: ODataRequest): Promise<ODataResponse> => {
     sent.push(line(request));
@@ -112,7 +113,7 @@ export function fakeFlow(
     ctx: base.ctx,
     leftovers: leftoverStrategy(options.leftovers),
     onDiscardFailure: (error) => discardFailures.push(error),
-    serialize: (_root, _key, _first, run) => run(),
+    serialize: (_root, _key, _first, run) => run((work) => held.push(work)),
     send: async (request) => answer(request),
     sendDiscard: async (request) => answer(request),
   };

@@ -393,3 +393,46 @@ describe("the service engine over an OData v2 draft-enabled set (SADL)", () => {
     expect(created.key).toEqual({ VoyageID: "4500000001" });
   });
 });
+
+describe("a save aborted under way", () => {
+  /** A RAP service whose `slow` step and whose discard answer only when told to. */
+  function slowService(slow: string) {
+    const answer = rapService();
+    const log: string[] = [];
+    let release!: () => void;
+    const discarded = new Promise<void>((resolve) => (release = resolve));
+    const fetch = async (url: string, init: RequestInit): Promise<Response> => {
+      const step = decodeURIComponent(url).replace(/^.*\.(\w+)$/, "$1");
+      const name = /^\w+$/.test(step) ? step : init.method!;
+      log.push(name);
+      if (name === "HEAD") return new Response(null);
+      if (name === "Discard") await discarded;
+      else if (name === slow && !init.signal?.aborted && log.indexOf(name) === log.length - 1) {
+        await new Promise((_, reject) =>
+          init.signal?.addEventListener("abort", () => reject(init.signal!.reason)),
+        );
+      }
+      const resource = decodeURIComponent(url).replace(`${ROOT}/`, "");
+      return answer({ method: init.method!, resource, body: init.body } as Received);
+    };
+    return { log, release, service: engine(fetch as never) };
+  }
+
+  it.each(["Edit", "PATCH"])(
+    "rejects at once (in %s); the record's next save waits for the discard",
+    async (slow) => {
+      const { log, release, service } = slowService(slow);
+      const key = { ProjectUUID: PROJECT };
+      const call = new AbortController();
+      const first = service.update("Projects", key, { ProjectName: "A" }, { signal: call.signal });
+      const second = service.update("Projects", key, { ProjectName: "B" });
+      setTimeout(() => call.abort(), 5);
+      await expect(first).rejects.toMatchObject({ kind: "aborted" });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(log.at(-1)).toBe("Discard");
+      release();
+      await second;
+      expect(log.slice(-4)).toEqual(["Edit", "PATCH", "Prepare", "Activate"]);
+    },
+  );
+});

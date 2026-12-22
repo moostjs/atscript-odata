@@ -73,6 +73,15 @@ function ownText({ message, code }: ODataError): string | undefined {
 }
 
 /**
+ * Whether the answer to a step says that the draft is gone and nothing else. After a step on the
+ * root's draft a draft found there by the same key is another save's: it is not this one's to
+ * discard.
+ */
+export function isDraftLost(error: unknown): boolean {
+  return isODataError(error) && isDraftGone(error) && ownText(error) === undefined;
+}
+
+/**
  * The failure of a step after Edit: a draft that is gone ({@link isDraftGone}) is a conflict, not a
  * missing row. The write may be stored all the same: the other save can have activated it. What the
  * service said for itself follows in the message: the status alone does not tell whether it means the
