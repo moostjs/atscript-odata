@@ -164,6 +164,34 @@ describe("a Moost server's writes to a draft-enabled set", () => {
     ]);
   });
 
+  it("deletes a row of a scope with the same steps, once the active row is found in it", async () => {
+    const net = scriptedFetch(
+      ROOT,
+      xml(),
+      json({ value: [project(true)] }),
+      token(),
+      exists(),
+      administration(),
+      noContent(),
+      noContent(),
+    );
+    const { projects } = await live(net);
+    const scope = { ProjectName: "Lab" };
+    expect(await projects.deleteOne(PROJECT as never, { scope } as never)).toEqual({
+      deletedCount: 1,
+    });
+    const [read, ...steps] = sent(net);
+    expect(read).toContain("IsActiveEntity eq true");
+    expect(read).toContain("ProjectName eq 'Lab'");
+    expect(steps).toEqual([
+      "HEAD ",
+      `DELETE ${ACTIVE}`,
+      `GET ${ACTIVE}/DraftAdministrativeData`,
+      `POST ${DRAFT}/${NS}.Discard`,
+      `DELETE ${ACTIVE}`,
+    ]);
+  });
+
   it("answers an own draft as a conflict that says so under draftLeftovers: report", async () => {
     const net = scriptedFetch(
       ROOT,

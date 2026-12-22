@@ -27,8 +27,10 @@ import {
   describeEntitySet,
   dialectFor,
   describeField,
+  isNotFoundError,
   isODataQueryError,
   pageRead,
+  retryWhileChanged,
   rowsFailure,
   runOperation,
   sendEach,
@@ -63,6 +65,7 @@ import { resolveAlias, type AggregateFn, type ComparisonOp } from "@uniqu/core";
 import { ODataNotSupportedError, operationAnswer, toDbError } from "./errors";
 import { refusalIn } from "./refusals";
 import {
+  addressedBy,
   keepingKey,
   keyOf,
   readShapeOf,
@@ -745,19 +748,21 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   /**
-   * Deletes the entity addressed by `filter`, which has to be an equality on every key property.
-   * An entity the service does not have is not deleted (`deletedCount: 0`). Last-write-wins, as
-   * an update without a version token: the current ETag is read right before the delete, again
-   * when the entity changed in between (`retryWhileChanged`).
+   * Deletes the entity addressed by `filter`: an equality on every key property. An entity the
+   * service does not have is not deleted (`deletedCount: 0`). Last-write-wins, as an update
+   * without a version token: the current ETag is read right before the delete, again when the
+   * entity changed in between (`retryWhileChanged`). Further conditions beside the key (the row
+   * scope moost-db adds) have to hold for the entity: see {@link removeMatching}.
    */
   deleteOne(filter: FilterExpr): Promise<TDbDeleteResult> {
     return this.write("deleteOne", "delete", async (init, operation) => {
-      const key = this.keyFor(operation, filter);
-      const { matched } = await changeByKey(
-        (etag) => this.service.remove(this.entitySet.name, key, { ...init, etag }),
-        this.byKey(key, init),
-      );
-      return { deletedCount: matched ? 1 : 0 };
+      const addressed = addressedBy(filter, this.entitySet.key);
+      if (!addressed) throw this.notByKey(operation);
+      const { key, exact } = addressed;
+      const deleted = exact
+        ? await this.removeByKey(key, init)
+        : await this.removeMatching(filter, key, init);
+      return { deletedCount: deleted ? 1 : 0 };
     });
   }
 
@@ -816,10 +821,14 @@ export class ODataAdapter extends BaseDbAdapter {
 
   /** The key of a write by key; any other filter is refused (there is no write by query). */
   private keyFor(operation: string, filter: FilterExpr): Record<string, unknown> {
-    const { name, key: names } = this.entitySet;
-    const key = keyOf(filter, names);
+    const key = keyOf(filter, this.entitySet.key);
     if (key) return key;
-    throw new ODataNotSupportedError(
+    throw this.notByKey(operation);
+  }
+
+  private notByKey(operation: string): ODataNotSupportedError {
+    const { name, key: names } = this.entitySet;
+    return new ODataNotSupportedError(
       operation,
       name,
       `${operation} needs a filter that is exactly an equality on every key property of ` +
@@ -928,6 +937,44 @@ export class ODataAdapter extends BaseDbAdapter {
       ...(expected === undefined ? {} : { etag: expected }),
     });
     return { matchedCount: matched ? 1 : 0, modifiedCount: modified ? 1 : 0 };
+  }
+
+  /** Deletes an entity by its key; whether it was there. */
+  private async removeByKey(key: Record<string, unknown>, init: ODataSendInit): Promise<boolean> {
+    const { matched } = await changeByKey(
+      (etag) => this.service.remove(this.entitySet.name, key, { ...init, etag }),
+      this.byKey(key, init),
+    );
+    return matched;
+  }
+
+  /**
+   * Deletes the entity of `key` while it matches `filter` (the key and further conditions);
+   * whether it did. The entity is read by the filter and deleted with the ETag of that read, so it
+   * cannot stop matching in between: a change has both done again (`retryWhileChanged`). An
+   * entity that comes without an ETag is deleted by its key right after the read, which leaves
+   * that moment open.
+   */
+  private removeMatching(
+    filter: FilterExpr,
+    key: Record<string, unknown>,
+    init: ODataSendInit,
+  ): Promise<boolean> {
+    const { name: entitySet } = this.entitySet;
+    return retryWhileChanged(async () => {
+      // Whole, as every read for an ETag: a service may compute it from any property.
+      const { rows, etags } = await this.service.read({ entitySet, filter, top: 1 }, init);
+      if (rows.length === 0) return false;
+      const etag = etags?.[0];
+      if (etag === undefined) return this.removeByKey(key, init);
+      try {
+        await this.service.remove(entitySet, key, { ...init, etag });
+        return true;
+      } catch (error) {
+        if (isNotFoundError(error)) return false;
+        throw error;
+      }
+    });
   }
 
   /** Runs an operation with the call options of the current request, and maps what it throws. */

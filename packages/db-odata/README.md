@@ -294,8 +294,12 @@ Every write addresses one entity by its key, as OData writes it:
 | `updateMany`, `replaceMany`, `deleteMany` | refused (`ODataNotSupportedError`): there is no write by query         |
 
 - **By key only.** The table layer addresses a row by its primary key, which arrives as a filter;
-  a filter that is not exactly an equality on every key property is refused (a row scope added to
-  a delete, for instance). Writes by a filter are refused.
+  a filter that is not exactly an equality on every key property is refused. Writes by a filter are
+  refused.
+- **A delete under a row scope** (`deleteOne(id, { scope })`, as moost-db deletes under a
+  controller's `transformFilter`) reads the row by the key and the scope first: not there, nothing
+  is deleted; there, it is deleted with the ETag of that read as `If-Match`, so it cannot leave the
+  scope in between. Without an ETag that moment stays open.
 - **The inserted key** is the one the service reports (from the returned entity, else from the
   `Location` / `OData-EntityId` header), else the one the row carried. A key the service computes
   (`Core.Computed`, v2 `StoreGeneratedPattern="Identity"`, `sap:creatable="false"` with

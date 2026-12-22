@@ -70,47 +70,66 @@ function isKeyValue(value: unknown): boolean {
   );
 }
 
+/**
+ * Collects the equalities a filter demands of every row it matches; whether they are all it
+ * demands.
+ */
 function collectEqualities(filter: unknown, found: Map<string, unknown>): boolean {
   if (!isPlainObject(filter)) return false;
+  let only = true;
   for (const [name, value] of Object.entries(filter)) {
     if (value === undefined) continue;
-    if (name === "$and") {
-      if (!Array.isArray(value)) return false;
-      if (!value.every((member) => collectEqualities(member, found))) return false;
+    if (name === "$and" && Array.isArray(value)) {
+      for (const member of value) only = collectEqualities(member, found) && only;
       continue;
     }
-    if (name.startsWith("$")) return false;
     let operand: unknown = value;
     if (isPlainObject(value)) {
       const operators = Object.keys(value);
-      if (operators.length !== 1 || operators[0] !== "$eq") return false;
-      operand = value.$eq;
+      operand = operators.length === 1 && operators[0] === "$eq" ? value.$eq : undefined;
     }
-    if (!isKeyValue(operand)) return false;
-    if (found.has(name) && found.get(name) !== operand) return false;
-    found.set(name, operand);
+    const equality = !name.startsWith("$") && isKeyValue(operand);
+    if (!equality || (found.has(name) && found.get(name) !== operand)) only = false;
+    else found.set(name, operand);
   }
-  return true;
+  return only;
+}
+
+/** The entity a filter addresses. */
+export interface AddressedEntity {
+  key: Record<string, unknown>;
+  /** The filter is the key and nothing else; otherwise the entity has to meet the rest of it. */
+  exact: boolean;
+}
+
+/**
+ * The entity a filter addresses: every key property has an equality in it, among conditions that
+ * all have to hold (`{ K: v }`, `{ K: { $eq: v } }`, several keys in one object or spread over a
+ * `$and`). `undefined` for every other filter.
+ */
+export function addressedBy(
+  filter: FilterExpr | undefined,
+  keys: readonly string[],
+): AddressedEntity | undefined {
+  if (keys.length === 0) return undefined;
+  const found = new Map<string, unknown>();
+  const only = collectEqualities(filter, found);
+  if (!keys.every((name) => found.has(name))) return undefined;
+  const key = Object.fromEntries(keys.map((name) => [name, found.get(name)]));
+  return { key, exact: only && found.size === keys.length };
 }
 
 /**
  * The entity key a filter addresses, when the filter is exactly an equality on every key property
- * and nothing else: `{ K: v }`, `{ K: { $eq: v } }`, several keys in one object or spread over a
- * `$and`. This is how an id lookup of the table layer arrives. `undefined` for every other filter.
+ * and nothing else ({@link addressedBy}). This is how an id lookup of the table layer arrives.
+ * `undefined` for every other filter.
  */
 export function keyOf(
   filter: FilterExpr | undefined,
   keys: readonly string[],
 ): Record<string, unknown> | undefined {
-  if (keys.length === 0) return undefined;
-  const found = new Map<string, unknown>();
-  if (!collectEqualities(filter, found) || found.size !== keys.length) return undefined;
-  const key: Record<string, unknown> = {};
-  for (const name of keys) {
-    if (!found.has(name)) return undefined;
-    key[name] = found.get(name);
-  }
-  return key;
+  const addressed = addressedBy(filter, keys);
+  return addressed?.exact ? addressed.key : undefined;
 }
 
 const covers = (ancestor: string, path: string): boolean =>

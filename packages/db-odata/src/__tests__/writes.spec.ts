@@ -17,6 +17,7 @@ import {
   rejection,
   stack,
   text,
+  v2,
   v2Error,
   v2One,
   type RecordedCall,
@@ -806,6 +807,70 @@ describe("deleting an entity", () => {
 
     expect(await s.table("Shipper").deleteOne(9 as never)).toEqual({ deletedCount: 0 });
   });
+
+  describe("under a row scope, as moost-db passes the overlay of a controller", () => {
+    const scope = { Name: "Exotic" };
+    const supplier = (etag?: string): Response =>
+      v2([{ __metadata: etag ? { etag } : {}, ID: 1, Name: "Exotic", Concurrency: 3 }]);
+    const read = ["GET", "Suppliers?$top=1&$filter=(ID eq 1 and Name eq 'Exotic')"];
+    const remove = ["DELETE", "Suppliers(ID=1)"];
+    const lines = (s: ReturnType<typeof writes>) =>
+      sent(s).map(([method, url, etag]) =>
+        etag === undefined ? [method, url] : [method, url, etag],
+      );
+
+    it("reads the row by key and scope, and deletes it with the ETag of that read", async () => {
+      const s = writes("odata-v2.xml", DEMO_V2, [supplier('W/"3"'), noContent()]);
+      expect(await s.table("Supplier").deleteOne(1 as never, { scope } as never)).toEqual({
+        deletedCount: 1,
+      });
+      expect(lines(s)).toEqual([read, [...remove, 'W/"3"']]);
+    });
+
+    it("deletes nothing when no row of the key is in the scope", async () => {
+      const s = writes("odata-v2.xml", DEMO_V2, [v2([])]);
+      expect(await s.table("Supplier").deleteOne(1 as never, { scope } as never)).toEqual({
+        deletedCount: 0,
+      });
+      expect(lines(s)).toEqual([read]);
+    });
+
+    it("asks the scope again when the row changed in between, and leaves one that left it", async () => {
+      const changed = () => v2Error(412, "", "Precondition failed");
+      const s = writes("odata-v2.xml", DEMO_V2, [
+        supplier('W/"3"'),
+        changed(),
+        supplier('W/"4"'),
+        changed(),
+        v2([]),
+      ]);
+      expect(await s.table("Supplier").deleteOne(1 as never, { scope } as never)).toEqual({
+        deletedCount: 0,
+      });
+      expect(lines(s)).toEqual([read, [...remove, 'W/"3"'], read, [...remove, 'W/"4"'], read]);
+    });
+
+    it("deletes a row without an ETag by its key", async () => {
+      const s = writes("northwind-v2.xml", NORTHWIND, [
+        v2([{ ShipperID: 1, CompanyName: "Speedy" }]),
+        noContent(),
+      ]);
+      const opts = { scope: { CompanyName: "Speedy" } };
+      expect(await s.table("Shipper").deleteOne(1 as never, opts as never)).toEqual({
+        deletedCount: 1,
+      });
+      expect(lines(s)).toEqual([
+        ["GET", "Shippers?$top=1&$filter=(ShipperID eq 1 and CompanyName eq 'Speedy')"],
+        ["DELETE", "Shippers(ShipperID=1)"],
+      ]);
+    });
+
+    it("sends the plain delete for a scope that is the key again", async () => {
+      const s = writes("northwind-v2.xml", NORTHWIND, [noContent()]);
+      await s.table("Shipper").deleteOne(1 as never, { scope: { ShipperID: 1 } } as never);
+      expect(lines(s)).toEqual([["DELETE", "Shippers(ShipperID=1)"]]);
+    });
+  });
 });
 
 // Until the version-token contract exists upstream, a caller's ETag cannot travel through the
@@ -1411,9 +1476,7 @@ describe("what the service model does not allow", () => {
       ),
     ).toMatchObject(refusal("replaceOne", notByKey("replaceOne")));
     expect(
-      await rejection(() =>
-        adapter.deleteOne({ $and: [{ OrderID: 1, ProductID: 2 }, { Quantity: 3 }] }),
-      ),
+      await rejection(() => adapter.deleteOne({ $and: [{ OrderID: 1 }, { Quantity: 3 }] })),
     ).toMatchObject(refusal("deleteOne", notByKey("deleteOne")));
     expect(
       await rejection(() =>
