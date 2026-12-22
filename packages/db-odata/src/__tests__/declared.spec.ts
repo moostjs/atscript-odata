@@ -30,6 +30,9 @@ const COFFEE = {
   undeclared: "x",
 };
 
+/** An order item as the service answers it. */
+const item = (ID: number) => ({ ID, order_ID: 7, quantityKg: 2, unitPrice: 9, extra: "x" });
+
 const roastery = (...script: Reply[]) => stack(roasteryModel(), ROASTERY, script);
 
 /** A type written by hand over an entity set: some properties of the generated type. */
@@ -110,7 +113,6 @@ describe("a type with fewer properties than its entity set", () => {
 
 describe("a property marked @db.ignore", () => {
   it("is left out of related rows, also of a page of them the service sends separately", async () => {
-    const item = (ID: number) => ({ ID, order_ID: 7, quantityKg: 2, unitPrice: 9, extra: "x" });
     const s = roastery(
       v4([{ ID: 7, items: [item(1)], "items@odata.nextLink": "Orders(7)/items?$skiptoken=1" }]),
       v4([item(2)]),
