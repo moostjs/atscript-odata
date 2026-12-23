@@ -1,19 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.0.24 (2026-12-23)
 
-One rule for what a row holds, on every host: a row of the read itself is complete enough to show and save, a related row holds its key and the fields its `$select` names. Built and tested on Atscript 0.2.51, Atscript DB 0.1.240, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+One rule for what a `$select` returns, on both hosts. A row of the read itself is complete enough to show and save: with the fields you name come the key, the currency or unit of a named amount, and the version token `__etag`. A related row (`$with`) holds its key and the fields you name. The rule in the docs: [What a `$select` returns](https://odata.atscript.dev/guide/server#select). Built and tested on Atscript 0.2.51, Atscript DB 0.1.240, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
 
 ### Breaking (preview)
 
 - Peer dependencies: Atscript DB 0.1.240 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). The others stay.
-- `@atscript/odata`: the engine selects what a `ReadSpec` names, and the key. It no longer adds the currency or unit of an amount in `service.read`, `readOne`, `plan` and `url`, nor in `planRead` and `buildReadRequest`: name it in `select`. `readSpecFromUniquery` adds it for the rows of the query, not for those of a `$with` entry, when it has the `model`.
-- `@atscript/odata`: the option that switched this off is gone with it: `ReadRequestOptions` (`selectUnits`), `read` in the settings of a service and in the options of a call (`ODataCallInit`), the last parameter of `planRead`, `buildReadRequest` and `buildCountRequest`, and the second one of `service.plan` and `service.url`.
+- Browser client: an amount named in the `$select` of a `$with` entry comes without its currency or unit, as from a Moost server. **What to do:** where you show such an amount, name the currency next to it: `$with: [{ name: "coffee", controls: { $select: ["price", "currency_code"] } }]`. The rows of the read itself need no change.
+- `@atscript/odata`, only if you call the engine yourself (`service.read`, `readOne`, `plan`, `url`, `planRead`, `buildReadRequest`): it selects what `select` names, and the key. It no longer adds the currency or unit of an amount. **What to do:** name it, `select: ["price", "currency_code"]`. `readSpecFromUniquery` adds it for the rows of the query, not for those of a `$with` entry, when you pass it the `model`.
+- `@atscript/odata`: the option that switched this off is gone. **What to do:** delete `read: { selectUnits: … }` from the settings of a service and from the options of a call, also where `init` of a space, `call` of the browser client or `combineAuth` returns it. With it go the type `ReadRequestOptions`, the last parameter of `planRead`, `buildReadRequest` and `buildCountRequest`, and the second one of `service.plan` and `service.url`.
 
 ### Changed
 
-- Moost server: a row read with a `$select` that names fields carries the version token `__etag` too, unless the server hides it, as in the browser client. Saved as it was read, it is checked for conflicts: a second save of the same copy is a `409`. An update without the token stays unchecked. This comes with Atscript DB 0.1.240.
-- Browser client: an amount named in the `$select` of a `$with` entry comes without its currency or unit, as from a Moost server. Name the currency next to it.
+- Moost server: a row read with a `$select` that names fields carries the version token `__etag` too, unless the server hides it, as in the browser client. Saved as it was read, it is checked for conflicts: read it again before you save it a second time, or the second save is a `409` (in an array, a row that `matchedCount` leaves out). An update without the token stays unchecked. This comes with Atscript DB 0.1.240.
 - Browser client: a `$select` that leaves out the version token (`{ __etag: 0 }`) gets rows without it, as from a Moost server.
 
 ## 0.0.23 (2026-12-23)
