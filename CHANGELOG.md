@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.22 (2026-12-23)
+
+The two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and tested on Atscript 0.2.49, Atscript DB 0.1.236, Atscript UI 0.1.238, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16. The peer dependencies stay.
+
+### Changed
+
+- Browser client: a `$select` map that both includes and excludes fields (`{ Name: 1, Phone: 0 }`) is refused with `400` `INVALID_QUERY`, as on a Moost server. It read the included fields.
+- Browser client: an empty `$select` (`[]` or `{}`) reads every field, as on a Moost server. It read only the key.
+- `sum` or `avg` of a property that is no number is refused with `INVALID_QUERY` at `$select`, in the words of Atscript DB. It was `NOT_SUPPORTED` at the field.
+
+### Fixed
+
+- A `$having` on a property that is not in `$groupBy` says so; the message claimed that the type had no such property. Another member of a grouped complex value (`Address.Country` with `Address.City` grouped) went to the service and is refused. A `$sort` by such a property gets the same message.
+- A text pattern on a number says that OData cannot match one; a Moost server's message named an internal operator of Atscript DB.
+
 ## 0.0.21 (2026-12-22)
 
 A security fix. Built and tested on Atscript 0.2.48, Atscript DB 0.1.234, Atscript UI 0.1.236, uniqu 0.6.1, Moost 0.7.25 and Wooks 0.8.15.
