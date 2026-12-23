@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.0.23 (2026-12-23)
 
-Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+A Moost server no longer makes up a missing key on a replace, and a `$select` that leaves out a currency is followed. Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
 
 ### Breaking (preview)
 
@@ -14,9 +14,10 @@ Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, u
 
 ### Fixed
 
+- Moost server and table calls of `@atscript/db-odata`: a replace (`PUT`, `replaceOne`) that lacked its key could store a new entity. When the missing key, or the missing part of a composite key, was a GUID the service can generate (`@db.default.uuid`), the table layer made one up, sent the row under it and answered as if it had replaced a row; a service that creates on `PUT` then stored a new entity. It is refused now (over HTTP with `400`) and nothing is sent, as for every other key. The flaw is in Atscript DB up to 0.1.238, and upgrading `@atscript/db` to 0.1.239 closes it; this release requires that version. If you can't take this release yet, upgrade the Atscript DB packages: 0.0.22 accepts 0.1.239. The browser client was not affected.
 - Browser client: a view with a host field that reads the currency of an `Edm.Double` amount returned the amount without it. The model has no annotation for such an amount, which the view went by.
 - A `$select` of an object and a part of it (`["Address", "Address.City"]`) asks the service for the object only. A view with a host field that reads the object sent both too.
-- Moost server and table calls of `@atscript/db-odata`: a replace (`PUT`, `replaceOne`) that lacked its key could store a new entity. When the missing key, or the missing part of a composite key, was a GUID the service can generate (`@db.default.uuid`), the table layer made one up, sent the row under it and answered as if it had replaced a row; a service that creates on `PUT` then stored a new entity. It is refused now (over HTTP with `400`) and nothing is sent, as for every other key. The flaw is in Atscript DB up to 0.1.238, and upgrading `@atscript/db` to 0.1.239 closes it; this release requires that version. If you can't take this release yet, upgrade the Atscript DB packages: 0.0.22 accepts 0.1.239. The browser client was not affected.
+- Docs: a Moost server returns the version token `__etag` with a `$select` of named fields only when it names `__etag` too; the docs said every row carries it. **If you save rows read that way, add `__etag` to the `$select`**: without it a save overwrites what someone else changed since ([Version tokens](https://odata.atscript.dev/guide/writes#version-tokens)). The browser client always returns it.
 
 ## 0.0.22 (2026-12-23)
 
