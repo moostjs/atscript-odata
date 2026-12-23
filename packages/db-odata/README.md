@@ -271,8 +271,9 @@ await lineItems.aggregate({
   and comes back under yours.
 - **Refused before any request** (`ODataNotSupportedError` for `aggregate`, `400` over HTTP, the
   entry's `path` at the field or control): an entity set without `$apply` (every set on OData v2);
-  `sum` / `avg` of what is no number; a path through a navigation; `$search`. The table layer
-  refuses an amount aggregated without its currency (or unit) in `$groupBy`.
+  `count` of a field; a path through a navigation; `$search`. As `INVALID_QUERY`: `sum` / `avg` of
+  what is no number, a `$having` or `$sort` key that is neither a `$groupBy` field nor an alias, and
+  an amount aggregated without its currency (or unit) in `$groupBy`.
 - **Left to the service**: which properties it lets you group by or aggregate, and an amount
   compared in `$having` without its currency (RAP answers `400`, which reaches the caller as
   `INVALID_QUERY` with its message).

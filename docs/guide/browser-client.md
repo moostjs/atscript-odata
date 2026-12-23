@@ -70,6 +70,8 @@ const url = odata.urlOf(sales.Order); // "/odata/sales/OrderSet": what Atscript 
 const typed = odata<typeof sales.Order>(url); // the same client from a URL, typed by the argument
 ```
 
+A `$select` works as on a Moost server: it names the fields to read, or as a map the ones to leave out (`{ Status: 0 }`). An empty one reads every field, and a map that does both is refused with `ClientError` 400 `INVALID_QUERY`.
+
 `client(type)` and `urlOf(type)` throw for a type that is no entity set type (no `@db.table`), one of a service the factory does not register, and, once the service is connected, one of an entity set the live service does not have. `urlOf(service, entitySet, valueHelpService?)` still answers a URL by name, or `undefined`. What the compiler checks in these calls, and what it does not: [Type Safety](./type-safety).
 
 The second type argument is the write model, as in db-client's [`Client<T, W>`](https://db.atscript.dev/http/client#write-model): `client<T, W>(type)` types the reads by `T` and `insert`, `update`, `replace` and `remove` by `W`, which defaults to db-client's `WriteOf<T>`: the entity set's type for a [`@db.view.writable`](./annotations#db-view-writable) view, whose writes go to its entity set (see [Typed writes](#reads-and-writes-through-a-view)), the type itself for any other. You rarely pass it.

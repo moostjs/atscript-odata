@@ -2222,12 +2222,12 @@ interface AggregateColumn {
 }
 ```
 
-| Export                      | Does                                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| `aggregateSpecFromUniquery` | Converts db-client's `aggregate()` query into an `AggregateSpec`.                         |
-| `planAggregate`             | The `$apply` request and how its rows decode; refuses with `UNSUPPORTED_AGGREGATE`.       |
-| `readAggregateRow`          | Decodes one row of the answer under the caller's aliases.                                 |
-| `emptyAggregateRow`         | The one row an ungrouped read answers over no matching row (counts `0`, the rest `null`). |
+| Export                      | Does                                                                                                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aggregateSpecFromUniquery` | Converts db-client's `aggregate()` query into an `AggregateSpec`.                                                                                                                                                           |
+| `planAggregate`             | The `$apply` request and how its rows decode; refuses with `UNSUPPORTED_AGGREGATE` what the set cannot answer, with `INVALID_VALUE` a `sum` / `avg` of what is no number and a `$having` or `$sort` key outside the groups. |
+| `readAggregateRow`          | Decodes one row of the answer under the caller's aliases.                                                                                                                                                                   |
+| `emptyAggregateRow`         | The one row an ungrouped read answers over no matching row (counts `0`, the rest `null`).                                                                                                                                   |
 
 ### Write planning
 

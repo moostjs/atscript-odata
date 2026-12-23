@@ -88,13 +88,18 @@ SAP services answer `$count` and `countdistinct` inside `$apply` with `501`, so 
 On both hosts (browser: `ClientError` 400 `NOT_SUPPORTED`; server: `400` `NOT_SUPPORTED`), the error entry's `path` naming the field or control:
 
 - a set without `$apply`, and every set on OData v2;
-- `sum` or `avg` of what is no number, and `count` of a field;
+- `count` of a field;
 - an amount or quantity aggregated without its currency or unit in `$groupBy`;
 - a path through a navigation, a collection or a structured value;
 - `$search` in a grouped read;
 - calendar buckets, expressions, `first` / `last`, conditional aggregates, field lists and two-level aggregates.
 
-The browser client also refuses a plain `$select` field that is not in `$groupBy` (`INVALID_VALUE`).
+As `400` `INVALID_QUERY`, on both hosts too:
+
+- `sum` or `avg` of what is no number (a text, a boolean, a date), with the entry at `$select`;
+- a plain `$select` field that is not in `$groupBy`;
+- a `$having` or `$sort` key that is neither a `$groupBy` field nor an aggregate's alias, with the entry at the key;
+- a text pattern (`$regex`) in `$having` on a number.
 
 ## Left to the service
 

@@ -254,12 +254,12 @@ groups, as moost-db does. The metadata lists the functions in `aggregateFns` (`s
 takes `groupBy`. A set without `$apply` (every set on OData v2) lists none.
 
 Refused with `ClientError` 400, code `NOT_SUPPORTED`, before any call: a set without `$apply`; an
-amount or quantity aggregated without its currency or unit in `$groupBy`; `sum` / `avg` of what is
-no number; `count` of a field; calendar buckets, expressions, `first` / `last`, conditions, field
-lists, two-level aggregates and `$search`. The entry's `path` names the field or control. A plain
-`$select` field that is not in `$groupBy` is `INVALID_VALUE`. What only the service knows (which
-properties it groups by or aggregates, an amount compared in `$having` without its currency) it
-answers itself.
+amount or quantity aggregated without its currency or unit in `$groupBy`; `count` of a field;
+calendar buckets, expressions, `first` / `last`, conditions, field lists, two-level aggregates and
+`$search`. The entry's `path` names the field or control. Code `INVALID_QUERY`: `sum` / `avg` of
+what is no number, a plain `$select` field that is not in `$groupBy`, and a `$having` or `$sort` key
+that is neither a `$groupBy` field nor an alias. What only the service knows (which properties it
+groups by or aggregates, an amount compared in `$having` without its currency) it answers itself.
 
 ## Writes
 

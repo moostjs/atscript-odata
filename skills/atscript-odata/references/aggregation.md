@@ -57,13 +57,15 @@ Check `aggregateFns` in `meta()` / `/meta` before offering a function.
 Browser `ClientError` 400 `NOT_SUPPORTED`; server `400` `NOT_SUPPORTED`; entry `path` names the field/control:
 
 - set without `$apply`; any v2 set;
-- `sum`/`avg` of a non-number; `count` of a field;
+- `count` of a field;
 - an amount/quantity aggregated without its currency/unit in `$groupBy`;
 - paths through navigations, collections or structured values;
 - `$search` in a grouped read;
 - calendar buckets, expressions, `first`/`last`, conditional aggregates, field lists, two-level aggregates.
 
-Browser also refuses a plain `$select` field not in `$groupBy` (`INVALID_VALUE`). Left to the service (its `400` reaches the caller, `INVALID_QUERY` on the server): which properties may be grouped/aggregated, amounts compared in `$having` without currency.
+Also refused on both hosts, `400` `INVALID_QUERY`: `sum`/`avg` of a non-number (entry at `$select`); a plain `$select` field not in `$groupBy`; a `$having`/`$sort` key that is neither a `$groupBy` field nor an alias (entry at the key); `$regex` in `$having` on a number.
+
+Left to the service (its `400` reaches the caller, `INVALID_QUERY` on the server): which properties may be grouped/aggregated, amounts compared in `$having` without currency.
 
 ## Key imports
 
