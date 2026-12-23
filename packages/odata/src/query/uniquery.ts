@@ -21,7 +21,10 @@ export interface ReadSpecOptions {
 }
 
 type Controls = UniqueryControls & Record<string, unknown>;
-type Level = Pick<ReadSpec, "filter" | "select" | "orderBy" | "skip" | "top" | "count" | "expand">;
+type Level = Pick<
+  ReadSpec,
+  "filter" | "select" | "selectUnits" | "orderBy" | "skip" | "top" | "count" | "expand"
+>;
 
 const READ_CONTROLS = new Set([
   "$select",
@@ -121,21 +124,19 @@ function selectOf(
   at: string,
   members: StructuredMembers | undefined,
   model: ServiceModel | undefined,
-): string[] {
+): Pick<Level, "select" | "selectUnits"> {
   if (Array.isArray(select)) {
-    return select.map((entry) => {
-      if (typeof entry !== "string") {
-        throw unsupported("$select", at, "computed columns (aggregates, buckets) are not a read");
-      }
-      return entry;
-    });
+    if (select.some((entry) => typeof entry !== "string")) {
+      throw unsupported("$select", at, "computed columns (aggregates, buckets) are not a read");
+    }
+    return { select: [...(select as string[])] };
   }
   if (select === null || typeof select !== "object") {
     throw unsupported("$select", at, "expected a list of fields or an inclusion map");
   }
   const entries = Object.entries(select as Record<string, unknown>);
   const included = entries.filter(([, flag]) => flag === 1 || flag === true).map(([name]) => name);
-  if (included.length > 0 || entries.length === 0) return included;
+  if (included.length > 0 || entries.length === 0) return { select: included };
   if (!members || !model) {
     throw unsupported(
       "$select",
@@ -144,7 +145,7 @@ function selectOf(
     );
   }
   const excluded = entries.map(([name]) => name);
-  return remainingOf(members, excluded, at, model);
+  return { select: remainingOf(members, excluded, at, model), selectUnits: false };
 }
 
 function levelOf(
@@ -174,7 +175,7 @@ function levelOf(
   const members =
     typeName && options.model ? structuredMembers(typeName, "entity", options.model) : undefined;
   if (controls.$select !== undefined) {
-    level.select = selectOf(controls.$select, at, members, options.model);
+    Object.assign(level, selectOf(controls.$select, at, members, options.model));
   }
   const orderBy = orderByOf(controls.$sort);
   if (orderBy) level.orderBy = orderBy;

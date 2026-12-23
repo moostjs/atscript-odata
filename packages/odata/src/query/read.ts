@@ -88,7 +88,7 @@ export function pageSize(value: number | undefined, option: "$top" | "$skip"): n
  */
 function selectList(
   scope: Scope,
-  select: string[] | undefined,
+  { select, selectUnits }: Pick<ReadSpec, "select" | "selectUnits">,
   env: QueryEnv,
 ): string[] | undefined {
   if (!select) return undefined;
@@ -108,7 +108,7 @@ function selectList(
       continue;
     }
     paths.add(resolved.odata);
-    const unit = env.selectUnits ? resolved.property?.unit : undefined;
+    const unit = env.selectUnits && selectUnits !== false ? resolved.property?.unit : undefined;
     if (!unit) continue;
     try {
       const unitPath = resolvePath(resolved.parent, unit.path.replace(/\//g, "."), env);
@@ -220,7 +220,7 @@ function renderV4Expand(node: ExpandNode, env: QueryEnv): string {
   const { spec, resourceScope: scope } = node;
   const options: string[] = [];
   if (node.filter !== undefined) options.push(`$filter=${node.filter}`);
-  const select = selectList(scope, spec.select, env);
+  const select = selectList(scope, spec, env);
   if (select) options.push(`$select=${select.join(",")}`);
   const top = pageSize(spec.top, "$top");
   if (top !== undefined) options.push(`$top=${top}`);
@@ -263,7 +263,7 @@ const hasSelect = (nodes: ExpandNode[]): boolean =>
  */
 function v2ExpandSelects(nodes: ExpandNode[], env: QueryEnv): string[] {
   return nodes.flatMap((node) => {
-    const selected = selectList(node.pathScope, node.spec.select, env);
+    const selected = selectList(node.pathScope, node.spec, env);
     const paths = selected
       ? selected.map((path) => `${node.path}/${path}`)
       : [node.children.length > 0 ? `${node.path}/*` : node.path];
@@ -413,7 +413,7 @@ export function planRead(
     ? v2ExpandPaths(expands).join(",")
     : expands.map((node) => renderV4Expand(node, env)).join(",");
 
-  let select = selectList(scope, spec.select, env);
+  let select = selectList(scope, spec, env);
   if (v2 && (select || hasSelect(expands))) {
     select = [...new Set([...(select ?? ["*"]), ...v2ExpandSelects(expands, env)])];
   }

@@ -5,6 +5,7 @@ import { buildReadRequest, readSpecFromUniquery } from "../../query";
 import type { ServiceModel } from "../../edm/model";
 import {
   featuresV4,
+  gatewayV2,
   model as fixture,
   northwindV2,
   northwindV4,
@@ -81,7 +82,11 @@ describe("readSpecFromUniquery", () => {
       controls: { $with: [{ name: "Category", controls: { $select: { Picture: 0 } } }] },
     };
     expect(readSpecFromUniquery("Products", nested, { model: northwindV4() }).expand).toEqual([
-      { navigation: "Category", select: ["CategoryID", "CategoryName", "Description"] },
+      {
+        navigation: "Category",
+        select: ["CategoryID", "CategoryName", "Description"],
+        selectUnits: false,
+      },
     ]);
   });
 
@@ -96,6 +101,28 @@ describe("readSpecFromUniquery", () => {
     expect(urlOf(buildReadRequest({ entitySet: "Orders", select }, shop, SAP_V4))).toContain(
       "shipTo/postalCode",
     );
+  });
+
+  it("asks for no currency or unit an exclusion leaves out, at every level", () => {
+    const select = (service: ServiceModel, ctx: typeof SAP_V2, set: string, query: Uniquery) =>
+      urlOf(buildReadRequest(readSpecFromUniquery(set, query, { model: service }), service, ctx));
+    const $select = { currency: 0, uom: 0, "price.currency": 0 };
+    const shop = featuresV4();
+    const $with = [{ name: "Order", controls: { $select: { Currency: 0 } } }];
+    const gateway = select(gatewayV2(), SAP_V2, "OrderSet", {
+      controls: { $with: [{ name: "Items", controls: { $with } }] },
+    } as Uniquery);
+    expect(gateway).toContain("Items/Order/NetAmount");
+    expect(gateway).not.toContain("Currency");
+    for (const url of [
+      select(shop, SAP_V4, "Orders", { controls: { $select } } as Uniquery),
+      select(shop, SAP_V4, "Customers", {
+        controls: { $with: [{ name: "orders", controls: { $select } }] },
+      } as Uniquery),
+    ]) {
+      expect(url).toMatch(/price\/amount.*quantity.*total/);
+      expect(url).not.toMatch(/currency|uom/);
+    }
   });
 
   it("refuses an exclusion the service has no words for, and an unknown name", () => {

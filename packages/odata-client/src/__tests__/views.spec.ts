@@ -714,6 +714,8 @@ describe("a view's rows and those of its entity set", () => {
     currency: "EUR",
     weight: "2.50",
     weightUnit: "KG",
+    fee: 1.5,
+    feeCurrency: "GBP",
     price: { amount: "5.00", currency: "USD", note: "net" },
   };
   const SCHEMA = `<ComplexType Name="Price">${amount("amount", "ISOCurrency", "currency")}${code("currency", "currency-code")}<Property Name="note" Type="Edm.String"/></ComplexType>
@@ -721,6 +723,7 @@ describe("a view's rows and those of its entity set", () => {
       <Property Name="ID" Type="Edm.Int32" Nullable="false"/><Property Name="name" Type="Edm.String"/>
       ${amount("total", "ISOCurrency", "currency")}${code("currency", "currency-code")}
       ${amount("weight", "Unit", "weightUnit")}${code("weightUnit", "unit-of-measure")}
+      ${amount("fee", "ISOCurrency", "feeCurrency").replace("Edm.Decimal", "Edm.Double")}${code("feeCurrency", "currency-code")}
       <Property Name="price" Type="s.Price"/></EntityType>
     <EntityContainer Name="C"><EntitySet Name="Orders" EntityType="s.Order"/></EntityContainer>`;
   const SAP = 'xmlns:sap="http://www.sap.com/Protocols/SAPData"';
@@ -769,32 +772,37 @@ describe("a view's rows and those of its entity set", () => {
   }
 
   const INPUTS = [
-    ["currency", "weightUnit", "price.currency"],
+    ["currency", "weightUnit", "feeCurrency", "price.currency"],
     ["price"],
     ["total", "price.amount"],
   ];
-  const { ID, name, total, currency, weight, weightUnit, price } = ROW;
+  const { ID, name, total, currency, weight, weightUnit, fee, feeCurrency, price } = ROW;
   const { note, ...paid } = price;
+  const without = (...names: string[]) =>
+    Object.fromEntries(Object.entries(ROW).filter(([field]) => !names.includes(field)));
   const cases: [string, unknown, object, versions?: ("v2" | "v4")[]][] = [
     ["an amount", ["total"], { ID, total, currency }],
     ["an amount, in a map", { total: 1 }, { ID, total, currency }],
     ["a quantity", ["weight"], { ID, weight, weightUnit }],
+    // Its type takes no annotation (`@db.amount.currency.ref` needs a decimal).
+    ["an amount in a float", ["fee"], { ID, fee, feeCurrency }],
     ["an amount in an object", ["price.amount"], { ID, price: paid }, ["v4"]],
     ["an amount in an object, in a map", { "price.amount": 1 }, { ID, price: paid }, ["v4"]],
     ["another member of the object", ["price.note"], { ID, price: { note } }, ["v4"]],
     // OData v2 selects an object as a whole only.
     ["a member of an object", ["price.amount"], { ID, price }, ["v2"]],
     ["an object", ["price"], { ID, price }],
+    ["an object and a part of it", ["price.note", "price"], { ID, price }],
     ["no amount", ["name"], { ID, name }],
-    // The engine reads the currency of an amount the exclusion leaves in.
-    ["all but the currency", { currency: 0 }, ROW],
-    ["all but the unit", { weightUnit: 0 }, ROW],
-    ["all but the currency in the object", { "price.currency": 0 }, ROW, ["v4"]],
+    ["all but the currency", { currency: 0 }, without("currency")],
+    ["all but the unit", { weightUnit: 0 }, without("weightUnit")],
     [
-      "all but an amount and its currency",
-      { total: 0, currency: 0 },
-      { ID, name, weight, weightUnit, price },
+      "all but the currency in the object",
+      { "price.currency": 0 },
+      { ...ROW, price: { amount: price.amount, note } },
+      ["v4"],
     ],
+    ["all but an amount and its currency", { total: 0, currency: 0 }, without("total", "currency")],
     [
       "all but an amount in an object and its currency",
       { "price.amount": 0, "price.currency": 0 },

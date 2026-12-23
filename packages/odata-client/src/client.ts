@@ -19,6 +19,7 @@ import {
   formatKey,
   keyProperties,
   ODataQueryError,
+  planRead,
   readSpecFromUniquery,
   describeEntitySet,
   metadataDigest,
@@ -1282,8 +1283,14 @@ class ODataEntityClient implements ClientLike<
     const { view } = this;
     if (!view || view.hosts.size === 0) return { query, finish: async (rows) => rows };
     const { $select, ...controls } = (query?.controls ?? {}) as Controls;
-    const wholeObjects = this.service.model.version === "v2";
-    const read = hostRead(view, this.type, $select, this.describe().key, wholeObjects);
+    const { model, context } = this.service;
+    const askedFor = (paths: readonly string[]) => {
+      const select = paths.filter((path) => path !== this.token);
+      const { request } = planRead({ entitySet: this.entitySet, select }, model, context);
+      const sent = request.query!.find(([name]) => name === "$select")![1];
+      return sent.split(",").map((path) => path.replaceAll("/", "."));
+    };
+    const read = hostRead(view, this.type, $select, this.describe().key, askedFor);
     if (read.select !== undefined) controls.$select = read.select;
     return { query: { ...query, controls } as Uniquery, finish: read.finish };
   }

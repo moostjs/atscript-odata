@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- Browser client: a `$select` that leaves out a currency or unit (`{ currency: 0 }`) gets rows without it, as on a Moost server, at the top level, inside an object and in `$with`. It came back with the amount. A `$select` that names the amount still brings its currency.
+
 ### Fixed
 
+- Browser client: a view with a host field that reads the currency of an `Edm.Double` amount returned the amount without it. The model has no annotation for such an amount, which the view went by.
 - A `$select` of an object and a part of it (`["Address", "Address.City"]`) asks the service for the object only. A view with a host field that reads the object sent both too.
 
 ## 0.0.22 (2026-12-23)
