@@ -118,10 +118,7 @@ describe("$with as $expand in the read of the rows", () => {
     expect(rows).toEqual([
       {
         CustomerID: "ALFKI",
-        Orders: [
-          { OrderID: 10643, CustomerID: "ALFKI" },
-          { OrderID: 10692, CustomerID: "ALFKI" },
-        ],
+        Orders: [{ CustomerID: "ALFKI" }, { CustomerID: "ALFKI" }],
       },
     ]);
   });
@@ -163,7 +160,7 @@ describe("$with as $expand in the read of the rows", () => {
     });
   });
 
-  it("selects in the expansion and cuts the related rows back to their selection and key", async () => {
+  it("selects in the expansion and cuts the related rows back to their selection", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, [
       v2([
         {
@@ -184,21 +181,20 @@ describe("$with as $expand in the read of the rows", () => {
       ),
     );
 
-    // The foreign key is not needed: the service joins the rows. Keys are always selected; a
-    // related row keeps its key, as atscript-db's relation loader keeps it on other
-    // adapters, the row's own one is cut as the selection says.
+    // The foreign key is not needed: the service joins the rows. Keys are always asked
+    // for; the rows, the related ones too, hold what is selected.
     expect(net.urls()).toEqual([
       "Orders?$select=ShipName,OrderID,Customer/CompanyName,Customer/CustomerID&$expand=Customer",
     ]);
     expect(rows).toEqual([
       {
         ShipName: "Vins",
-        Customer: { CompanyName: "Vins et alcools Chevalier", CustomerID: "VINET" },
+        Customer: { CompanyName: "Vins et alcools Chevalier" },
       },
     ]);
   });
 
-  it("keeps the key of related rows at every depth, whatever they select", async () => {
+  it("cuts related rows back to what they select at every depth", async () => {
     const { table } = stack("northwind-v2.xml", NORTHWIND, [
       v2([
         {
@@ -236,19 +232,11 @@ describe("$with as $expand in the read of the rows", () => {
       ),
     );
 
-    // As the service sends them and the browser client hands them on: the composite key of the
-    // detail, the key of its product. The row of the read itself is cut to its selection.
+    // The composite key of the detail and the key of its product are selected by no one.
     expect(rows).toEqual([
       {
         ShipName: "Vins",
-        Order_Details: [
-          {
-            Quantity: 12,
-            OrderID: 10248,
-            ProductID: 11,
-            Product: { ProductName: "Queso", ProductID: 11 },
-          },
-        ],
+        Order_Details: [{ Quantity: 12, Product: { ProductName: "Queso" } }],
       },
     ]);
   });
@@ -314,7 +302,7 @@ describe("$with as $expand in the read of the rows", () => {
     expect(net.urls()).toEqual([
       "OrderItemSet?$select=ItemNo,OrderId,Order/Country,Order/OrderId&$expand=Order",
     ]);
-    expect(rows).toEqual([{ ItemNo: "10", Order: { Country: "NL", OrderId: "1" } }]);
+    expect(rows).toEqual([{ ItemNo: "10", Order: { Country: "NL" } }]);
   });
 
   it("sends the filter and selection of a relation inside its v4 expansion", async () => {
@@ -338,7 +326,7 @@ describe("$with as $expand in the read of the rows", () => {
     expect(net.urls()).toEqual([
       "Orders?$filter=status eq 'A'&$select=number,id&$expand=customer($filter=name eq 'Acme';$select=name,id)",
     ]);
-    expect(rows).toEqual([{ number: "1", customer: { name: "Acme", id: CUSTOMER } }]);
+    expect(rows).toEqual([{ number: "1", customer: { name: "Acme" } }]);
   });
 
   it("fails a read whose answer lacks a relation it asked for", async () => {
@@ -422,8 +410,7 @@ describe("@db.rel.store: navigations the service declares no foreign key for", (
         Orders: [
           {
             ShipCountry: "Germany",
-            OrderID: 10643,
-            Order_Details: [{ Quantity: 15, OrderID: 10643, ProductID: 28 }],
+            Order_Details: [{ Quantity: 15 }],
           },
         ],
       },
@@ -477,7 +464,7 @@ describe("@db.rel.store: navigations the service declares no foreign key for", (
     );
 
     expect(net.urls()).toEqual(["Customers?$select=name,id&$expand=orders($select=number,id)"]);
-    expect(rows).toEqual([{ name: "Acme", orders: [{ number: "1", id: ORDER }] }]);
+    expect(rows).toEqual([{ name: "Acme", orders: [{ number: "1" }] }]);
   });
 
   it("are never written: the table layer refuses a value in one before any request", async () => {
@@ -536,7 +523,7 @@ describe("a relation whose filter can never match", () => {
     expect(row).toEqual({
       OrderID: 10248,
       Customer: null,
-      Employee: { LastName: "Buchanan", EmployeeID: 5 },
+      Employee: { LastName: "Buchanan" },
     });
   });
 

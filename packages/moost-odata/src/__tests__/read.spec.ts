@@ -383,10 +383,8 @@ describe("reads through the REST controllers", () => {
     );
     const meta = await server.client("/sap/Customers").meta();
 
-    // The related rows are cut back to their selection and their key.
-    expect(answer.body).toEqual([
-      { CustomerID: "ALFKI", Orders: [{ ShipCountry: "Germany", OrderID: 10643 }] },
-    ]);
+    // The related rows are cut back to their selection.
+    expect(answer.body).toEqual([{ CustomerID: "ALFKI", Orders: [{ ShipCountry: "Germany" }] }]);
     expect(service.net.paths()).toEqual([
       "Customers?$top=1000&$select=CustomerID&$expand=Orders($filter=ShipCountry eq 'Germany';$select=ShipCountry,OrderID)",
     ]);

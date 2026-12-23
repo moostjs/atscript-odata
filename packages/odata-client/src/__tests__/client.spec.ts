@@ -292,9 +292,7 @@ describe("query", () => {
         $limit: 1,
       },
     });
-    expect(rows).toEqual([
-      { CustomerID: "ALFKI", Orders: [{ OrderID: 10643, ShipCountry: "Germany" }] },
-    ]);
+    expect(rows).toEqual([{ CustomerID: "ALFKI", Orders: [{ ShipCountry: "Germany" }] }]);
     expect(fixture.net.urls()).toEqual([
       `${NORTHWIND_V4}/Customers?$top=1&$select=CustomerID` +
         "&$expand=Orders($filter=ShipCountry eq 'Germany';$select=ShipCountry,OrderID)",
@@ -331,7 +329,7 @@ describe("query", () => {
     expect(order).toEqual({
       OrderID: 10248,
       Customer: null,
-      Employee: { EmployeeID: 5, LastName: "Buchanan" },
+      Employee: { LastName: "Buchanan" },
     });
     // The relation is left out of the request; nothing like `$filter=false` is sent.
     expect(fixture.net.urls()).toEqual([

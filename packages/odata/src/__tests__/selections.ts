@@ -46,7 +46,8 @@ const ofItem = (row: Row): Row => ({ ID: 7, quantityKg: 2, __etag: "i", coffee: 
 
 /**
  * What the rows of a read hold, in the browser client and from a Moost server alike: a row of the
- * read itself is complete enough to show and save, a related row holds what its entry names.
+ * read itself is complete enough to show and save, a related row holds what its entry names and
+ * nothing the service sends unasked.
  */
 export const SELECTIONS: Record<string, Selection> = {
   "no $select": { set: "Coffees", controls: {}, row: { ...stored, __etag } },
@@ -87,7 +88,17 @@ export const SELECTIONS: Record<string, Selection> = {
   "an amount of a related row": {
     set: "OrderItems",
     controls: related({ $select: ["price"] }),
+    row: ofItem({ price }),
+  },
+  "a related row's key, named": {
+    set: "OrderItems",
+    controls: related({ $select: ["ID", "price"] }),
     row: ofItem({ ID, price }),
+  },
+  "all but the key of a related row": {
+    set: "OrderItems",
+    controls: related({ $select: { ID: 0 } }),
+    row: ofItem({ name, price, currency_code }),
   },
   "all but the currency of a related row": {
     set: "OrderItems",

@@ -1,11 +1,5 @@
 import { isPlainObject, type DbQuery, type FilterExpr, type UniquSelect } from "@atscript/db";
-import {
-  keepDeclared,
-  type DeclaredFields,
-  type ExpandSpec,
-  type OrderBySpec,
-  type ReadSpec,
-} from "@atscript/odata";
+import type { DeclaredFields, ExpandSpec, OrderBySpec, ReadSpec, RowShape } from "@atscript/odata";
 
 /** What the adapter knows about its table when it translates a query. */
 export interface ReadContext {
@@ -28,27 +22,10 @@ export interface ReadContext {
   token?: string;
 }
 
-/** A `DbQuery` as a read of the OData service. */
-export interface ReadShape {
+/** A `DbQuery` as a read of the OData service, and what its rows hold. */
+export interface ReadShape extends RowShape {
   spec: ReadSpec;
-  /** What the table's type declares, which every row is cut back to, whatever was selected. */
-  declared: DeclaredFields;
-  /**
-   * The paths the query selects, each split into segments; absent when it selects everything.
-   * The service returns more than was asked for (the key always, a complex value as a whole on
-   * v2), so rows are cut back to these paths.
-   */
-  projection?: string[][];
-  /**
-   * The paths an exclusion `$select` leaves out of the items of a collection of complex values,
-   * split into segments: the service sends a collection as a whole only.
-   */
-  omitted?: string[][];
-  /**
-   * The relations of `$with`, read in the same request as expansions: each with the shape of
-   * its own table's read, which its related rows are cut back to (keeping their key, see
-   * {@link keepingKey}).
-   */
+  /** The relations of `$with`, read in the same request as expansions. */
   relations?: RelationShape[];
 }
 
@@ -151,7 +128,7 @@ const isOn = (flag: unknown): boolean => flag === 1 || flag === true;
 /**
  * Reads a `$select`, with no path listed under a selected parent. The service sends a collection
  * of complex values as a whole only: a path into one asks for the collection, and its items are
- * cut after the read ({@link shapeRows}).
+ * cut after the read (`shapeRows` of `@atscript/odata`).
  */
 function selectionOf(select: UniquSelect, leaves: readonly string[]): Selection | undefined {
   const projection = select.asProjection;
@@ -231,23 +208,6 @@ export function readShapeOf(query: DbQuery, context: ReadContext): ReadShape {
   return shape;
 }
 
-/**
- * `shape` of a related table's read, whose rows keep the table's key: a selection of the relation
- * is widened with the key properties it leaves out, as atscript-db's relation loader keeps the key
- * of a related row it joins by, and as the service sends it (the browser client hands the rows on
- * as they come).
- */
-export function keepingKey(shape: ReadShape, key: readonly string[]): ReadShape {
-  const { projection } = shape;
-  if (!projection) return shape;
-  for (const name of key) {
-    if (!projection.some((segments) => segments.length === 1 && segments[0] === name)) {
-      projection.push([name]);
-    }
-  }
-  return shape;
-}
-
 /** The expansion of a relation: the parts of its table's read an expansion takes. */
 function expansionOf({ nav, shape }: RelationShape): ExpandSpec {
   const { filter, select, orderBy, expand } = shape.spec;
@@ -262,100 +222,11 @@ function expansionOf({ nav, shape }: RelationShape): ExpandSpec {
 /**
  * `shape` with the relations of `$with` as expansions of its request (`$expand`): the filter,
  * selection, sort and nested relations of each go with it. The table layer never pages a
- * relation of this adapter. The navigations join the projection, so a `$select` of the read does
- * not cut them away.
+ * relation of this adapter.
  */
 export function withRelations(shape: ReadShape, relations: RelationShape[]): ReadShape {
   if (relations.length === 0) return shape;
   shape.relations = relations;
   shape.spec.expand = relations.map(expansionOf);
-  if (shape.projection) {
-    for (const { nav } of relations) shape.projection.push([nav]);
-  }
   return shape;
-}
-
-/**
- * Copies the value at a path, through nested objects and the items of collections: called for
- * several paths, it merges them, item by item.
- */
-function copyPath(
-  from: Record<string, unknown>,
-  to: Record<string, unknown>,
-  segments: string[],
-  depth: number,
-): void {
-  const name = segments[depth]!;
-  if (!Object.hasOwn(from, name)) return;
-  const value = from[name];
-  if (depth < segments.length - 1 && Array.isArray(value)) {
-    const known = to[name];
-    const items = Array.isArray(known)
-      ? known
-      : value.map((item) => (isPlainObject(item) ? {} : item));
-    to[name] = items;
-    for (const [i, item] of value.entries()) {
-      if (isPlainObject(item)) copyPath(item, items[i], segments, depth + 1);
-    }
-    return;
-  }
-  if (depth === segments.length - 1 || !isPlainObject(value)) {
-    to[name] = value;
-    return;
-  }
-  const target = isPlainObject(to[name]) ? to[name] : {};
-  to[name] = target;
-  copyPath(value, target, segments, depth + 1);
-}
-
-/** Takes the value at a path out, in place, through nested objects and the items of collections. */
-function dropPath(from: unknown, segments: string[], depth = 0): void {
-  if (Array.isArray(from)) {
-    for (const item of from) dropPath(item, segments, depth);
-  } else if (isPlainObject(from)) {
-    const name = segments[depth]!;
-    if (depth === segments.length - 1) delete from[name];
-    else dropPath(from[name], segments, depth + 1);
-  }
-}
-
-/** The rows with only the selected paths; the rows themselves when everything is selected. */
-function projectRows(
-  rows: Record<string, unknown>[],
-  projection: string[][] | undefined,
-): Record<string, unknown>[] {
-  if (!projection) return rows;
-  return rows.map((row) => {
-    const projected: Record<string, unknown> = {};
-    for (const segments of projection) copyPath(row, projected, segments, 0);
-    return projected;
-  });
-}
-
-/**
- * The rows of a read cut back to its shape: the selected paths of each row, of those what the
- * table's type declares, and the related rows of each relation cut back to the relation's own
- * shape, at every depth. The service returns more than was asked for (the key always, a complex
- * value as a whole on v2) and may return what the type leaves out.
- */
-export function shapeRows(
-  rows: Record<string, unknown>[],
-  shape: ReadShape,
-): Record<string, unknown>[] {
-  const shaped = projectRows(rows, shape.projection);
-  for (const segments of shape.omitted ?? []) dropPath(shaped, segments);
-  const relations = shape.relations ?? [];
-  keepDeclared(
-    shaped,
-    shape.declared,
-    relations.map(({ nav }) => nav),
-  );
-  for (const { nav, shape: related } of relations) {
-    for (const row of shaped) {
-      const value = row[nav];
-      if (Array.isArray(value)) row[nav] = shapeRows(value as Record<string, unknown>[], related);
-      else if (isPlainObject(value)) row[nav] = shapeRows([value], related)[0];
-    }
-  }
-  return shaped;
 }

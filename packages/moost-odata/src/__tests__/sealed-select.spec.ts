@@ -197,7 +197,7 @@ describe("the currency of a selected amount, hidden", () => {
     ["@db.writeOnly", ODataReadableController, true],
   ];
   const amount = { price: "18.50" };
-  const related = { unitPrice: "18.50", coffee: { ID: 1, price: "18.50" } };
+  const related = { unitPrice: "18.50", coffee: { price: "18.50" } };
 
   it.each(LAYERS)("by %s, is neither read nor returned", async (layer, Base, sealed) => {
     const { server, service } = await coffees(Base, sealed);

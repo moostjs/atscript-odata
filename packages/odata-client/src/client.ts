@@ -19,8 +19,9 @@ import {
   formatKey,
   keyProperties,
   ODataQueryError,
-  planRead,
   readSpecFromUniquery,
+  rowShapeOf,
+  shapeRows,
   describeEntitySet,
   metadataDigest,
   pageRead,
@@ -58,15 +59,14 @@ import {
 import { joinBatch, type BatchTicket, type CallEngine, type ODataClientCallOptions } from "./batch";
 import { ignoredFields, type IgnoredFields } from "./ignored";
 import { buildMeta } from "./meta";
+import { callOperation, offered, rowsAnswer, setActions, type SetAction } from "./operations";
 import {
-  callOperation,
-  dropPath,
-  offered,
-  rowsAnswer,
-  setActions,
-  type SetAction,
-} from "./operations";
-import { hostRead, refuseHostFields, withoutOwn, type ODataClientView } from "./views";
+  hostRead,
+  refuseHostFields,
+  selectWithout,
+  withoutOwn,
+  type ODataClientView,
+} from "./views";
 import {
   checkCas,
   insertedIdOf,
@@ -285,9 +285,6 @@ export function callInit(
   return withLocale(init, locale);
 }
 
-/** Whether a select of `by` reads `path`: the path itself, or a property it lies in. */
-const taken = (path: string, by: string): boolean => path === by || path.startsWith(`${by}.`);
-
 const names = (actions: readonly SetAction[]): string[] =>
   actions.map((action) => action.info.name);
 
@@ -325,25 +322,9 @@ function withSelects(query: Uniquery | undefined): Uniquery | undefined {
   return { ...query, controls } as Uniquery;
 }
 
-/**
- * `query` with the version token taken out of its `$select`: it is no property of the service, a row
- * gets it from its ETag. `excluded`: the `$select` leaves it out.
- */
-function withoutToken(
-  query: Uniquery | undefined,
-  token: string | undefined,
-): { query: Uniquery | undefined; excluded: boolean } {
-  const { $select, ...controls } = (query?.controls ?? {}) as Controls;
-  if (!token || !$select) return { query, excluded: false };
-  if (Array.isArray($select)) {
-    controls.$select = $select.filter((path) => path !== token);
-    return { query: { ...query, controls } as Uniquery, excluded: false };
-  }
-  const { [token]: flag, ...rest } = $select as Record<string, unknown>;
-  const excluded = flag === 0 || flag === false;
-  if (!excluded || Object.keys(rest).length > 0) controls.$select = rest;
-  return { query: { ...query, controls } as Uniquery, excluded };
-}
+/** Whether a `$select` leaves `field` out. */
+const excludes = (select: unknown, field: string): boolean =>
+  isPlainObject(select) && (select[field] === 0 || select[field] === false);
 
 function wholeNumber(value: unknown, fallback: number): number {
   const number = Math.trunc(Number(value));
@@ -818,30 +799,17 @@ class ODataEntityClient implements ClientLike<
   /**
    * `$actions` of a read (atscript-ui asks for it where it shows row actions): every row gets the
    * names of the row-level actions the live service offers on it, by their availability paths,
-   * as moost-db lists them. The read's `$select` is widened by the paths it does not hold, and
-   * what was read for them alone is taken out of the rows again. Returns what finishes the rows;
-   * they are left as they are when `$actions` is not asked for or the set has no row actions.
+   * as moost-db lists them. The read asks for these paths too ({@link planned} takes them out of
+   * the rows again). Returns what adds the names; the rows are left as they are when `$actions` is
+   * not asked for or the set has no row actions.
    */
   private actionHints(spec: ReadSpec, controls: unknown): (rows: Row[]) => Row[] {
     const actions = (controls as Controls | undefined)?.$actions ? this.rowActions() : [];
     if (actions.length === 0) return (rows) => rows;
-    const selected = spec.select;
-    const added = selected
-      ? availabilityPaths(actions).filter((path) => !selected.some((by) => taken(path, by)))
-      : [];
-    if (selected && added.length > 0) spec.select = [...selected, ...added];
-    // A property nothing of the select named goes whole; else only what was added.
-    const drops = added.map((path) => {
-      const top = path.split(".")[0]!;
-      return selected!.some((by) => taken(by, top)) ? { path } : { top };
-    });
+    if (spec.select) spec.select = [...spec.select, ...availabilityPaths(actions)];
     return (rows) => {
       for (const row of rows) {
         row.$actions = names(actions.filter((action) => offered(action, row)));
-        for (const drop of drops) {
-          if (drop.top !== undefined) delete row[drop.top];
-          else dropPath(row, drop.path);
-        }
       }
       return rows;
     };
@@ -1259,52 +1227,46 @@ class ODataEntityClient implements ClientLike<
 
   /**
    * A read as the client serves it: `query` as it is sent, and what finishes its rows. The
-   * type's `@db.ignore` fields are not asked for and not handed on; the host fields of a view are
-   * computed ({@link hosted}); every row has the version token its `$select` does not leave out.
+   * type's `@db.ignore` fields are not asked for, the inputs of a view's host fields are
+   * ({@link hostRead}). A row then holds what the `$select` of the caller names, at every level;
+   * a row of the read itself the key, the version token, the host fields and `$actions` too.
    */
   private planned(query: Uniquery | undefined): {
     query: Uniquery | undefined;
     finish: (rows: Row[]) => Promise<Row[]>;
   } {
-    const { ignored, token } = this;
-    const selected = withoutToken(withSelects(query), token);
-    const read = this.hosted(selected.query);
+    const { ignored, token, view } = this;
+    const given = withSelects(query);
+    const { $select, ...controls } = (given?.controls ?? {}) as Controls;
+    const selecting = (select: unknown) =>
+      ({
+        ...given,
+        controls: select === undefined ? controls : { ...controls, $select: select },
+      }) as Uniquery;
+    const own = selectWithout($select, (name) => name === token);
+    const { key } = this.describe();
+    const host = view && view.hosts.size > 0 ? hostRead(view, this.type, own, key) : undefined;
+    const sent = selecting(host ? host.select : own);
+    const asked = selecting(selectWithout(own, (name) => view?.hosts.has(name) ?? false));
+    const shape = rowShapeOf(this.spec(asked), [
+      ...key,
+      ...(token ? [token] : []),
+      ...(host?.requested ?? []),
+      "$actions",
+    ]);
+    const without = [
+      ...(host?.unserved ?? []),
+      ...(token && excludes($select, token) ? [token] : []),
+    ];
+    shape.omitted = without.map((name) => [name]);
     return {
-      query: ignored ? ignored.narrow(read.query) : read.query,
+      query: ignored ? ignored.narrow(sent) : sent,
       finish: async (rows) => {
         ignored?.drop(rows);
-        await read.finish(rows);
-        if (selected.excluded) for (const row of rows) delete row[token!];
-        return rows;
+        await host?.compute(rows);
+        return shapeRows(rows, shape);
       },
     };
-  }
-
-  /**
-   * A read of the client's view: `query` with its `$select` planned (`hostRead`), and what
-   * finishes the rows (the host fields computed, the inputs read only for them taken out); for
-   * an entity set or a view without host fields, `query` as it is.
-   */
-  private hosted(query: Uniquery | undefined): {
-    query: Uniquery | undefined;
-    finish: (rows: Row[]) => Promise<Row[]>;
-  } {
-    const { view } = this;
-    if (!view || view.hosts.size === 0) return { query, finish: async (rows) => rows };
-    const { $select, ...controls } = (query?.controls ?? {}) as Controls;
-    const { model, context } = this.service;
-    const askedFor = (paths: readonly string[]) => {
-      const { request } = planRead(
-        this.spec({ controls: { $select: [...paths] } }),
-        model,
-        context,
-      );
-      const sent = request.query!.find(([name]) => name === "$select")![1];
-      return sent.split(",").map((path) => path.replaceAll("/", "."));
-    };
-    const read = hostRead(view, this.type, $select, this.describe().key, askedFor);
-    if (read.select !== undefined) controls.$select = read.select;
-    return { query: { ...query, controls } as Uniquery, finish: read.finish };
   }
 
   /** A write's payload through the client's view: each item without the view's own fields. */

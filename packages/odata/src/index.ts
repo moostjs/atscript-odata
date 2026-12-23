@@ -22,6 +22,7 @@ export * from "./service";
 export * from "./write";
 export * from "./live";
 export * from "./operations";
+export { rowShapeOf, shapeRows, type RowShape } from "./rows";
 export {
   declaredFields,
   declaredSelect,

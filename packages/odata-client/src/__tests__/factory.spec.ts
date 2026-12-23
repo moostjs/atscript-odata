@@ -634,7 +634,8 @@ describe("value helps of value-help services (Common.ValueListReferences)", () =
     const resolved = await resolveValueHelp(url, { clientFactory: factory });
     expect(resolved).toMatchObject({ primaryKeys: ["Customer"], searchable: true });
     const result = await new ValueHelpClient(factory(url)).search(resolved, { text: "ac" });
-    expect(result.items).toEqual([{ Customer: "C1", Name: "Acme", City: "Berlin" }]);
+    // The service sent the city unasked.
+    expect(result.items).toEqual([{ Customer: "C1", Name: "Acme" }]);
     expect(net.urls()).toEqual([
       `${rootOf("zdemo_customer_vh", "customerid")}/ZDEMO_CUSTOMER_VH?$top=20&$select=Customer,Name&$search=ac`,
     ]);

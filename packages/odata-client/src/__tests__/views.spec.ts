@@ -691,11 +691,13 @@ describe("a host field reading an object", () => {
     });
   });
 
-  it("takes an excluded member out of every element of a collection", async () => {
-    const person = { UserName: "r", AddressInfo: PLACES };
-    const { row, saw } = await read({ "AddressInfo.City": 0 }, person);
-    expect(saw.AddressInfo).toEqual(PLACES);
-    expect(row.AddressInfo).toEqual([{ Address: "First St" }]);
+  it("refuses to leave a member out of a collection, as the entity set does", async () => {
+    const error = await rejection(() => read({ "AddressInfo.City": 0 }));
+    expect(error).toMatchObject({
+      status: 400,
+      message:
+        '$select: "AddressInfo.City" cannot be left out: the service selects "AddressInfo" as a whole only',
+    });
   });
 });
 
@@ -786,11 +788,10 @@ describe("a view's rows and those of its entity set", () => {
     ["a quantity", ["weight"], { ID, weight, weightUnit }],
     // Its type takes no annotation (`@db.amount.currency.ref` needs a decimal).
     ["an amount in a float", ["fee"], { ID, fee, feeCurrency }],
-    ["an amount in an object", ["price.amount"], { ID, price: paid }, ["v4"]],
-    ["an amount in an object, in a map", { "price.amount": 1 }, { ID, price: paid }, ["v4"]],
-    ["another member of the object", ["price.note"], { ID, price: { note } }, ["v4"]],
-    // OData v2 selects an object as a whole only.
-    ["a member of an object", ["price.amount"], { ID, price }, ["v2"]],
+    // OData v2 sends an object as a whole only: the rows are cut.
+    ["an amount in an object", ["price.amount"], { ID, price: paid }],
+    ["an amount in an object, in a map", { "price.amount": 1 }, { ID, price: paid }],
+    ["another member of the object", ["price.note"], { ID, price: { note } }],
     ["an object", ["price"], { ID, price }],
     ["an object and a part of it", ["price.note", "price"], { ID, price }],
     ["no amount", ["name"], { ID, name }],

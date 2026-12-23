@@ -89,22 +89,6 @@ export function offered(action: SetAction, row: Record<string, unknown>): boolea
   return action.op.available === undefined || valueAt(row, action.op.available) !== false;
 }
 
-/** Deletes the value at a dot path of a row, and the objects on the way that it leaves empty. */
-export function dropPath(row: Record<string, unknown>, path: string): void {
-  const segments = path.split(".");
-  const parents: Record<string, unknown>[] = [row];
-  for (const segment of segments.slice(0, -1)) {
-    const next = parents.at(-1)![segment];
-    if (next === null || typeof next !== "object") return;
-    parents.push(next as Record<string, unknown>);
-  }
-  delete parents.at(-1)![segments.at(-1)!];
-  for (let i = parents.length - 1; i > 0; i--) {
-    if (Object.keys(parents[i]!).length > 0) break;
-    delete parents[i - 1]![segments[i - 1]!];
-  }
-}
-
 /** The entity set a run is bound to: the input's, or that of the operation's handle. */
 export function runEntitySet(input: ODataRunInput): string | undefined {
   return typeof input.operation === "string" ? input.entitySet : input.operation.entitySet;

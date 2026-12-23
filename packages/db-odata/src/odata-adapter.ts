@@ -36,6 +36,7 @@ import {
   sendEach,
   runParameters,
   sendsRowToken,
+  shapeRows,
   writeRefusal,
   type DeclaredFields,
   type EntitySetDescription,
@@ -66,10 +67,8 @@ import { ODataNotSupportedError, operationAnswer, toDbError } from "./errors";
 import { refusalIn } from "./refusals";
 import {
   addressedBy,
-  keepingKey,
   keyOf,
   readShapeOf,
-  shapeRows,
   withRelations,
   type ReadContext,
   type ReadShape,
@@ -1102,7 +1101,6 @@ export class ODataAdapter extends BaseDbAdapter {
   /**
    * The read of a query, with the `$with` entries as expansions: each translated by the adapter
    * of its table (one of the same service, see {@link sharesStoreWith}), nested entries included.
-   * Related rows keep their key at every depth, whatever their selection.
    */
   private shapeOf(query: DbQuery): ReadShape {
     const shape = readShapeOf({ ...query, filter: this.odataFilter(query.filter) }, this.context);
@@ -1111,11 +1109,7 @@ export class ODataAdapter extends BaseDbAdapter {
       shape,
       entries.map(({ nav, isArray, target, query: related }) => {
         const adapter = target.adapter as ODataAdapter;
-        return {
-          nav,
-          isArray,
-          shape: keepingKey(adapter.shapeOf(related), adapter.entitySet.key),
-        };
+        return { nav, isArray, shape: adapter.shapeOf(related) };
       }),
     );
   }

@@ -2450,6 +2450,15 @@ function declaredSelect(
 function keepDeclared(value: unknown, declared: DeclaredFields, expanded?: readonly string[]): void;
 function dropHidden(value: unknown, declared: DeclaredFields): void;
 function hidesFields(declared: DeclaredFields): boolean;
+
+interface RowShape {
+  projection?: string[][]; // the paths a row keeps, in segments; absent: everything
+  omitted?: string[][]; // paths a row goes without
+  declared?: DeclaredFields;
+  relations?: { nav: string; shape: RowShape }[];
+}
+function rowShapeOf(spec: Pick<ReadSpec, "select" | "expand">, kept?: readonly string[]): RowShape;
+function shapeRows(rows: Record<string, unknown>[], shape: RowShape): Record<string, unknown>[];
 ```
 
 What an annotated type declares of an entity, and how a host keeps its rows to it.
@@ -2460,6 +2469,8 @@ What an annotated type declares of an entity, and how a host keeps its rows to i
 | `declaredSelect` | The `$select` of a read of a type that leaves properties of the entity out; `undefined` when it leaves none out. `hidden` counts only hidden fields, `undeclared` also properties the type lacks and the generator would have emitted. |
 | `keepDeclared`   | Takes every undeclared member out of a row or rows, in place, nested ones too. `expanded` names the navigations kept as they are; without it each declared navigation is cut by its target type.                                       |
 | `dropHidden`     | Takes only the hidden fields out, in place, at any depth.                                                                                                                                                                              |
+| `rowShapeOf`     | What the rows of a read hold: the paths its `select` names, at every level, and in the rows of the read itself the fields of `kept` (the key, the version token).                                                                      |
+| `shapeRows`      | The rows cut to a shape, the related rows to theirs. Both hosts cut their rows with it: a service sends more than it was asked for (the key, a complex value as a whole on v2).                                                        |
 | `hidesFields`    | Whether a hidden field can be anywhere in a row of the type, related rows included.                                                                                                                                                    |
 
 ### Transport
