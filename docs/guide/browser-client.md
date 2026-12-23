@@ -70,7 +70,7 @@ const url = odata.urlOf(sales.Order); // "/odata/sales/OrderSet": what Atscript 
 const typed = odata<typeof sales.Order>(url); // the same client from a URL, typed by the argument
 ```
 
-A `$select` works as on a Moost server: it names the fields to read, or as a map the ones to leave out (`{ Status: 0 }`). An empty one reads every field, and a map that does both is refused with `ClientError` 400 `INVALID_QUERY`.
+A `$select` works as on a Moost server: it names the fields to read, or as a map the ones to leave out (`{ Status: 0 }`). The key, the currency of an amount and the version token come along: see [What a `$select` returns](./server#select). An empty one reads every field, and a map that does both is refused with `ClientError` 400 `INVALID_QUERY`.
 
 `client(type)` and `urlOf(type)` throw for a type that is no entity set type (no `@db.table`), one of a service the factory does not register, and, once the service is connected, one of an entity set the live service does not have. `urlOf(service, entitySet, valueHelpService?)` still answers a URL by name, or `undefined`. What the compiler checks in these calls, and what it does not: [Type Safety](./type-safety).
 
@@ -335,7 +335,7 @@ An `annotate … as` copy of a view (`export annotate CoffeeRow as CoffeeRowForm
 | `count()`, `aggregate()`, the rows of `$with`, a `one()` that finds nothing | not called                                       |
 
 - **`ctx.fields`** holds the host fields the read serves: those its `$select` names, all of them without a `$select`.
-- **Inputs.** The read selects the inputs of each requested field (`@db.compute.host 'ID'`), and takes out of the rows again what `$select` did not ask for. An input that is an object reaches `fn` whole, also when `$select` names or excludes only parts of it (`HomeAddress.City`). Besides the host fields, a row holds what the entity set returns for the same `$select`: always the key, the currency or unit of an amount the `$select` names (one that excludes the currency gets none), and on OData v2, which selects an object as a whole only, the whole object for a part of it.
+- **Inputs.** The read selects the inputs of each requested field (`@db.compute.host 'ID'`), and takes out of the rows again what `$select` did not ask for. An input that is an object reaches `fn` whole, also when `$select` names or excludes only parts of it (`HomeAddress.City`). Besides the host fields, a row holds what the entity set returns for the same `$select` ([the rule](./server#select)); OData v2 selects an object as a whole only, so there a part of it brings the whole.
 - **Unserved host fields** are taken out of the rows, even when `fn` fills them.
 - **A second round trip.** The calls `fn` makes go out after the page read, which they need; those of one pass are batched among themselves.
 - **The user's authorizations.** `fn` calls the service as the signed-in user, like every call of the page, and what it throws is the read's error: a user who may not read OrderItems gets no Coffees at all. To show an empty column instead, catch inside `fn`.

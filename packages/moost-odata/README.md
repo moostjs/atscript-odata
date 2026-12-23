@@ -487,9 +487,8 @@ The write endpoints are moost-db's, over the writes of [`@atscript/db-odata`](ht
 | `DELETE /<Set>/<id>`, `DELETE /<Set>?k=v` | `DELETE <Set>(key)`                      | `{ deletedCount }`; `404` when missing |
 
 - **Version tokens.** A row of an entity set with optimistic concurrency carries its ETag as
-  `__etag`, and `/meta` names it `versionColumn`. A `$select` that names fields returns it only
-  when it names `__etag` too: name it for a row you will save. A `PATCH` or `PUT` that sends it
-  back (the row as read, or `$cas: { __etag }`; db-client lifts it) is a real conditional write: the
+  `__etag`, with a `$select` too unless that leaves it out, and `/meta` names it `versionColumn`.
+  A `PATCH` or `PUT` that sends it back (the row as read, or `$cas: { __etag }`; db-client lifts it) is a real conditional write: the
   ETag goes out as `If-Match`, and a change made since the read answers moost-db's `409` with `code:
 "VERSION_MISMATCH"` and the current token in `currentVersion` (`404` when the entity is gone).
 - **Last write wins without it.** A `PATCH` or `PUT` without the token, and every `DELETE`,

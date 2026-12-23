@@ -446,7 +446,32 @@ A row the server answers holds what its type declares, whatever the service send
 
 It holds for related rows (`$with`), nested objects, value-help routes and the row an insert returns. The answer of an [operation](./operations#calling-them) that returns entities is cut the same way, and goes without the `@db.writeOnly` fields too. A request's `$select` names the fields to read or the ones to leave out (`-Phone`); both in one is refused with `400`. To hide a field per user, use the hooks of Moost DB ([`hasField`](https://db.atscript.dev/http/customization#hasfield), `transformProjection`): they run on reads, not on an operation's answer.
 
-An amount or a quantity comes with its currency or unit. In the model, [`@db.amount.currency.ref`](./annotations#db-amount-currency-ref) names the field that holds an amount's currency, and [`@db.unit.ref`](./annotations#db-unit-ref) the one that holds a quantity's unit. When a `$select` names the amount, the server adds that field to the read, unless the server hides it (`@db.writeOnly`, `hasField`, `transformProjection`). A `transformProjection` hook that names an amount itself, for example in a default list of columns, names its currency or unit too: nothing adds it after the hook. Nothing adds it in a table call of your own code either (`space.getTable(X).findMany({ controls: { $select: ["price", "currency_code"] } })`), nor in the `$select` of a `$with` entry, over HTTP or in code: name it there yourself.
+### What a `$select` returns {#select}
+
+One rule on both hosts, the browser client and a Moost server: **a row of the read itself is complete enough to show and save, everything else is what you name.**
+
+A `$select` that names fields also returns:
+
+- the key;
+- the currency or unit of an amount or quantity it names: the field that [`@db.amount.currency.ref`](./annotations#db-amount-currency-ref) or [`@db.unit.ref`](./annotations#db-unit-ref) of the amount points to;
+- the [version token](./writes#version-tokens) `__etag`, so a save of the row is checked for conflicts.
+
+A `$select` that leaves out the currency or `__etag` (`{ currency_code: 0 }`, or `-currency_code` in a URL) is followed. The key always comes.
+
+The rows of a `$with` entry hold their key and the fields the entry's `$select` names. Name the currency there yourself:
+
+```ts
+const items = await orderItems.query({
+  controls: {
+    $select: ["quantityKg", "unitPrice"], // also ID, currency_code, __etag
+    $with: [{ name: "coffee", controls: { $select: ["price", "currency_code"] } }], // also ID
+  },
+});
+```
+
+A table call of your own server code (`space.getTable(X).findMany(…)`) adds nothing either: it returns the fields its `$select` names.
+
+A field the server hides (`@db.writeOnly`, `hasField`) is not added. The server adds the currency and `__etag` before `transformProjection` runs, so a hook that returns a list of its own names them itself.
 
 ## What `/meta` says
 

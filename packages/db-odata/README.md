@@ -179,10 +179,8 @@ one language.
   properties than the entity set (an external view, an interface of your own, an `@db.ignore`
   field) is read with a `$select` of those it declares, related rows included; a generated type
   leaves nothing out and is read without one.
-- A `$select` reads the fields it names, in a `$with` entry too. The currency or unit of an amount
-  (`@db.amount.currency.ref`, `@db.unit.ref`) is not added: name it next to the amount
-  (`$select: ["price", "currency_code"]`). Over HTTP, `@atscript/moost-db` adds it for the rows
-  themselves.
+- A `$select` reads the fields it names, in a `$with` entry too. For the rows of an HTTP read,
+  `@atscript/moost-db` adds the currency or unit of a named amount and the version token.
 - The primary key the table layer appends to every `$sort` is left out of `$orderby` where the
   service cannot sort by it.
   A `$sort` by such a key that the caller asks for is refused like any other field the service
@@ -371,9 +369,8 @@ empty property list except on an SAP service, whose entities carry no ETag then,
 `ConcurrencyMode="Fixed"`) gets a version token from the generator:
 `__etag: string` with `@db.column.version @db.column.version.token`, a field the service does
 not have. A read fills it with the entity's ETag (`__metadata.etag`, `@odata.etag`, or the
-`ETag` header of a single read); with a `$select` that names fields, only when it names `__etag`
-too. It is never sent to the service, and cannot be filtered or sorted by. (A set whose entity type
-has a property named `__etag` gets no token; the generator reports it.)
+`ETag` header of a single read). It is never sent to the service, and cannot be filtered or sorted
+by. (A set whose entity type has a property named `__etag` gets no token; the generator reports it.)
 
 - **With the token, real conflict detection.** An update or replace whose `$cas` carries the
   token (`{ __etag: "<ETag>" }`; moost-db lifts the `__etag` of a request body into it) is sent
