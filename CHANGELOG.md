@@ -2,7 +2,16 @@
 
 ## 0.0.22 (2026-12-23)
 
-The two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and tested on Atscript 0.2.50, Atscript DB 0.1.238, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16. The peer dependencies stay.
+A security fix for Moost servers, and the two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and tested on Atscript 0.2.50, Atscript DB 0.1.238, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+
+### Security
+
+- Moost server: a read of an amount or quantity could return its currency or unit although the server hides that field. It took a property with `@db.amount.currency.ref` or `@db.unit.ref` and a referenced field hidden by `@db.writeOnly`, by a `transformProjection` hook or by `hasField`: `$select=price` then returned the hidden currency too, on `/query`, `/pages` and `/one`. With a `transformProjection` hook that names the fields to read, a read without `$select` returned it as well. No other field was affected, and neither were related rows inside `$with`. The flaw is in Atscript DB up to 0.1.237, and **upgrading `@atscript/db` and `@atscript/moost-db` to 0.1.238 is what closes it**; this release requires that version. If you can't take this release yet, upgrade those two: 0.0.21 accepts them. The browser client was not affected: it reads with the user's own session.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript DB 0.1.238 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and what it asks for: Atscript 0.2.50 (`@atscript/core`, `@atscript/typescript`), and on a Moost server Moost 0.7.26 (`moost`, `@moostjs/event-http`) and Wooks 0.8.16 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript UI 0.1.218 and uniqu 0.6.1 stay.
+- Moost server, with Atscript DB 0.1.238: a `transformProjection` hook that names an amount itself, for example in a default list of columns, names its currency or unit too. Nothing adds it after the hook.
 
 ### Changed
 

@@ -30,18 +30,18 @@ catalogs:
   # and the other peers need (moost-db asks for its own Moost and Wooks). Raise one only for a
   # feature or fix the packages rely on, or when a raised peer asks for it, not with every round.
   peer:
-    "@atscript/core": ^0.2.48
-    "@atscript/db": ^0.1.232
-    "@atscript/db-client": ^0.1.232
-    "@atscript/moost-db": ^0.1.232
-    "@atscript/typescript": ^0.2.48
+    "@atscript/core": ^0.2.50
+    "@atscript/db": ^0.1.238
+    "@atscript/db-client": ^0.1.238
+    "@atscript/moost-db": ^0.1.238
+    "@atscript/typescript": ^0.2.50
     "@atscript/ui": ^0.1.218
-    "@moostjs/event-http": ^0.7.25
+    "@moostjs/event-http": ^0.7.26
     "@uniqu/core": ^0.6.1
-    "@wooksjs/event-core": ^0.8.15
-    "@wooksjs/event-http": ^0.8.15
-    "@wooksjs/http-body": ^0.8.15
-    "moost": ^0.7.25
+    "@wooksjs/event-core": ^0.8.16
+    "@wooksjs/event-http": ^0.8.16
+    "@wooksjs/http-body": ^0.8.16
+    "moost": ^0.7.26
 
 catalogMode: prefer
 
