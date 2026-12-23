@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { expect } from "vite-plus/test";
+
 import type { ServiceModel } from "../edm/model";
 import { parseMetadata } from "../edm/parse";
 
@@ -16,17 +18,15 @@ export const roastery = (): ServiceModel =>
   parseMetadata(readFileSync(new URL(ROASTERY, import.meta.url), "utf8"));
 
 /** How it answers a read of one of the two sets: rows of what each `$select` names, with an ETag. */
-export function answered(path: string): Row {
+export function answered(path: string, stored = coffee): Row {
   const cut = (row: Row, select?: string) =>
     select
       ? Object.fromEntries([...select.split(","), ETAG].map((name) => [name, row[name]]))
       : row;
-  const row = cut(
-    path.startsWith("Coffees") ? coffee : item,
-    /[?&]\$select=([^&]*)/.exec(path)?.[1],
-  );
-  if (!path.includes("$expand=coffee")) return row;
-  return { ...row, coffee: cut(coffee, /coffee\(\$select=([^)]*)/.exec(path)?.[1]) };
+  const row = path.startsWith("Coffees") ? stored : item;
+  const own = cut(row, /[?&]\$select=([^&]*)/.exec(path)?.[1]);
+  if (!path.includes("$expand=coffee")) return own;
+  return { ...own, coffee: cut(coffee, /coffee\(\$select=([^)]*)/.exec(path)?.[1]) };
 }
 
 /** A read of `Coffees` or `OrderItems`, and the row it returns. */
@@ -95,3 +95,42 @@ export const SELECTIONS: Record<string, Selection> = {
     row: ofItem({ ID, name, price }),
   },
 };
+
+/** The service with one coffee, which takes a change with the current ETag and gives it the next. */
+export function editable(): (
+  path: string,
+  call: { method: string; headers: Record<string, string>; body?: unknown },
+) => Response {
+  let version = 1;
+  let stored: Row = { ...coffee, [ETAG]: `W/"${version}"` };
+  return (path, { method, headers, body }) => {
+    if (method === "HEAD") return new Response(null);
+    if (method === "GET") return Response.json(answered(path, stored));
+    if (headers["if-match"] !== stored[ETAG]) {
+      return Response.json({ error: { message: "Changed" } }, { status: 412 });
+    }
+    const change = typeof body === "string" ? JSON.parse(body) : body;
+    stored = { ...stored, ...change, [ETAG]: `W/"${++version}"` };
+    return new Response(null, { status: 204 });
+  };
+}
+
+/** What a save of a row read with a `$select` does, through the client of either host. */
+export async function savesWhatItRead(client: {
+  one(id: never, query: never): Promise<unknown>;
+  update(rows: never): Promise<unknown>;
+}): Promise<void> {
+  const update = (rows: unknown) => client.update(rows as never);
+  const read = await client.one(1 as never, { controls: { $select: ["price"] } } as never);
+  const copy = { ...(read as Row), price: "19.00" };
+  expect(await update(copy)).toMatchObject({ matchedCount: 1 });
+  // The version moved with that save: the copy is out of date.
+  await expect(update(copy)).rejects.toMatchObject({
+    status: 409,
+    body: { code: "VERSION_MISMATCH", currentVersion: 'W/"2"' },
+  });
+  expect(await update([copy])).toMatchObject({ matchedCount: 0 });
+  // A change sent without a version is not checked.
+  const { __etag: _version, ...unversioned } = copy as Row;
+  expect(await update(unversioned)).toMatchObject({ matchedCount: 1 });
+}

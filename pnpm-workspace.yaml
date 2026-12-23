@@ -5,9 +5,9 @@ packages:
 # What the repo develops and tests against (devDependencies): the latest ecosystem round.
 catalog:
   "@atscript/core": ^0.2.51
-  "@atscript/db": ^0.1.239
-  "@atscript/db-client": ^0.1.239
-  "@atscript/moost-db": ^0.1.239
+  "@atscript/db": ^0.1.240
+  "@atscript/db-client": ^0.1.240
+  "@atscript/moost-db": ^0.1.240
   "@atscript/typescript": ^0.2.51
   "@atscript/ui": ^0.1.240
   "@atscript/ui-table": ^0.1.240
@@ -31,9 +31,9 @@ catalogs:
   # feature or fix the packages rely on, or when a raised peer asks for it, not with every round.
   peer:
     "@atscript/core": ^0.2.50
-    "@atscript/db": ^0.1.239
-    "@atscript/db-client": ^0.1.239
-    "@atscript/moost-db": ^0.1.239
+    "@atscript/db": ^0.1.240
+    "@atscript/db-client": ^0.1.240
+    "@atscript/moost-db": ^0.1.240
     "@atscript/typescript": ^0.2.50
     "@atscript/ui": ^0.1.218
     "@moostjs/event-http": ^0.7.26

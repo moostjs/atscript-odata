@@ -2,15 +2,17 @@
 
 ## Unreleased
 
-One rule for what a row holds, on every host: a row of the read itself is complete enough to show and save, a related row holds the fields its `$select` names.
+One rule for what a row holds, on every host: a row of the read itself is complete enough to show and save, a related row holds its key and the fields its `$select` names. Built and tested on Atscript 0.2.51, Atscript DB 0.1.240, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
 
 ### Breaking (preview)
 
+- Peer dependencies: Atscript DB 0.1.240 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). The others stay.
 - `@atscript/odata`: the engine selects what a `ReadSpec` names, and the key. It no longer adds the currency or unit of an amount in `service.read`, `readOne`, `plan` and `url`, nor in `planRead` and `buildReadRequest`: name it in `select`. `readSpecFromUniquery` adds it for the rows of the query, not for those of a `$with` entry, when it has the `model`.
 - `@atscript/odata`: the option that switched this off is gone with it: `ReadRequestOptions` (`selectUnits`), `read` in the settings of a service and in the options of a call (`ODataCallInit`), the last parameter of `planRead`, `buildReadRequest` and `buildCountRequest`, and the second one of `service.plan` and `service.url`.
 
 ### Changed
 
+- Moost server: a row read with a `$select` that names fields carries the version token `__etag` too, unless the server hides it, as in the browser client. Saved as it was read, it is checked for conflicts: a second save of the same copy is a `409`. An update without the token stays unchecked. This comes with Atscript DB 0.1.240.
 - Browser client: an amount named in the `$select` of a `$with` entry comes without its currency or unit, as from a Moost server. Name the currency next to it.
 - Browser client: a `$select` that leaves out the version token (`{ __etag: 0 }`) gets rows without it, as from a Moost server.
 

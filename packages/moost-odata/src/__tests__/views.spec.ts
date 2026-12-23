@@ -139,7 +139,7 @@ describe("a combined controller of a writable view over an OData entity set", ()
   it("reads through the entity set and computes the host field from its input", async () => {
     const { app, net, computed } = await server();
     const rows = (await app.get("/sales/OrderRows/query?$select=OrderId,noteLength")).body;
-    expect(rows).toEqual([{ OrderId: "1", noteLength: 4 }]);
+    expect(rows).toEqual([{ OrderId: "1", noteLength: 4, __etag: 'W/"1"' }]);
     expect(computed).toHaveBeenCalledWith(["noteLength"]);
     // The input is read for the hook and stripped again; the host field is never selected.
     expect(calls(net)).toEqual(["GET OrderSet?$top=1000&$select=OrderId,Note"]);

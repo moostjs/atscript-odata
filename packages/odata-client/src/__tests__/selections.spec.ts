@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { answered, roastery, SELECTIONS } from "../../../odata/src/__tests__/selections";
+import {
+  answered,
+  editable,
+  roastery,
+  savesWhatItRead,
+  SELECTIONS,
+} from "../../../odata/src/__tests__/selections";
+import { createSession } from "@atscript/odata";
 import { ODataClient } from "../index";
 import { fixture, json, v4Rows, type Reply } from "./helpers";
 
@@ -21,4 +28,20 @@ describe("the row of a read holds what a Moost server's does", () => {
     expect((await client.pages(query, 1, 10)).data).toEqual([row]);
     expect(await client.one(row.ID as never, query)).toEqual(row);
   });
+});
+
+it("a row read with a $select is saved with a conflict check, a change without a version is not", async () => {
+  const service = editable();
+  const reply: Reply = (call) =>
+    service(decodeURIComponent(call.url).replace(`${ROOT}/`, ""), call);
+  const f = fixture(
+    roastery(),
+    ROOT,
+    Array(20).fill(reply),
+    { session: createSession() },
+    "roastery",
+  );
+  await savesWhatItRead(
+    new ODataClient({ service: f.service, entitySet: "Coffees", type: f.types.Coffee! }) as never,
+  );
 });

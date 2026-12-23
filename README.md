@@ -14,7 +14,7 @@
 
 > Preview release (0.0.x) — APIs may still change between releases.
 
-Requires Atscript 0.2.50, Atscript DB 0.1.239, Atscript UI 0.1.218 and uniqu 0.6.1 or newer; installation:
+Requires Atscript 0.2.50, Atscript DB 0.1.240, Atscript UI 0.1.218 and uniqu 0.6.1 or newer; installation:
 [odata.atscript.dev/guide/installation](https://odata.atscript.dev/guide/installation).
 
 ## Packages

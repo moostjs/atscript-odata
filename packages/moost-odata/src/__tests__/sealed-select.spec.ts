@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import type { UniqueryControls } from "@atscript/db";
-import { parseMetadata } from "@atscript/odata";
 import { defineAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { answered, roastery } from "../../../odata/src/__tests__/selections";
 import { propsOf } from "../../../odata/src/__tests__/view-type";
 import { ODataReadableController } from "../index";
 import {
@@ -171,17 +169,12 @@ Inherit()(Hidden);
 
 // Atscript DB reads the currency of a selected amount with it (`@db.amount.currency.ref`).
 describe("the currency of a selected amount, hidden", () => {
-  const ROASTERY = new URL(
-    "../../../odata-client/src/__tests__/fixtures/roastery/roastery.xml",
-    import.meta.url,
-  );
   const COFFEE = { ID: 1, name: "Sample", price: "18.50", currency_code: "SECRET" };
   const ITEM = { ID: 7, unitPrice: "18.50", currency_code: "SECRET", coffee: COFFEE };
 
   /** The coffees (`/c`) and the order items (`/i`), served by `Base`, the currency `sealed` or not. */
   async function coffees(Base: typeof ODataReadableController<any>, sealed: boolean) {
-    const metadata = parseMetadata(readFileSync(ROASTERY, "utf8"));
-    const service = served(metadata, HOST, ({ path }) => {
+    const service = served(roastery(), HOST, ({ path }) => {
       const row = path.startsWith("Coffees") ? COFFEE : ITEM;
       return json(/^\w+\(/.test(path) ? row : { value: [row], "@odata.count": 1 });
     });
@@ -227,7 +220,7 @@ describe("the currency of a selected amount, hidden", () => {
 });
 
 describe("a $select that leaves nothing it may read", () => {
-  it("of sealed fields only answers the key", async () => {
+  it("of sealed fields only answers the key, on a set without a version", async () => {
     const { server } = await shippers();
     const id = { ShipperID: 1 };
     expect((await server.get("/s/query?$select=Phone")).body).toEqual([id]);
@@ -236,6 +229,17 @@ describe("a $select that leaves nothing it may read", () => {
     expect((await server.get("/masked/query?$select=Phone,CompanyName")).body).toEqual([id]);
     const { body } = await server.get("/o/query?$with=Shipper($select=Phone)");
     expect(body[0].Shipper).toEqual(id);
+  });
+
+  it("of sealed fields only answers the key and the version", async () => {
+    const service = served(roastery(), HOST, ({ path }) => json({ value: [answered(path)] }));
+    seal(service.types.Coffee!, "name");
+    const server = await serve((app) =>
+      app.registerControllers(readableController(service.table("Coffee"), "c")),
+    );
+    const { body } = await server.get("/c/query?$select=name");
+    expect(body).toEqual([{ ID: 1, __etag: "c" }]);
+    expect(service.net.paths()).toEqual(["Coffees?$top=1000&$select=ID"]);
   });
 
   it("is refused without a key, before the service is called", async () => {
