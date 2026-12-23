@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+
 import type { UniqueryControls } from "@atscript/db";
+import { parseMetadata } from "@atscript/odata";
 import { defineAnnotatedType, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -145,6 +148,82 @@ it("a projection hook that answers true and false reads what it names", async ()
     );
     expect((await server.get("/s/query")).body).toEqual([row]);
   }
+});
+
+/** A permission layer that hides the currency by `transformProjection`. */
+class Projected extends ODataReadableController<any> {
+  protected override transformProjection(
+    select?: UniqueryControls["$select"],
+  ): UniqueryControls["$select"] | undefined {
+    if (!Array.isArray(select)) return ["ID", "price"];
+    return select.filter((field) => field !== "currency_code");
+  }
+}
+Inherit()(Projected);
+
+/** One that hides it by `hasField`, on the rows and on related ones. */
+class Hidden extends ODataReadableController<any> {
+  protected override hasField(path: string): boolean {
+    return !/(^|\.)currency_code$/.test(path) && super.hasField(path);
+  }
+}
+Inherit()(Hidden);
+
+// Atscript DB reads the currency of a selected amount with it (`@db.amount.currency.ref`).
+describe("the currency of a selected amount, hidden", () => {
+  const ROASTERY = new URL(
+    "../../../odata-client/src/__tests__/fixtures/roastery/roastery.xml",
+    import.meta.url,
+  );
+  const COFFEE = { ID: 1, name: "Sample", price: "18.50", currency_code: "SECRET" };
+  const ITEM = { ID: 7, unitPrice: "18.50", currency_code: "SECRET", coffee: COFFEE };
+
+  /** The coffees (`/c`) and the order items (`/i`), served by `Base`, the currency `sealed` or not. */
+  async function coffees(Base: typeof ODataReadableController<any>, sealed: boolean) {
+    const metadata = parseMetadata(readFileSync(ROASTERY, "utf8"));
+    const service = served(metadata, HOST, ({ path }) => {
+      const row = path.startsWith("Coffees") ? COFFEE : ITEM;
+      return json(/^\w+\(/.test(path) ? row : { value: [row], "@odata.count": 1 });
+    });
+    if (sealed) {
+      seal(service.types.Coffee!, "currency_code");
+      seal(service.types.OrderItem!, "currency_code");
+    }
+    const server = await serve((app) =>
+      app.registerControllers(
+        readableController(service.table("Coffee"), "c", Base),
+        readableController(service.table("OrderItem"), "i", Base),
+      ),
+    );
+    return { server, service };
+  }
+
+  const LAYERS: [string, typeof ODataReadableController<any>, boolean][] = [
+    ["transformProjection", Projected, false],
+    ["hasField", Hidden, false],
+    ["@db.writeOnly", ODataReadableController, true],
+  ];
+  const amount = { price: "18.50" };
+  const related = { unitPrice: "18.50", coffee: { ID: 1, price: "18.50" } };
+
+  it.each(LAYERS)("by %s, is neither read nor returned", async (layer, Base, sealed) => {
+    const { server, service } = await coffees(Base, sealed);
+    const reads: [string, string, object][] = [
+      ["/c", "$select=price", { ID: 1, ...amount }],
+      ["/c", "$select=name,price", { ID: 1, name: "Sample", ...amount }],
+      ["/i", "$select=unitPrice&$with=coffee($select=price)", { ID: 7, ...related }],
+    ];
+    // Without a `$select`, `hasField` hides nothing: it judges the fields a request names.
+    if (layer === "transformProjection") reads.push(["/c", "", { ID: 1, ...amount }]);
+    for (const [at, query, row] of reads) {
+      for (const read of ["query", "pages", `one/${at === "/c" ? 1 : 7}`]) {
+        const { status, body } = await server.get(`${at}/${read}?${query}`);
+        const [answered] = [body.data ?? body].flat();
+        expect([at, read, status, answered]).toEqual([at, read, 200, row]);
+      }
+    }
+    expect(service.net.paths().join()).not.toContain("currency_code");
+  });
 });
 
 describe("a $select that leaves nothing it may read", () => {
