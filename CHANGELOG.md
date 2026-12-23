@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16. The peer dependencies stay.
+
 ### Changed
 
 - Browser client: a `$select` that leaves out a currency or unit (`{ currency: 0 }`) gets rows without it, as on a Moost server, at the top level, inside an object and in `$with`. It came back with the amount. A `$select` that names the amount still brings its currency.
@@ -10,6 +12,7 @@
 
 - Browser client: a view with a host field that reads the currency of an `Edm.Double` amount returned the amount without it. The model has no annotation for such an amount, which the view went by.
 - A `$select` of an object and a part of it (`["Address", "Address.City"]`) asks the service for the object only. A view with a host field that reads the object sent both too.
+- Moost server, with Atscript DB 0.1.239: a replace (`PUT`, `replaceOne`) without its key is refused with `400` when the key is a GUID the service can generate (`@db.default.uuid`). The table layer made up a key and sent the row under it, which a service that creates on `PUT` stores as a new entity. Upgrade `@atscript/db` to get the fix.
 
 ## 0.0.22 (2026-12-23)
 
