@@ -179,6 +179,10 @@ one language.
   properties than the entity set (an external view, an interface of your own, an `@db.ignore`
   field) is read with a `$select` of those it declares, related rows included; a generated type
   leaves nothing out and is read without one.
+- A `$select` reads the fields it names, in a `$with` entry too. The currency or unit of an amount
+  (`@db.amount.currency.ref`, `@db.unit.ref`) is not added: name it next to the amount
+  (`$select: ["price", "currency_code"]`). Over HTTP, `@atscript/moost-db` adds it for the rows
+  themselves.
 - The primary key the table layer appends to every `$sort` is left out of `$orderby` where the
   service cannot sort by it.
   A `$sort` by such a key that the caller asks for is refused like any other field the service
