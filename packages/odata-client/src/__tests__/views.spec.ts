@@ -540,6 +540,155 @@ describe("reading a view", () => {
   });
 });
 
+describe("a host field reading an object", () => {
+  type Fields = Record<string, unknown>;
+  const TRIPPIN = "https://services.odata.org/TripPinRESTierService";
+  const TRIPPIN_XML = readFileSync(
+    new URL(
+      "../../../odata/src/__tests__/fixtures/metadata/TripPinRESTierService.xml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const CITY = { CountryRegion: "US", Name: "Boise", Region: "ID" };
+  const HOME = { Address: "Main St", City: CITY };
+  const PLACES = [{ Address: "First St", City: CITY }];
+  const PERSON = { UserName: "r", FirstName: "Russell", HomeAddress: HOME, AddressInfo: PLACES };
+
+  /**
+   * One person read with `$select` through a view whose `card` reads HomeAddress whole and
+   * `places` AddressInfo: the row without its card, and what the computation got.
+   */
+  async function read($select: unknown, person: Fields = PERSON, hosts?: Record<string, string[]>) {
+    const f = fixture(parseMetadata(TRIPPIN_XML), TRIPPIN, [v4Rows([person])], {}, "trippin");
+    const odata = createODataClientFactory({
+      services: [{ name: "trippin", service: f.service, types: f.types }],
+    });
+    const PersonRow = viewOf(f.types.Person!, "PersonRow", {
+      hosts: hosts ?? { card: ["HomeAddress"], places: ["AddressInfo"] },
+    });
+    const saw: Fields[] = [];
+    odata.computeHost(PersonRow, (rows, { fields }) => {
+      for (const row of rows as Fields[]) {
+        saw.push(structuredClone(row));
+        for (const field of fields) row[field] = field === "card" ? row.HomeAddress : "computed";
+      }
+    });
+    const [row] = (await odata
+      .client(PersonRow)
+      .query({ controls: { $select } } as never)) as Fields[];
+    const { card, ...rest } = row!;
+    return { row: rest, card, saw: saw[0]!, select: f.net.urls()[0]!.split("$select=")[1] };
+  }
+
+  it.each<[string, unknown, object]>([
+    ["a part", ["HomeAddress.Address", "card"], { HomeAddress: { Address: "Main St" } }],
+    [
+      "a part, in a map",
+      { "HomeAddress.Address": 1, card: true },
+      { HomeAddress: { Address: "Main St" } },
+    ],
+    [
+      "the object and a part of it",
+      ["HomeAddress", "HomeAddress.Address", "card"],
+      { HomeAddress: HOME },
+    ],
+    [
+      "a deeper path",
+      ["HomeAddress.City.Name", "card"],
+      { HomeAddress: { City: { Name: "Boise" } } },
+    ],
+    ["an object inside", ["HomeAddress.City", "card"], { HomeAddress: { City: CITY } }],
+    [
+      "parts at two levels",
+      ["HomeAddress.City.Name", "HomeAddress.Address", "card"],
+      { HomeAddress: { Address: "Main St", City: { Name: "Boise" } } },
+    ],
+    [
+      "the key beside a part",
+      ["UserName", "HomeAddress.Address", "card"],
+      { HomeAddress: { Address: "Main St" } },
+    ],
+    ["nothing of the object", ["card"], {}],
+  ])(
+    "returns what $select names of it and computes from the whole: %s",
+    async (_, $select, own) => {
+      const { row, card, saw } = await read($select, { UserName: "r", HomeAddress: HOME });
+      expect(row).toEqual({ UserName: "r", ...own });
+      // The computation got it whole, and what it handed on (`card` is the object) stays whole.
+      expect(saw.HomeAddress).toEqual(HOME);
+      expect(card).toEqual(HOME);
+    },
+  );
+
+  it.each<[string, unknown, object]>([
+    ["one member", { "HomeAddress.Address": 0 }, { HomeAddress: { City: CITY } }],
+    [
+      "a deeper member",
+      { "HomeAddress.City.Name": 0 },
+      { HomeAddress: { Address: "Main St", City: { CountryRegion: "US", Region: "ID" } } },
+    ],
+    ["every member", { "HomeAddress.Address": 0, "HomeAddress.City": 0 }, {}],
+    [
+      "every member, one by one",
+      {
+        "HomeAddress.Address": 0,
+        "HomeAddress.City.Name": 0,
+        "HomeAddress.City.CountryRegion": 0,
+        "HomeAddress.City.Region": false,
+      },
+      {},
+    ],
+    ["the object", { HomeAddress: 0 }, {}],
+    ["the key", { UserName: 0 }, { HomeAddress: HOME }],
+  ])(
+    "leaves out what $select excludes of it and computes from the whole: %s",
+    async (_, $select, own) => {
+      const { row, card } = await read($select, { UserName: "r", HomeAddress: HOME });
+      expect(row).toEqual({ UserName: "r", places: "computed", ...own });
+      expect(card).toEqual(HOME);
+    },
+  );
+
+  it("keeps a null object where a part of it is read, and leaves it out where none is", async () => {
+    const none = { UserName: "r", HomeAddress: null };
+    const of = async ($select: unknown, person: Fields = none) => (await read($select, person)).row;
+    expect(await of(["HomeAddress.Address", "card"])).toEqual(none);
+    expect(await of(["HomeAddress.City.Name", "card"])).toEqual(none);
+    expect(await of(["card"])).toEqual({ UserName: "r" });
+    expect(await of({ "HomeAddress.Address": 0 })).toEqual({ ...none, places: "computed" });
+    const all = { "HomeAddress.Address": 0, "HomeAddress.City": 0 };
+    expect(await of(all)).toEqual({ UserName: "r", places: "computed" });
+    const inner = { UserName: "r", HomeAddress: { Address: "Main St", City: null } };
+    expect(await of(["HomeAddress.City.Name", "card"], inner)).toEqual({
+      UserName: "r",
+      HomeAddress: { City: null },
+    });
+  });
+
+  it("takes a member read for the computation out of its object, a null one too", async () => {
+    const hosts = { town: ["HomeAddress.City.Name"] };
+    const of = async ($select: unknown, person: Fields) => (await read($select, person, hosts)).row;
+    const row = { UserName: "r", HomeAddress: { City: { Name: "Boise" } } };
+    expect(await of(["town"], row)).toEqual({ UserName: "r", town: "computed" });
+    const none = { UserName: "r", HomeAddress: null };
+    expect(await of(["town"], none)).toEqual({ UserName: "r", town: "computed" });
+    const both = { UserName: "r", HomeAddress: { Address: "Main St", City: { Name: "Boise" } } };
+    expect(await of(["HomeAddress.Address", "town"], both)).toEqual({
+      UserName: "r",
+      HomeAddress: { Address: "Main St" },
+      town: "computed",
+    });
+  });
+
+  it("takes an excluded member out of every element of a collection", async () => {
+    const person = { UserName: "r", AddressInfo: PLACES };
+    const { row, saw } = await read({ "AddressInfo.City": 0 }, person);
+    expect(saw.AddressInfo).toEqual(PLACES);
+    expect(row.AddressInfo).toEqual([{ Address: "First St" }]);
+  });
+});
+
 describe("writing through a view", () => {
   it("sends every write to the entity set without the view's own fields", async () => {
     // The CSRF token, the entity's current ETag (no version token given), the write.

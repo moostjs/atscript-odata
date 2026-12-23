@@ -11,7 +11,7 @@ import { isSameProp, type TAtscriptAnnotatedType } from "@atscript/typescript/ut
 
 import { hostFieldRefused } from "./errors";
 import { namedFields, type NamingQuery } from "./named-fields";
-import { dropPath } from "./operations";
+import { isPlainObject } from "./writes";
 
 type Node = TAtscriptAnnotatedType;
 type Row = Record<string, unknown>;
@@ -196,6 +196,58 @@ export function refuseHostFields(
   }
 }
 
+/** Whether `path` is one of `paths`, or lies inside one. */
+const isWithin = (path: string, paths: readonly string[]) =>
+  paths.some((by) => path === by || path.startsWith(`${by}.`));
+
+/** Whether one of `paths` lies inside `path`. */
+const isAbove = (path: string, paths: readonly string[]) =>
+  paths.some((by) => by.startsWith(`${path}.`));
+
+/** How much of the value at a path the caller's `$select` asks for. */
+type Share = (path: string) => "all" | "some" | "none";
+
+/** The {@link Share} of a `$select` that names fields. */
+const shareOfIncluded =
+  (included: readonly string[]): Share =>
+  (path) =>
+    isWithin(path, included) ? "all" : isAbove(path, included) ? "some" : "none";
+
+/** The {@link Share} of an exclusion: none of an object whose every member it leaves out. */
+function shareOfExcluded(excluded: readonly string[], type: Node): Share {
+  const share: Share = (path) => {
+    if (isWithin(path, excluded)) return "none";
+    if (!isAbove(path, excluded)) return "all";
+    const node = resolveProp(type, path);
+    const members = node ? [...propsOf(node).keys()] : [];
+    return members.length > 0 && members.every((name) => share(`${path}.${name}`) === "none")
+      ? "none"
+      : "some";
+  };
+  return share;
+}
+
+/**
+ * What the caller asked for of `value`, read whole for the computation: a copy where that is a part
+ * (the computation may have handed the object on), `undefined` for nothing. A `null` object stays
+ * `null`; a collection keeps its elements.
+ */
+function partOf(value: unknown, path: string, share: Share): unknown {
+  const asked = share(path);
+  if (asked !== "some") return asked === "all" ? value : undefined;
+  const members = (item: unknown) =>
+    isPlainObject(item)
+      ? Object.fromEntries(
+          Object.entries(item)
+            .map(([name, member]) => [name, partOf(member, `${path}.${name}`, share)] as const)
+            .filter(([, member]) => member !== undefined),
+        )
+      : item;
+  if (Array.isArray(value)) return value.map(members);
+  const part = members(value);
+  return isPlainObject(part) && Object.keys(part).length === 0 ? undefined : part;
+}
+
 /** A planned read of a view: the `$select` to send, and what finishes the rows it reads. */
 interface HostRead {
   /** The `$select` to read with (`undefined`: every field). */
@@ -208,8 +260,8 @@ interface HostRead {
  * Plans a read of `view` as moost-db does (`planHostSelect` of `@atscript/db/meta`): the host fields
  * out of `select`, the inputs of the requested ones in, the key as a stand-in for a selection left
  * empty. A host field is requested while it is served ({@link servedHosts}). The rows keep the key
- * (every read carries it); the other inputs read only for the computation, and every host field
- * the read does not serve, are taken out after it, as moost-db's `serveHost` does.
+ * (every read carries it); what `select` did not ask for of the other inputs, and every host field
+ * the read does not serve, are taken out after the computation, as moost-db's `serveHost` does.
  *
  * @throws ODataQueryError `UNKNOWN_PROPERTY` for a host field `select` includes that the type does
  * not serve (an input the live service dropped), as for any other field the service lacks.
@@ -237,7 +289,16 @@ export function hostRead(
     throw new ODataQueryError("UNKNOWN_PROPERTY", `Unknown field "${unknown}"`, { path: unknown });
   }
   const unserved = [...view.hosts.keys()].filter((name) => !plan.requested.includes(name));
-  const inputsOnly = plan.inputsOnly.filter((path) => !key.includes(path));
+  const inputs = plan.requested.flatMap((name) => view.hosts.get(name)!);
+  const read = new Set(inputs.map((path) => path.split(".")[0]!));
+  const named = included.filter((item) => typeof item === "string");
+  const share =
+    named.length > 0
+      ? shareOfIncluded([...named, ...key])
+      : shareOfExcluded(
+          Object.keys(map).filter((path) => !key.includes(path)),
+          type,
+        );
   return {
     select: plan.select,
     finish: async (rows) => {
@@ -247,7 +308,11 @@ export function hostRead(
       }
       for (const row of rows) {
         for (const name of unserved) delete row[name];
-        for (const path of inputsOnly) dropPath(row, path);
+        for (const name of read) {
+          const part = partOf(row[name], name, share);
+          if (part === undefined) delete row[name];
+          else row[name] = part;
+        }
       }
       return rows;
     },

@@ -13,6 +13,7 @@ The two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and
 ### Fixed
 
 - A `$having` on a property that is not in `$groupBy` says so; the message claimed that the type had no such property. Another member of a grouped complex value (`Address.Country` with `Address.City` grouped) went to the service and is refused. A `$sort` by such a property gets the same message.
+- Browser client: a view with a host field that reads an object (`@db.compute.host 'Address'`) returned the whole object for a `$select` of a part of it (`["Address.City", "card"]`). It returns the part; the computation still gets the whole object. A `null` object is left out when the `$select` asks for no part of it, and a host field that holds the object itself stays whole.
 - A text pattern on a number says that OData cannot match one; a Moost server's message named an internal operator of Atscript DB.
 
 ## 0.0.21 (2026-12-22)
