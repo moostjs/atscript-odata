@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16. The peer dependencies stay.
+Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript DB 0.1.239 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). The others stay.
 
 ### Changed
 
@@ -12,7 +16,7 @@ Built and tested on Atscript 0.2.51, Atscript DB 0.1.239, Atscript UI 0.1.240, u
 
 - Browser client: a view with a host field that reads the currency of an `Edm.Double` amount returned the amount without it. The model has no annotation for such an amount, which the view went by.
 - A `$select` of an object and a part of it (`["Address", "Address.City"]`) asks the service for the object only. A view with a host field that reads the object sent both too.
-- Moost server, with Atscript DB 0.1.239: a replace (`PUT`, `replaceOne`) without its key is refused with `400` when the key is a GUID the service can generate (`@db.default.uuid`). The table layer made up a key and sent the row under it, which a service that creates on `PUT` stores as a new entity. Upgrade `@atscript/db` to get the fix.
+- Moost server and table calls of `@atscript/db-odata`: a replace (`PUT`, `replaceOne`) that lacked its key could store a new entity. When the missing key, or the missing part of a composite key, was a GUID the service can generate (`@db.default.uuid`), the table layer made one up, sent the row under it and answered as if it had replaced a row; a service that creates on `PUT` then stored a new entity. It is refused now (over HTTP with `400`) and nothing is sent, as for every other key. The flaw is in Atscript DB up to 0.1.238, and upgrading `@atscript/db` to 0.1.239 closes it; this release requires that version. If you can't take this release yet, upgrade the Atscript DB packages: 0.0.22 accepts 0.1.239. The browser client was not affected.
 
 ## 0.0.22 (2026-12-23)
 
