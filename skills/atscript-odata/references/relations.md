@@ -30,17 +30,17 @@ Navigations without exactly one target set (contained types) are not emitted (tr
 
 ## Rules of `$with`
 
-| #   | Rule                                                                                                                                                                                              |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Every part of an entry reaches the service: filter (caller's and any a controller adds), `$select`, `$sort`, nested `$with`. What cannot be expressed is refused, never dropped.                  |
-| 2   | Related rows keep their key at every depth, and come whole (the service's paging links are followed, within `maxPages`), on both hosts.                                                           |
-| 3   | A relation filter that can never match (empty `$in`, e.g. a scope with no values) leaves the expansion out: every row gets `[]`/`null`. On v2 it is refused like any filtered relation.           |
-| 4   | **OData v2**: only selection inside an expansion. A relation filter or sort — including a controller-added scope — is refused `400` `NOT_SUPPORTED` (browser `ClientError`), never sent unscoped. |
-| 5   | `$skip` / `$limit` inside an entry: browser on v4 only (`$expand=Items($top=5)`); refused on v2 and by the server.                                                                                |
-| 6   | Same service only ([invariants.md](invariants.md) #12).                                                                                                                                           |
-| 7   | Expanded rows carry no `__etag`: read the row by key before editing.                                                                                                                              |
-| 8   | Server: `transformFilter` scopes only the controller's own rows. Scope relations in `validateControls` by AND-ing into each `$with` entry ([server.md](server.md#your-own-base-class)).           |
-| 9   | Sets with `sap:addressable="false"` are reached only through `$expand` from the parent: no controller, no screen of their own. Navigation-path reads (`OrderSet('1')/Items`) are not used.        |
+| #   | Rule                                                                                                                                                                                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Every part of an entry reaches the service: filter (caller's and any a controller adds), `$select`, `$sort`, nested `$with`. What cannot be expressed is refused, never dropped.                                                                                                              |
+| 2   | With a `$select` in the entry, related rows hold exactly the fields it names, at every depth, on both hosts → name their key where you use it. Without one they come whole. All of a row's related rows are read (the service's paging links are followed, within `maxPages`), on both hosts. |
+| 3   | A relation filter that can never match (empty `$in`, e.g. a scope with no values) leaves the expansion out: every row gets `[]`/`null`. On v2 it is refused like any filtered relation.                                                                                                       |
+| 4   | **OData v2**: only selection inside an expansion. A relation filter or sort — including a controller-added scope — is refused `400` `NOT_SUPPORTED` (browser `ClientError`), never sent unscoped.                                                                                             |
+| 5   | `$skip` / `$limit` inside an entry: browser on v4 only (`$expand=Items($top=5)`); refused on v2 and by the server.                                                                                                                                                                            |
+| 6   | Same service only ([invariants.md](invariants.md) #12).                                                                                                                                                                                                                                       |
+| 7   | Expanded rows carry no `__etag`: read the row by key before editing.                                                                                                                                                                                                                          |
+| 8   | Server: `transformFilter` scopes only the controller's own rows. Scope relations in `validateControls` by AND-ing into each `$with` entry ([server.md](server.md#your-own-base-class)).                                                                                                       |
+| 9   | Sets with `sap:addressable="false"` are reached only through `$expand` from the parent: no controller, no screen of their own. Navigation-path reads (`OrderSet('1')/Items`) are not used.                                                                                                    |
 
 ## Filtering by a related row
 

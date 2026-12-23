@@ -456,17 +456,15 @@ A `$select` that names fields also returns:
 - the currency or unit of an amount or quantity it names: the field that [`@db.amount.currency.ref`](./annotations#db-amount-currency-ref) or [`@db.unit.ref`](./annotations#db-unit-ref) of the amount points to;
 - the [version token](./writes#version-tokens) `__etag`, so a save of the row is checked for conflicts.
 
-A `$select` that leaves out the currency or `__etag` (`{ currency_code: 0 }`, or `-currency_code` in a URL) is followed. The key always comes.
+A `$select` that leaves out the currency or `__etag` (`{ currency_code: 0 }`, or `-currency_code` in a URL) is followed. The key always comes. What a service sends beyond the `$select` is left out.
 
-Some services send a field nobody asked for: SAP CAP, for example, sends the element its ETag is made from, such as `modifiedAt`. The browser client passes it on, a Moost server leaves it out.
-
-The rows of a `$with` entry hold their key and the fields the entry's `$select` names. Name the currency there yourself:
+The rows of a `$with` entry hold exactly the fields the entry's `$select` names. Name the key and the currency there yourself where you use them:
 
 ```ts
 const items = await orderItems.query({
   controls: {
     $select: ["quantityKg", "unitPrice"], // also ID, currency_code, __etag
-    $with: [{ name: "coffee", controls: { $select: ["price", "currency_code"] } }], // also ID
+    $with: [{ name: "coffee", controls: { $select: ["ID", "price", "currency_code"] } }],
   },
 });
 ```

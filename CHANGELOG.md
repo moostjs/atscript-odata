@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+A security fix for Moost servers that hide fields. With it, a related row holds exactly the fields its `$select` names, on both hosts. Built and tested on Atscript 0.2.51, Atscript DB 0.1.242, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+
+### Security
+
+- Moost server: the key of a related row was answered although the server hides it. **Who is affected:** a server with our controllers over a `@atscript/db-odata` space that hides the key of a related type, with `hasField` (`Shipper.ShipperID`) or with `@db.writeOnly` on the related type. A caller who named another field of the relation (`$with=Shipper($select=CompanyName)`) got the hidden key with it; a `@db.writeOnly` key came with every `$with` of the relation. Only the value of that key was returned, no other hidden field. **Affected versions:** all up to 0.0.24. **What to do:** upgrade; nothing else is needed. The key of the rows of the read itself is always returned, by design ([row identification](https://db.atscript.dev/http/customization#hasfield)). In the browser client nothing can be hidden from the user, who reads the service directly.
+
+### Breaking (preview)
+
+- Both hosts and table calls: a related row no longer carries a key its `$select` did not name, for example `$with: [{ name: "coffee", controls: { $select: ["name"] } }]`. **What to do:** where the app uses the key of related rows (a list key, a link, a save), name it in the entry: `$select: ["ID", "name"]`. An entry without a `$select` still returns whole rows, and the rows of the read itself still carry their key.
+
+### Changed
+
+- Browser client: a read with a `$select` leaves out what the service sends unasked, as a Moost server does: a field SAP CAP makes its ETag from (`modifiedAt`), and on OData v2 the other members of an object of which the `$select` names a part (`["Address.City"]`).
+- Browser client: a view with a host field that reads a collection refuses a `$select` that leaves a member out of that collection (`{ "Addresses.City": 0 }`), as the entity set does. It cut the rows before.
+
+### Added
+
+- `@atscript/odata`: `rowShapeOf` and `shapeRows`, which cut the rows of a read to its `$select`. Both hosts use them.
+
 ## 0.0.24 (2026-12-23)
 
 One rule for what a `$select` returns, on both hosts. A row of the read itself is complete enough to show and save: with the fields you name come the key, the currency or unit of a named amount, and the version token `__etag`. A related row (`$with`) holds its key and the fields you name. The rule in the docs: [What a `$select` returns](https://odata.atscript.dev/guide/server#select). Built and tested on Atscript 0.2.51, Atscript DB 0.1.240, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.

@@ -216,10 +216,9 @@ await orders.findMany({
 
 - **Every part of an entry reaches the service**: the relation's filter (the client's and any a
   controller conjoins into the entry, such as a row scope in `validateControls`), its `$select`,
-  its `$sort` and its nested `$with`. The related rows are cut back to their selection and their
-  key, at every depth, as atscript-db's relation loader keeps the key on other adapters (the
-  service always sends it). Nothing in an entry is dropped: what the service cannot express is
-  refused.
+  its `$sort` and its nested `$with`. The related rows hold exactly what their `$select`
+  names, at every depth: name their key where you use it. Nothing in an entry is dropped: what the
+  service cannot express is refused.
 - **A filter that can never match** (an empty `$in`, say a controller's scope for a user with no
   values) leaves the relation out of the request: every row has it empty, `[]` or `null`, as
   atscript-db answers it on other adapters. Nothing like `$filter=false` is sent.
