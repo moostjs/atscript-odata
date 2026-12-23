@@ -539,6 +539,16 @@ describe("a key the service fills in", () => {
     expect(bodyOf(fx.net.calls[2])).toEqual({ text: "b" });
   });
 
+  it("refuses a replace without it, as a Moost server does: the key names the row", async () => {
+    const fx = capWrites();
+    for (const name of ["Notes", "Stamps"]) {
+      const error = await rejection(() => clientOf(fx, name, name).replace({}));
+      expect(error).toBeInstanceOf(ClientValidationError);
+      expect(error).toMatchObject({ status: 400, errors: [{ path: "ID", code: "TYPE" }] });
+    }
+    expect(fx.net.calls).toEqual([]);
+  });
+
   it("serves the cuid key with a uuid default, so a create form does not demand it", async () => {
     const meta = await clientOf(capWrites(), "Notes", "Notes").meta();
     const id = (meta.type as { type: { props: Record<string, { metadata: object }> } }).type.props

@@ -844,6 +844,30 @@ describe("writes as CAP takes them", () => {
     });
   });
 
+  it("refuses a replace without its generated key, which names the row, and sends nothing", async () => {
+    const { server, net, space, types } = await cap(stored);
+    const ID = "11111111-1111-1111-1111-111111111111";
+    const put = (body: unknown) =>
+      server.send("/api/Notes", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect(await put({ title: "x" })).toMatchObject({
+      status: 400,
+      body: { errors: [{ path: "ID", code: "TYPE" }] },
+    });
+    expect(await put([{ ID, title: "x" }, { title: "y" }])).toMatchObject({
+      status: 400,
+      body: { errors: [{ path: "[1].ID", code: "TYPE" }] },
+    });
+    await expect(
+      space.getTable(types.Notes!).replaceOne({ title: "x" } as never),
+    ).rejects.toMatchObject({ errors: [{ path: "ID", code: "TYPE" }] });
+    expect(net.calls).toEqual([]);
+  });
+
   it("sends an array insert as one $batch, a changeset per row: the rows after a refused one still run", async () => {
     const { server, net } = await cap((call) => {
       if (call.method !== "POST") return json({}, { status: 200 });
