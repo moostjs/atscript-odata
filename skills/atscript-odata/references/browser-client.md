@@ -69,7 +69,7 @@ The fixed form `{ name, service, types }` (an engine of `createODataService`) is
 | `fallback`   | db-client `Client`      | Creates the `ClientLike` for every other URL                  |
 | `locale`     | `"accept-language"`     | Send Atscript UI's locale as `Accept-Language`, or `"ignore"` |
 | `queryLimit` | `1000`                  | Rows `query()` returns without `$limit`; `0` = everything     |
-| `call`       | one session per service | Session, headers and read options of every call               |
+| `call`       | one session per service | Session, headers and page limit of every call                 |
 
 `factory.connect(name?)` reads now and resolves with the connections by name (`LiveServiceConnection`: `{ name, service, types, plan?, fast }`, no `drift`); clients connect on their first call anyway (one read shared).
 

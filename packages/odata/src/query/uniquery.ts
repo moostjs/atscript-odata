@@ -6,11 +6,12 @@ import type { ServiceModel } from "../edm/model";
 import { own } from "../edm/names";
 import type { ExpandSpec, OrderBySpec, ReadSpec } from "../protocol";
 import { ODataQueryError } from "./errors";
+import { resolvePath, type Scope } from "./scope";
 
 export interface ReadSpecOptions {
   /**
    * Needed for an exclusion projection (`$select: { Notes: 0 }`): the remaining properties have to
-   * be named, and only the model knows them.
+   * be named, and only the model knows them. It also knows the currency or unit of an amount.
    */
   model?: ServiceModel;
   /**
@@ -21,10 +22,7 @@ export interface ReadSpecOptions {
 }
 
 type Controls = UniqueryControls & Record<string, unknown>;
-type Level = Pick<
-  ReadSpec,
-  "filter" | "select" | "selectUnits" | "orderBy" | "skip" | "top" | "count" | "expand"
->;
+type Level = Pick<ReadSpec, "filter" | "select" | "orderBy" | "skip" | "top" | "count" | "expand">;
 
 const READ_CONTROLS = new Set([
   "$select",
@@ -119,24 +117,54 @@ function remainingOf(
   });
 }
 
+/**
+ * The named paths of a level. A row of the read itself (`at` is empty) is complete enough to be
+ * shown: with an amount or quantity it holds the currency or unit next to it. A related row holds
+ * what its entry names.
+ */
+function withUnits(
+  named: string[],
+  at: string,
+  members: StructuredMembers | undefined,
+  model: ServiceModel | undefined,
+): string[] {
+  if (at !== "" || !members || !model) return named;
+  const scope: Scope = { members, owners: [], label: "" };
+  return named.flatMap((path) => {
+    try {
+      const { property, parentPath } = resolvePath(scope, path, { model });
+      if (!property?.unit) return [path];
+      const unit = `${parentPath}${property.unit.path}`.replaceAll("/", ".");
+      const { property: found, viaNavigation } = resolvePath(scope, unit, { model });
+      return found && !viaNavigation ? [path, unit] : [path];
+    } catch {
+      // An unknown path is refused where the request is planned. A unit reference the model cannot
+      // follow is not worth failing the read for.
+      return [path];
+    }
+  });
+}
+
 function selectOf(
   select: unknown,
   at: string,
   members: StructuredMembers | undefined,
   model: ServiceModel | undefined,
-): Pick<Level, "select" | "selectUnits"> {
+): string[] {
   if (Array.isArray(select)) {
     if (select.some((entry) => typeof entry !== "string")) {
       throw unsupported("$select", at, "computed columns (aggregates, buckets) are not a read");
     }
-    return { select: [...(select as string[])] };
+    return withUnits(select as string[], at, members, model);
   }
   if (select === null || typeof select !== "object") {
     throw unsupported("$select", at, "expected a list of fields or an inclusion map");
   }
   const entries = Object.entries(select as Record<string, unknown>);
   const included = entries.filter(([, flag]) => flag === 1 || flag === true).map(([name]) => name);
-  if (included.length > 0 || entries.length === 0) return { select: included };
+  if (included.length > 0 || entries.length === 0) {
+    return withUnits(included, at, members, model);
+  }
   if (!members || !model) {
     throw unsupported(
       "$select",
@@ -145,7 +173,7 @@ function selectOf(
     );
   }
   const excluded = entries.map(([name]) => name);
-  return { select: remainingOf(members, excluded, at, model), selectUnits: false };
+  return remainingOf(members, excluded, at, model);
 }
 
 function levelOf(
@@ -175,7 +203,7 @@ function levelOf(
   const members =
     typeName && options.model ? structuredMembers(typeName, "entity", options.model) : undefined;
   if (controls.$select !== undefined) {
-    Object.assign(level, selectOf(controls.$select, at, members, options.model));
+    level.select = selectOf(controls.$select, at, members, options.model);
   }
   const orderBy = orderByOf(controls.$sort);
   if (orderBy) level.orderBy = orderBy;
@@ -221,7 +249,8 @@ function levelOf(
  * Converts a Uniquery into a {@link ReadSpec} for an entity set.
  *
  * - `filter` is taken as is
- * - `$select`: a list of fields, or an inclusion map; an exclusion map needs `options.model`, and
+ * - `$select`: a list of fields, or an inclusion map, with the currency or unit of each amount it
+ *   names (not in a `$with` entry); an exclusion map needs `options.model`, and
  *   may name a member of a complex property on OData v4 (`{ "Address.City": 0 }`: the other
  *   members are selected one by one)
  * - `$sort` → `orderBy`, `$skip` / `$limit` → `skip` / `top`, `$page` + `$size` → the same,

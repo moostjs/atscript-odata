@@ -70,7 +70,6 @@ function mergeInits(parts: (ODataCallInit | undefined)[]): ODataCallInit | undef
   const merged: Record<string, unknown> = {};
   const headers = new Map<string, [name: string, value: string]>();
   const signals: AbortSignal[] = [];
-  let read: ODataCallInit["read"];
   for (const part of parts) {
     if (!part) continue;
     for (const [key, value] of Object.entries(part)) {
@@ -80,11 +79,9 @@ function mergeInits(parts: (ODataCallInit | undefined)[]): ODataCallInit | undef
       headers.set(name.toLowerCase(), [name, value]);
     }
     if (part.signal) signals.push(part.signal);
-    if (part.read) read = Object.assign(read ?? {}, part.read);
   }
   if (Object.keys(merged).length === 0) return undefined;
   if (headers.size > 0) merged.headers = Object.fromEntries(headers.values());
-  if (read) merged.read = read;
   if (signals.length > 1) merged.signal = AbortSignal.any(signals);
   return merged as ODataCallInit;
 }
@@ -92,8 +89,7 @@ function mergeInits(parts: (ODataCallInit | undefined)[]): ODataCallInit | undef
 /**
  * One strategy out of several: each is asked for the current request and the answers are merged
  * in the order given. A later header replaces an earlier one of the same name (in any case), a
- * later session replaces an earlier one, read options are merged, and the call is aborted when
- * any of the signals fires.
+ * later session replaces an earlier one, and the call is aborted when any of the signals fires.
  *
  * ```ts
  * combineAuth(basicAuth({ user, password }), callTimeout(15_000))

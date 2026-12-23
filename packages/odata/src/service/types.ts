@@ -7,7 +7,7 @@ import type {
   ProtocolContext,
   ReadSpec,
 } from "../protocol";
-import type { ReadPlan, ReadRequestOptions } from "../query";
+import type { ReadPlan } from "../query";
 import type { ODataSendInit, ODataTransport, ODataTransportOptions } from "../transport";
 import type { OperationResult, OperationSpec, WriteRequestOptions, WriteResult } from "../write";
 
@@ -62,8 +62,6 @@ export type ODataServiceTransportOptions = Omit<
 
 /** What a service is given besides its model and its transport. */
 export interface ODataServiceSettings {
-  /** Defaults for building read requests; a call may override single options. */
-  read?: ReadRequestOptions;
   /**
    * The most pages one call reads while following server-driven paging links: its first page, the
    * further ones of its rows, and those of its expansions (one per link, also where several go out
@@ -123,15 +121,13 @@ export type ODataConnectOptions = ODataServiceSettings &
     language?: string;
   };
 
-/** Per-call options: what the transport takes for one call, plus read option overrides. */
+/** Per-call options: what the transport takes for one call, plus how it is sent. */
 export interface ODataCallInit extends ODataSendInit {
   /**
    * `false`: the call is never auto-batched, it goes out alone (see `batch.auto` of
    * {@link ODataServiceTransportOptions}). Without auto-batching it changes nothing.
    */
   batch?: false;
-  /** Overrides single read options of the service for this call. */
-  read?: ReadRequestOptions;
   /** Page limit of this call, in place of the service's `maxPages`. */
   maxPages?: number;
 }
@@ -293,14 +289,14 @@ export interface ODataService {
   aggregate(spec: AggregateSpec, init?: ODataCallInit): Promise<ODataAggregateResult>;
 
   /**
-   * What `read` and `readOne` would execute for the spec, with the read options of the service
-   * and of the call: the request and what its answer holds. Sends nothing.
+   * What `read` and `readOne` would execute for the spec: the request and what its answer
+   * holds. Sends nothing.
    *
    * @throws ODataQueryError as the read would; also `MATCHES_NOTHING` for a filter of the read
    * itself that can never match, which the reads answer with an empty result: there is no request
    * then. An expansion that can never match is left out of the request, as the reads leave it.
    */
-  plan(spec: ReadSpec, init?: Pick<ODataCallInit, "read">): ReadPlan;
+  plan(spec: ReadSpec): ReadPlan;
 
   /**
    * The URL of the first request of that read, as the transport would call it (static query
@@ -308,7 +304,7 @@ export interface ODataService {
    *
    * @throws ODataQueryError as {@link plan}.
    */
-  url(spec: ReadSpec, init?: Pick<ODataCallInit, "read">): string;
+  url(spec: ReadSpec): string;
 
   /**
    * Creates an entity: `POST` to the entity set. Navigation members of `data` are created with it (deep insert). Resolves with the entity as

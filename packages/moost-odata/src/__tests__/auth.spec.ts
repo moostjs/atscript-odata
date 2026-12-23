@@ -143,21 +143,20 @@ describe("combining strategies", () => {
     expect(await auth()).toEqual({ headers: { Authorization: "Bearer later", "X-Flag": "a" } });
   });
 
-  it("merges sessions, read options, limits and signals", async () => {
+  it("merges sessions, limits and signals", async () => {
     const session = createSession();
     const first = new AbortController();
     const second = new AbortController();
     const auth = combineAuth(
-      () => ({ signal: first.signal, read: { selectUnits: false }, maxPages: 5 }),
+      () => ({ signal: first.signal, maxPages: 5 }),
       () => ({ session }),
-      () => ({ signal: second.signal, read: { selectUnits: true } }),
+      () => ({ signal: second.signal }),
     );
 
     const init = (await auth())!;
 
     expect(init.session).toBe(session);
     expect(init.maxPages).toBe(5);
-    expect(init.read).toEqual({ selectUnits: true });
     expect(init.signal!.aborted).toBe(false);
     second.abort();
     expect(init.signal!.aborted).toBe(true);

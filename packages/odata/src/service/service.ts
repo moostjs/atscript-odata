@@ -21,7 +21,6 @@ import {
   planRead,
   readAggregateRow,
   type ReadPlan,
-  type ReadRequestOptions,
 } from "../query";
 import { onlyV4 } from "../query/errors";
 import {
@@ -159,14 +158,13 @@ function toResult(entities: DecodedEntity[], count: number | undefined): ODataRe
   return result;
 }
 
-/** The parts of a call's options: for the query layer, for the paging loop, for the transport. */
+/** The parts of a call's options: for the paging loop, for the transport. */
 function split(init: ODataCallInit): {
-  read: ReadRequestOptions | undefined;
   limit: number | undefined;
   send: ODataSendInit;
 } {
-  const { read, maxPages: limit, ...send } = init;
-  return { read, limit, send };
+  const { maxPages: limit, ...send } = init;
+  return { limit, send };
 }
 
 /**
@@ -212,11 +210,6 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   const { root } = transport;
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
 
-  const readOptions = (overrides: ReadRequestOptions | undefined): ReadRequestOptions => ({
-    ...options.read,
-    ...overrides,
-  });
-
   async function readSingle(
     request: ODataRequest,
     entityType: string,
@@ -245,14 +238,11 @@ export function createODataService(options: ODataServiceOptions): ODataService {
    * planned again, and listed: the read answers it empty. On v2, whose expansions take no filter,
    * it is refused like any filtered expansion (`UNSUPPORTED_ON_V2`).
    */
-  function planExpanding(
-    spec: ReadSpec,
-    overrides: ReadRequestOptions | undefined,
-  ): { plan: ReadPlan; empty: EmptyExpansion[] } {
+  function planExpanding(spec: ReadSpec): { plan: ReadPlan; empty: EmptyExpansion[] } {
     const empty: EmptyExpansion[] = [];
     for (let current = spec; ; ) {
       try {
-        return { plan: planRead(current, model, context, readOptions(overrides)), empty };
+        return { plan: planRead(current, model, context), empty };
       } catch (error) {
         const path =
           error instanceof ODataQueryError && error.code === "MATCHES_NOTHING"
@@ -270,10 +260,10 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   }
 
   async function read(spec: ReadSpec, init: ODataCallInit = {}): Promise<ODataReadResult> {
-    const { read: overrides, limit = maxPages, send } = split(init);
+    const { limit = maxPages, send } = split(init);
     let planned: { plan: ReadPlan; empty: EmptyExpansion[] };
     try {
-      planned = planExpanding(spec, overrides);
+      planned = planExpanding(spec);
     } catch (error) {
       if (!matchesNothing(error)) throw error;
       return toResult([], spec.count ? 0 : undefined);
@@ -382,8 +372,8 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     spec: ReadSpec & { key: Record<string, unknown> },
     init: ODataCallInit = {},
   ): Promise<ODataEntityResult | undefined> {
-    const { read, limit = maxPages, send } = split(init);
-    const { plan, empty } = planExpanding(spec, read);
+    const { limit = maxPages, send } = split(init);
+    const { plan, empty } = planExpanding(spec);
     if (!plan.target.single) {
       throw new ODataQueryError(
         "INVALID_KEY",
@@ -414,10 +404,10 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   }
 
   async function count(spec: ReadSpec, init: ODataCallInit = {}): Promise<number> {
-    const { read, send } = split(init);
+    const { send } = split(init);
     let request: ODataRequest;
     try {
-      request = buildCountRequest(spec, model, context, readOptions(read));
+      request = buildCountRequest(spec, model, context);
     } catch (error) {
       if (matchesNothing(error)) return 0;
       throw error;
@@ -426,12 +416,12 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     return readCount(response.body, context);
   }
 
-  function planOf(spec: ReadSpec, init?: Pick<ODataCallInit, "read">): ReadPlan {
-    return planExpanding(spec, init?.read).plan;
+  function planOf(spec: ReadSpec): ReadPlan {
+    return planExpanding(spec).plan;
   }
 
-  function url(spec: ReadSpec, init?: Pick<ODataCallInit, "read">): string {
-    return transport.url(planOf(spec, init).request);
+  function url(spec: ReadSpec): string {
+    return transport.url(planOf(spec).request);
   }
 
   const writeOptions = (overrides: WriteRequestOptions | undefined): WriteRequestOptions => ({

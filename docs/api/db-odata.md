@@ -332,7 +332,7 @@ The sessions a space keeps with the service: the service's cookies and the CSRF 
 
 ```ts
 interface ODataAdapterOptions {
-  /** Called once per adapter operation: session, headers, signal, read options of every call. */
+  /** Called once per adapter operation: session, headers, signal, page limit of every call. */
   init?: () => ODataCallInit | undefined | Promise<ODataCallInit | undefined>;
   /** The saved model of a live space: describes a set the live service no longer has. */
   saved?: ServiceModel;

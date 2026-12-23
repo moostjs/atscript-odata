@@ -136,7 +136,7 @@ The value-help services are in the generated model module: register the service 
 | `fallback`   | db-client `Client`      | Client (any `ClientLike`) of every other URL                    |
 | `locale`     | `accept-language`       | Send atscript-ui's locale as `Accept-Language`, or `ignore` it  |
 | `queryLimit` | `1000`                  | Rows `query()` returns without a `$limit`; `0` reads everything |
-| `call`       | one session per service | Session, headers and read options of every OData call           |
+| `call`       | one session per service | Session, headers and page limit of every OData call             |
 
 ## What works
 

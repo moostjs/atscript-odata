@@ -25,7 +25,6 @@ export {
   buildReadRequest,
   planRead,
   type ReadPlan,
-  type ReadRequestOptions,
   type ReadTarget,
 } from "./read";
 export { readSpecFromUniquery, type ReadSpecOptions } from "./uniquery";

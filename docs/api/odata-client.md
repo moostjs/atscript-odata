@@ -219,7 +219,7 @@ interface ODataClientFactoryOptions {
   locale?: "accept-language" | "ignore";
   /** For every client: rows query() returns without $limit. Default 1000; 0 reads everything. */
   queryLimit?: number;
-  /** For every client: session, headers and read options of every OData call. */
+  /** For every client: session, headers and page limit of every OData call. */
   call?: ODataCallInit;
 }
 ```
@@ -475,7 +475,7 @@ interface ODataClientOptions {
   locale?: string | (() => string | undefined);
   /** Rows query() returns without $limit. Default 1000; 0 reads everything. */
   queryLimit?: number;
-  /** Session, headers and read options of every call. Default: the service's shared session. */
+  /** Session, headers and page limit of every call. Default: the service's shared session. */
   call?: ODataCallInit;
   /** With service and type: the service's operations, whose bound ones are the client's actions. */
   operations?: ODataOperationConnection;

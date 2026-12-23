@@ -95,25 +95,17 @@ describe("the context of a call", () => {
     expect(net.calls[0]!.signal).toBe(controller.signal);
   });
 
-  it("applies the read options and the page limit of a call", async () => {
-    const options: ODataCallInit = { read: { selectUnits: true } };
+  it("applies the page limit of a call", async () => {
     const { table, net } = stack(
       "gateway-v2-synthetic.xml",
       GATEWAY,
-      [v2([]), v2([{ OrderId: "1" }], { __next: `${GATEWAY}/OrderSet?$skiptoken=1` })],
-      { space: { init: () => options } },
+      [v2([{ OrderId: "1" }], { __next: `${GATEWAY}/OrderSet?$skiptoken=1` })],
+      { space: { init: () => ({ maxPages: 1 }) } },
     );
-    const orders = table("Order");
 
-    // The adapter leaves the unit of a selected amount out; the call's read options win.
-    await orders.findMany(q({ CustomerId: "C1" }, { $select: ["NetAmount"] }));
-    options.maxPages = 1;
-    const error = await rejection(() => orders.findMany(q({ CustomerId: "C1" })));
+    const error = await rejection(() => table("Order").findMany(q({ CustomerId: "C1" })));
 
-    expect(net.urls()).toEqual([
-      "OrderSet?$filter=CustomerId eq 'C1'&$select=NetAmount,Currency,OrderId",
-      "OrderSet?$filter=CustomerId eq 'C1'",
-    ]);
+    expect(net.urls()).toEqual(["OrderSet?$filter=CustomerId eq 'C1'"]);
     expect(error).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$limit" }] });
   });
 

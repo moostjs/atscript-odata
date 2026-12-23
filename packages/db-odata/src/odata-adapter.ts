@@ -100,17 +100,17 @@ function fieldOpPath(ops: TFieldOps | undefined): string | undefined {
 }
 
 // The parts of a call's options a call other than a table read sends with (a write, an
-// operation, the `$metadata` read): no read options, no page limit. Not a doc comment: the
+// operation, the `$metadata` read): no page limit. Not a doc comment: the
 // bundled declarations would keep it without the declaration, which is no export of the package.
 export function sendInit(init: ODataCallInit): ODataSendInit {
-  const { read: _read, maxPages: _maxPages, ...send } = init;
+  const { maxPages: _maxPages, ...send } = init;
   return send;
 }
 
 export interface ODataAdapterOptions {
   /**
    * What every call to the service is made with: the credentials the server was given, an abort
-   * signal, read option overrides, a session. Called once per adapter operation, at the time of
+   * signal, page limit, a session. Called once per adapter operation, at the time of
    * the call, so it may read the request context. An error it throws reaches the caller
    * unchanged.
    */
@@ -983,8 +983,7 @@ export class ODataAdapter extends BaseDbAdapter {
     this.refuseGone();
     const init = (await this.options.init?.()) ?? {};
     try {
-      // Rows are cut back to the selection, so the unit of a selected amount is not asked for.
-      return await run({ ...init, read: { selectUnits: false, ...init.read } });
+      return await run(init);
     } catch (error) {
       throw toDbError(error, this._set?.name ?? "", this.service.model);
     }

@@ -137,7 +137,7 @@ export interface ODataClientOptions {
    */
   queryLimit?: number;
   /**
-   * Applied to every OData call of this client: session, headers, read option overrides. Without
+   * Applied to every OData call of this client: session, headers, page limit. Without
    * a `session` the calls are made with the one session the clients of the service share (see
    * {@link ODataClient}): the service's own, else one per service, so a CSRF token is fetched once
    * and reused. In a server process, a service that computes its `headers` per call and a client
@@ -326,16 +326,23 @@ function withSelects(query: Uniquery | undefined): Uniquery | undefined {
 }
 
 /**
- * `query` with `field` taken out of an exclusion `$select`: the version token, which is no
- * property of the service and comes with every row.
+ * `query` with the version token taken out of its `$select`: it is no property of the service, a row
+ * gets it from its ETag. `excluded`: the `$select` leaves it out.
  */
-function withoutExcluded(query: Uniquery | undefined, field?: string): Uniquery | undefined {
+function withoutToken(
+  query: Uniquery | undefined,
+  token: string | undefined,
+): { query: Uniquery | undefined; excluded: boolean } {
   const { $select, ...controls } = (query?.controls ?? {}) as Controls;
-  if (!field || !isPlainObject($select) || !Object.hasOwn($select, field)) return query;
-  if ($select[field]) return query;
-  const { [field]: _token, ...rest } = $select;
-  if (Object.keys(rest).length > 0) controls.$select = rest;
-  return { ...query, controls } as Uniquery;
+  if (!token || !$select) return { query, excluded: false };
+  if (Array.isArray($select)) {
+    controls.$select = $select.filter((path) => path !== token);
+    return { query: { ...query, controls } as Uniquery, excluded: false };
+  }
+  const { [token]: flag, ...rest } = $select as Record<string, unknown>;
+  const excluded = flag === 0 || flag === false;
+  if (!excluded || Object.keys(rest).length > 0) controls.$select = rest;
+  return { query: { ...query, controls } as Uniquery, excluded };
 }
 
 function wholeNumber(value: unknown, fallback: number): number {
@@ -1253,20 +1260,22 @@ class ODataEntityClient implements ClientLike<
   /**
    * A read as the client serves it: `query` as it is sent, and what finishes its rows. The
    * type's `@db.ignore` fields are not asked for and not handed on; the host fields of a view are
-   * computed ({@link hosted}).
+   * computed ({@link hosted}); every row has the version token its `$select` does not leave out.
    */
   private planned(query: Uniquery | undefined): {
     query: Uniquery | undefined;
     finish: (rows: Row[]) => Promise<Row[]>;
   } {
-    const { ignored } = this;
-    const read = this.hosted(withSelects(query));
-    if (!ignored) return read;
+    const { ignored, token } = this;
+    const selected = withoutToken(withSelects(query), token);
+    const read = this.hosted(selected.query);
     return {
-      query: ignored.narrow(read.query),
-      finish: (rows) => {
-        ignored.drop(rows);
-        return read.finish(rows);
+      query: ignored ? ignored.narrow(read.query) : read.query,
+      finish: async (rows) => {
+        ignored?.drop(rows);
+        await read.finish(rows);
+        if (selected.excluded) for (const row of rows) delete row[token!];
+        return rows;
       },
     };
   }
@@ -1285,8 +1294,11 @@ class ODataEntityClient implements ClientLike<
     const { $select, ...controls } = (query?.controls ?? {}) as Controls;
     const { model, context } = this.service;
     const askedFor = (paths: readonly string[]) => {
-      const select = paths.filter((path) => path !== this.token);
-      const { request } = planRead({ entitySet: this.entitySet, select }, model, context);
+      const { request } = planRead(
+        this.spec({ controls: { $select: [...paths] } }),
+        model,
+        context,
+      );
       const sent = request.query!.find(([name]) => name === "$select")![1];
       return sent.split(",").map((path) => path.replaceAll("/", "."));
     };
@@ -1307,14 +1319,10 @@ class ODataEntityClient implements ClientLike<
   private spec(query: Uniquery | undefined): ReadSpec {
     refuseHostFields(this.view, query);
     this.ignored?.refuse(query);
-    const spec = readSpecFromUniquery(this.entitySet, withoutExcluded(query, this.token), {
+    return readSpecFromUniquery(this.entitySet, query, {
       model: this.service.model,
       ignoreControls: IGNORED_CONTROLS,
     });
-    // The version token is no property of the service: every row gets it from its ETag.
-    const { token } = this;
-    if (token && spec.select) spec.select = spec.select.filter((path) => path !== token);
-    return spec;
   }
 
   /**

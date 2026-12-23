@@ -73,7 +73,7 @@ describe("read, OData v2", () => {
     const result = await service.read({
       entitySet: "OrderSet",
       filter: { CustomerId: "C0001", OrderDate: { $gte: "2024-01-01" } },
-      select: ["OrderId", "OrderDate", "NetAmount", "ChangedAt"],
+      select: ["OrderId", "OrderDate", "NetAmount", "Currency", "ChangedAt"],
       orderBy: [{ path: "OrderDate", desc: true }],
       top: 2,
       count: true,
@@ -456,19 +456,7 @@ describe("errors", () => {
   });
 });
 
-describe("read options", () => {
-  it("applies the service defaults and the overrides of a call", async () => {
-    const net = scriptedFetch(json({ d: { results: [] } }), json({ d: { results: [] } }));
-    const service = serviceOf(gatewayV2(), GATEWAY_ROOT, net, { read: { selectUnits: false } });
-    const spec = { entitySet: "OrderSet", filter: { CustomerId: "C1" }, select: ["NetAmount"] };
-    await service.read(spec);
-    await service.read(spec, { read: { selectUnits: true } });
-    expect(urls(net)).toEqual([
-      `${GATEWAY_ROOT}/OrderSet?$filter=CustomerId eq 'C1'&$select=NetAmount,OrderId`,
-      `${GATEWAY_ROOT}/OrderSet?$filter=CustomerId eq 'C1'&$select=NetAmount,Currency,OrderId`,
-    ]);
-  });
-
+describe("refusals of a read", () => {
   it("refuses what the entity set does not allow, before any call", async () => {
     const net = scriptedFetch();
     const service = serviceOf(gatewayV2(), GATEWAY_ROOT, net);

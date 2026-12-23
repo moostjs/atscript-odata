@@ -308,7 +308,7 @@ Limits every table operation to `ms` milliseconds, all its OData requests togeth
 function combineAuth(...strategies: ODataAuth[]): ODataAuth;
 ```
 
-One strategy out of several, each asked for the current request and the answers merged in the order given: a later header replaces an earlier one of the same name (in any case), a later session replaces an earlier one, read options are merged, and the call aborts when any signal fires.
+One strategy out of several, each asked for the current request and the answers merged in the order given: a later header replaces an earlier one of the same name (in any case), a later session replaces an earlier one, and the call aborts when any signal fires.
 
 ```ts
 const space = createODataSpace({

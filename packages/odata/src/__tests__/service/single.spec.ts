@@ -179,19 +179,6 @@ describe("readOne", () => {
     expect(keyless).toMatchObject({ name: "ODataQueryError", code: "INVALID_KEY" });
     expect(net.calls).toEqual([]);
   });
-
-  it("applies read options of the service and of the call", async () => {
-    const entity = (): Response => json({ d: { OrderId: "1" } });
-    const net = scriptedFetch(entity(), entity());
-    const service = serviceOf(gatewayV2(), GATEWAY_ROOT, net, { read: { selectUnits: false } });
-    const spec = { entitySet: "OrderSet", key: { OrderId: "1" }, select: ["NetAmount"] };
-    expect(await service.readOne(spec)).toEqual({ row: { OrderId: "1" } });
-    await service.readOne(spec, { read: { selectUnits: true } });
-    expect(urls(net)).toEqual([
-      `${GATEWAY_ROOT}/OrderSet(OrderId='1')?$select=NetAmount,OrderId`,
-      `${GATEWAY_ROOT}/OrderSet(OrderId='1')?$select=NetAmount,Currency,OrderId`,
-    ]);
-  });
 });
 
 describe("count", () => {

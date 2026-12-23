@@ -2,7 +2,7 @@ import type { FilterExpr } from "@uniqu/core";
 
 import type { ServiceModel } from "../../edm/model";
 import type { ODataRequest, ProtocolContext, ReadSpec } from "../../protocol";
-import { buildReadRequest, ODataQueryError, type ReadRequestOptions } from "../../query";
+import { buildReadRequest, ODataQueryError } from "../../query";
 
 export * from "../codec/helpers";
 
@@ -21,9 +21,8 @@ export function reader(
   model: ServiceModel,
   ctx: ProtocolContext,
   entitySet: string,
-  options?: ReadRequestOptions,
 ): (spec?: Omit<ReadSpec, "entitySet">) => string {
-  return (spec = {}) => urlOf(buildReadRequest({ entitySet, ...spec }, model, ctx, options));
+  return (spec = {}) => urlOf(buildReadRequest({ entitySet, ...spec }, model, ctx));
 }
 
 /** A function that translates a filter on one entity set and returns `$filter`. */
@@ -31,10 +30,8 @@ export function filterer(
   model: ServiceModel,
   ctx: ProtocolContext,
   entitySet: string,
-  options?: ReadRequestOptions,
 ): (filter: FilterExpr) => string | undefined {
-  return (filter) =>
-    option(buildReadRequest({ entitySet, filter }, model, ctx, options), "$filter");
+  return (filter) => option(buildReadRequest({ entitySet, filter }, model, ctx), "$filter");
 }
 
 /** Runs `run` and returns the query error it throws. */

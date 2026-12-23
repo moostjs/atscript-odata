@@ -16,14 +16,6 @@ import {
   type Scope,
 } from "./scope";
 
-export interface ReadRequestOptions {
-  /**
-   * Add the unit or currency property of every selected amount or quantity to `$select`, so the
-   * value can be displayed. Default `true`.
-   */
-  selectUnits?: boolean;
-}
-
 type QueryOption = [name: string, value: string];
 
 interface ExpandNode {
@@ -83,12 +75,12 @@ export function pageSize(value: number | undefined, option: "$top" | "$skip"): n
 // $select, $orderby
 
 /**
- * The paths a `select` asks for, with the key and the unit properties added, and an object once: as
- * a whole where a part of it is asked for too.
+ * The paths a `select` asks for, with the key added, and an object once: as a whole where a part of
+ * it is asked for too.
  */
 function selectList(
   scope: Scope,
-  { select, selectUnits }: Pick<ReadSpec, "select" | "selectUnits">,
+  select: string[] | undefined,
   env: QueryEnv,
 ): string[] | undefined {
   if (!select) return undefined;
@@ -103,21 +95,8 @@ function selectList(
       );
     }
     // v2 can select a complex property only as a whole.
-    if (env.ctx.version === "v2" && resolved.viaComplex) {
-      paths.add(resolved.odata.slice(0, resolved.odata.indexOf("/")));
-      continue;
-    }
-    paths.add(resolved.odata);
-    const unit = env.selectUnits && selectUnits !== false ? resolved.property?.unit : undefined;
-    if (!unit) continue;
-    try {
-      const unitPath = resolvePath(resolved.parent, unit.path.replace(/\//g, "."), env);
-      if (unitPath.property && !unitPath.viaNavigation) {
-        paths.add(`${resolved.parentPath}${unitPath.odata}`);
-      }
-    } catch {
-      // A unit reference the model cannot follow is not worth failing the read for.
-    }
+    const whole = env.ctx.version === "v2" && resolved.viaComplex;
+    paths.add(whole ? resolved.odata.slice(0, resolved.odata.indexOf("/")) : resolved.odata);
   }
   for (const key of scope.members?.key ?? []) paths.add(key);
   const isPart = (path: string) => [...paths].some((whole) => path.startsWith(`${whole}/`));
@@ -220,7 +199,7 @@ function renderV4Expand(node: ExpandNode, env: QueryEnv): string {
   const { spec, resourceScope: scope } = node;
   const options: string[] = [];
   if (node.filter !== undefined) options.push(`$filter=${node.filter}`);
-  const select = selectList(scope, spec, env);
+  const select = selectList(scope, spec.select, env);
   if (select) options.push(`$select=${select.join(",")}`);
   const top = pageSize(spec.top, "$top");
   if (top !== undefined) options.push(`$top=${top}`);
@@ -263,7 +242,7 @@ const hasSelect = (nodes: ExpandNode[]): boolean =>
  */
 function v2ExpandSelects(nodes: ExpandNode[], env: QueryEnv): string[] {
   return nodes.flatMap((node) => {
-    const selected = selectList(node.pathScope, node.spec, env);
+    const selected = selectList(node.pathScope, node.spec.select, env);
     const paths = selected
       ? selected.map((path) => `${node.path}/${path}`)
       : [node.children.length > 0 ? `${node.path}/*` : node.path];
@@ -390,13 +369,8 @@ export interface ReadPlan {
  * `MATCHES_NOTHING` when the filter of the read itself can match no entity, and (with the
  * expansion's path) when the filter of an expansion can match none.
  */
-export function planRead(
-  spec: ReadSpec,
-  model: ServiceModel,
-  ctx: ProtocolContext,
-  options: ReadRequestOptions = {},
-): ReadPlan {
-  const env: QueryEnv = { model, ctx, selectUnits: options.selectUnits ?? true };
+export function planRead(spec: ReadSpec, model: ServiceModel, ctx: ProtocolContext): ReadPlan {
+  const env: QueryEnv = { model, ctx };
   const set = openSet(spec.entitySet, env);
   const scope = rootScope(set, model);
   const path = encodePathSegment(spec.entitySet);
@@ -413,7 +387,7 @@ export function planRead(
     ? v2ExpandPaths(expands).join(",")
     : expands.map((node) => renderV4Expand(node, env)).join(",");
 
-  let select = selectList(scope, spec, env);
+  let select = selectList(scope, spec.select, env);
   if (v2 && (select || hasSelect(expands))) {
     select = [...new Set([...(select ?? ["*"]), ...v2ExpandSelects(expands, env)])];
   }
@@ -451,9 +425,8 @@ export function buildReadRequest(
   spec: ReadSpec,
   model: ServiceModel,
   ctx: ProtocolContext,
-  options?: ReadRequestOptions,
 ): ODataRequest {
-  return planRead(spec, model, ctx, options).request;
+  return planRead(spec, model, ctx).request;
 }
 
 function request(path: string, query: QueryOption[]): ODataRequest {
@@ -474,9 +447,8 @@ export function buildCountRequest(
   spec: ReadSpec,
   model: ServiceModel,
   ctx: ProtocolContext,
-  options: ReadRequestOptions = {},
 ): ODataRequest {
-  const env: QueryEnv = { model, ctx, selectUnits: options.selectUnits ?? true };
+  const env: QueryEnv = { model, ctx };
   const set = openSet(spec.entitySet, env);
   const scope = rootScope(set, model);
   gate(scope, "countable");

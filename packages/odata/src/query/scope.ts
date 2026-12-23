@@ -8,8 +8,6 @@ import { ODataQueryError } from "./errors";
 export interface QueryEnv {
   model: ServiceModel;
   ctx: ProtocolContext;
-  /** Add the unit or currency property of every selected amount or quantity to `$select`. */
-  selectUnits: boolean;
   /**
    * The engine's own condition on a draft-enabled set's draft machinery (`IsActiveEntity eq
    * true`): only then may a path name it. A caller's path naming it is an unknown property.
@@ -120,7 +118,11 @@ function complexScope(scope: Scope, property: PropertyModel, model: ServiceModel
  * open type: undeclared properties cannot be used), `UNSUPPORTED_FILTER` for a path that runs
  * through a collection.
  */
-export function resolvePath(scope: Scope, path: string, env: QueryEnv): ResolvedPath {
+export function resolvePath(
+  scope: Scope,
+  path: string,
+  env: Pick<QueryEnv, "model" | "draftMachinery">,
+): ResolvedPath {
   const label = `${scope.label}${path}`;
   const segments = path.split(".");
   if (segments.includes("")) {

@@ -100,10 +100,10 @@ describe("$expand on v4", () => {
     );
   });
 
-  it("adds units inside an expansion and drops an empty nested filter", () => {
+  it("adds the key alone inside an expansion and drops an empty nested filter", () => {
     const customers = reader(featuresV4(), SAP_V4, "Customers");
     expect(customers({ expand: [{ navigation: "orders", select: ["total"], filter: {} }] })).toBe(
-      "Customers?$expand=orders($select=total,currency,id)",
+      "Customers?$expand=orders($select=total,id)",
     );
   });
 

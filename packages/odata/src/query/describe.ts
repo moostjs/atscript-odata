@@ -325,7 +325,7 @@ interface Described {
 }
 
 function open(model: ServiceModel, target: FieldTarget, ctx: ProtocolContext): Described {
-  const env: QueryEnv = { model, ctx, selectUnits: true };
+  const env: QueryEnv = { model, ctx };
   if (typeof target !== "string") {
     const members = structuredMembers(target.entityType, "entity", model);
     if (!members) {

@@ -380,7 +380,7 @@ export function planAggregate(
   model: ServiceModel,
   ctx: ProtocolContext,
 ): AggregatePlan {
-  const env: QueryEnv = { model, ctx, selectUnits: true };
+  const env: QueryEnv = { model, ctx };
   const set = openSet(spec.entitySet, env);
   const refused = cannotAggregate(set, model);
   if (refused) throw unsupported(refused);

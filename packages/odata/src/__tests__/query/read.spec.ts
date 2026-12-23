@@ -14,7 +14,6 @@ import {
   reader,
   SAP_V2,
   SAP_V4,
-  sapV4,
   STD_V2,
   STD_V4,
   tripPin,
@@ -287,19 +286,13 @@ describe("$select", () => {
     );
   });
 
-  it("adds the unit and currency of selected amounts", () => {
+  it("adds nothing else: an amount comes without its currency or unit", () => {
     const orders = reader(gatewayV2(), SAP_V2, "OrderSet");
-    expect(
-      orders({
-        filter: { CustomerId: "C1" },
-        select: ["OrderId", "NetAmount", "Quantity", "Weight"],
-      }),
-    ).toBe(
-      "OrderSet?$filter=CustomerId eq 'C1'&$select=OrderId,NetAmount,Currency,Quantity,QuantityUnit,Weight",
+    expect(orders({ select: ["OrderId", "NetAmount", "Quantity"] })).toBe(
+      "OrderSet?$select=OrderId,NetAmount,Quantity",
     );
-    const items = reader(sapV4(), SAP_V4, "order_items");
-    expect(items({ select: ["OrderAmount", "Amount", "Currency"] })).toBe(
-      "order_items?$select=OrderAmount,OrderCurrency,Amount,Currency,OrderNo,ItemNo,ScheduleNo",
+    expect(reader(featuresV4(), STD_V4, "Orders")({ select: ["price.amount", "total"] })).toBe(
+      "Orders?$select=price/amount,total,id",
     );
   });
 
@@ -314,13 +307,6 @@ describe("$select", () => {
     );
   });
 
-  it("leaves the units out when asked to", () => {
-    const orders = reader(gatewayV2(), SAP_V2, "OrderSet", { selectUnits: false });
-    expect(orders({ key: { OrderId: "1" }, select: ["OrderId", "NetAmount"] })).toBe(
-      "OrderSet(OrderId='1')?$select=OrderId,NetAmount",
-    );
-  });
-
   it("selects members of complex properties on v4 and the whole property on v2", () => {
     expect(reader(tripPin(), STD_V4, "People")({ select: ["HomeAddress.City.Name", "Age"] })).toBe(
       "People?$select=HomeAddress/City/Name,Age,UserName",
@@ -328,13 +314,6 @@ describe("$select", () => {
     expect(
       reader(odataV2(), SAP_V2, "Suppliers")({ select: ["Address.City", "Address.State", "Name"] }),
     ).toBe("Suppliers?$select=Address,Name,ID");
-  });
-
-  it("adds a unit that lives inside the same complex value", () => {
-    const orders = reader(featuresV4(), STD_V4, "Orders");
-    expect(orders({ filter: { status: "O" }, select: ["price.amount", "total"] })).toBe(
-      "Orders?$filter=status eq 'O'&$select=price/amount,price/currency,total,currency,id",
-    );
   });
 
   it("refuses unknown properties and properties of related entities", () => {

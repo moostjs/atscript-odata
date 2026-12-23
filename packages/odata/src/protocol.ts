@@ -82,13 +82,8 @@ export interface ReadSpec {
    */
   key?: Record<string, unknown>;
   filter?: FilterExpr;
-  /** Property paths to return. Key properties are always added. Absent means all. */
+  /** Property paths to return, and no others but the key, which is always added. Absent means all. */
   select?: string[];
-  /**
-   * `false`: the currency or unit of a selected amount is not added to `select`. Set for a
-   * selection made of an exclusion, which says itself what is left out.
-   */
-  selectUnits?: false;
   orderBy?: OrderBySpec[];
   skip?: number;
   top?: number;
@@ -106,7 +101,7 @@ export interface OrderBySpec {
 
 export interface ExpandSpec extends Pick<
   ReadSpec,
-  "filter" | "select" | "selectUnits" | "orderBy" | "skip" | "top" | "count" | "expand"
+  "filter" | "select" | "orderBy" | "skip" | "top" | "count" | "expand"
 > {
   /** Navigation property name on the parent. */
   navigation: string;

@@ -588,8 +588,8 @@ interface ODataService {
   ): Promise<ODataEntityResult | undefined>;
   count(spec: ReadSpec, init?: ODataCallInit): Promise<number>;
   aggregate(spec: AggregateSpec, init?: ODataCallInit): Promise<ODataAggregateResult>;
-  plan(spec: ReadSpec, init?: Pick<ODataCallInit, "read">): ReadPlan;
-  url(spec: ReadSpec, init?: Pick<ODataCallInit, "read">): string;
+  plan(spec: ReadSpec): ReadPlan;
+  url(spec: ReadSpec): string;
 
   create(
     entitySet: string,
@@ -846,8 +846,6 @@ What the engine creates its transport from. The fields of `ODataTransportOptions
 
 ```ts
 interface ODataServiceSettings {
-  /** Defaults for building read requests; a call may override single options. */
-  read?: ReadRequestOptions;
   /** The most pages one call reads while following paging links, those of its expansions included. Default DEFAULT_MAX_PAGES. */
   maxPages?: number;
   /** Defaults for building write and operation requests. */
@@ -885,8 +883,6 @@ Per-call options every engine method takes, through the init types below. This i
 
 ```ts
 interface ODataCallInit extends ODataSendInit {
-  /** Overrides single read options of the service for this call. */
-  read?: ReadRequestOptions;
   /** Page limit of this call, in place of the service's maxPages. */
   maxPages?: number;
   /** false: never auto-batched, the call goes out alone. */
@@ -1030,7 +1026,7 @@ interface ReadSpec {
   /** Read one entity by key; then only select and expand apply. */
   key?: Record<string, unknown>;
   filter?: FilterExpr; // Uniquery filter of @uniqu/core
-  /** Property paths to return; key properties are always added. */
+  /** Property paths to return, and no others but the key, which is always added. */
   select?: string[];
   orderBy?: OrderBySpec[];
   skip?: number;
@@ -1102,15 +1098,6 @@ interface OperationSpec {
   /** One entity (key given) or the collection of an entity set (no key). */
   bound?: { entitySet: string; key?: Record<string, unknown> };
   etag?: string;
-}
-```
-
-### `ReadRequestOptions`
-
-```ts
-interface ReadRequestOptions {
-  /** Add the unit or currency property of every selected amount or quantity to $select. Default true. */
-  selectUnits?: boolean;
 }
 ```
 
@@ -2146,27 +2133,12 @@ function readSpecFromUniquery(
   query: Uniquery | undefined,
   options?: ReadSpecOptions,
 ): ReadSpec;
-function planRead(
-  spec: ReadSpec,
-  model: ServiceModel,
-  ctx: ProtocolContext,
-  options?: ReadRequestOptions,
-): ReadPlan;
-function buildReadRequest(
-  spec: ReadSpec,
-  model: ServiceModel,
-  ctx: ProtocolContext,
-  options?: ReadRequestOptions,
-): ODataRequest;
-function buildCountRequest(
-  spec: ReadSpec,
-  model: ServiceModel,
-  ctx: ProtocolContext,
-  options?: ReadRequestOptions,
-): ODataRequest;
+function planRead(spec: ReadSpec, model: ServiceModel, ctx: ProtocolContext): ReadPlan;
+function buildReadRequest(spec: ReadSpec, model: ServiceModel, ctx: ProtocolContext): ODataRequest;
+function buildCountRequest(spec: ReadSpec, model: ServiceModel, ctx: ProtocolContext): ODataRequest;
 
 interface ReadSpecOptions {
-  model?: ServiceModel; // needed for an exclusion $select
+  model?: ServiceModel; // needed for an exclusion $select; knows the currency or unit of an amount
   ignoreControls?: string[]; // controls the host handles itself
 }
 interface ReadPlan {
@@ -2180,12 +2152,12 @@ interface ReadTarget {
 }
 ```
 
-| Export                 | Does                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readSpecFromUniquery` | Converts a Uniquery (`filter`, `$select`, `$sort`, `$skip`, `$limit`, `$count`, `$search`, `$with`) into a `ReadSpec`; refuses grouping controls with `UNSUPPORTED_CONTROL`. An exclusion `$select` (`{ "Address.City": 0 }`) becomes the properties that are left, needs `options.model`, and is refused for an unknown name (`UNKNOWN_PROPERTY`) and for a member of a complex value the service reads as a whole (`UNSUPPORTED_CONTROL`). |
-| `planRead`             | The request of a read and what its answer holds; throws `ODataQueryError`.                                                                                                                                                                                                                                                                                                                                                                   |
-| `buildReadRequest`     | The request of `planRead` alone.                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `buildCountRequest`    | The `/$count` request of a read.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Export                 | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readSpecFromUniquery` | Converts a Uniquery (`filter`, `$select`, `$sort`, `$skip`, `$limit`, `$count`, `$search`, `$with`) into a `ReadSpec`; refuses grouping controls with `UNSUPPORTED_CONTROL`. With `options.model`, an amount or quantity the `$select` names brings its currency or unit, not in a `$with` entry. An exclusion `$select` (`{ "Address.City": 0 }`) becomes the properties that are left, needs `options.model`, and is refused for an unknown name (`UNKNOWN_PROPERTY`) and for a member of a complex value the service reads as a whole (`UNSUPPORTED_CONTROL`). |
+| `planRead`             | The request of a read and what its answer holds; throws `ODataQueryError`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `buildReadRequest`     | The request of `planRead` alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `buildCountRequest`    | The `/$count` request of a read.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Aggregation planning
 

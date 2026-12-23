@@ -34,7 +34,7 @@ describe("plan and url", () => {
         query: [
           ["$top", "5"],
           ["$filter", "(CustomerId eq 'C0001' or CustomerId eq 'C0002')"],
-          ["$select", "NetAmount,Currency,OrderId"],
+          ["$select", "NetAmount,OrderId"],
         ],
       },
       target: { entityType: "ZDEMO_ORDERS_SRV.Order", entitySet: "OrderSet", single: false },
@@ -43,7 +43,7 @@ describe("plan and url", () => {
     expect(url).toBe(
       `${HOST}${GATEWAY_ROOT}/OrderSet?$top=5` +
         "&$filter=(CustomerId%20eq%20'C0001'%20or%20CustomerId%20eq%20'C0002')" +
-        "&$select=NetAmount,Currency,OrderId&sap-client=100",
+        "&$select=NetAmount,OrderId&sap-client=100",
     );
     expect(net.calls).toEqual([]);
 
@@ -62,25 +62,8 @@ describe("plan and url", () => {
     });
   });
 
-  it("use the read options of the service, and of the call over them", () => {
-    const net = scriptedFetch();
-    const spec = { entitySet: "OrderSet", filter: { CustomerId: "C1" }, select: ["NetAmount"] };
-    const filter = `${GATEWAY_ROOT}/OrderSet?$filter=CustomerId%20eq%20'C1'`;
-    const units = `${filter}&$select=NetAmount,Currency,OrderId`;
-    const plain = `${filter}&$select=NetAmount,OrderId`;
-    const service = serviceOf(gatewayV2(), GATEWAY_ROOT, net);
-    expect(service.url(spec)).toBe(units);
-    expect(service.url(spec, { read: { selectUnits: false } })).toBe(plain);
-
-    const withoutUnits = serviceOf(gatewayV2(), GATEWAY_ROOT, net, {
-      read: { selectUnits: false },
-    });
-    expect(withoutUnits.url(spec)).toBe(plain);
-    expect(withoutUnits.plan(spec).request.query).toEqual([
-      ["$filter", "CustomerId eq 'C1'"],
-      ["$select", "NetAmount,OrderId"],
-    ]);
-    expect(withoutUnits.url(spec, { read: { selectUnits: true } })).toBe(units);
+  it("refuse what the service's model does not have", () => {
+    const service = serviceOf(gatewayV2(), GATEWAY_ROOT, scriptedFetch());
     expect(() => service.plan({ entitySet: "CustomerSet", filter: { Nope: 1 } })).toThrow(
       ODataQueryError,
     );

@@ -96,14 +96,14 @@ Signatures are in the [API reference](/api/odata-client#liveserviceregistration)
 
 ## Factory options
 
-| Option       | Default              | Meaning                                                                                                                                                                                                             |
-| ------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services`   | required             | One registration per OData service                                                                                                                                                                                  |
-| `prefix`     | `/odata`             | URL prefix of the OData entity sets                                                                                                                                                                                 |
-| `fallback`   | a db-client `Client` | Creates the client (any `ClientLike`) of every other URL                                                                                                                                                            |
-| `locale`     | `"accept-language"`  | Send Atscript UI's locale as `Accept-Language`, or `"ignore"` it                                                                                                                                                    |
-| `queryLimit` | `1000`               | Rows `query()` returns without a `$limit`; `0` reads everything                                                                                                                                                     |
-| `call`       | none                 | Session, headers and read options of every OData call. Without a session in it, a service's calls use its registration's `session`, else one session the service's clients share (its value-help sets' clients too) |
+| Option       | Default              | Meaning                                                                                                                                                                                                           |
+| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services`   | required             | One registration per OData service                                                                                                                                                                                |
+| `prefix`     | `/odata`             | URL prefix of the OData entity sets                                                                                                                                                                               |
+| `fallback`   | a db-client `Client` | Creates the client (any `ClientLike`) of every other URL                                                                                                                                                          |
+| `locale`     | `"accept-language"`  | Send Atscript UI's locale as `Accept-Language`, or `"ignore"` it                                                                                                                                                  |
+| `queryLimit` | `1000`               | Rows `query()` returns without a `$limit`; `0` reads everything                                                                                                                                                   |
+| `call`       | none                 | Session, headers and page limit of every OData call. Without a session in it, a service's calls use its registration's `session`, else one session the service's clients share (its value-help sets' clients too) |
 
 A service registered twice is refused. See [`createODataClientFactory`](/api/odata-client#createodataclientfactory).
 

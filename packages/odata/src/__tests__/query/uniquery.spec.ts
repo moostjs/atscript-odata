@@ -85,7 +85,6 @@ describe("readSpecFromUniquery", () => {
       {
         navigation: "Category",
         select: ["CategoryID", "CategoryName", "Description"],
-        selectUnits: false,
       },
     ]);
   });
