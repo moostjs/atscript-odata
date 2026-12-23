@@ -82,7 +82,10 @@ export function pageSize(value: number | undefined, option: "$top" | "$skip"): n
 // ---------------------------------------------------------------------------------------------
 // $select, $orderby
 
-/** The paths a `select` asks for, with the key and the unit properties added. */
+/**
+ * The paths a `select` asks for, with the key and the unit properties added, and an object once: as
+ * a whole where a part of it is asked for too.
+ */
 function selectList(
   scope: Scope,
   select: string[] | undefined,
@@ -117,7 +120,8 @@ function selectList(
     }
   }
   for (const key of scope.members?.key ?? []) paths.add(key);
-  return [...paths];
+  const isPart = (path: string) => [...paths].some((whole) => path.startsWith(`${whole}/`));
+  return [...paths].filter((path) => !isPart(path));
 }
 
 function orderByText(

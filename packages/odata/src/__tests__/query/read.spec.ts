@@ -303,6 +303,17 @@ describe("$select", () => {
     );
   });
 
+  it("sends an object once, as a whole where a part of it is selected too", () => {
+    const orders = reader(featuresV4(), SAP_V4, "Orders");
+    expect(orders({ select: ["price.amount", "shipTo.city", "price", "number"] })).toBe(
+      "Orders?$select=shipTo/city,price,number,id",
+    );
+    const expand = [{ navigation: "orders", select: ["price", "price.amount"] }];
+    expect(reader(featuresV4(), SAP_V4, "Customers")({ expand })).toBe(
+      "Customers?$expand=orders($select=price,id)",
+    );
+  });
+
   it("leaves the units out when asked to", () => {
     const orders = reader(gatewayV2(), SAP_V2, "OrderSet", { selectUnits: false });
     expect(orders({ key: { OrderId: "1" }, select: ["OrderId", "NetAmount"] })).toBe(

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A `$select` of an object and a part of it (`["Address", "Address.City"]`) asks the service for the object only. A view with a host field that reads the object sent both too.
+
 ## 0.0.22 (2026-12-23)
 
 A security fix for Moost servers, and the two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and tested on Atscript 0.2.50, Atscript DB 0.1.238, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
