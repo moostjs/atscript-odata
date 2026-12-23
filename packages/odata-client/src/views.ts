@@ -204,6 +204,30 @@ const isWithin = (path: string, paths: readonly string[]) =>
 const isAbove = (path: string, paths: readonly string[]) =>
   paths.some((by) => by.startsWith(`${path}.`));
 
+/** The top-level field a path starts at. */
+const topOf = (path: string) => path.split(".")[0]!;
+
+/** The currency or unit next to the amount at `path`: the engine reads it with every selected amount. */
+function unitOf(type: Node, path: string): string | undefined {
+  const node = resolveProp(type, path);
+  const unit =
+    node && (metaOf(node).get("db.amount.currency.ref") ?? metaOf(node).get("db.unit.ref"));
+  return typeof unit === "string" ? path.slice(0, path.lastIndexOf(".") + 1) + unit : undefined;
+}
+
+const withUnits = (type: Node, paths: readonly string[]) =>
+  paths.flatMap((path) => [path, unitOf(type, path) ?? []].flat());
+
+/** `excluded` without the currencies and units the engine reads anyway: those of an amount left in. */
+const withoutUnits = (type: Node, excluded: readonly string[]) =>
+  excluded.filter((path) => {
+    const dot = path.lastIndexOf(".");
+    const parent = dot < 0 ? type : resolveProp(type, path.slice(0, dot));
+    return ![...(parent ? propsOf(parent).keys() : [])]
+      .map((name) => path.slice(0, dot + 1) + name)
+      .some((amount) => !excluded.includes(amount) && unitOf(type, amount) === path);
+  });
+
 /** How much of the value at a path the caller's `$select` asks for. */
 type Share = (path: string) => "all" | "some" | "none";
 
@@ -261,8 +285,11 @@ interface HostRead {
  * out of `select`, the inputs of the requested ones in, the key as a stand-in for a selection left
  * empty. A host field is requested while it is served ({@link servedHosts}). The rows keep the key
  * (every read carries it); what `select` did not ask for of the other inputs, and every host field
- * the read does not serve, are taken out after the computation, as moost-db's `serveHost` does.
+ * the read does not serve, are taken out after the computation. The rows then hold what the entity
+ * set answers the same `select` with, and the host fields: the currency or unit of a selected amount
+ * too, and the whole object for a part of it where the service selects objects whole.
  *
+ * @param wholeObjects whether the service selects an object as a whole only (OData v2)
  * @throws ODataQueryError `UNKNOWN_PROPERTY` for a host field `select` includes that the type does
  * not serve (an input the live service dropped), as for any other field the service lacks.
  */
@@ -271,6 +298,7 @@ export function hostRead(
   type: Node,
   select: unknown,
   key: readonly string[],
+  wholeObjects: boolean,
 ): HostRead {
   const plan = planHostSelect(
     { hostComputedFields: view.hosts, preferredId: key },
@@ -290,13 +318,13 @@ export function hostRead(
   }
   const unserved = [...view.hosts.keys()].filter((name) => !plan.requested.includes(name));
   const inputs = plan.requested.flatMap((name) => view.hosts.get(name)!);
-  const read = new Set(inputs.map((path) => path.split(".")[0]!));
+  const read = new Set(withUnits(type, inputs).map(topOf));
   const named = included.filter((item) => typeof item === "string");
   const share =
     named.length > 0
-      ? shareOfIncluded([...named, ...key])
+      ? shareOfIncluded([...withUnits(type, wholeObjects ? named.map(topOf) : named), ...key])
       : shareOfExcluded(
-          Object.keys(map).filter((path) => !key.includes(path)),
+          withoutUnits(type, Object.keys(map)).filter((path) => !key.includes(path)),
           type,
         );
   return {

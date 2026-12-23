@@ -19,7 +19,17 @@ import {
 } from "../../../odata/src/__tests__/view-type";
 import { createODataClientFactory, type ODataClient } from "../index";
 import { generateService, removeCompiled } from "./compile";
-import { empty, fixture, json, rejection, text, token, v4Rows, type Reply } from "./helpers";
+import {
+  empty,
+  fixture,
+  json,
+  rejection,
+  text,
+  token,
+  v2Rows,
+  v4Rows,
+  type Reply,
+} from "./helpers";
 
 afterAll(removeCompiled);
 
@@ -686,6 +696,123 @@ describe("a host field reading an object", () => {
     const { row, saw } = await read({ "AddressInfo.City": 0 }, person);
     expect(saw.AddressInfo).toEqual(PLACES);
     expect(row.AddressInfo).toEqual([{ Address: "First St" }]);
+  });
+});
+
+/** The `$metadata` of an amount or quantity, for both OData versions. */
+const amount = (name: string, term: string, unit: string) =>
+  `<Property Name="${name}" Type="Edm.Decimal" Precision="15" Scale="2" sap:unit="${unit}"><Annotation Term="Org.OData.Measures.V1.${term}" Path="${unit}"/></Property>`;
+/** The `$metadata` of the currency or unit it refers to. */
+const code = (name: string, semantics: string) =>
+  `<Property Name="${name}" Type="Edm.String" sap:semantics="${semantics}"/>`;
+
+describe("a view's rows and those of its entity set", () => {
+  const ROW = {
+    ID: 1,
+    name: "Sample",
+    total: "10.00",
+    currency: "EUR",
+    weight: "2.50",
+    weightUnit: "KG",
+    price: { amount: "5.00", currency: "USD", note: "net" },
+  };
+  const SCHEMA = `<ComplexType Name="Price">${amount("amount", "ISOCurrency", "currency")}${code("currency", "currency-code")}<Property Name="note" Type="Edm.String"/></ComplexType>
+    <EntityType Name="Order"><Key><PropertyRef Name="ID"/></Key>
+      <Property Name="ID" Type="Edm.Int32" Nullable="false"/><Property Name="name" Type="Edm.String"/>
+      ${amount("total", "ISOCurrency", "currency")}${code("currency", "currency-code")}
+      ${amount("weight", "Unit", "weightUnit")}${code("weightUnit", "unit-of-measure")}
+      <Property Name="price" Type="s.Price"/></EntityType>
+    <EntityContainer Name="C"><EntitySet Name="Orders" EntityType="s.Order"/></EntityContainer>`;
+  const SAP = 'xmlns:sap="http://www.sap.com/Protocols/SAPData"';
+  const METADATA = {
+    v4: `<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"><edmx:DataServices><Schema Namespace="s" xmlns="http://docs.oasis-open.org/odata/ns/edm" ${SAP}>${SCHEMA}</Schema></edmx:DataServices></edmx:Edmx>`,
+    v2: `<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"><edmx:DataServices xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" m:DataServiceVersion="2.0"><Schema Namespace="s" xmlns="http://schemas.microsoft.com/ado/2008/09/edm" ${SAP}>${SCHEMA}</Schema></edmx:DataServices></edmx:Edmx>`,
+  };
+
+  /** The service's answer: of the order, what the request's `$select` names. */
+  const answer =
+    (rows: typeof v4Rows): Reply =>
+    (call) => {
+      const select = new URL(call.url, ROOT).searchParams.get("$select");
+      const out: Record<string, unknown> = {};
+      for (const path of select?.split(",") ?? Object.keys(ROW)) {
+        const [name, member] = path.split("/") as [keyof typeof ROW, "amount" | undefined];
+        out[name] = member
+          ? { ...(out[name] as object), [member]: ROW.price[member] }
+          : structuredClone(ROW[name]);
+      }
+      return rows([out]);
+    };
+
+  /** The order read with `$select` from the entity set, and with `mark` through the view. */
+  async function both(version: "v2" | "v4", inputs: string[], $select: unknown) {
+    const reply = answer(version === "v2" ? v2Rows : v4Rows);
+    const f = fixture(parseMetadata(METADATA[version]), ROOT, [reply, reply], {}, "shop");
+    const odata = createODataClientFactory({
+      services: [{ name: "shop", service: f.service, types: f.types }],
+    });
+    const Order = f.types.Order!;
+    const OrderRow = viewOf(Order, "OrderRow", { hosts: { mark: inputs } });
+    odata.computeHost(OrderRow, (rows) => {
+      for (const row of rows as Record<string, unknown>[]) row.mark = "computed";
+    });
+    const read = async (type: Node, select: unknown) =>
+      (
+        (await odata.client(type).query({ controls: { $select: select } } as never)) as object[]
+      )[0]!;
+    const plain = await read(Order, $select);
+    const excludes = Object.values($select as object).includes(0);
+    const withMark = Array.isArray($select)
+      ? [...$select, "mark"]
+      : { ...($select as object), ...(!excludes && { mark: 1 }) };
+    return { plain, view: await read(OrderRow, withMark) };
+  }
+
+  const INPUTS = [
+    ["currency", "weightUnit", "price.currency"],
+    ["price"],
+    ["total", "price.amount"],
+  ];
+  const { ID, name, total, currency, weight, weightUnit, price } = ROW;
+  const { note, ...paid } = price;
+  const cases: [string, unknown, object, versions?: ("v2" | "v4")[]][] = [
+    ["an amount", ["total"], { ID, total, currency }],
+    ["an amount, in a map", { total: 1 }, { ID, total, currency }],
+    ["a quantity", ["weight"], { ID, weight, weightUnit }],
+    ["an amount in an object", ["price.amount"], { ID, price: paid }, ["v4"]],
+    ["an amount in an object, in a map", { "price.amount": 1 }, { ID, price: paid }, ["v4"]],
+    ["another member of the object", ["price.note"], { ID, price: { note } }, ["v4"]],
+    // OData v2 selects an object as a whole only.
+    ["a member of an object", ["price.amount"], { ID, price }, ["v2"]],
+    ["an object", ["price"], { ID, price }],
+    ["no amount", ["name"], { ID, name }],
+    // The engine reads the currency of an amount the exclusion leaves in.
+    ["all but the currency", { currency: 0 }, ROW],
+    ["all but the unit", { weightUnit: 0 }, ROW],
+    ["all but the currency in the object", { "price.currency": 0 }, ROW, ["v4"]],
+    [
+      "all but an amount and its currency",
+      { total: 0, currency: 0 },
+      { ID, name, weight, weightUnit, price },
+    ],
+    [
+      "all but an amount in an object and its currency",
+      { "price.amount": 0, "price.currency": 0 },
+      { ...ROW, price: { note } },
+      ["v4"],
+    ],
+  ];
+
+  it.each(
+    cases.flatMap(([what, $select, expected, versions = ["v4", "v2"]]) =>
+      versions.map((version) => ({ what, $select, expected, version })),
+    ),
+  )("are the same but for the host field: $what ($version)", async (one) => {
+    for (const inputs of INPUTS) {
+      const { plain, view } = await both(one.version, inputs, one.$select);
+      expect(plain).toEqual(one.expected);
+      expect(view).toEqual({ ...plain, mark: "computed" });
+    }
   });
 });
 

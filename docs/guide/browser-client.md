@@ -335,7 +335,7 @@ An `annotate … as` copy of a view (`export annotate CoffeeRow as CoffeeRowForm
 | `count()`, `aggregate()`, the rows of `$with`, a `one()` that finds nothing | not called                                       |
 
 - **`ctx.fields`** holds the host fields the read serves: those its `$select` names, all of them without a `$select`.
-- **Inputs.** The read selects the inputs of each requested field (`@db.compute.host 'ID'`), and takes out of the rows again what `$select` left out, but for the key: every row keeps it, as on the entity set. An input that is an object reaches `fn` whole, also when `$select` names or excludes only parts of it (`HomeAddress.City`); the caller gets the parts the `$select` asks for.
+- **Inputs.** The read selects the inputs of each requested field (`@db.compute.host 'ID'`), and takes out of the rows again what `$select` did not ask for. An input that is an object reaches `fn` whole, also when `$select` names or excludes only parts of it (`HomeAddress.City`). Besides the host fields, a row holds what the entity set returns for the same `$select`: always the key, the currency or unit of a selected amount too, and on OData v2, which selects an object as a whole only, the whole object for a part of it.
 - **Unserved host fields** are taken out of the rows, even when `fn` fills them.
 - **A second round trip.** The calls `fn` makes go out after the page read, which they need; those of one pass are batched among themselves.
 - **The user's authorizations.** `fn` calls the service as the signed-in user, like every call of the page, and what it throws is the read's error: a user who may not read OrderItems gets no Coffees at all. To show an empty column instead, catch inside `fn`.

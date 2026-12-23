@@ -1282,7 +1282,8 @@ class ODataEntityClient implements ClientLike<
     const { view } = this;
     if (!view || view.hosts.size === 0) return { query, finish: async (rows) => rows };
     const { $select, ...controls } = (query?.controls ?? {}) as Controls;
-    const read = hostRead(view, this.type, $select, this.describe().key);
+    const wholeObjects = this.service.model.version === "v2";
+    const read = hostRead(view, this.type, $select, this.describe().key, wholeObjects);
     if (read.select !== undefined) controls.$select = read.select;
     return { query: { ...query, controls } as Uniquery, finish: read.finish };
   }
