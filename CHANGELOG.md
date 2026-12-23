@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.0.25 (2026-12-24)
 
 A security fix for Moost servers that hide fields. With it, a related row holds exactly the fields its `$select` names, on both hosts. Built and tested on Atscript 0.2.51, Atscript DB 0.1.242, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
 
 ### Security
 
-- Moost server: the key of a related row was answered although the server hides it. **Who is affected:** a server with our controllers over a `@atscript/db-odata` space that hides the key of a related type, with `hasField` (`Shipper.ShipperID`) or with `@db.writeOnly` on the related type. A caller who named another field of the relation (`$with=Shipper($select=CompanyName)`) got the hidden key with it; a `@db.writeOnly` key came with every `$with` of the relation. Only the value of that key was returned, no other hidden field. **Affected versions:** all up to 0.0.24. **What to do:** upgrade; nothing else is needed. The key of the rows of the read itself is always returned, by design ([row identification](https://db.atscript.dev/http/customization#hasfield)). In the browser client nothing can be hidden from the user, who reads the service directly.
+- Moost server: the key of a related row was answered although the server hides it. **Who is affected:** a server with our controllers over a `@atscript/db-odata` space that hides the key of a related type with `hasField` (`Shipper.ShipperID`). A caller who named another field of the relation (`$with=Shipper($select=CompanyName)`) got the hidden key with it. A key marked `@db.writeOnly` was answered too, also without a `$select`; that takes a hand-written type that does not mark its key with `@meta.id`, since Atscript DB refuses the two together. Only the value of that key was returned, no other hidden field. **Affected versions:** all up to 0.0.24. **What to do:** upgrade; nothing else is needed. The key of the rows of the read itself is always returned, by design ([row identification](https://db.atscript.dev/http/customization#hasfield)). In the browser client nothing can be hidden from the user, who reads the service directly.
 
 ### Breaking (preview)
 
