@@ -2,7 +2,7 @@
 
 ## 0.0.22 (2026-12-23)
 
-The two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and tested on Atscript 0.2.50, Atscript DB 0.1.236, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16. The peer dependencies stay.
+The two hosts refuse a wrong grouped read and a wrong `$select` alike. Built and tested on Atscript 0.2.50, Atscript DB 0.1.237, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16. The peer dependencies stay.
 
 ### Changed
 
