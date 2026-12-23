@@ -458,6 +458,8 @@ A `$select` that names fields also returns:
 
 A `$select` that leaves out the currency or `__etag` (`{ currency_code: 0 }`, or `-currency_code` in a URL) is followed. The key always comes.
 
+Some services send a field nobody asked for: SAP CAP, for example, sends the element its ETag is made from, such as `modifiedAt`. The browser client passes it on, a Moost server leaves it out.
+
 The rows of a `$with` entry hold their key and the fields the entry's `$select` names. Name the currency there yourself:
 
 ```ts
