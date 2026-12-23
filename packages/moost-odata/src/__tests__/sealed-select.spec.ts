@@ -202,3 +202,20 @@ it("a $select repeated with an excluded number is refused, however it is nested"
   }
   expect(service.net.paths()).toEqual([]);
 });
+
+it("an empty $select reads every field a request may read, at every level", async () => {
+  const { server, service } = await shippers();
+  const row = { ShipperID: 1, CompanyName: "MASKED" };
+  for (const $select of [[], {}]) {
+    const query = { controls: { $select } } as never;
+    const client = server.client("/s");
+    expect(await client.query(query)).toEqual([row]);
+    expect((await client.pages(query)).data).toEqual([row]);
+    expect(await client.one(1, query)).toEqual(row);
+    const $with = [{ name: "Shipper", controls: { $select } }];
+    const [order] = await server.client("/o").query({ controls: { $with } } as never);
+    expect(order).toMatchObject({ Shipper: row });
+    expect(JSON.stringify(order)).not.toContain("SECRET");
+  }
+  expect(service.net.paths().join()).not.toMatch(/Phone|ShipCity/);
+});

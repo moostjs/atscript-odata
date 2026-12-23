@@ -101,6 +101,22 @@ export function structuredMembers(
   return members;
 }
 
+const NUMERIC = new Set([
+  "Byte",
+  "SByte",
+  "Int16",
+  "Int32",
+  "Int64",
+  "Decimal",
+  "Double",
+  "Single",
+]);
+
+export function isNumberType(type: TypeRef, model?: ServiceModel): boolean {
+  const resolved = resolveType(type, model);
+  return resolved.kind === "primitive" && NUMERIC.has(resolved.name);
+}
+
 export function isStringType(type: TypeRef, model?: ServiceModel): boolean {
   const resolved = resolveType(type, model);
   return resolved.kind === "primitive" && resolved.name === "String";

@@ -2,7 +2,7 @@ import { walkFilter, type FilterExpr, type FilterVisitor } from "@uniqu/core";
 
 import { ODataValueError } from "../codec/errors";
 import { formatLiteral, quoteString } from "../codec/literal";
-import { isStringType } from "../codec/types";
+import { isNumberType, isStringType } from "../codec/types";
 import { own } from "../edm/names";
 import { ODataQueryError, onlyV4 } from "./errors";
 import { parsePattern } from "./regex";
@@ -61,6 +61,9 @@ function unwrapped(node: Exclude<Node, boolean>): string {
 function present(value: unknown): boolean {
   return !(value === false || value === "false" || value === 0);
 }
+
+/** Why a pattern on a number is refused. */
+const NO_NUMBER_PATTERN = "OData cannot match a text pattern against a number";
 
 function isFieldOperand(value: unknown): value is { $field: string } {
   return (
@@ -207,6 +210,9 @@ class FilterTranslator {
         return this.exists(resolved, path, present(value));
       case "$regex":
         return this.pattern(resolved, path, value);
+      case "$integerRegex":
+        // What Atscript DB hands an adapter for a `$regex` on a whole number.
+        throw unsupported(NO_NUMBER_PATTERN);
       default:
         throw unsupported(`the operator "${op}" has no OData equivalent`);
     }
@@ -244,12 +250,14 @@ class FilterTranslator {
   }
 
   private pattern(resolved: ResolvedPath, path: string, value: unknown): Node {
-    if (resolved.property && !isStringType(resolved.property.type, this.env.model)) {
-      throw new ODataQueryError(
-        "UNSUPPORTED_REGEX",
-        `"${resolved.label}": a pattern can only be matched against a string property`,
-        { path: resolved.label },
-      );
+    const type = resolved.property?.type;
+    if (type && !isStringType(type, this.env.model)) {
+      const why = isNumberType(type, this.env.model)
+        ? NO_NUMBER_PATTERN
+        : "a pattern can only be matched against a string property";
+      throw new ODataQueryError("UNSUPPORTED_REGEX", `"${resolved.label}": ${why}`, {
+        path: resolved.label,
+      });
     }
     const match = parsePattern(value, resolved.label);
     let operand = path;

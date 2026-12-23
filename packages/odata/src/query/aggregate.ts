@@ -7,7 +7,7 @@ import {
 } from "@uniqu/core";
 
 import { encodePathSegment } from "../codec/key";
-import { resolveType, type CodecType, type ResolvedType } from "../codec/types";
+import { isNumberType, resolveType, type CodecType, type ResolvedType } from "../codec/types";
 import { decodeStructured, decodeValue, toCount } from "../codec/value";
 import type { EntitySetModel, PropertyModel, ServiceModel } from "../edm/model";
 import { isObject } from "../edm/names";
@@ -52,17 +52,6 @@ const METHODS: Record<Exclude<AggregateFunction, "count">, string> = {
   avg: "average",
   countDistinct: "countdistinct",
 };
-
-const NUMERIC = new Set([
-  "Byte",
-  "SByte",
-  "Int16",
-  "Int32",
-  "Int64",
-  "Decimal",
-  "Double",
-  "Single",
-]);
 
 /** A safe `$apply` alias: an OData simple identifier, ASCII only. */
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
@@ -231,10 +220,11 @@ function planColumn(
   const resolved = scalarPath(scope, field, env, "aggregate a property of the entity");
   const property = resolved.property!;
   const type = resolveType(property.type, env.model);
-  if ((fn === "sum" || fn === "avg") && !(type.kind === "primitive" && NUMERIC.has(type.name))) {
-    throw unsupported(
-      `"${resolved.label}" is not a number; "${fn}" needs a numeric property`,
-      field,
+  if ((fn === "sum" || fn === "avg") && !isNumberType(property.type, env.model)) {
+    throw new ODataQueryError(
+      "INVALID_VALUE",
+      `Field "${field}" is not numeric — ${fn} needs a number, decimal or long field`,
+      { path: "$select" },
     );
   }
   if (property.unit) {
@@ -282,6 +272,30 @@ function columnProperty(column: AggregateColumn): PropertyModel {
 }
 
 /**
+ * The refusal of a `$having` or `$sort` key that is neither a grouped property nor an alias, worded
+ * as Atscript DB words it; a name the type does not have is refused as one (`UNKNOWN_PROPERTY`).
+ */
+function ungroupedKey(
+  control: "$having" | "$sort",
+  path: string,
+  scope: Scope,
+  env: QueryEnv,
+): ODataQueryError {
+  resolvePath(scope, path, env);
+  const message = `${control} key "${path}" must be an aggregate alias or a $groupBy field`;
+  return new ODataQueryError("INVALID_VALUE", message, { path });
+}
+
+/** The keys a filter compares, those inside `$and`, `$or` and `$not` too. */
+function filterKeys(filter: unknown): string[] {
+  if (Array.isArray(filter)) return filter.flatMap(filterKeys);
+  if (!isObject(filter)) return [];
+  return Object.entries(filter).flatMap(([key, value]) =>
+    isLogicalKey(key) ? filterKeys(value) : [key],
+  );
+}
+
+/**
  * The `filter()` step after the grouping: `$having` over the grouped properties and the
  * aliases. `false` when it can match no group.
  */
@@ -292,6 +306,10 @@ function havingStep(
   columns: readonly AggregateColumn[],
   env: QueryEnv,
 ): string | boolean {
+  const names = new Set([...grouped.map(({ path }) => path), ...columns.map(({ alias }) => alias)]);
+  const outside = filterKeys(having).find((key) => !names.has(key));
+  if (outside !== undefined) throw ungroupedKey("$having", outside, scope, env);
+
   const members = scope.members!;
   const properties: Record<string, PropertyModel> = {};
   for (const { path } of grouped) {
@@ -312,19 +330,15 @@ function orderByText(
   orderBy: readonly OrderBySpec[],
   grouped: readonly Grouped[],
   columns: readonly AggregateColumn[],
+  scope: Scope,
+  env: QueryEnv,
 ): string {
   return orderBy
     .map(({ path, desc }) => {
       const target =
         columns.find((column) => column.alias === path)?.odata ??
         grouped.find((group) => group.path === path)?.odata;
-      if (target === undefined) {
-        throw new ODataQueryError(
-          "UNKNOWN_PROPERTY",
-          `"${path}": a grouped read is sorted by a grouped property or an aggregate alias`,
-          { path },
-        );
-      }
+      if (target === undefined) throw ungroupedKey("$sort", path, scope, env);
       return `${target} ${desc ? "desc" : "asc"}`;
     })
     .join(",");
@@ -456,7 +470,7 @@ export function planAggregate(
   const query: QueryOption[] = [["$apply", steps.join("/")]];
   if (spec.orderBy && spec.orderBy.length > 0) {
     gate(scope, "sortable");
-    query.push(["$orderby", orderByText(spec.orderBy, grouped, columns)]);
+    query.push(["$orderby", orderByText(spec.orderBy, grouped, columns, scope, env)]);
   }
   const skip = pageSize(spec.skip, "$skip");
   if (skip) query.push(["$skip", String(skip)]);

@@ -192,6 +192,16 @@ describe("$regex in a filter", () => {
     const error = queryError(() => products(regex("/1/", "ProductID")));
     expect(error.code).toBe("UNSUPPORTED_REGEX");
     expect(error.path).toBe("ProductID");
+    expect(error.message).toBe('"ProductID": OData cannot match a text pattern against a number');
+    // As Atscript DB hands a `$regex` on a whole number to an adapter.
+    const handed = queryError(() =>
+      products({ ProductID: { $integerRegex: "/1/" } } as unknown as FilterExpr),
+    );
+    expect(handed).toMatchObject({
+      code: "UNSUPPORTED_FILTER",
+      path: "ProductID",
+      message: error.message,
+    });
     expect(queryError(() => products(regex("/a.c/"))).code).toBe("UNSUPPORTED_REGEX");
   });
 });

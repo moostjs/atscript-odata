@@ -277,6 +277,20 @@ describe("reading a view", () => {
     expect(paths(net)).toEqual(["Coffees?$top=1000", "Coffees?$top=1000&$select=name,ID"]);
   });
 
+  it("computes every host field for an empty $select, and refuses one that includes and excludes", async () => {
+    const { odata, CoffeeRow, compute, net } = roastery([v4Rows([COFFEE])]);
+    odata.computeHost(CoffeeRow, compute);
+    const client = odata.client(CoffeeRow);
+    const [row] = (await client.query({ controls: { $select: [] } } as never)) as object[];
+    expect(row).toMatchObject({ ID: 1, name: "Yirgacheffe", soldKg: 10 });
+    const $select = { soldKg: 1, name: 0 };
+    expect(await rejection(() => client.query({ controls: { $select } } as never))).toMatchObject({
+      status: 400,
+      body: { code: "INVALID_QUERY", errors: [{ path: "$select", code: "INVALID_QUERY" }] },
+    });
+    expect(paths(net)).toEqual(["Coffees?$top=1000"]);
+  });
+
   it("computes the host field on one(), pages() and the row insert() returns", async () => {
     const { odata, CoffeeRow, compute, net } = roastery([
       json(COFFEE),

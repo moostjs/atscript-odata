@@ -241,6 +241,26 @@ describe("query", () => {
     expect(fixture.net.urls()).toEqual([`${NORTHWIND_V2}/Orders?$top=1&$expand=Customer`]);
   });
 
+  it("reads every field for an empty $select, at every level, as a Moost server does", async () => {
+    for (const $select of [[], {}]) {
+      const rows = () => json({ value: [], "@odata.count": 0 });
+      const fixture = northwindV4([rows(), rows(), json({ OrderID: 1 }), rows()]);
+      const client = clientOf(fixture, "Orders", "Order");
+      await client.query({ controls: { $select } } as never);
+      await client.pages({ controls: { $select } } as never, 1, 5);
+      await client.one(1, { controls: { $select } } as never);
+      await client.query({
+        controls: { $with: [{ name: "Customer", controls: { $select } }] },
+      } as never);
+      expect(fixture.net.urls().map((url) => url.replace(`${NORTHWIND_V4}/`, ""))).toEqual([
+        "Orders?$top=1000",
+        "Orders?$top=5&$orderby=OrderID asc&$count=true",
+        "Orders(OrderID=1)",
+        "Orders?$top=1000&$expand=Customer",
+      ]);
+    }
+  });
+
   it("sends a $with of five levels, one more than a Moost server takes over HTTP", async () => {
     const fixture = northwindV4([v4Rows([])]);
     type Entry = { name: string; controls?: { $with: Entry[] } };

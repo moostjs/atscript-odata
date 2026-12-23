@@ -2,6 +2,7 @@ import { ClientError } from "@atscript/db-client";
 import { isPickerDeclined } from "@atscript/ui";
 import { describe, expect, it } from "vite-plus/test";
 
+import { REFUSALS } from "../../../odata/src/__tests__/refusals";
 import { ODataClient } from "../index";
 import {
   distinctPager,
@@ -274,12 +275,12 @@ describe("aggregate", () => {
   });
 
   it("refuses what the set cannot aggregate with a 400 NOT_SUPPORTED and makes no call", async () => {
-    const f = lineItems();
+    const f = sales();
     const error = (await rejection(() =>
       f.client.aggregate({
         controls: {
-          $groupBy: ["Currency"],
-          $select: ["Currency", { $fn: "sum", $field: "Note", $as: "notes" }],
+          $groupBy: ["Region"],
+          $select: ["Region", { $fn: "count", $field: "Units", $as: "n" }],
         },
       } as never),
     )) as ClientError;
@@ -287,10 +288,35 @@ describe("aggregate", () => {
     expect(error).toBeInstanceOf(ClientError);
     expect(error.status).toBe(400);
     expect(error.body.code).toBe("NOT_SUPPORTED");
-    expect(error.message).toMatch(/"Note" is not a number/);
+    expect(error.message).toMatch(/count\("Units"\) has no \$apply form/);
     expect(error.body.errors).toEqual([
-      { path: "Note", message: error.message, code: "NOT_SUPPORTED" },
+      { path: "Units", message: error.message, code: "NOT_SUPPORTED" },
     ]);
+    expect(f.net.calls).toEqual([]);
+  });
+
+  it.each(Object.entries(REFUSALS))("refuses %s as a Moost server does", async (_name, refusal) => {
+    const f = sales();
+    const { read, query, path, message } = refusal;
+    const error = (await rejection(() =>
+      read === "query" ? f.client.query(query as never) : f.client.aggregate(query as never),
+    )) as ClientError;
+    expect(error.status).toBe(400);
+    expect(error.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
+    expect(error.body.errors).toMatchObject([{ path, message }]);
+    expect(f.net.calls).toEqual([]);
+  });
+
+  it("refuses a pattern on a number in the filter of a read", async () => {
+    const f = sales();
+    const filter = { Units: { $regex: "/^1/" } };
+    const error = (await rejection(() => f.client.query({ filter } as never))) as ClientError;
+    const message = '"Units": OData cannot match a text pattern against a number';
+    expect(error.status).toBe(400);
+    expect(error.body).toMatchObject({
+      code: "INVALID_QUERY",
+      errors: [{ path: "Units", message }],
+    });
     expect(f.net.calls).toEqual([]);
   });
 

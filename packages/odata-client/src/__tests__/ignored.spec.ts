@@ -67,6 +67,20 @@ describe("an @db.ignore property in the browser", () => {
     ]);
   });
 
+  it("stays out of a read with an empty $select, which reads every other field", async () => {
+    const item = { ID: 7, coffee_ID: 1, coffee: { ...COFFEE } };
+    const { client, paths } = roastery([v4Rows([{ ...COFFEE }]), v4Rows([item])]);
+    expect(await client("Coffee").query({ controls: { $select: [] } } as never)).toEqual([KEPT]);
+    const $with = [{ name: "coffee", controls: { $select: {} } }];
+    expect(await client("OrderItem").query({ controls: { $with } } as never)).toEqual([
+      { ID: 7, coffee_ID: 1, coffee: KEPT },
+    ]);
+    expect(paths()).toEqual([
+      `Coffees?$top=1000&$select=${SELECT}`,
+      `OrderItems?$top=1000&$expand=coffee($select=${SELECT})`,
+    ]);
+  });
+
   it("is left out of a page of related rows the service sends separately", async () => {
     const item = (ID: number) => ({ ID, order_ID: 7, coffee: { ...COFFEE } });
     const { client, paths } = roastery([

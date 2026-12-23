@@ -45,6 +45,7 @@ import type { Uniquery } from "@uniqu/core";
 
 import {
   atRow,
+  mixedSelect,
   notFound,
   readOnlyView,
   toClientError,
@@ -299,6 +300,28 @@ function shapeOf(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
   return typeof value;
+}
+
+/**
+ * `query` with the `$select` of every level read as a Moost server reads it: an empty one is none.
+ *
+ * @throws ClientError 400 for one that both includes and excludes fields.
+ */
+function withSelects(query: Uniquery | undefined): Uniquery | undefined {
+  if (!query?.controls) return query;
+  const { $select, ...controls } = query.controls as Controls;
+  const flags = Object.values(($select ?? {}) as Record<string, unknown>);
+  if (isPlainObject($select)) {
+    const excludes = flags.some((flag) => flag === 0 || flag === false);
+    if (excludes && flags.some((flag) => flag === 1 || flag === true)) throw mixedSelect();
+  }
+  if (flags.length > 0) controls.$select = $select;
+  if (Array.isArray(controls.$with)) {
+    controls.$with = controls.$with.map((entry: unknown) =>
+      isPlainObject(entry) ? withSelects(entry as Uniquery) : entry,
+    );
+  }
+  return { ...query, controls } as Uniquery;
 }
 
 /**
@@ -1236,7 +1259,7 @@ class ODataEntityClient implements ClientLike<
     finish: (rows: Row[]) => Promise<Row[]>;
   } {
     const { ignored } = this;
-    const read = this.hosted(query);
+    const read = this.hosted(withSelects(query));
     if (!ignored) return read;
     return {
       query: ignored.narrow(read.query),

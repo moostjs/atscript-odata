@@ -331,14 +331,14 @@ describe("aggregate refusals, before any request", () => {
   });
 
   it("refuses what the engine cannot aggregate as NOT_SUPPORTED, the entry at the field", async () => {
-    const { net, aggregate } = items();
+    const { net, aggregate } = sales();
     const error = await rejection(() =>
       aggregate(
         agg(
           {},
           {
-            $groupBy: ["Currency"],
-            $select: ["Currency", { $fn: "sum", $field: "Note", $as: "notes" }],
+            $groupBy: ["Region"],
+            $select: ["Region", { $fn: "count", $field: "Units", $as: "n" }],
           },
         ),
       ),
@@ -346,9 +346,9 @@ describe("aggregate refusals, before any request", () => {
     expect(error).toBeInstanceOf(ODataNotSupportedError);
     expect(error).toMatchObject({ code: "NOT_SUPPORTED", operation: "aggregate" });
     const message = String((error as Error).message);
-    expect(message).toMatch(/"Note" is not a number/);
+    expect(message).toMatch(/count\("Units"\) has no \$apply form/);
     expect((error as ODataNotSupportedError).errors).toEqual([
-      { path: "Note", message, code: "NOT_SUPPORTED" },
+      { path: "Units", message, code: "NOT_SUPPORTED" },
     ]);
     expect(net.calls).toHaveLength(0);
   });

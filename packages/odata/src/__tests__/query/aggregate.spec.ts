@@ -27,6 +27,13 @@ const url = (plan: { request?: Parameters<typeof urlOf>[0] }) => urlOf(plan.requ
 
 const sum = (field: string, alias: string) => ({ fn: "sum", field, alias });
 
+/** The refusal of a `$having` key the groups do not carry. */
+const outside = (path: string) => ({
+  code: "INVALID_VALUE",
+  path,
+  message: `$having key "${path}" must be an aggregate alias or a $groupBy field`,
+});
+
 describe("which entity sets aggregate, with what", () => {
   it("offers sum, avg, min and max on an SAP service, which answers $count and countdistinct with 501", () => {
     expect(describeEntitySet(rap(), "LineItems", SAP_V4).aggregateFns).toEqual([
@@ -295,7 +302,6 @@ describe("planAggregate: what is refused before any request", () => {
     const only = (fn: string, field: string) =>
       refused(() => sales({ groupBy: ["Region"], aggregates: [{ fn, field, alias: "x" }] }));
     expect(only("count", "Units")).toMatch(/count\("Units"\) has no \$apply form/);
-    expect(only("sum", "Region")).toMatch(/"Region" is not a number/);
     expect(only("first", "Units")).toMatch(/"first" has no \$apply form/);
     expect(only("sum", "*")).toMatch(/"sum" needs a field/);
     expect(refused(() => sales({ groupBy: ["Item.Name"], aggregates: [] }))).toMatch(
@@ -305,6 +311,48 @@ describe("planAggregate: what is refused before any request", () => {
     expect(refused(() => sales({ groupBy: ["Region"], aggregates: [], search: "north" }))).toMatch(
       /free-text search/,
     );
+  });
+
+  it("refuses sum and avg of what is no number, as Atscript DB words it", () => {
+    for (const [fn, field] of [
+      ["sum", "Region"],
+      ["avg", "SoldOn"],
+    ] as const) {
+      const error = queryError(() =>
+        sales({ groupBy: ["Region"], aggregates: [{ fn, field, alias: "x" }] }),
+      );
+      expect(error).toMatchObject({
+        code: "INVALID_VALUE",
+        path: "$select",
+        message: `Field "${field}" is not numeric — ${fn} needs a number, decimal or long field`,
+      });
+    }
+  });
+
+  it("refuses a $having or $sort key the groups do not carry, an unknown one as unknown", () => {
+    const having = (filter: object) =>
+      queryError(() =>
+        sales({
+          groupBy: ["Region", "ShipTo.City"],
+          aggregates: [sum("Units", "u")],
+          having: filter as never,
+        }),
+      );
+    expect(having({ Product: "a" })).toMatchObject(outside("Product"));
+    expect(having({ $and: [{ u: 1 }, { $not: { "ShipTo.Country": "NO" } }] })).toMatchObject(
+      outside("ShipTo.Country"),
+    );
+    expect(having({ $or: [{ Region: "EU" }, { Units: { $gt: 1 } }] })).toMatchObject(
+      outside("Units"),
+    );
+    expect(having({ Nope: 1 })).toMatchObject({ code: "UNKNOWN_PROPERTY", path: "Nope" });
+    expect(having({ "ShipTo.Nope": 1 })).toMatchObject({
+      code: "UNKNOWN_PROPERTY",
+      path: "ShipTo.Nope",
+    });
+    const sorted = (path: string) =>
+      queryError(() => sales({ groupBy: ["Region"], aggregates: [], orderBy: [{ path }] }));
+    expect(sorted("Nope")).toMatchObject({ code: "UNKNOWN_PROPERTY", path: "Nope" });
   });
 
   it("refuses an alias used twice, and a sort by what the groups do not carry", () => {
@@ -317,7 +365,11 @@ describe("planAggregate: what is refused before any request", () => {
       queryError(() =>
         sales({ groupBy: ["Region"], aggregates: [], orderBy: [{ path: "Product" }] }),
       ),
-    ).toMatchObject({ code: "UNKNOWN_PROPERTY", path: "Product" });
+    ).toMatchObject({
+      code: "INVALID_VALUE",
+      path: "Product",
+      message: '$sort key "Product" must be an aggregate alias or a $groupBy field',
+    });
   });
 });
 

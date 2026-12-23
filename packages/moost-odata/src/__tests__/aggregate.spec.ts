@@ -1,8 +1,10 @@
+import type { ClientError } from "@atscript/db-client";
 import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { REFUSALS } from "../../../odata/src/__tests__/refusals";
 import { ODataReadableController } from "../index";
-import { HOST, json, readableController, serve, served, stopServers } from "./helpers";
+import { HOST, json, readableController, rejection, serve, served, stopServers } from "./helpers";
 
 afterEach(stopServers);
 
@@ -13,6 +15,15 @@ async function lineItems(answer: unknown) {
   const service = served("apply-rap-v4-synthetic.xml", RAP, () => json(answer));
   const server = await serve((app) =>
     app.registerControllers(readableController(service.table("LineItemsType"), "sap/LineItems")),
+  );
+  return { ...service, server };
+}
+
+/** The generic synthetic service: Units is a whole number, Product a text. */
+async function sales() {
+  const service = served("apply-v4-synthetic.xml", `${HOST}/sales`, () => json({ value: [] }));
+  const server = await serve((app) =>
+    app.registerControllers(readableController(service.table("Sale"), "sales")),
   );
   return { ...service, server };
 }
@@ -96,16 +107,45 @@ describe("aggregation through moost-db's /query", () => {
   });
 
   it("answers a grouped read the engine cannot express with 400 NOT_SUPPORTED", async () => {
-    const { server, net } = await lineItems({ value: [] });
+    const { server, net } = await sales();
 
-    const answer = await server.get(
-      "/sap/LineItems/query?$groupBy=Currency&$select=Currency,sum(Note):notes",
-    );
+    const answer = await server.get("/sales/query?$groupBy=Region&$select=Region,count(Units):n");
 
     expect(answer.status).toBe(400);
     expect(answer.body).toMatchObject({ statusCode: 400, code: "NOT_SUPPORTED" });
-    expect(answer.body.message).toMatch(/"Note" is not a number/);
-    expect(answer.body.errors).toMatchObject([{ path: "Note" }]);
+    expect(answer.body.message).toMatch(/count\("Units"\) has no \$apply form/);
+    expect(answer.body.errors).toMatchObject([{ path: "Units" }]);
+    expect(net.calls).toHaveLength(0);
+  });
+
+  it.each(Object.entries(REFUSALS))(
+    "refuses %s as the browser client does",
+    async (_name, refusal) => {
+      const { server, net } = await sales();
+      const client = server.client("/sales");
+      const { read, query, path, message } = refusal;
+      const error = (await rejection(() =>
+        read === "query" ? client.query(query as never) : client.aggregate(query as never),
+      )) as ClientError;
+      expect(error.status).toBe(400);
+      expect(error.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
+      expect(error.body.errors).toMatchObject([{ path, message }]);
+      expect(net.calls).toHaveLength(0);
+    },
+  );
+
+  it("refuses a pattern on a whole number in the URL", async () => {
+    const { server, net } = await sales();
+    const having = encodeURIComponent("Units~=/^1/");
+    const answer = await server.get(`/sales/query?$groupBy=Units&$select=Units&$having=${having}`);
+    expect(answer.status).toBe(400);
+    expect(answer.body.message).toBe('"Units": OData cannot match a text pattern against a number');
+    expect(answer.body.errors).toMatchObject([{ path: "Units", code: "UNSUPPORTED_FILTER" }]);
+
+    // In the filter of a read moost-db refuses it itself, by the operators /meta lists for the field.
+    const read = await server.get(`/sales/query?${encodeURIComponent("Units~=/^1/")}`);
+    expect(read.status).toBe(400);
+    expect(read.body).toMatchObject({ code: "FIELD_NOT_PERMITTED", errors: [{ path: "Units" }] });
     expect(net.calls).toHaveLength(0);
   });
 

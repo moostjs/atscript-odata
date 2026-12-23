@@ -149,6 +149,13 @@ export function hostFieldRefused(field: string, use: HostFieldUse): ClientError 
   } as ServerError);
 }
 
+/** A `$select` that both includes and excludes fields, refused as a Moost server refuses it. */
+export function mixedSelect(): ClientError {
+  const message = "Mixed inclusion/exclusion $select maps are not supported";
+  const code = "INVALID_QUERY";
+  return new ClientError(400, body(400, message, code, [{ path: "$select", message, code }]));
+}
+
 /**
  * A write the client refuses before any call, as a Moost server refuses what it cannot write:
  * `400` `NOT_SUPPORTED`, one entry at `path` carrying the specific `code`.
