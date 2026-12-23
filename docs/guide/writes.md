@@ -165,7 +165,16 @@ An entity set that declares optimistic concurrency (`Core.OptimisticConcurrency`
 __etag: string              // here: the entity's ETag
 ```
 
-Every row either host reads carries the entity's ETag there, `/meta` (a set's description, which Atscript UI reads) names the field `versionColumn`, and it is never sent to the service as data, nor filtered or sorted by.
+A row read without a `$select` carries the entity's ETag there on both hosts. `/meta` (a set's description, which Atscript UI reads) names the field `versionColumn`, and it is never sent to the service as data, nor filtered or sorted by.
+
+**With a `$select`, the hosts differ.** The browser client always returns `__etag`, whatever the `$select` says. A Moost server treats it as any other field: a `$select` that names fields returns it only when it names it too, and one that leaves fields out (`{ Note: 0 }`) keeps it unless it leaves out `__etag` itself. A row read without it is saved without a conflict check, and the last write wins. So for a row you will save, name `__etag` in the `$select`, or read the row without one:
+
+```ts
+const row = await orders.one(id, { controls: { $select: ["OrderId", "Country", "__etag"] } });
+if (row) await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that read
+```
+
+The same `$select` works on both hosts. In typed code, a row read with a list of fields has `__etag` in its type only when the list names it.
 
 - **With the token, conflicts are detected.** An update or replace that carries it (the row as read, or `$cas: { __etag }`, Atscript DB's compare-and-set) is sent with it as `If-Match`, without reading first. If someone changed the entity since, the service answers `412`, and both hosts answer as Moost DB answers a stale version: the entity is read, and the answer is `409` `VERSION_MISMATCH` with its current token in `currentVersion` (db-client's `VersionMismatchError`), or `404` `NOT_FOUND` when it is gone. In an array write, such a row counts `{ matchedCount: 0 }` instead.
 - **Without it, the last write wins.** An update or replace without the token, and **every delete**, overwrites whatever changed since the caller read the row. The service still requires `If-Match`, so the host reads the entity's current ETag right before the write and sends that, `*` for an entity that comes without one (a `412` to that `*` matches nothing when one more read finds the entity gone; found, the service does not take `*`, and the write fails: `502` `STORE_FAILED` on the server, a `TransportError` in the browser). When the entity changes in the moment between that read and the write (`412`), the host reads it again and sends the write again, three attempts in all; then the answer is `503` `SERIALIZATION_FAILURE`, which a caller may retry. A write to a set that declares no version token reads nothing and is sent once: a `412` (or `428`) to it, which carried no `If-Match`, is a precondition the service demands without declaring it, never a change: the server answers `502` `STORE_FAILED` (entry code `PRECONDITION_REQUIRED`, a message that says so), the browser client the service's own `412` or `428`.
@@ -226,6 +235,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 ## DOs and DON'Ts
 
 - Carry the row's `__etag` into updates (an edit form does it for you) — without it the last write wins.
+- Name `__etag` in the `$select` of a row you will save, or read the row without a `$select` — a Moost server returns only the fields you name.
 - Read a row by its key before editing it — rows from a `$with` expansion carry no token.
 - Give the server's space its credentials in `init` and leave `sessions` on — a write without a session fails.
 - Read the `INSERTED` entries of a failed array insert — the rows they name were created, before and after the refused one; don't treat an array write as atomic.

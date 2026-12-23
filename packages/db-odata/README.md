@@ -366,10 +366,10 @@ An entity set that declares optimistic concurrency (`Core.OptimisticConcurrency`
 empty property list except on an SAP service, whose entities carry no ETag then, or v2
 `ConcurrencyMode="Fixed"`) gets a version token from the generator:
 `__etag: string` with `@db.column.version @db.column.version.token`, a field the service does
-not have. Every read fills it with the entity's ETag (`__metadata.etag`, `@odata.etag`, or the
-`ETag` header of a single read); it is never sent to the service, and cannot be filtered or sorted
-by. (A set whose entity type has a property named `__etag` gets no token; the generator reports
-it.)
+not have. A read fills it with the entity's ETag (`__metadata.etag`, `@odata.etag`, or the
+`ETag` header of a single read); with a `$select` that names fields, only when it names `__etag`
+too. It is never sent to the service, and cannot be filtered or sorted by. (A set whose entity type
+has a property named `__etag` gets no token; the generator reports it.)
 
 - **With the token, real conflict detection.** An update or replace whose `$cas` carries the
   token (`{ __etag: "<ETag>" }`; moost-db lifts the `__etag` of a request body into it) is sent
