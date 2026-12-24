@@ -1,13 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.0.26 (2026-12-24)
 
-Nested writes of a Moost server reach the children a parent already has. If your server hides fields, read the security note under the peer dependencies. Built and tested on Atscript 0.2.54, Atscript DB 0.1.244, Atscript UI 0.1.242, uniqu 0.6.1, Moost 0.7.27 and Wooks 0.8.17.
+Nested writes of a Moost server reach the children a parent already has. If your server hides fields, read the security section first. Built and tested on Atscript 0.2.54, Atscript DB 0.1.244, Atscript UI 0.1.242, uniqu 0.6.1, Moost 0.7.27 and Wooks 0.8.17.
+
+### Security
+
+- Moost server: a view without a key answered fields that the server hides. **Who is affected:** a server that hides fields with `hasField` in a view without a key, where the view has a host-computed field (`@db.compute.host`) that names no inputs, for a caller who may see none of the view's other fields. A `$select` of that host field alone returned the whole rows, hidden fields included. It is refused with `400` now, and nothing is sent to the service. **Affected versions:** seen with Atscript DB 0.1.243, the only version tested for it. The fault is in Atscript DB, so what counts is its version, not ours; 0.1.244 fixes it. **What to do:** upgrade Atscript DB to 0.1.244, which this release asks for. `hasField` refuses only the fields a request names; if you hide fields with it, leave them out of the rows too: [Hide a field from some users](https://odata.atscript.dev/guide/server#hide-fields).
 
 ### Breaking (preview)
 
-- Peer dependencies: Atscript DB 0.1.244 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and what it asks for: Atscript 0.2.53 (`@atscript/core`, `@atscript/typescript`), and on a Moost server Moost 0.7.27 (`moost`, `@moostjs/event-http`) and Wooks 0.8.17 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript UI 0.1.218 and uniqu 0.6.1 stay. **What to do:** upgrade them in one step, and check that the lockfile holds one version of `@wooksjs/event-core` (`pnpm why @wooksjs/event-core`): two crash the server. With Atscript UI, skip 0.1.241. Do not stay on Atscript DB 0.1.243. We saw three faults there over OData, all gone in 0.1.244; older versions were not tested for them:
-  - **Security, for servers that hide fields:** a view without a key answered hidden fields. It takes a host-computed field that names no inputs, and a caller who may see none of the view's other fields: a `$select` of that field alone returned the whole rows. It is `400` now, and nothing is sent to the service.
+- Peer dependencies: Atscript DB 0.1.244 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and what it asks for: Atscript 0.2.53 (`@atscript/core`, `@atscript/typescript`), and on a Moost server Moost 0.7.27 (`moost`, `@moostjs/event-http`) and Wooks 0.8.17 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript UI 0.1.218 and uniqu 0.6.1 stay. **What to do:** upgrade them in one step, and check that the lockfile holds one version of `@wooksjs/event-core` (`pnpm why @wooksjs/event-core`): two crash the server. With Atscript UI, skip 0.1.241. Do not stay on Atscript DB 0.1.243. We saw two faults there over OData, both gone in 0.1.244; older versions were not tested for them:
   - Where the foreign key is part of the child's key, a nested `$update` whose key names another parent, with no such row stored, wrote this parent's own child with the same rest of the key (order 2, item 20 in a write of order 1 wrote item 20 of order 1).
   - In the same case, a nested `$remove` that names another parent's child deletes this parent's own. Our releases up to 0.0.25 refused every nested `$remove`, so it takes this version of `@atscript/db-odata` on Atscript DB 0.1.243.
 
