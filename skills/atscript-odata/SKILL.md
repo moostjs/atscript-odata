@@ -180,10 +180,11 @@ Each reference lists the rest of its domain's imports.
 
 - Docs: https://odata.atscript.dev (guide, API reference at /api/, moving from SAP CAP at /from-cap/, with its example repo https://github.com/moostjs/atscript-odata-from-cap)
 - npm: https://www.npmjs.com/package/@atscript/odata
-- Working examples, one repo per host (walkthroughs at https://odata.atscript.dev/demo/):
-  - Browser client: https://github.com/moostjs/atscript-odata-demo-browser (`src/odata.ts` the client factory and `odata.computeHost`; `src/generated/` tool output; `src/model/` `annotate` blocks and the `CoffeeRow` view)
-  - Moost server: https://github.com/moostjs/atscript-odata-demo-moost (`src/generated/` tool output; `src/model/` `annotate` blocks and the `CoffeeRow` view; `src/server/` space, controllers, startup; `src/ui/` the page, `src/ui/api.ts` its typed clients and `operationsClient`)
-  - The OData v4 service both use: https://github.com/moostjs/atscript-odata-demo-service
+- Working examples (walkthroughs at https://odata.atscript.dev/demo/):
+  - Browser client in Vue: https://github.com/moostjs/atscript-odata-demo-browser (`src/odata.ts` the client factory and `odata.computeHost`; `src/generated/` tool output; `src/model/` `annotate` blocks and the `CoffeeRow` view)
+  - Browser client in React: https://github.com/moostjs/atscript-odata-demo-react (`src/odata.ts` the client factory; `src/screens/`, `src/components/list-page.tsx` tables; `src/components/record-form.tsx`, `src/lib/forms.ts` forms, field messages, version conflict; `src/components/fields/` own form fields)
+  - Moost server (Vue page): https://github.com/moostjs/atscript-odata-demo-moost (`src/generated/` tool output; `src/model/` `annotate` blocks and the `CoffeeRow` view; `src/server/` space, controllers, startup; `src/ui/` the page, `src/ui/api.ts` its typed clients and `operationsClient`)
+  - The OData v4 service they use: https://github.com/moostjs/atscript-odata-demo-service
 - Atscript DB: https://db.atscript.dev · Atscript UI: https://ui.atscript.dev · Moost: https://moost.org
 
 ---

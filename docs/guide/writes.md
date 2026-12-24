@@ -203,7 +203,7 @@ async function save(data: unknown) {
 The full pattern, with the reload, is in Atscript UI's [edit forms with optimistic concurrency](https://ui.atscript.dev/tables/edit-form-occ).
 
 ::: tip See it live
-Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the browser app in two tabs and save both: the second save is refused, and the form reads the row again with your edits kept. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue).
+Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the browser app in two tabs and save both: the second save is refused, and the form reads the row again with your edits kept. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue). In React: [`record-form.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/record-form.tsx).
 :::
 
 ## CSRF tokens

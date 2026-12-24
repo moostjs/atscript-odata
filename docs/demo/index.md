@@ -4,26 +4,32 @@ outline: deep
 
 # Demo Apps
 
-Two apps over one OData v4 service, the wholesale desk of a coffee roaster. They have the same screens: Overview, Coffees, Orders with a page per order, and Cafés. Each repo is one approach, end to end, and runs on its own. The Moost app also has two sample users with rules of their own, which you switch between in its header.
+Three apps over one OData v4 service, the wholesale desk of a coffee roaster. In two of them the page calls the service itself, one written in Vue and one in React; the third has a server of its own in between. Each repo runs on its own.
 
-Keep your OData service as it is, and the app is entirely yours, down to its brand. These two wear Roastery's: a palette, two fonts and a few images on the same Atscript UI components.
+The two Vue apps have the same screens: Overview, Coffees, Orders with a page per order, and Cafés. The React app has Coffees and Orders. The Moost app also has two sample users with rules of their own, which you switch between in its header.
+
+Keep your OData service as it is, and the app is entirely yours, down to its brand. These three wear Roastery's: a palette, two fonts and a few images on the same Atscript UI components.
 
 ![The browser app's Overview: an espresso header with the Roastery wordmark, a banner with a latte, the Atscript logo in its foam, that introduces Atscript OData one slide at a time (here "Typed from $metadata": models, value helps and operations generated from the service, every filter, select and aggregate checked as you type), then the order pipeline, revenue by month and the bestsellers](/img/demo-overview.webp)
 
-| App            | The page talks to                                     | Links                                                                                                                                              |
-| -------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser client | the OData service, with the browser client            | [Live app](https://browser.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-browser) · [Walkthrough](./browser) |
-| Moost server   | its own Moost server, in REST; the server talks OData | [Live app](https://moost.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-moost) · [Walkthrough](./moost)       |
+| App                   | The page talks to                                     | Links                                                                                                                                              |
+| --------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser client, Vue   | the OData service, with the browser client            | [Live app](https://browser.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-browser) · [Walkthrough](./browser) |
+| Browser client, React | the OData service, with the browser client            | [Live app](https://react.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-react) · [Walkthrough](./react)       |
+| Moost server, Vue     | its own Moost server, in REST; the server talks OData | [Live app](https://moost.demo.odata.atscript.dev/) · [Source](https://github.com/moostjs/atscript-odata-demo-moost) · [Walkthrough](./moost)       |
 
-In both repos, `src/generated/` holds the `.as` models the tools write from the service's `$metadata` (never edit it), and `src/model/` the app's own [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it). The browser app's client factory is `src/odata.ts`; the Moost app has its [Moost](/guide/atscript-primer#moost) server in `src/server/` and its page in `src/ui/`.
+In every repo, `src/generated/` holds the `.as` models the tools write from the service's `$metadata` (never edit it), and `src/model/` the app's own [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it). The client factory of the two browser apps is `src/odata.ts`; the Moost app has its [Moost](/guide/atscript-primer#moost) server in `src/server/` and its page in `src/ui/`.
 
 ## Which demo app to read {#which-one-to-read}
 
-Read the browser app for path 1 and the Moost app for path 2; [Choose Your Path](/guide/choose-your-path) says which fits you.
+Choose by the approach first, as [Choose Your Path](/guide/choose-your-path) describes it; Vue or React is only the framework of the page.
+
+- **Path 1, a browser app:** the app of your framework, [Vue](./browser) or [React](./react). The React walkthrough covers what is React in the app, and links to the Vue one for what both share.
+- **Path 2, a Moost server:** the [Moost app](./moost). For a page in React, read the server there and the page in the [React app](./react).
 
 ## What the apps show
 
-The paths are the same in both apps; unless a row says otherwise, the links open the browser app. Coffee 17 and orders 1091 (confirmed) and 1096 (new) are there after every reset.
+Unless a row says otherwise, the links open the browser app in Vue. The same paths work in the Moost app, and those of Coffees and Orders in the React app too. The React app has no CSV export, and its own form fields are Roast, Cup score and Quantity. Coffee 17 and orders 1091 (confirmed) and 1096 (new) are there after every reset.
 
 | Feature                          | Where                                                                                                                                                                                                       | Guide                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -49,8 +55,8 @@ The paths are the same in both apps; unless a row says otherwise, the links open
 
 The [Roastery service](https://demo.odata.atscript.dev/) is OData v4 at `https://demo.odata.atscript.dev/odata/v4/roastery`, with a public [`$metadata`](https://demo.odata.atscript.dev/odata/v4/roastery/$metadata). Every visitor shares its data, which resets every 30 minutes. It is the open-source mock server [`@sap-ux/fe-mockserver-core`](https://www.npmjs.com/package/@sap-ux/fe-mockserver-core) (Apache-2.0) behind a guard that admits the requests the apps send. Its source is the [atscript-odata-demo-service](https://github.com/moostjs/atscript-odata-demo-service) repo.
 
-Orders and their items are draft-enabled on the service, so both apps' order saves go through drafts without the app code knowing ([Draft-enabled Sets](/guide/drafts)). Coffees and cafés have no drafts.
+Orders and their items are draft-enabled on the service, so every app's order saves go through drafts without the app code knowing ([Draft-enabled Sets](/guide/drafts)). Coffees and cafés have no drafts.
 
 ## Run the demo apps locally {#run-them-locally}
 
-Each app runs with `pnpm install` and `pnpm dev` (Node 22.12 or newer, pnpm 10), against the public service. Each walkthrough's **Run it** has the details: [browser](./browser#run-it), [Moost](./moost#run-it).
+Each app runs with `pnpm install` and `pnpm dev` (Node 22.12 or newer, pnpm 10), against the public service. Each walkthrough's **Run it** has the details: [browser](./browser#run-it), [React](./react#run-it), [Moost](./moost#run-it).

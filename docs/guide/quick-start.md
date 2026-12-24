@@ -294,7 +294,7 @@ export function EntityScreen({ url, filters }: { url: string; filters: string[] 
 The table shows the labels, sorts and filters what the service lets it (each column's menu does both, and the filter bar holds the fields you name), and loads more rows as you scroll. The form shows `OrderId` read-only and does not demand it (the service assigns it), offers the customer picker, and validates the lengths the service declares. A refusal of the service comes back as a `ClientError` whose entries name the fields; [Errors](./errors#show-the-messages-on-a-form) shows how to put them on the form.
 
 ::: tip See it live
-Filter [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser app: the URL keeps the filters, so a filtered list is a link. Code: [`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue) (the table and its URL query) and [`TableToolbar.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/TableToolbar.vue) (the filter bar).
+Filter [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser app: the URL keeps the filters, so a filtered list is a link. Code: [`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue) (the table and its URL query) and [`TableToolbar.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/TableToolbar.vue) (the filter bar). In React: [`orders-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/orders-screen.tsx) and [`table-toolbar.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/table-toolbar.tsx).
 :::
 
 <!-- prettier-ignore -->

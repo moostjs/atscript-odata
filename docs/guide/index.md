@@ -119,7 +119,7 @@ The [Quick Start](./quick-start) walks through it, and through the same screen b
 - [Atscript and Moost in Five Minutes](./atscript-primer): `.as` files, annotations, `annotate` blocks and Moost, for readers who know OData.
 - [Installation](./installation): the packages of each setup, and the toolchain.
 - [Quick Start](./quick-start): from `$metadata` to a table and a form, in the browser and behind a Moost server.
-- [Demo Apps](/demo/): two apps over one OData v4 service, one per host, with a walkthrough of each repo.
+- [Demo Apps](/demo/): a browser app in Vue and in React, and a Moost server app, over one OData v4 service, with a walkthrough of each repo.
 - [AI Agent Skill](./agent-skill): the skill that walks a coding agent through the same path.
 
 **Models**

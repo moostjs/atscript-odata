@@ -4,7 +4,7 @@ outline: deep
 
 # Browser Client App
 
-The page talks OData v4 to the service itself, with the browser client of Atscript OData. There is no server code of your own: the page and the service share one origin, through Vite's proxy in development and the host's proxy in production. The screens are Atscript UI tables and forms over the generated types.
+The page talks OData v4 to the service itself, with the browser client of Atscript OData. There is no server code of your own: the page and the service share one origin, through Vite's proxy in development and the host's proxy in production. The screens are Atscript UI tables and forms over the generated types. The app is written in Vue; [Browser App in React](./react) shows how the same parts look there.
 
 [Open the app](https://browser.demo.odata.atscript.dev/) · [Source: atscript-odata-demo-browser](https://github.com/moostjs/atscript-odata-demo-browser)
 

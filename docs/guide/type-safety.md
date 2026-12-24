@@ -127,7 +127,7 @@ An `Edm.Decimal` is a `decimal` and an `Edm.Int64` a `long`: both are strings, a
 
 ## Typed screen configs
 
-Atscript UI's tables and forms take a URL and read `/meta` at runtime, so a component cannot be typed by the set it shows. Type your app's configuration instead. The demos configure each list screen with a `ListConfig<R>`, whose field names are checked against `R`, the type of its rows:
+Atscript UI's tables and forms take a URL and read `/meta` at runtime, so a component cannot be typed by the set it shows. Type your app's configuration instead. The Vue demos configure each list screen with a `ListConfig<R>`, whose field names are checked against `R`, the type of its rows:
 
 ```ts
 // src/routes.ts
@@ -163,10 +163,10 @@ const coffees: ListConfig<CoffeeRow> = {
 const url = odata.urlOf(screen.type); // Vue: <AsTableRoot :url="url" …>, React: <AsTableRoot url={url} …>
 ```
 
-A misspelled column is a compile error, and `type` takes `CoffeeRow` only. A computed column is a field of the view's type: both demos' Coffees are a `ListConfig<CoffeeRow>`, the [view](./browser-client#computed-columns) that adds `soldKg` to `roastery.Coffee`. Keep `soldKg` out of `filters`: a host-computed field is never filtered, and the compiler does not know it.
+A misspelled column is a compile error, and `type` takes `CoffeeRow` only. A computed column is a field of the view's type: both Vue demos' Coffees are a `ListConfig<CoffeeRow>`, the [view](./browser-client#computed-columns) that adds `soldKg` to `roastery.Coffee`. Keep `soldKg` out of `filters`: a host-computed field is never filtered, and the compiler does not know it.
 
 ::: tip See it live
-Both demo apps are typed this way: `pnpm check` type-checks them. Code: the browser app's [`OverviewScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/OverviewScreen.vue) and [`src/routes.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/routes.ts); the Moost server app's [`src/ui/api.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/ui/api.ts) and [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts).
+The demo apps are typed this way: `pnpm check` type-checks them. Code: the browser app's [`OverviewScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/OverviewScreen.vue) and [`src/routes.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/routes.ts); the Moost server app's [`src/ui/api.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/ui/api.ts) and [`src/server/controllers.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/controllers.ts). In React, a screen types its own columns, filters and cells: [`orders-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/orders-screen.tsx).
 :::
 
 ## Limitations

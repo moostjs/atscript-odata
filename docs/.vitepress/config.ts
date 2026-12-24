@@ -264,6 +264,7 @@ const demoSidebar = [
     items: [
       { text: "Overview", link: "/demo/" },
       { text: "Browser Client App", link: "/demo/browser" },
+      { text: "Browser App in React", link: "/demo/react" },
       { text: "Moost Server App", link: "/demo/moost" },
     ],
   },
@@ -368,6 +369,7 @@ export default defineConfig({
         items: [
           { text: "Demo apps", link: "/demo/" },
           { text: "Browser client app", link: "/demo/browser" },
+          { text: "Browser app in React", link: "/demo/react" },
           { text: "Moost server app", link: "/demo/moost" },
         ],
       },

@@ -72,7 +72,7 @@ A `400` or `409` of the service is its answer to what the caller sent, worded fo
 - warnings and notes sent along with an error are left out.
 
 ::: tip See it live
-Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the browser app, set Price per kg below the cost and save: the service's message lands on that field. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue).
+Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the browser app, set Price per kg below the cost and save: the service's message lands on that field. Code: [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/components/RecordForm.vue). In React: `useSend` in [`forms.ts`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/lib/forms.ts).
 :::
 
 ### Show the messages on a form
