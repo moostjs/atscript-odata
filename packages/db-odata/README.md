@@ -30,7 +30,7 @@
 pnpm add @atscript/db-odata @atscript/odata @atscript/db @atscript/core @atscript/typescript @uniqu/core
 ```
 
-Needs `@atscript/db` 0.1.243 or newer, `@atscript/typescript` 0.2.50 or newer and `@uniqu/core`
+Needs `@atscript/db` 0.1.244 or newer, `@atscript/typescript` 0.2.53 or newer and `@uniqu/core`
 0.6.1 or newer.
 
 The models come from the generator of `@atscript/odata`: see the
