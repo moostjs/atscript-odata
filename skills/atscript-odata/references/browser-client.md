@@ -188,7 +188,7 @@ const coffees = odata.client(CoffeeRow); // reads CoffeeRow, writes typed by roa
 
 ## Batching
 
-Auto-batching is on by default (live registrations): the calls of one synchronous pass go out as one `$batch` on the next macrotask. The first load of a list: Vue sends the page of rows and the filter bar's value lists as one `$batch`; React sends the page of rows alone, the value lists in a `$batch` after it.
+Auto-batching is on by default (live registrations): the calls of one synchronous pass go out as one `$batch` on the next macrotask. The first load of a list, in Vue and in React, is one `$batch`: the page of rows and the filter bar's value lists.
 
 ```ts
 // Explicit: writes all or none, a read next to them.
