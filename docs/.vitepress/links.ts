@@ -31,14 +31,20 @@ export const SOURCE_LINK = REPO_PUBLIC
  */
 export const DEMOS = [
   {
-    name: "Browser app",
-    text: "Live Vue demo that calls the service directly",
+    name: "Browser app in Vue",
+    text: "Live demo that calls the service directly",
     app: "https://browser.demo.odata.atscript.dev",
     source: "https://github.com/moostjs/atscript-odata-demo-browser",
   },
   {
+    name: "Browser app in React",
+    text: "Live demo that calls the service directly",
+    app: "https://react.demo.odata.atscript.dev",
+    source: "https://github.com/moostjs/atscript-odata-demo-react",
+  },
+  {
     name: "Moost server",
-    text: "Live Vue demo with a server in between",
+    text: "Live demo in Vue with a server in between",
     app: "https://moost.demo.odata.atscript.dev",
     source: "https://github.com/moostjs/atscript-odata-demo-moost",
   },
