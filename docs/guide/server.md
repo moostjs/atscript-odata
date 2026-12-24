@@ -534,6 +534,11 @@ export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableCont
 
 The key of the rows of the read is always returned; the key of a related row can be hidden. `/meta` still lists a hidden field, unless you [take it out there](https://db.atscript.dev/http/customization#applymetaoverlay). The hooks run on reads, not on the answer of an operation. A field no user may read needs none of this: mark it `@db.writeOnly`.
 
+Two things follow from a hidden field, `@db.writeOnly` or by `hasField`:
+
+- **No free-text search.** The service does not say which fields its search reads, so `$search` on that table is refused with `400`, and `/meta` lists it as not searchable, which removes the search box of an Atscript UI table.
+- **Nothing left to read.** Where the caller may see only [host-computed fields](#computed-columns), the rows hold them and the key. A view without a key has nothing to read then: the request is refused with `400`.
+
 ## What `/meta` says
 
 - **Writes**: `crud` lists exactly the writes the set allows (`ODataTableController`).

@@ -2,15 +2,24 @@
 
 ## Unreleased
 
-Nested writes of a Moost server reach the children a parent already has. Built and tested on Atscript 0.2.52, Atscript DB 0.1.243, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+Nested writes of a Moost server reach the children a parent already has, and a view without a key no longer answers fields the server hides. Built and tested on Atscript 0.2.54, Atscript DB 0.1.244, Atscript UI 0.1.242, uniqu 0.6.1, Moost 0.7.27 and Wooks 0.8.17.
+
+### Security
+
+- Moost server: a read of a view without a key could answer fields that `hasField` hides. **Who is affected:** a controller over such a view, with a host-computed field that names no inputs, for a caller who may see none of the view's other fields. A `$select` of that field alone returned the whole rows. It is refused with `400` now. **Affected versions:** all up to 0.0.25. **What to do:** upgrade; the fix is in Atscript DB 0.1.244.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript DB 0.1.244 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and what it asks for: Atscript 0.2.53 (`@atscript/core`, `@atscript/typescript`), and on a Moost server Moost 0.7.27 (`moost`, `@moostjs/event-http`) and Wooks 0.8.17 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript UI 0.1.218 and uniqu 0.6.1 stay. **What to do:** upgrade them in one step, and check that the lockfile holds one version of `@wooksjs/event-core` (`pnpm why @wooksjs/event-core`): two crash the server. With Atscript UI, skip 0.1.241.
 
 ### Fixed
 
-- Moost server: a write that carries related rows failed on every child that already exists, after the parent was written: `$update`, `$upsert` and `$remove` in a `PATCH`, the kept and the removed rows of `$replace` and of a `PUT` answered `400` `NOT_SUPPORTED`, with the change of the parent saved. They are written now, each only while it belongs to this parent. **Who was affected:** a server that raises `@db.depth.limit` on a type with a to-many relation, or calls such a write on a table, where the foreign key is not part of the child's key. All versions up to 0.0.25. What such a write sends, and what stays written when a child fails: [Relations in writes](https://odata.atscript.dev/guide/relations#nested-writes).
+- Moost server: a write that carries related rows failed on children that already exist, after the parent was written: it answered `400` `NOT_SUPPORTED`, with the change of the parent saved. The children are written now, each only while it belongs to this parent. An entry that names a child of another parent is refused with `409` `CONFLICT` before anything is written, in `$remove` too. **Who was affected:** a server that raises `@db.depth.limit` on a type with a to-many relation, or makes such a write in a table call. Every write that drops a child failed: `$remove`, and `$replace` or a `PUT` whose list leaves one out. Where the foreign key is not part of the child's key, `$update`, `$upsert` and the kept children of `$replace` and of a `PUT` failed too. All versions up to 0.0.25. What such a write sends, and what stays written when a child fails: [Relations in writes](https://odata.atscript.dev/guide/relations#nested-writes).
+- Moost server: under a role with `allowedFields`, a `PUT` emptied the fields the role may not write. It is refused with `400` now; a `PATCH` changes only the allowed fields.
+- Moost server: `/meta` lists a table with a `@db.writeOnly` field as not searchable. Its `$search` was refused before too, but Atscript UI showed the search box.
 
 ### Changed
 
-- Peer dependencies: Atscript DB 0.1.243 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). Under a role with `allowedFields`, a `PUT` emptied the fields the role may not write; from 0.1.243 on it is refused with `400`, and a `PATCH` changes only the allowed fields. The others stay.
 - `@atscript/db-odata`: `updateOne` and `replaceOne` take a filter with conditions beside the whole key, as `deleteOne` does: an entity that does not meet them is not written. `deleteMany` takes a filter that names each row by its whole key and deletes them one by one.
 
 ### Added
