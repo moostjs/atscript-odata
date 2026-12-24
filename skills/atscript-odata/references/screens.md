@@ -51,6 +51,71 @@ async function create(data: unknown) {
 </template>
 ```
 
+```tsx
+// React: src/entity-screen.tsx
+import { AsForm, createAsFormDef, createDefaultTypes } from "@atscript/react-form";
+import {
+  AsFilters,
+  AsTable,
+  AsTableRoot,
+  createDefaultCellTypes,
+  useTable,
+} from "@atscript/react-table";
+import { deserializeServedType, getDefaultClientFactory } from "@atscript/ui";
+import { useState } from "react";
+
+const cellTypes = createDefaultCellTypes(); // outside the component: one map for the app
+const formTypes = createDefaultTypes();
+
+export function EntityScreen({ url }: { url: string }) {
+  const table = useTable({ url, limit: 20 });
+  const [client] = useState(() => getDefaultClientFactory()(url));
+  const [form, setForm] = useState<ReturnType<typeof createAsFormDef>>();
+
+  async function openCreate() {
+    const { type, fields: metaFields, versionColumn } = await client.meta();
+    const options = { metaFields, versionColumn, mode: "create" } as const;
+    setForm(createAsFormDef(deserializeServedType(type), undefined, options));
+  }
+  async function create(data: unknown) {
+    await client.insert(data as Record<string, unknown>);
+    setForm(undefined);
+    await table.query(); // reads the new row
+  }
+
+  return (
+    <>
+      <AsTableRoot table={table} types={cellTypes}>
+        <AsFilters />
+        <AsTable />
+      </AsTableRoot>
+      <button type="button" onClick={openCreate}>
+        New
+      </button>
+      {form && <AsForm {...form} types={formTypes} onSubmit={create} />}
+    </>
+  );
+}
+```
+
+## Vue and React
+
+The factory, the URLs, `client.meta()` and the form options are the same. The code below and in the other references is Vue where it shows a component; in React these differ:
+
+| What                       | Vue 3                                                                                                                                              | React 19                                                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages                   | `@atscript/vue-table`, `@atscript/vue-form`                                                                                                        | `@atscript/react-table`, `@atscript/react-form` (0.1.243+)                                                                            |
+| Same names in both         | `AsTableRoot`, `AsTable`, `AsWindowTable`, `AsFilters`, `AsRefPicker`, `AsForm`, `createAsFormDef`, `createDefaultTypes`, `createDefaultCellTypes` | the same                                                                                                                              |
+| Form props and events      | `:form-data`, `:errors`, `@submit`                                                                                                                 | `formData`, `errors`, `onSubmit`                                                                                                      |
+| Fields of the filter bar   | `v-model:filter-fields`                                                                                                                            | `defaultFilterFields`, or `filterFields` + `onFilterFieldsChange`                                                                     |
+| Read the rows after a save | another `:key` on `AsTableRoot`                                                                                                                    | `table.query()` of `useTable()`                                                                                                       |
+| Form definition            | `createAsFormDef()` in `setup`                                                                                                                     | `useAsFormDef(type, { data, mode, metaFields, versionColumn })`; `createAsFormDef()` only in a handler or effect, its result in state |
+| Entry                      | `createApp(App).mount("#app")`                                                                                                                     | `createRoot(document.getElementById("root")!).render(<App />)`                                                                        |
+| Vite plugins of the page   | `vue()`, `Components({ resolvers: [AsResolver()] })`                                                                                               | `react()`                                                                                                                             |
+| Hash routes (BSP)          | `createWebHashHistory(import.meta.env.BASE_URL)`                                                                                                   | `createHashRouter(routes)`                                                                                                            |
+
+React's rules of rendering (what must stay the same between renders): atscript-ui skill, `react`.
+
 ## The URL of an entity set
 
 | Setup                    | URL                                                                                                          | Who answers                                                                                    |
@@ -74,7 +139,8 @@ const def = createFormDef(deserializeServedType(meta.type), {
   versionColumn: meta.versionColumn,
 });
 const record = await orders.one(id); // by key: carries __etag
-// <AsForm :def="def" :form-data="{ value: record }" :types="formTypes" @submit="save" />
+// Vue: <AsForm :def="def" :form-data="{ value: record }" :types="formTypes" @submit="save" />
+// React: useAsFormDef(type, { data: record, mode: "edit", metaFields, versionColumn }), then <AsForm … onSubmit={save} />
 
 async function save(data: unknown) {
   try {
@@ -98,8 +164,8 @@ Full pattern with the reload: atscript-ui-tables skill, `edit-form-occ`.
 | 3   | Load the record to edit with `one(id)`, never from a `$with` expansion (no token there).                                                                                                                                                                                                                                                                                                                                                                           |
 | 4   | Offer New / Edit / Delete only when `meta.crud.insert` / `.update` / `.remove` is set: read-only and navigation-only sets list none (draft sets list their writes: [drafts.md](drafts.md)). Tables hide sorts and filters the service refuses by themselves.                                                                                                                                                                                                       |
 | 5   | Create forms show computed fields read-only and do not require them (`@db.default.store`); the key the service assigns comes back as `insertedId`. Pass `mode: "edit"` on an edit form: a create-only property (`@db.writable.create`) is then read-only and never sent, as an update-only one (`@db.writable.update`) is on a create form.                                                                                                                        |
-| 6   | Service refusals arrive as `ClientError` entries by field path: map them to `AsForm :errors` ([errors.md](errors.md)).                                                                                                                                                                                                                                                                                                                                             |
-| 7   | Large value lists: use `types = { ...createDefaultTypes(), ref: AsRefPicker }` (`AsRefPicker` from `@atscript/vue-table`) for a picker dialog with the binding's `@ui.valueHelp.column`s.                                                                                                                                                                                                                                                                          |
+| 6   | Service refusals arrive as `ClientError` entries by field path: map them to the `errors` of `AsForm` ([errors.md](errors.md)).                                                                                                                                                                                                                                                                                                                                     |
+| 7   | Large value lists: use `types = { ...createDefaultTypes(), ref: AsRefPicker }` (`AsRefPicker` from `@atscript/vue-table` or `@atscript/react-table`) for a picker dialog with the binding's `@ui.valueHelp.column`s.                                                                                                                                                                                                                                               |
 | 8   | Offer grouping only where `meta.aggregateFns` lists functions ([aggregation.md](aggregation.md)).                                                                                                                                                                                                                                                                                                                                                                  |
 | 9   | Labels are those of the fetched `$metadata`. Your own labels, order and visibility (`@meta.label`, `@ui.form.*`, `@ui.table.*`) go in `annotate` blocks imported before the first screen ([invariants.md](invariants.md) #3).                                                                                                                                                                                                                                      |
 | 10  | Browser client: a `401` means "sign in again" (expired service session or SSO redirect). Moost server: a `401` or login page of the service is the server's own credentials failing and arrives as `502` `STORE_FAILED` ([errors.md](errors.md)); a `401` there comes from your server's own auth.                                                                                                                                                                 |
@@ -114,6 +180,7 @@ Full pattern with the reload: atscript-ui-tables skill, `edit-form-occ`.
 ## Key imports
 
 ```ts
+// React: @atscript/react-form and @atscript/react-table export the same names
 import {
   createFormDef,
   deserializeServedType,

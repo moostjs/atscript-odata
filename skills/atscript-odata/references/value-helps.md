@@ -129,7 +129,7 @@ Properties name their list by reference (`Common.ValueListReferences`, a relativ
 
 ```ts
 import { mergeValueHelps, valueHelpReferences, valueHelpTarget } from "@atscript/odata"; // same merge for a model of your own
-import { AsRefPicker } from "@atscript/vue-table"; // picker dialog for large lists (screens.md)
+import { AsRefPicker } from "@atscript/vue-table"; // or "@atscript/react-table": picker dialog for large lists (screens.md)
 ```
 
 ## References

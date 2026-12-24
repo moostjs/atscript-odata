@@ -27,6 +27,8 @@ setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError); // showStartError: yours
 ```
 
+React: `createRoot(document.getElementById("root")!).render(<App />)` in place of `createApp(App).mount("#app")` ([Vue and React](screens.md#vue-and-react)).
+
 ```ts
 // vite.config.ts — same origin in development
 server: { proxy: { "/sap": { target: "https://my-gateway.example.com", changeOrigin: true } } }
@@ -186,7 +188,7 @@ const coffees = odata.client(CoffeeRow); // reads CoffeeRow, writes typed by roa
 
 ## Batching
 
-Auto-batching is on by default (live registrations): the calls of one synchronous pass go out as one `$batch` on the next macrotask.
+Auto-batching is on by default (live registrations): the calls of one synchronous pass go out as one `$batch` on the next macrotask. The first load of a list: Vue sends the page of rows and the filter bar's value lists as one `$batch`; React sends the page of rows alone, the value lists in a `$batch` after it.
 
 ```ts
 // Explicit: writes all or none, a read next to them.

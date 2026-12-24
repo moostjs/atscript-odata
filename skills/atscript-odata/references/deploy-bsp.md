@@ -10,12 +10,13 @@ import vue from "@vitejs/plugin-vue";
 import { bspApp } from "@atscript/odata-client/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [vue(), bspApp({ app: "zui_my_app" })] });
+export default defineConfig({ plugins: [vue(), bspApp({ app: "zui_my_app" })] }); // React: react()
 ```
 
 ```ts
 // src/router.ts: hash routes, under the base
 const router = createRouter({ history: createWebHashHistory(import.meta.env.BASE_URL), routes });
+// React Router: const router = createHashRouter(routes);
 
 // src/main.ts: root-relative service URL; pass the page's sap-client on
 const sapClient = new URLSearchParams(location.search).get("sap-client");
@@ -46,9 +47,9 @@ Upload: `vp build`, then SE38 → `/UI5/UI5_REPOSITORY_LOAD` → app name `ZUI_M
 | #   | Rule                                                                                                                                                                                                                                                                          |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `app` = the exact name uploaded under; `base` is built from it (`/sap/bc/ui5_ui5/sap/<app>/`, `/sap/bc/ui5_ui5/<ns>/<app>/` for `/ns/app`). Renamed app → build again.                                                                                                        |
-| 2   | Routes in the hash (`createWebHashHistory(import.meta.env.BASE_URL)`): the system serves existing files only, no `index.html` fallback. `?sap-client=…` goes before the `#`, in tile and bookmark URLs too.                                                                   |
+| 2   | Routes in the hash (`createWebHashHistory(import.meta.env.BASE_URL)`, React Router `createHashRouter(routes)`): the system serves existing files only, no `index.html` fallback. `?sap-client=…` goes before the `#`, in tile and bookmark URLs too.                          |
 | 3   | Service `baseUrl` root-relative (`/sap/opu/odata/sap/<SERVICE>/`), never an absolute host.                                                                                                                                                                                    |
-| 4   | A URL written as a plain string in code gets no base from Vite: prefix it with `import.meta.env.BASE_URL`. Vite handles `index.html`, CSS `url()`, imported assets, static `src` in Vue templates.                                                                            |
+| 4   | A URL written as a plain string in code gets no base from Vite: prefix it with `import.meta.env.BASE_URL`. Vite handles `index.html`, CSS `url()`, imported assets, static `src` in Vue templates; a `src` string in JSX is a plain string.                                   |
 | 5   | The build fails on a file extension the upload doesn't know (not in `.Ui5RepositoryBinaryFiles`, not html/js/css/json): add it to `binary: ["heic"]`. Images, fonts, pdf, xlsx, zip, mp4, webm are listed by default.                                                         |
 | 6   | Credentials for dev live only in env (`SAP_HOST`, `SAP_COOKIE` or `SAP_USER`/`SAP_PASSWORD`), read with Vite's env files; there are no plugin options for them.                                                                                                               |
 | 7   | Never proxy `/sap` as a whole in `server.proxy`: it captures the app's own base. Add other system paths one by one.                                                                                                                                                           |

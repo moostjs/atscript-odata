@@ -59,7 +59,7 @@ Vite runs the server next to the page with `@moostjs/vite`. The tsconfig that in
 ```
 
 ```ts
-// vite.config.ts: beside atscript(), UnoCSS(), vue(), Components()
+// vite.config.ts: beside atscript(), UnoCSS() and vue(), Components() (Vue) or react() (React)
 import { moostVite } from "@moostjs/vite";
 import { defineConfig, loadEnv } from "vite";
 

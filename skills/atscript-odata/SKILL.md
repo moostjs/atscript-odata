@@ -110,7 +110,9 @@ setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError); // showStartError: yours
 ```
 
-A table is then `<AsTableRoot url="/odata/sales/OrderSet">`; the table + create/edit form component is in [screens.md](references/screens.md), the Moost server variant in [server.md](references/server.md). The whole path from a service URL to working screens, step by step: [getting-started.md](references/getting-started.md).
+React 19 (`src/main.tsx`): the same factory, mounted with `createRoot(document.getElementById("root")!).render(<App />)` (`createRoot` from `react-dom/client`).
+
+A table is then `<AsTableRoot url="/odata/sales/OrderSet">`; the table + create/edit form component, in Vue and React, is in [screens.md](references/screens.md), the Moost server variant in [server.md](references/server.md). The whole path from a service URL to working screens, step by step: [getting-started.md](references/getting-started.md).
 
 ## Invariants
 
