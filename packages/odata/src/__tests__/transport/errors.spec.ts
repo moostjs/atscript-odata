@@ -436,6 +436,51 @@ describe("ODataError", () => {
     expect(http2.message).toBe("HTTP 404");
   });
 
+  // The caller of either host reads this message: what the web server in front says is no help.
+  it.each<[number, string]>([
+    [405, "The service does not allow PUT on this resource (HTTP 405)"],
+    [501, "The service does not implement this PUT request (HTTP 501)"],
+  ])("a %i without an OData error: the method and what it means", async (status, message) => {
+    const page = "<!DOCTYPE html><html><head><title>Method Not Allowed</title></head></html>";
+    const plain = "Cannot PUT http://internal:4004/Cafes(1)";
+    for (const [body, type] of [
+      [undefined, ""],
+      ["  ", "text/plain"],
+      [page, "text/html"],
+      [page, ""],
+      [plain, "text/plain"],
+      [JSON.stringify({ title: "Method Not Allowed", detail: plain }), "application/problem+json"],
+      [JSON.stringify({ error: "nope" }), "application/json"],
+      ["{", "application/json"],
+    ] as const) {
+      const headers = type ? { "content-type": type } : undefined;
+      const reply = new Response(body, { status, statusText: "Method Not Allowed", headers });
+      const transport = v2(scriptedFetch(reply).fetch, { csrf: false });
+      const error = await transport.send({ method: "PUT", path: "Cafes(1)", body: {} }).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      expect((error as ODataError).message, String(body)).toBe(message);
+      // What was answered stays in the error.
+      if (body === plain) expect((error as ODataError).body).toBe(plain);
+    }
+  });
+
+  it.each([405, 501])("a %i with an OData error: the service's message", async (status) => {
+    const xml =
+      '<?xml version="1.0"?><error xmlns="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"><code>X</code><message xml:lang="en">Use MERGE</message></error>';
+    for (const reply of [
+      json({ error: { code: "X", message: "Use MERGE" } }, { status }),
+      json({ error: { code: "X", message: { lang: "en", value: "Use MERGE" } } }, { status }),
+      text(xml, "application/xml", { status }),
+    ]) {
+      expect(await failure(reply)).toMatchObject({ code: "X", message: "Use MERGE" });
+    }
+    // One without a text is worded as an empty body.
+    const bare = await failure(json({ error: { code: "X", message: "" } }, { status }));
+    expect(bare.message).toMatch(new RegExp(`^The service does not .*HTTP ${status}`));
+  });
+
   it("a JSON content type with a body that is not JSON is reported as text", async () => {
     const error = await failure(text("Bad Gateway", "application/json", { status: 502 }));
     expect(error.kind).toBe("http");

@@ -618,10 +618,10 @@ describe("toClientError: a service that fails, times out or throttles", () => {
     },
   );
 
-  it("answers the service's 501 400 NOT_SUPPORTED with its message, as a Moost server does", () => {
+  it.each([405, 501])("answers a %i 400 NOT_SUPPORTED, as a Moost server does", (status) => {
     const original = new ODataError({
       kind: "http",
-      status: 501,
+      status,
       message: "Method 'ORDERSET_GET_ENTITYSET' not implemented in data provider class",
       code: "/IWBEP/CM_MGW_RT/021",
       request,
@@ -681,7 +681,7 @@ describe("toClientError: a service that fails, times out or throttles", () => {
   // The browser calls with the user's own session: these are the user's, not a fault of a server.
   it("keeps the user's 401 and 403, a 404 and the service's other 4xx as the service answered", () => {
     // 412 without If-Match: a precondition the service demands, no change of an ETag.
-    for (const status of [401, 403, 404, 405, 428, 412]) {
+    for (const status of [401, 403, 404, 428, 412]) {
       const error = toClientError(
         new ODataError({ kind: "http", status, message: "No", code: "X/1", request }),
       ) as ClientError;

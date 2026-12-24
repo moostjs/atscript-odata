@@ -986,6 +986,39 @@ describe("replace", () => {
     expect(log(fixture.net)[1]).toBe(`PUT ${NORTHWIND_V4}/Customers(CustomerID='NOPE')`);
   });
 
+  it.each(["v2", "v4"] as const)(
+    "answers 400 NOT_SUPPORTED where the service allows no PUT (405), an update works (%s)",
+    async (version) => {
+      const v4 = version === "v4";
+      const script = [
+        noToken(),
+        odataError(405, "Use an update", { v4, code: "X/1" }),
+        empty(405),
+        empty(204),
+      ];
+      const fixture = v4 ? northwindV4(script) : northwindV2(script);
+      const client = clientOf(fixture, "Customers", "Customer");
+      const row = { CustomerID: "ALFKI", CompanyName: "Alfreds" };
+      const own = "The service does not allow PUT on this resource (HTTP 405)";
+      for (const [message, code] of [
+        ["Use an update", "X/1"],
+        // No code of the service's to list: the message says it all, as for a 400.
+        [own, undefined],
+      ]) {
+        const error = (await rejection(() => client.replace(row))) as ClientError;
+        expect(error).toBeInstanceOf(ClientError);
+        expect(error.body).toEqual({
+          message,
+          statusCode: 400,
+          code: "NOT_SUPPORTED",
+          errors: code ? [{ path: "", message, code }] : [],
+        });
+        expect(error.cause).toMatchObject({ name: "ODataError", status: 405 });
+      }
+      expect(await client.update(row)).toMatchObject({ matchedCount: 1 });
+    },
+  );
+
   it("validates the whole row, and refuses related entities", async () => {
     const { client, net } = customersV2([]);
     // CompanyName is required in a whole row.

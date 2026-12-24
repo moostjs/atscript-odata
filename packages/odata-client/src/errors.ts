@@ -408,7 +408,7 @@ function causedAs<E extends ClientError>(client: E, error: ClientError): E {
  * | `ODataServiceError` `PAGE_LIMIT`                               | `ClientError` 400, `INVALID_QUERY` on `$limit`                            |
  * | `ODataError` `400`                                             | `ClientError` 400, `INVALID_QUERY`, the service's messages by field       |
  * | `ODataError` `409`                                             | `ClientError` 409, `CONFLICT`, as for `400`                               |
- * | `ODataError` `501`                                             | `ClientError` 400, `NOT_SUPPORTED`, the service's messages by field       |
+ * | `ODataError` `405`, `501`                                      | `ClientError` 400, `NOT_SUPPORTED`, the service's messages by field       |
  * | `ODataError` `412` (the last attempt of a last-write-wins write) | `ClientError` 503, `SERIALIZATION_FAILURE`                              |
  * | `ODataError` `429`                                             | `ClientError` 429, `STORE_THROTTLED`, `params.retryAfter` on the entry    |
  * | `ODataError` `504`                                             | `ClientError` 504, `STORE_TIMEOUT`                                        |

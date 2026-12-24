@@ -556,6 +556,20 @@ describe("action()", () => {
     expect(answer).toMatchObject({ matched: 120, processed: 120, failed: [] });
   });
 
+  it("answers a row whose call the service does not allow (405) with the status 400", async () => {
+    const { client } = batching(SALES_V2, (request) => {
+      if (request.method === "GET")
+        return json({ d: { results: [order(), order({ OrderId: "2" })] } });
+      return request.resource.includes("'2'")
+        ? new Response(null, { status: 405 })
+        : json({ d: order() });
+    });
+    const ids = [{ OrderId: "1" }, { OrderId: "2" }];
+    const { failed } = await client("OrderSet").action("ReleaseOrder", ids);
+    const reason = "The service does not allow POST on this resource (HTTP 405)";
+    expect(failed).toEqual([{ id: ids[1], reason, status: 400, code: "NOT_SUPPORTED" }]);
+  });
+
   it("answers an error when every row failed: the first row's, with every row's entries at [i]", async () => {
     const { client } = batching(SALES_V2, (request) =>
       request.method === "GET"

@@ -768,7 +768,7 @@ describe("$batch answer", () => {
         kind: "http",
         status,
         hint: "batch-unsupported",
-        message: "no batch here",
+        body: "no batch here",
       });
     }
   });

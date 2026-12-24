@@ -167,6 +167,17 @@ export function parseErrorBody(body: unknown, contentType?: string): ParsedError
 }
 
 /**
+ * Whether an error body is an OData error (v2 and v4 JSON, v2 XML), the service's own words, and
+ * no page, text or other JSON of a server or gateway in front of it.
+ */
+export function isODataErrorBody(body: unknown): boolean {
+  if (isObject(body)) return isObject(body.error);
+  if (typeof body !== "string") return false;
+  const markup = body.slice(0, MAX_MARKUP);
+  return XML_ERROR.test(markup) && !isHtml(markup);
+}
+
+/**
  * Reads the messages of a `sap-message` (v2: one message with `details`, as JSON or XML) or
  * `sap-messages` (v4: a JSON array) response header. A header that cannot be read yields nothing.
  */

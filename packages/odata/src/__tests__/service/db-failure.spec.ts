@@ -214,8 +214,8 @@ describe("dbFailureOf", () => {
 
   // A definite answer to the request, as the engine's own refusals: retrying never helps, and
   // the caller learns what the service does not implement.
-  it("answers a 501 of the service NOT_SUPPORTED (400) with the service's message", () => {
-    const unimplemented = http(501, {
+  it.each([405, 501])("answers a %i NOT_SUPPORTED (400) with the service's message", (status) => {
+    const unimplemented = http(status, {
       message: "Method 'ORDERSET_GET_ENTITYSET' not implemented in data provider class",
       code: "/IWBEP/CM_MGW_RT/021",
     });
@@ -232,13 +232,16 @@ describe("dbFailureOf", () => {
       ],
     });
     // A message with a target is at its field; one without a code is coded NOT_SUPPORTED.
-    const targeted = http(501, {
+    const targeted = http(status, {
       message: "Not implemented",
       details: [{ message: "substringof is not supported", target: "CustomerId" }],
     });
     expect(dbFailureOf(targeted, orders)!.entries).toEqual([
       { path: "CustomerId", message: "substringof is not supported", code: "NOT_SUPPORTED" },
     ]);
+    // The one answer of a changeset refused as a whole is no other.
+    const shared = http(status, { message: "No", changeset: { size: 2 } });
+    expect(dbFailureOf(shared, orders)).toMatchObject({ code: "NOT_SUPPORTED", message: "No" });
   });
 
   it("names the service's wait on a 429 in params.retryAfter, in seconds", () => {

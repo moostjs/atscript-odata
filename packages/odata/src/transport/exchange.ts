@@ -1,6 +1,7 @@
 import type { ODataResponse } from "../protocol";
 import {
   isHtml,
+  isODataErrorBody,
   ODataError,
   parseErrorBody,
   parseSapMessages,
@@ -109,6 +110,18 @@ const SESSION_REQUIRED =
   "because the call ran without a session. Pass a session in the transport options or with the " +
   "call (createSession(); one per credential on a server).";
 
+/**
+ * What a `405` or `501` says of the request where the service gives no words of its own (no OData
+ * error, or one without a text). Both hosts pass the message on to the caller, whom a page or text
+ * of the web server tells no more, or something internal; it stays in the error's `body`.
+ * `undefined` for any other status.
+ */
+function refusalText({ status, request: { method } }: Exchange): string | undefined {
+  if (status === 405) return `The service does not allow ${method} on this resource (HTTP 405)`;
+  if (status === 501) return `The service does not implement this ${method} request (HTTP 501)`;
+  return undefined;
+}
+
 export function httpError(
   kind: "http" | "csrf",
   answer: Exchange,
@@ -128,7 +141,9 @@ export function httpError(
     kind === "csrf"
       ? "CSRF token validation failed"
       : `HTTP ${answer.status}${answer.statusText ? ` ${answer.statusText}` : ""}`;
-  const message = parsed.message ?? fallback;
+  const refusal = kind === "http" ? refusalText(answer) : undefined;
+  const said = refusal === undefined || isODataErrorBody(body) ? parsed.message : undefined;
+  const message = said ?? refusal ?? fallback;
   return new ODataError({
     kind,
     message: sessionRequired ? `${message.replace(/[.\s]+$/, "")}. ${SESSION_REQUIRED}` : message,

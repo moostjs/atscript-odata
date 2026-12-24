@@ -101,7 +101,8 @@ function serverFailureOf(error: unknown, entitySet: string): ODataDbFailure | un
  *
  * - every failure `dbFailureOf` of `@atscript/odata` maps (the one mapping both hosts answer
  *   with): `NOT_SUPPORTED` for what OData or the entity set cannot do (a write the set does not
- *   allow, a grouped read it cannot answer, what OData v2 cannot express); `INVALID_QUERY` for a
+ *   allow, a grouped read it cannot answer, what OData v2 cannot express) and for a `405` or `501`
+ *   of the service (its messages by field); `INVALID_QUERY` for a
  *   read or write the engine refused (moost-db's codes on the entries: `UNKNOWN_FIELD`,
  *   `FIELD_NOT_PERMITTED`, …; a refused write keeps the engine's code), a value that cannot be
  *   written, a read past `maxPages` (on `$limit`) and a `400` of the service (its messages by
