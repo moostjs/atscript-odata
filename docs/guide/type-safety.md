@@ -159,8 +159,8 @@ const coffees: ListConfig<CoffeeRow> = {
   filters: ["origin_code", "process_code", "active"],
 };
 
-// ListScreen.vue
-const url = odata.urlOf(props.screen.type); // <AsTableRoot :url="url" …>
+// in the list screen, which gets a ListConfig as `screen`
+const url = odata.urlOf(screen.type); // Vue: <AsTableRoot :url="url" …>, React: <AsTableRoot url={url} …>
 ```
 
 A misspelled column is a compile error, and `type` takes `CoffeeRow` only. A computed column is a field of the view's type: both demos' Coffees are a `ListConfig<CoffeeRow>`, the [view](./browser-client#computed-columns) that adds `soldKg` to `roastery.Coffee`. Keep `soldKg` out of `filters`: a host-computed field is never filtered, and the compiler does not know it.

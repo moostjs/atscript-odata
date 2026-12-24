@@ -84,7 +84,7 @@ More in [Moost Server](./server), and in Moost's own [What is Moost?](https://mo
 ## Atscript DB and Atscript UI {#db-and-ui}
 
 - **[Atscript DB](https://db.atscript.dev/guide/)** turns `.as` models into tables on PostgreSQL, MySQL, SQLite or MongoDB, behind one API. Atscript OData plugs in as one more adapter, so your entity sets behave like its tables.
-- **[Atscript UI](https://ui.atscript.dev/guide/)** draws Vue tables, forms and value-help pickers from a model's annotations, over any Atscript DB backend, your OData service included.
+- **[Atscript UI](https://ui.atscript.dev/guide/)** draws tables, forms and value-help pickers from a model's annotations, in Vue or React, over any Atscript DB backend, your OData service included.
 
 ## Where to read more {#read-more}
 

@@ -29,7 +29,7 @@ From step 2 on, the page calls the same URLs, such as `/api/catalog/Books`. So i
 **You need:**
 
 - An SAP CAP service whose `$metadata` you can reach. Running it locally is enough. A service with a login takes `--user` and `--password`, or `--header`, when you save it ([Save the `$metadata`](/guide/generating-models#save-the-metadata)).
-- Node.js 22.12 or newer (the example repo uses pnpm 10), and Vue for the new page: Atscript UI's tables and forms are Vue components.
+- Node.js 22.12 or newer (the example repo uses pnpm 10), and Vue or React for the new page: Atscript UI has its tables and forms for both. The example repo uses Vue.
 
 **What doesn't move:**
 
@@ -44,7 +44,7 @@ For each step below: what you do, what you get, and when it's fine to stop. The 
 
 ### Step 1: a browser app on SAP CAP's service {#step-1}
 
-Your SAP CAP project stays as it is. You add a Vue page next to it, typed from the service's `$metadata`, and SAP CAP serves the built page.
+Your SAP CAP project stays as it is. You add a Vue or React page next to it, typed from the service's `$metadata`, and SAP CAP serves the built page.
 
 **What you do:**
 

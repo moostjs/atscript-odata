@@ -6,7 +6,9 @@ outline: deep
 
 `@atscript/odata-client` lets Atscript UI talk to an OData service directly from the browser. Its `ODataClient` has every member of the `Client` of `@atscript/db-client` (it is a `ClientLike`), so tables, filters, value-help pickers and forms work with no Atscript server in between.
 
-```ts
+::: code-group
+
+```ts [Vue]
 // src/main.ts
 import { createODataClientFactory } from "@atscript/odata-client";
 import { setDefaultClientFactory } from "@atscript/ui";
@@ -30,6 +32,35 @@ const odata = createODataClientFactory({
 setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError);
 ```
+
+```tsx [React]
+// src/main.tsx
+import { createODataClientFactory } from "@atscript/odata-client";
+import { setDefaultClientFactory } from "@atscript/ui";
+import { createRoot } from "react-dom/client";
+import { App } from "./app";
+import * as sales from "./odata/sales.as";
+import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
+
+const odata = createODataClientFactory({
+  services: [
+    {
+      baseUrl: "/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",
+      query: { "sap-client": "100" },
+      model,
+      types: sales,
+    },
+  ],
+});
+setDefaultClientFactory(odata);
+odata
+  .connect()
+  .then(() => createRoot(document.getElementById("root")!).render(<App />), showStartError);
+```
+
+:::
 
 `sales` is the generated [`.as` module](./atscript-primer#atscript) and `model` its model module ([Generating Models](./generating-models#what-is-generated)). Atscript UI asks a [client factory](https://ui.atscript.dev/api/ui#client-factory) for the client behind each URL, and `setDefaultClientFactory(odata)` makes the OData factory that source. `showStartError` stands for your own code: what the page shows when the service cannot be read. A table of `OrderSet` is then `<AsTableRoot url="/odata/sales/OrderSet">`, and every value help that targets an entity set of the service works without further setup.
 
@@ -161,7 +192,7 @@ The client also runs in Node. In a server process that calls for several users (
 
 ## Batching
 
-The clients batch by default, as UI5 does. The calls made in one synchronous pass (a table page and the dropdowns of its filter bar, a form and its value lists) go out as one OData `$batch` on the next macrotask, instead of one request each:
+The clients batch by default, as UI5 does. The calls made in one synchronous pass (the value lists of a filter bar or a form, the figures of an overview page) go out as one OData `$batch` on the next macrotask, instead of one request each:
 
 ```ts
 // One POST $batch, three parts: the page and two value lists.
@@ -173,6 +204,7 @@ const [page, customers, currencies] = await Promise.all([
 ```
 
 - **Each call answers what it would alone**: its rows, `null` for a missing entity, its own `ClientError`. A read is a part of its own and each write a changeset of its own, so a write that fails rolls back no other call.
+- **The first load of a list** is one `$batch` in a Vue app: the page of rows and the value lists of the filter bar. A React app sends the page of rows as a request of its own, and the value lists in a `$batch` after it.
 - **A pass with one call** goes out alone, as a plain request. So does what a call sends after its first answer: a paging link, the `/$count` of a read answered without its count, the read of a row after a `412`. Only the paging links of several rows' related rows go out together, as a `$batch` of their own.
 - **A read whose URL is longer than 4,096 characters** goes out as a `$batch` of its one request, alone or not, paging links too: SAP Gateway and the proxies in front of it refuse long request lines (SAP documents 8,000 characters for an OData V4 URL), and a filter of 100 UUID keys is about 7,500. It answers as the GET would. Not with the opt-outs below: such a read then goes as a GET.
 - **One `$batch` per service root, session and headers.** On SAP Gateway a page and the value lists of its own service share one; a RAP service reads its value helps from value-help services, each at its own root, so each gets a batch of its own.

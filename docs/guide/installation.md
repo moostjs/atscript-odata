@@ -13,7 +13,7 @@ The packages are a preview (0.0.x): their APIs may still change between releases
 ## Requirements
 
 - Node.js 22.12 or newer, for the build and for a [Moost server](./atscript-primer#moost).
-- Atscript 0.2.53 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), Atscript DB 0.1.244 or newer (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.218 or newer and uniqu 0.6.1 or newer (`@uniqu/core`). A Moost server needs Moost 0.7.27 and Wooks 0.8.17 or newer. The packages declare these as peer dependencies. Upgrade them in one step, and keep one version of `@wooksjs/event-core` in the lockfile (`pnpm why @wooksjs/event-core`): a server with two does not run.
+- Atscript 0.2.53 or newer (`@atscript/core`, `@atscript/typescript`, `unplugin-atscript`), Atscript DB 0.1.244 or newer (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), Atscript UI 0.1.218 or newer and uniqu 0.6.1 or newer (`@uniqu/core`). With React: its React packages 0.1.243 or newer, React 19 and Atscript 0.2.54 or newer. A Moost server needs Moost 0.7.27 and Wooks 0.8.17 or newer. The packages declare these as peer dependencies. Upgrade them in one step, and keep one version of `@wooksjs/event-core` in the lockfile (`pnpm why @wooksjs/event-core`): a server with two does not run.
 - An OData v2 or v4 service whose `$metadata` you can read, once to save it and then at runtime: in the browser with the signed-in user, on the server with its technical user.
 - For the browser client: the service reachable from the page's origin, directly or through a proxy. Most SAP® Gateway systems do not allow cross-origin calls.
 
@@ -36,7 +36,12 @@ Configure the plugins in `atscript.config.ts` as shown in [Generating Models](./
 pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
 ```
 
-The screens come from Atscript UI: install it as its [installation guide](https://ui.atscript.dev/guide/installation) describes (`@atscript/ui`, `@atscript/vue-table`, `@atscript/vue-form`, `@atscript/ui-styles` and `vunor` for Vue). Continue with [Browser Client](./browser-client).
+The screens come from Atscript UI, in Vue or React. Install it as its guide describes:
+
+- [Vue 3](https://ui.atscript.dev/guide/installation): `@atscript/ui`, `@atscript/vue-table`, `@atscript/vue-form`, `@atscript/ui-styles` and `vunor`;
+- [React 19](https://ui.atscript.dev/guide/installation-react): `@atscript/ui`, `@atscript/react-table`, `@atscript/react-form`, `@atscript/ui-styles` and `vunor`.
+
+Continue with [Browser Client](./browser-client).
 
 ## Packages for a Moost server {#moost-server}
 

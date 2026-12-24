@@ -31,7 +31,7 @@ The skill follows the pages of this guide, one reference per topic, and the agen
 - generating models: `atscript-odata fetch`, the plugin options, the trailer, `annotate` blocks;
 - the live `$metadata` at runtime: connecting, the language, what the browser does with a changed service, the Moost server's drift report, the limits;
 - the two hosts: the browser client and the Moost server, credentials and sessions, and what the compiler checks on each;
-- screens: tables and create or edit forms over an entity set's URL, mixed with tables of your own;
+- screens: tables and create or edit forms over an entity set's URL, in Vue or React, mixed with tables of your own;
 - value helps, relations, writes and version tokens, aggregation, errors, dialects and limitations;
 - moving an application from SAP® CAP in three steps, down to turning the generated types into tables of your own, as in [Migrating from SAP CAP](/from-cap/).
 

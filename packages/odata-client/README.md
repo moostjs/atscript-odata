@@ -72,6 +72,17 @@ setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError);
 ```
 
+In a React app (`src/main.tsx`) only the mount differs:
+
+```tsx
+import { createRoot } from "react-dom/client";
+import { App } from "./app";
+
+odata
+  .connect()
+  .then(() => createRoot(document.getElementById("root")!).render(<App />), showStartError);
+```
+
 A table of the entity set `OrderSet` is then addressed as `/odata/sales/OrderSet` (`sales` is the
 name the models were generated with; `showStartError` is the app's own). After `connect()` the
 imported types are live:

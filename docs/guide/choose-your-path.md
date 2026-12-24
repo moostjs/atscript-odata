@@ -21,7 +21,7 @@ There are three ways to use Atscript OData. Start with the first, and go further
 ## Path 1: a browser app on your service {#path-1}
 
 ```text:no-line-numbers
- browser (your Vue app, Atscript UI) ──OData──► your service
+ browser (your Vue or React app, Atscript UI) ──OData──► your service
 ```
 
 **What you get**
@@ -30,7 +30,7 @@ There are three ways to use Atscript OData. Start with the first, and go further
 - Each user's own login. The service sees the real user and applies their authorizations.
 - The service's operations, offered and called from the page: on rows, in the toolbar, with a form for their parameters ([Operations in the browser](./operations#in-the-browser)).
 - Columns the service doesn't have, computed in the page as the signed-in user ([Views and computed columns](./browser-client#computed-columns)).
-- A screen's calls grouped into one `$batch` ([Batching](./browser-client#batching)).
+- A screen's calls grouped into `$batch` requests ([Batching](./browser-client#batching)).
 
 **What it needs**
 

@@ -10,7 +10,9 @@ The `bspApp()` Vite plugin gets your `dist/` ready for that upload, as it is.
 
 ## The plugin
 
-```ts
+::: code-group
+
+```ts [Vue]
 // vite.config.ts
 import vue from "@vitejs/plugin-vue";
 import { bspApp } from "@atscript/odata-client/vite";
@@ -21,6 +23,19 @@ export default defineConfig({
 });
 ```
 
+```ts [React]
+// vite.config.ts
+import react from "@vitejs/plugin-react";
+import { bspApp } from "@atscript/odata-client/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [react(), bspApp({ app: "zui_my_app" })],
+});
+```
+
+:::
+
 `app` must be exactly the name you upload the app under (in `/UI5/UI5_REPOSITORY_LOAD`, [below](#upload)). The plugin builds the app's URL from it, so if you rename the app, build it again.
 
 What the plugin does:
@@ -29,13 +44,15 @@ What the plugin does:
 - **Writes `.Ui5RepositoryBinaryFiles`** into the root of `dist/`. The upload reads this file to know which files to store byte for byte; without it, images and fonts break. It lists images (png, jpg, jpeg, gif, webp, avif, ico, svg), fonts (woff2, woff, ttf, otf, eot), pdf, xlsx, zip, mp4 and webm.
 - **Fails the build on a file type the upload doesn't know**, naming the extension to add: `bspApp({ app: "zui_my_app", binary: ["heic"] })`. Without this check you'd find out after the upload, from a missing image.
 
-Vite adds the base to the URLs it sees: `index.html`, CSS `url()`, imported assets and static `src` in Vue templates. A path you write as a plain string in code is up to you: start it with `import.meta.env.BASE_URL`.
+Vite adds the base to the URLs it sees: `index.html`, CSS `url()`, imported assets and static `src` in Vue templates. A path you write as a plain string in code, `src="/logo.png"` in JSX included, is up to you: import the file, or start the path with `import.meta.env.BASE_URL`.
 
 ## Routes go in the hash
 
 The system serves only files that exist. It has no fallback to `index.html`, so a route in the path gives a 404 on reload. Keep routes in the hash:
 
-```ts
+::: code-group
+
+```ts [Vue]
 import { createRouter, createWebHashHistory } from "vue-router";
 
 const router = createRouter({
@@ -43,6 +60,14 @@ const router = createRouter({
   routes,
 });
 ```
+
+```tsx [React]
+import { createHashRouter } from "react-router";
+
+const router = createHashRouter(routes); // <RouterProvider router={router} />
+```
+
+:::
 
 A route then looks like `…/zui_my_app/index.html#/orders`.
 
@@ -134,12 +159,12 @@ A `TransportError` can also mean the network dropped; asking first keeps a reloa
 
 ## Troubleshooting
 
-| You see                                                                 | Why                                                             | Fix                                                                          |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| A blank page, with 404s for `/sap/bc/ui5_ui5/sap/<other-name>/assets/…` | The app was uploaded under another name than `app`              | Build with `app` set to the uploaded name, and upload again                  |
-| An image is missing                                                     | Its path is a plain string in code, so Vite didn't add the base | Start the path with `import.meta.env.BASE_URL`                               |
-| A reload or a link gives 404                                            | The route is in the path, not the hash                          | Use `createWebHashHistory` ([Routes go in the hash](#routes-go-in-the-hash)) |
-| In dev, a logon page or 401 from `/sap/opu/…`                           | The password or cookie in `.env.local` is wrong or has expired  | Update `.env.local` and restart the dev server                               |
+| You see                                                                 | Why                                                             | Fix                                                                                                |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| A blank page, with 404s for `/sap/bc/ui5_ui5/sap/<other-name>/assets/…` | The app was uploaded under another name than `app`              | Build with `app` set to the uploaded name, and upload again                                        |
+| An image is missing                                                     | Its path is a plain string in code, so Vite didn't add the base | Start the path with `import.meta.env.BASE_URL`                                                     |
+| A reload or a link gives 404                                            | The route is in the path, not the hash                          | Use `createWebHashHistory` or `createHashRouter` ([Routes go in the hash](#routes-go-in-the-hash)) |
+| In dev, a logon page or 401 from `/sap/opu/…`                           | The password or cookie in `.env.local` is wrong or has expired  | Update `.env.local` and restart the dev server                                                     |
 
 ## See also
 

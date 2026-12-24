@@ -15,7 +15,7 @@ The service is a synthetic SAP® Gateway v2 service, `ZDEMO_ORDERS_SRV`, with sa
 :::
 
 ::: info Prerequisites
-A Vue 3 + Vite app with Atscript UI set up as its [quick start](https://ui.atscript.dev/guide/quick-start) describes (steps 1 to 5 are enough), and the packages of [Installation](./installation): those every setup needs, and those of the host you choose.
+A Vue 3 or React 19 app with Vite and Atscript UI, set up as its [quick start](https://ui.atscript.dev/guide/quick-start) describes (steps 1 to 5 are enough; its switch shows them for Vue or React), and the packages of [Installation](./installation): those every setup needs, and those of the host you choose.
 :::
 
 ## 1. Save the `$metadata`
@@ -158,7 +158,9 @@ Do not edit either file. Labels, validation and UI hints of your own go into [`a
 
 One component serves both paths: it takes the URL of the entity set, renders a table with a filter bar, and builds a create form from the entity set's metadata. Atscript UI asks its client factory for a client per URL; which client answers is decided in step 5.
 
-```vue
+::: code-group
+
+```vue [Vue]
 <!-- src/EntityScreen.vue -->
 <script setup lang="ts">
 import { deserializeServedType, getDefaultClientFactory, type FormDef } from "@atscript/ui";
@@ -220,6 +222,75 @@ async function create(data: unknown) {
 </template>
 ```
 
+```tsx [React]
+// src/entity-screen.tsx
+import { AsForm, createAsFormDef, createDefaultTypes } from "@atscript/react-form";
+import {
+  AsFilters,
+  AsTableRoot,
+  AsWindowTable,
+  createDefaultCellTypes,
+  useTable,
+} from "@atscript/react-table";
+import { deserializeServedType, getDefaultClientFactory } from "@atscript/ui";
+import { useState } from "react";
+
+const cellTypes = createDefaultCellTypes();
+const formTypes = createDefaultTypes();
+
+// filters: the fields the filter bar shows
+export function EntityScreen({ url, filters }: { url: string; filters: string[] }) {
+  const table = useTable({ url, defaultFilterFields: filters });
+  const [client] = useState(() => getDefaultClientFactory()(url));
+  const [form, setForm] = useState<ReturnType<typeof createAsFormDef>>();
+
+  async function openCreate() {
+    // The type as served for this URL: in the browser client it carries the URL of
+    // every value-help target, behind a Moost server its /meta does.
+    const meta = await client.meta();
+    setForm(
+      createAsFormDef(deserializeServedType(meta.type), undefined, {
+        metaFields: meta.fields,
+        versionColumn: meta.versionColumn, // the version token is no form field
+        mode: "create",
+      }),
+    );
+  }
+
+  async function create(data: unknown) {
+    await client.insert(data as Record<string, unknown>);
+    setForm(undefined);
+    await table.query(); // the table reads the new row
+  }
+
+  return (
+    <>
+      <AsTableRoot table={table} types={cellTypes}>
+        <div className="flex flex-wrap items-center gap-2 p-2">
+          <AsFilters />
+          <button type="button" className="btn c8-chrome" onClick={openCreate}>
+            New
+          </button>
+        </div>
+        <AsWindowTable rows={12} />
+      </AsTableRoot>
+
+      {form && (
+        <AsForm
+          className="p-2"
+          def={form.def}
+          formData={form.formData}
+          types={formTypes}
+          onSubmit={create}
+        />
+      )}
+    </>
+  );
+}
+```
+
+:::
+
 The table shows the labels, sorts and filters what the service lets it (each column's menu does both, and the filter bar holds the fields you name), and loads more rows as you scroll. The form shows `OrderId` read-only and does not demand it (the service assigns it), offers the customer picker, and validates the lengths the service declares. A refusal of the service comes back as a `ClientError` whose entries name the fields; [Errors](./errors#show-the-messages-on-a-form) shows how to put them on the form.
 
 ::: tip See it live
@@ -229,9 +300,11 @@ Filter [Orders](https://browser.demo.odata.atscript.dev/orders) in the browser a
 <!-- prettier-ignore -->
 ## 5a. Connect through the browser client {#_5a-browser-client}
 
-Register the service with a client factory, and mount the app once the factory has read the live `$metadata`. This is the whole `src/main.ts`:
+Register the service with a client factory, and mount the app once the factory has read the live `$metadata`. This is the whole `src/main.ts` (`src/main.tsx` with React):
 
-```ts
+::: code-group
+
+```ts [Vue]
 // src/main.ts
 import { createODataClientFactory } from "@atscript/odata-client";
 import { setDefaultClientFactory } from "@atscript/ui";
@@ -262,7 +335,43 @@ odata.connect().then(
 );
 ```
 
-```vue
+```tsx [React]
+// src/main.tsx
+import { createODataClientFactory } from "@atscript/odata-client";
+import { setDefaultClientFactory } from "@atscript/ui";
+import { createRoot } from "react-dom/client";
+import { App } from "./app";
+import * as sales from "./odata/sales.as";
+import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
+
+const odata = createODataClientFactory({
+  services: [
+    {
+      baseUrl: "/sap/opu/odata/sap/ZDEMO_ORDERS_SRV",
+      query: { "sap-client": "100" },
+      model,
+      types: sales,
+    },
+  ],
+});
+setDefaultClientFactory(odata);
+const root = document.getElementById("root")!;
+odata.connect().then(
+  () => createRoot(root).render(<App />),
+  (error) => {
+    // the service cannot be read: say so instead of an empty page
+    root.textContent = error.message;
+  },
+);
+```
+
+:::
+
+::: code-group
+
+```vue [Vue]
 <!-- src/App.vue -->
 <script setup lang="ts">
 import EntityScreen from "./EntityScreen.vue";
@@ -272,6 +381,19 @@ import EntityScreen from "./EntityScreen.vue";
   <EntityScreen url="/odata/sales/OrderSet" :filters="['CustomerId', 'Status', 'OrderDate']" />
 </template>
 ```
+
+```tsx [React]
+// src/app.tsx
+import { EntityScreen } from "./entity-screen";
+
+export function App() {
+  return (
+    <EntityScreen url="/odata/sales/OrderSet" filters={["CustomerId", "Status", "OrderDate"]} />
+  );
+}
+```
+
+:::
 
 The URL `/odata/<service>/<EntitySet>` is how Atscript UI addresses the entity set; it is never fetched. The client calls the service at `baseUrl`, which must be reachable from the page's origin. In development, proxy it: add `server` to the `vite.config.ts` of the Atscript UI quick start.
 
@@ -294,7 +416,9 @@ Start it with `npx vite` and open the URL it prints. The login is the browser's:
 
 The page and the server run in one Vite project: the [`@moostjs/vite`](https://moost.org/webapp/vite) plugin runs the server inside Vite's dev server and hands it every request under `/api`. It needs the decorator options of [Installation](./installation#moost-server-build) in your `tsconfig`. This is the whole `vite.config.ts`:
 
-```ts
+::: code-group
+
+```ts [Vue]
 // vite.config.ts
 import { AsResolver } from "@atscript/ui-styles/vite";
 import { moostVite } from "@moostjs/vite";
@@ -318,6 +442,30 @@ export default defineConfig(({ mode }) => {
   };
 });
 ```
+
+```ts [React]
+// vite.config.ts
+import { moostVite } from "@moostjs/vite";
+import react from "@vitejs/plugin-react";
+import UnoCSS from "unocss/vite";
+import atscript from "unplugin-atscript/vite";
+import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig(({ mode }) => {
+  // the server's ODATA_USER and ODATA_PASSWORD, from .env.local
+  Object.assign(process.env, loadEnv(mode, process.cwd(), "ODATA_"));
+  return {
+    plugins: [
+      atscript(),
+      UnoCSS(),
+      react(),
+      moostVite({ entry: "/src/server/main.ts", middleware: true, prefix: "/api" }),
+    ],
+  };
+});
+```
+
+:::
 
 Put the credentials the server calls the service with into `.env.local`, which stays out of Git:
 
@@ -366,9 +514,11 @@ app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
 ```
 
-The browser needs nothing registered: `src/main.ts` stays as the Atscript UI quick start wrote it, since Atscript UI's built-in factory gives every URL a plain Atscript DB client. The page names the controller's path:
+The browser needs nothing registered: the app's entry (`src/main.ts` or `src/main.tsx`) stays as the Atscript UI quick start wrote it, since Atscript UI's built-in factory gives every URL a plain Atscript DB client. The page names the controller's path:
 
-```vue
+::: code-group
+
+```vue [Vue]
 <!-- src/App.vue -->
 <script setup lang="ts">
 import EntityScreen from "./EntityScreen.vue";
@@ -378,6 +528,17 @@ import EntityScreen from "./EntityScreen.vue";
   <EntityScreen url="/api/sales/OrderSet" :filters="['CustomerId', 'Status', 'OrderDate']" />
 </template>
 ```
+
+```tsx [React]
+// src/app.tsx
+import { EntityScreen } from "./entity-screen";
+
+export function App() {
+  return <EntityScreen url="/api/sales/OrderSet" filters={["CustomerId", "Status", "OrderDate"]} />;
+}
+```
+
+:::
 
 Start both with `npx vite` and open the URL it prints. For production, `npx vite build` writes the page and the server, and `node dist/server/server.js` runs them, with `ODATA_USER` and `ODATA_PASSWORD` in its environment (see [Moost's Vite plugin](https://moost.org/webapp/vite)).
 

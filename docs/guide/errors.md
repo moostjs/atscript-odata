@@ -79,7 +79,9 @@ Open [coffee 17](https://browser.demo.odata.atscript.dev/coffees/17) in the brow
 
 `AsForm` takes a map of messages by field path. A message without a path goes to a banner, the first one if there are several: it is the service's leading message.
 
-```vue
+::: code-group
+
+```vue [Vue]
 <script setup lang="ts">
 import { ClientError } from "@atscript/db-client";
 import { ref } from "vue";
@@ -108,6 +110,49 @@ async function save(data: unknown) {
   <AsForm :def="def" :form-data="formData" :types="formTypes" :errors="errors" @submit="save" />
 </template>
 ```
+
+```tsx [React]
+import { ClientError } from "@atscript/db-client";
+import { AsForm, createDefaultTypes } from "@atscript/react-form";
+import type { ClientLike, FormDef } from "@atscript/ui";
+import { useState } from "react";
+
+const formTypes = createDefaultTypes();
+
+interface Props {
+  client: ClientLike;
+  def: FormDef;
+  formData: { value: unknown };
+}
+
+export function CreateForm({ client, def, formData }: Props) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [banner, setBanner] = useState<string>();
+
+  async function save(data: unknown) {
+    setErrors({});
+    setBanner(undefined);
+    try {
+      await client.insert(data as Record<string, unknown>);
+    } catch (error) {
+      if (!(error instanceof ClientError)) throw error;
+      const fields = error.errors.filter((entry) => entry.path);
+      const first = error.errors.find((entry) => !entry.path);
+      setErrors(Object.fromEntries(fields.map((entry) => [entry.path, entry.message])));
+      setBanner(first?.message ?? error.message);
+    }
+  }
+
+  return (
+    <>
+      {banner && <p role="alert">{banner}</p>}
+      <AsForm def={def} formData={formData} types={formTypes} errors={errors} onSubmit={save} />
+    </>
+  );
+}
+```
+
+:::
 
 A `ClientValidationError` (the preflight before a write) is a `ClientError` too, with `preflight: true`; the form usually catches the same problems first.
 

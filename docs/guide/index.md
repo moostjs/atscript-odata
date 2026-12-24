@@ -49,7 +49,9 @@ The browser client talks OData to the service from the page, which needs the pag
 
 Generate the models once, register the service, connect, and point a table at it:
 
-```ts
+::: code-group
+
+```ts [Vue]
 // src/main.ts (browser client)
 import { createODataClientFactory } from "@atscript/odata-client";
 import { setDefaultClientFactory } from "@atscript/ui";
@@ -67,11 +69,44 @@ setDefaultClientFactory(odata);
 odata.connect().then(() => createApp(App).mount("#app"), showStartError); // showStartError: yours
 ```
 
-```vue
+```tsx [React]
+// src/main.tsx (browser client)
+import { createODataClientFactory } from "@atscript/odata-client";
+import { setDefaultClientFactory } from "@atscript/ui";
+import { createRoot } from "react-dom/client";
+import { App } from "./app";
+import * as sales from "./odata/sales.as";
+import { model } from "./odata/sales.model.gen";
+import "@unocss/reset/tailwind.css";
+import "virtual:uno.css";
+
+const odata = createODataClientFactory({
+  services: [{ baseUrl: "/sap/opu/odata/sap/ZDEMO_ORDERS_SRV", model, types: sales }],
+});
+setDefaultClientFactory(odata);
+odata.connect().then(
+  () => createRoot(document.getElementById("root")!).render(<App />),
+  showStartError, // yours
+);
+```
+
+:::
+
+::: code-group
+
+```vue [Vue]
 <AsTableRoot url="/odata/sales/OrderSet" :types="cellTypes">
   <AsTable />
 </AsTableRoot>
 ```
+
+```tsx [React]
+<AsTableRoot url="/odata/sales/OrderSet" types={cellTypes}>
+  <AsTable />
+</AsTableRoot>
+```
+
+:::
 
 The [Quick Start](./quick-start) walks through it, and through the same screen behind a Moost server.
 

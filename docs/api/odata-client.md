@@ -124,7 +124,7 @@ const odata = createODataClientFactory({
   ],
 });
 setDefaultClientFactory(odata);
-odata.connect().then(() => createApp(App).mount("#app"), showStartError);
+odata.connect().then(() => createApp(App).mount("#app"), showStartError); // React: createRoot(…).render(<App />)
 // <AsTableRoot url="/odata/sales/OrderSet" /> now reads OData
 ```
 
@@ -643,5 +643,5 @@ interface BspAppOptions {
 ```ts
 import { bspApp } from "@atscript/odata-client/vite";
 
-export default defineConfig({ plugins: [vue(), bspApp({ app: "zui_my_app" })] });
+export default defineConfig({ plugins: [vue(), bspApp({ app: "zui_my_app" })] }); // or react()
 ```

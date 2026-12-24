@@ -12,9 +12,9 @@ What kept hurting was everything after: a field or screen that has to work diffe
 
 ## What Atscript OData is {#what-it-is}
 
-Atscript OData turns the `$metadata` of your OData v2 or v4 service into typed [Atscript](https://atscript.dev) models, and [Atscript UI](https://ui.atscript.dev) renders Vue tables, forms and value helps from them. The page talks to the service directly or through your own [Moost](https://moost.org) server; the service doesn't change ([Overview](./)).
+Atscript OData turns the `$metadata` of your OData v2 or v4 service into typed [Atscript](https://atscript.dev) models, and [Atscript UI](https://ui.atscript.dev) renders tables, forms and value helps from them, in Vue or React. The page talks to the service directly or through your own [Moost](https://moost.org) server; the service doesn't change ([Overview](./)).
 
-You can try everything on this page in the [live demo](https://browser.demo.odata.atscript.dev/): a coffee roaster's back office on a public OData v4 service ([about the demo](/demo/)).
+You can try everything on this page in the [live demo](https://browser.demo.odata.atscript.dev/), a Vue app: a coffee roaster's back office on a public OData v4 service ([about the demo](/demo/)).
 
 New to Atscript and Moost? [Five minutes](./atscript-primer) gets you through both. Three things about Atscript's model you can check for yourself: annotations sit on the field they describe ([how](./generating-models#enrich-the-generated-types)), a typo in one is a build error right in your editor ([VS Code](https://atscript.dev/packages/vscode/features)), and the model compiles to the TypeScript types your code imports ([Type Safety](./type-safety)).
 
@@ -49,7 +49,7 @@ In our experience, SAP Fiori elements works well for standard apps and for demos
 
 After a rewrite, SAP's [smart controls](https://github.com/SAP-docs/sapui5/blob/main/docs/03_Get-Started/step-2-smart-field-with-value-help-3361e27.md) ([v2 only](https://github.com/SAP-docs/sapui5/blob/main/docs/10_More_About_Controls/sap-ui-comp-0cbbeba.md)) and [building blocks](https://github.com/SAP-docs/sapui5/blob/main/docs/06_SAP_Fiori_Elements/building-blocks-24c1304.md) (v4) still read value helps, texts and labels from the annotations; with plain UI5 controls, React or Vue, you wire them up yourself.
 
-**What we do instead.** Lay out your screens in Vue from day one, so growing requirements never force a rewrite. Tables, forms and pickers still read value helps, texts and labels from the annotations ([full list](./generating-models#what-is-generated)). Try it in the [live demo](https://browser.demo.odata.atscript.dev/orders/new): on a new order, pick a café, and its country and city fill in from the service's value list.
+**What we do instead.** Lay out your screens in Vue or React from day one, so growing requirements never force a rewrite. Tables, forms and pickers still read value helps, texts and labels from the annotations ([full list](./generating-models#what-is-generated)). Try it in the [live demo](https://browser.demo.odata.atscript.dev/orders/new): on a new order, pick a café, and its country and city fill in from the service's value list.
 
 **What we don't do.** We don't read the layout annotations (`UI.LineItem`, `UI.SelectionFields`, `UI.Facets`, `UI.FieldGroup`, except their action records), and we don't apply a dynamic `Common.FieldControl`. Your screens decide the layout.
 
@@ -122,7 +122,7 @@ Stay with SAP's tools when:
 
 - [Atscript](https://atscript.dev): types, metadata and validation from one `.as` file.
 - [Atscript DB](https://db.atscript.dev): tables on PostgreSQL, MySQL, SQLite or MongoDB; Atscript OData is one of its adapters.
-- [Atscript UI](https://ui.atscript.dev): forms, smart tables and value helps from the model, in Vue.
+- [Atscript UI](https://ui.atscript.dev): forms, smart tables and value helps from the model, in Vue or React.
 - [Moost](https://moost.org): a decorator-based Node.js framework for your server.
 
 ## What's missing today {#where-it-stands-today}
