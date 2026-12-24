@@ -37,7 +37,7 @@ annotate Coffee {
           />
         </picture>
         <div class="sheet night">
-          <p class="file">Your Vue components, by name</p>
+          <p class="file">Your components, by name</p>
           <MarkedCode :code="ANNOTATE" />
         </div>
         <ul>

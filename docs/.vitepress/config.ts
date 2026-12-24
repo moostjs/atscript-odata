@@ -183,7 +183,7 @@ const atscriptGrammar = {
 
 const TITLE = "Atscript OData";
 const DESCRIPTION =
-  "Typed models from the $metadata of your OData v2 or v4 service, and customizable Vue tables, forms and value helps. Works with SAP OData services. MIT-licensed and open source.";
+  "Typed models from the $metadata of your OData v2 or v4 service, and customizable tables, forms and value helps for Vue and React. Works with SAP OData services. MIT-licensed and open source.";
 const HOST = "https://odata.atscript.dev";
 
 const guideSidebar = [

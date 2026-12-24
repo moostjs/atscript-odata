@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DEMOS } from "../../links";
+import FrameworkLogo from "./FrameworkLogo.vue";
 import StartLinks from "./StartLinks.vue";
 </script>
 
@@ -11,11 +12,15 @@ import StartLinks from "./StartLinks.vue";
         <p class="name">
           Atscript OData <a href="/guide/why#where-it-stands-today">Preview · 0.0.x</a>
         </p>
-        <h1>Vue apps from your $metadata.</h1>
+        <h1>Apps from your $metadata.</h1>
         <p class="line">
           <span>Typed tables, forms and value helps.</span>
           <span>{{ " " }}Works with SAP® OData services, v2 and v4.</span>
         </p>
+        <ul class="frameworks" aria-label="For">
+          <li><FrameworkLogo of="vue" /> Vue</li>
+          <li><FrameworkLogo of="react" /> React</li>
+        </ul>
         <StartLinks also="Live demo" :href="DEMOS[0].app" />
       </div>
       <div class="emblem" aria-hidden="true">
@@ -99,6 +104,25 @@ h1 {
   line-height: 1.5;
   text-wrap: balance;
 }
+.frameworks {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 18px;
+  font-weight: 650;
+}
+.frameworks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.frameworks :deep(svg) {
+  width: 24px;
+  height: 24px;
+}
 .start-links {
   justify-content: center;
   margin-top: 28px;
@@ -178,6 +202,7 @@ h1 {
     text-align: left;
   }
   .name,
+  .frameworks,
   .start-links {
     justify-content: flex-start;
   }
