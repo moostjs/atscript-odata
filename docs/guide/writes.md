@@ -26,7 +26,7 @@ await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that re
 | `replace(row)` / `PUT`                    | `PUT` of the whole entity                   | `{ matchedCount, modifiedCount }`                  |
 | `remove(id)` / `DELETE`                   | `DELETE` by key                             | `{ deletedCount }`; a missing entity is a `404`    |
 
-- **By key only.** A patch carries the key properties and the changed members, as an Atscript UI form's `getPatch()` plus the row's key gives it: the key goes into the URL, the rest into the body. There is no write by filter.
+- **By key only.** A patch carries the key properties and the changed members, as an Atscript UI form's `getPatch()` plus the row's key gives it: the key goes into the URL, the rest into the body. There is no write by filter. A table call or a controller's row scope may add conditions to the key: the server reads the entity by both first, and one that does not meet them is not written and counts as not found.
 - **The inserted key** is the one the service reports (from the returned entity, else the `Location` / `OData-EntityId` header), else the one the row carried.
 - **`insert(row, { returning: true })`** in the browser client answers the entity the service returned. On a [Moost server](./atscript-primer#moost) the controller decides with Moost DB's `returnRepresentation()`.
 - **A missing entity** matches nothing on an update or replace (`{ matchedCount: 0 }`, or `404` with a version token); a delete of one is a `404`.
@@ -217,7 +217,7 @@ Turn the handling off with `csrf: false` in the registration or the space for a 
 
 ## Not possible
 
-- Writes by filter (`updateMany`, `replaceMany`, `deleteMany`).
+- Writes by filter (`updateMany`, `replaceMany`, `deleteMany`). A `deleteMany` whose filter names each row by its whole key works: one `DELETE` per row.
 - Field operators (`$inc`, `$mul`) and integer versions.
 - Transactions: multi-row and nested writes cannot roll back.
 - OData deep insert on the server (nested rows are written one by one, and only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit), which a generated type leaves at `0`: raise it in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it), see [Relations in writes](./relations#relations-in-writes)).

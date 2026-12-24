@@ -84,7 +84,7 @@ A navigation without exactly one target table (to a type no entity set serves, s
 
 - **A value in a `@db.rel.store` navigation is refused** on every write (`NAV_STORE_WRITE`), on both hosts.
 - **The browser client** creates the related entities of an insert with it, through a navigation with a foreign key, as one OData deep insert. Related entities in an update or replace are refused (`UNSUPPORTED_DEEP_UPDATE`).
-- **The server** splits a nested write into one write per row and entity set, as Atscript DB does on every adapter: no OData deep insert, and no rollback when a later row fails. Atscript DB takes a nested write only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit) allows, and a generated type declares none (`0`): a request that carries related rows is refused with `400` `DEPTH_EXCEEDED` ("Nested write depth 1 exceeds declared @db.depth.limit 0 at 'Items'") before anything is sent. That holds for the rows of a to-many relation and for the one of a to-one (`{ "OrderId": "1", "Customer": { "City": "Oslo" } }`), even when it holds only its key: link a row by its foreign key (`"CustomerId": "C1"`). To allow related rows, raise the limit in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it) the server imports:
+- **The server** splits a nested write into one write per row and entity set, as Atscript DB does on every adapter: no OData deep insert, and no rollback ([below](#nested-writes)). Atscript DB takes a nested write only as deep as the type's [`@db.depth.limit`](./annotations#db-depth-limit) allows, and a generated type declares none (`0`): a request that carries related rows is refused with `400` `DEPTH_EXCEEDED` ("Nested write depth 1 exceeds declared @db.depth.limit 0 at 'Items'") before anything is sent. That holds for the rows of a to-many relation and for the one of a to-one (`{ "OrderId": "1", "Customer": { "City": "Oslo" } }`), even when it holds only its key: link a row by its foreign key (`"CustomerId": "C1"`). To allow related rows, raise the limit in an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it) the server imports:
 
 ```atscript
 // src/odata/sales-ui.as
@@ -97,6 +97,31 @@ annotate Order {}   // on Order itself, no field entries
 ::: warning The limit opens the related sets to the caller
 Whoever may write the order may then write every row its relations reach, one level down, and no hook of the related set's own controller runs: no scope, no `onWrite`, no `guardWrite`. Refuse the relations you don't want in the `onWrite` of the controller that takes the request.
 :::
+
+### What a nested write sends {#nested-writes}
+
+A patch names what happens to the children, a replace (`PUT`) carries the list the parent has afterwards:
+
+```ts
+await orders.updateOne({
+  OrderId: "1",
+  Note: "Call first",
+  Items: {
+    $insert: [{ ItemNo: "30", Quantity: 1 }], // a new item
+    $update: [{ OrderId: "1", ItemNo: "10", Quantity: 5 }], // the named fields of an item
+    $remove: [{ OrderId: "1", ItemNo: "20" }], // delete an item
+  }, // also $upsert (update or insert) and $replace (the whole list, as a PUT)
+});
+```
+
+An `$update` and a `$remove` entry names the whole key of its child, here `OrderId` and `ItemNo`.
+
+The server writes the parent first, then each child, one request after the other. A child is written only while it belongs to this parent:
+
+- An existing child that belongs to another parent is refused with `409` `CONFLICT` before anything is written. `$remove` never deletes one.
+- Right before a child is updated, replaced or deleted, the server reads it by its key and foreign key, unless the foreign key is part of the key. One that went to another parent in between is not written: an update or replace answers `409`.
+
+**There is no rollback.** When a child fails, the parent and the children before it stay written. That includes a child the service does not take at all (its entity set allows no update, or the entry uses `$inc`), and a `409` for a child that changed in between, although its message says that nothing was written. Read the parent with its children again before you repeat the write.
 
 A to-one row in a table call of your own code needs no limit. The browser client needs none either: its deep insert is one OData request.
 

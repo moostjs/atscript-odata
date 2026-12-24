@@ -30,7 +30,7 @@
 pnpm add @atscript/db-odata @atscript/odata @atscript/db @atscript/core @atscript/typescript @uniqu/core
 ```
 
-Needs `@atscript/db` 0.1.240 or newer, `@atscript/typescript` 0.2.50 or newer and `@uniqu/core`
+Needs `@atscript/db` 0.1.243 or newer, `@atscript/typescript` 0.2.50 or newer and `@uniqu/core`
 0.6.1 or newer.
 
 The models come from the generator of `@atscript/odata`: see the
@@ -151,21 +151,22 @@ one language.
 
 ### What is supported
 
-| Table API                                 | OData                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| `findById`, `findOne` by the whole key    | key read, `EntitySet(key)`; a missing entity is `null`              |
-| `findMany`, `findOne`                     | `$filter`, `$select`, `$orderby`, `$skip`, `$top`                   |
-| `count`                                   | `/$count`                                                           |
-| `findManyWithCount`                       | one request with `$inlinecount=allpages` (v2) or `$count=true` (v4) |
-| `search`, `searchWithCount`               | `search` (v2) or `$search` (v4), where the entity set allows it     |
-| `$with`                                   | `$expand` in the same request; see [Relations](#relations)          |
-| complex types                             | nested objects; paths are written `Address.City`                    |
-| `insertOne`, `insertMany`                 | `POST`, one per row; see [Writes](#writes)                          |
-| `updateOne`, `bulkUpdate`                 | `MERGE` (v2) / `PATCH` (v4) of one entity by key                    |
-| `replaceOne`, `bulkReplace`               | `PUT` of one entity by key                                          |
-| `deleteOne`                               | `DELETE` of one entity by key                                       |
-| `aggregate`                               | one `$apply` request (OData v4); see [Aggregation](#aggregation)    |
-| `updateMany`, `replaceMany`, `deleteMany` | refused: `ODataNotSupportedError`                                   |
+| Table API                              | OData                                                               |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `findById`, `findOne` by the whole key | key read, `EntitySet(key)`; a missing entity is `null`              |
+| `findMany`, `findOne`                  | `$filter`, `$select`, `$orderby`, `$skip`, `$top`                   |
+| `count`                                | `/$count`                                                           |
+| `findManyWithCount`                    | one request with `$inlinecount=allpages` (v2) or `$count=true` (v4) |
+| `search`, `searchWithCount`            | `search` (v2) or `$search` (v4), where the entity set allows it     |
+| `$with`                                | `$expand` in the same request; see [Relations](#relations)          |
+| complex types                          | nested objects; paths are written `Address.City`                    |
+| `insertOne`, `insertMany`              | `POST`, one per row; see [Writes](#writes)                          |
+| `updateOne`, `bulkUpdate`              | `MERGE` (v2) / `PATCH` (v4) of one entity by key                    |
+| `replaceOne`, `bulkReplace`            | `PUT` of one entity by key                                          |
+| `deleteOne`                            | `DELETE` of one entity by key                                       |
+| `aggregate`                            | one `$apply` request (OData v4); see [Aggregation](#aggregation)    |
+| `deleteMany`                           | one `DELETE` per entity the filter names by its key, else refused   |
+| `updateMany`, `replaceMany`            | refused: `ODataNotSupportedError`                                   |
 
 - Whether a field can be filtered or sorted by comes from the service metadata and is reported
   through `canFilterField` / `canSortField`, so `/meta` shows it and a request that ignores it is
@@ -287,21 +288,22 @@ await lineItems.aggregate({
 
 Every write addresses one entity by its key, as OData writes it:
 
-| Adapter method                            | OData                                                                  |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| `insertOne`, `insertMany`                 | `POST` to the entity set, one request per row                          |
-| `updateOne`                               | `MERGE` (v2) or `PATCH` (v4) to `Set(key)` with the changed properties |
-| `replaceOne`                              | `PUT` to `Set(key)` with the whole entity                              |
-| `deleteOne`                               | `DELETE` of `Set(key)`                                                 |
-| `updateMany`, `replaceMany`, `deleteMany` | refused (`ODataNotSupportedError`): there is no write by query         |
+| Adapter method              | OData                                                                  |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `insertOne`, `insertMany`   | `POST` to the entity set, one request per row                          |
+| `updateOne`                 | `MERGE` (v2) or `PATCH` (v4) to `Set(key)` with the changed properties |
+| `replaceOne`                | `PUT` to `Set(key)` with the whole entity                              |
+| `deleteOne`                 | `DELETE` of `Set(key)`                                                 |
+| `deleteMany`                | `DELETE` of each `Set(key)` an `$or` of keys names, one by one         |
+| `updateMany`, `replaceMany` | refused (`ODataNotSupportedError`): there is no write by query         |
 
 - **By key only.** The table layer addresses a row by its primary key, which arrives as a filter;
-  a filter that is not exactly an equality on every key property is refused. Writes by a filter are
-  refused.
-- **A delete under a row scope** (`deleteOne(id, { scope })`, as moost-db deletes under a
-  controller's `transformFilter`) reads the row by the key and the scope first: not there, nothing
-  is deleted; there, it is deleted with the ETag of that read as `If-Match`, so it cannot leave the
-  scope in between. Without an ETag that moment stays open.
+  a filter without an equality on every key property is refused.
+- **Conditions beside the key** (`deleteOne(id, { scope })`, as moost-db deletes under a
+  controller's `transformFilter`; the foreign key of a child in a nested write) have to hold for the
+  row. It is read by the whole filter first: not there, nothing is written; there, it is written with
+  the ETag of that read as `If-Match` (or with the caller's `$cas` token), so it cannot stop
+  meeting them in between. Without an ETag that moment stays open.
 - **The inserted key** is the one the service reports (from the returned entity, else from the
   `Location` / `OData-EntityId` header), else the one the row carried. A key the service computes
   (`Core.Computed`, v2 `StoreGeneratedPattern="Identity"`, `sap:creatable="false"` with

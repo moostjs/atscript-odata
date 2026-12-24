@@ -1887,10 +1887,12 @@ function changeByKey(
   options: {
     /** Reads the entity: its ETag ({} when it has none), undefined when it is not there. */
     read: () => Promise<{ etag?: string } | undefined>;
-    /** The caller's version token: sent as If-Match, nothing read first. */
+    /** The caller's version token: sent as If-Match, nothing read first (but see conditional). */
     etag?: string;
     /** Without etag: read the entity's ETag right before the write (optimistic concurrency). */
     readEtag?: boolean;
+    /** read also checks conditions the entity has to meet, so it runs before every write. */
+    conditional?: boolean;
     /** Whether the entity is there, after a write with nothing to send. Default: read. */
     exists?: () => Promise<boolean>;
   },
@@ -1906,7 +1908,7 @@ interface ODataKeyedChange {
 }
 ```
 
-Writes one entity by key (an update, a replace, a delete) the way both hosts write one, and tells whether it matched; `write(etag)` sends it with `etag` as `If-Match`. With the caller's version token the write goes once: a `412` or a `404` matches nothing, and a write with nothing to send (`skipped`) matches when the entity still has the token. Without one it is last-write-wins: with `readEtag` the current ETag is read first and sent (`*` for an entity that comes without one: the set wants an `If-Match`), an entity not there matches nothing, and a `412` in between has it read and sent again ([`retryWhileChanged`](#retrywhilechanged)), a write without `readEtag` is sent once; a `404` matches nothing, and so does a `412` to the `*` sent after a read without an ETag when one more read finds the entity gone (found, the service does not take `*`: [`ODataServiceError`](#odataserviceerror) `IF_MATCH_REFUSED`), and nothing to send matches when the entity is there. A write the service answers by creating the entity (`created` of [`ODataWriteResult`](#odatawriteresult)) matches nothing. Any other failure is thrown. The Moost server's adapter and the browser client map the outcome to moost-db's answers: `{ matchedCount, modifiedCount }`, `{ deletedCount }`, and for an unmatched write with the token the browser's `404` or version mismatch.
+Writes one entity by key (an update, a replace, a delete) the way both hosts write one, and tells whether it matched; `write(etag)` sends it with `etag` as `If-Match`. With the caller's version token the write goes once: a `412` or a `404` matches nothing, and a write with nothing to send (`skipped`) matches when the entity still has the token. Without one it is last-write-wins: with `readEtag` the current ETag is read first and sent (`*` for an entity that comes without one: the set wants an `If-Match`), an entity not there matches nothing, and a `412` in between has it read and sent again ([`retryWhileChanged`](#retrywhilechanged)), a write without `readEtag` is sent once; a `404` matches nothing, and so does a `412` to the `*` sent after a read without an ETag when one more read finds the entity gone (found, the service does not take `*`: [`ODataServiceError`](#odataserviceerror) `IF_MATCH_REFUSED`), and nothing to send matches when the entity is there. With `conditional`, `read` finds the entity only while it meets the conditions of the write; it runs first, with the token or without, and when it finds none nothing is sent. The write then carries the token, else the ETag of that read (`*` in place of none only with `readEtag`). A write the service answers by creating the entity (`created` of [`ODataWriteResult`](#odatawriteresult)) matches nothing. Any other failure is thrown. The Moost server's adapter and the browser client map the outcome to moost-db's answers: `{ matchedCount, modifiedCount }`, `{ deletedCount }`, and for an unmatched write with the token the browser's `404` or version mismatch.
 
 ```ts
 import { changeByKey } from "@atscript/odata";

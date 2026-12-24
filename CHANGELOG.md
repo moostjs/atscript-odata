@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+Nested writes of a Moost server reach the children a parent already has. Built and tested on Atscript 0.2.52, Atscript DB 0.1.243, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
+
+### Fixed
+
+- Moost server: a write that carries related rows failed on every child that already exists, after the parent was written: `$update`, `$upsert` and `$remove` in a `PATCH`, the kept and the removed rows of `$replace` and of a `PUT` answered `400` `NOT_SUPPORTED`, with the change of the parent saved. They are written now, each only while it belongs to this parent. **Who was affected:** a server that raises `@db.depth.limit` on a type with a to-many relation, or calls such a write on a table, where the foreign key is not part of the child's key. All versions up to 0.0.25. What such a write sends, and what stays written when a child fails: [Relations in writes](https://odata.atscript.dev/guide/relations#nested-writes).
+
+### Changed
+
+- Peer dependencies: Atscript DB 0.1.243 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). Under a role with `allowedFields`, a `PUT` emptied the fields the role may not write; from 0.1.243 on it is refused with `400`, and a `PATCH` changes only the allowed fields. The others stay.
+- `@atscript/db-odata`: `updateOne` and `replaceOne` take a filter with conditions beside the whole key, as `deleteOne` does: an entity that does not meet them is not written. `deleteMany` takes a filter that names each row by its whole key and deletes them one by one.
+
+### Added
+
+- `@atscript/odata`: `changeByKey` has the option `conditional`, for a write whose entity has to meet conditions beside its key.
+
 ## 0.0.25 (2026-12-24)
 
 A security fix for Moost servers that hide fields. With it, a related row holds exactly the fields its `$select` names, on both hosts. Built and tested on Atscript 0.2.51, Atscript DB 0.1.242, Atscript UI 0.1.240, uniqu 0.6.1, Moost 0.7.26 and Wooks 0.8.16.
