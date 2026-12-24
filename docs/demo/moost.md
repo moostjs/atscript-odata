@@ -109,7 +109,7 @@ export class OperationsController extends RoasteryOperationsBase {
 
 - `@TableController(type, path)` is Moost DB's decorator: it serves the table of that type at the path, for reads and writes. `OrdersBase` adds the service's bound actions.
 - `@Controller(path)` is Moost's own decorator for a plain set of routes: here a POST route per unbound operation.
-- `@Inherit()` lets a class take over the routes of the base it extends, and an overridden method the route of the base's; without it, they are not bound. See [Moost: metadata inheritance](https://moost.org/moost/meta/inherit#controller-inheritance).
+- `@Inherit()` lets a class take over the routes of the base it extends, and an overridden method the route of the base's; without it, they are not bound. See [Moost: subclassing](https://moost.org/moost/subclassing#controller-inheritance).
 
 The code lists the forms and filters pick from get read-only controllers from `valueHelpControllers`, in `main.ts`: a value help appears only when its target has a controller. See [Moost Server](/guide/server) and [Value-help controllers](/guide/server#value-help-controllers).
 

@@ -39,7 +39,7 @@ export class OrderSetController extends OrderSetBase {}
 export class SalesOperations extends SalesOperationsBase {}
 ```
 
-`@TableController` serves a table at a path (see [Moost Server](./server)), Moost's own [`@Controller`](https://moost.org/moost/controllers) a plain set of routes, and [`@Inherit()`](https://moost.org/moost/meta/inherit#controller-inheritance) lets a class take over the routes of the base it extends.
+`@TableController` serves a table at a path (see [Moost Server](./server)), Moost's own [`@Controller`](https://moost.org/moost/controllers) a plain set of routes, and [`@Inherit()`](https://moost.org/moost/subclassing#controller-inheritance) lets a class take over the routes of the base it extends.
 
 Atscript UI shows the db actions of `OrderSet` as buttons on its table (with a form where the operation takes parameters); `POST /api/sales/ops/GetPrice` calls an unbound one.
 
@@ -229,7 +229,7 @@ The answer is Moost DB's action target summary, which Atscript UI recognises, wi
 
 ## Overriding
 
-Generated decorators are the build's facts; change them the Moost way, in your subclass, where a method's own decorators [override the base's](https://moost.org/moost/meta/inherit#overriding-decorated-methods):
+Generated decorators are the build's facts; change them the Moost way, in your subclass, where a method's own decorators [override the base's](https://moost.org/moost/subclassing#overriding-decorated-methods):
 
 ```ts
 @TableController(sales.Order, "api/sales/OrderSet")
