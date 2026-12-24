@@ -16,7 +16,7 @@ On the list for later, without a date: JSON `$batch`, OData v2 analytical servic
 
 - **No transactions.** Multi-row and nested writes cannot roll back; the rows written before a failure stay.
 - **Last write wins without the version token**, and for every delete. The ETag the host reads right before such a write only satisfies the service's `If-Match` requirement. See [Writes and Concurrency](./writes#version-tokens).
-- **No writes by filter**, no field operators (`$inc`, `$mul`), no integer versions.
+- **No writes by filter**, no field operators (`$inc`, `$mul`), no integer versions. One exception: a `deleteMany` of a table call that names each row by its whole key. See [Not possible](./writes#not-possible).
 - **A computed complex value or collection** that the type requires has to be sent on create (it is then dropped): only scalars get [`@db.default.store`](./annotations#db-default-store).
 - **On an SAP® service, a create form still asks for a non-nullable date, time, GUID or foreign key.** Only a number is left to the service, which stores 0: a date's initial value can't be read back from a non-nullable property, and a foreign key of 0 points nowhere.
 - **`Capabilities.InsertRestrictions/RequiredProperties`** keeps a number it lists required on create. It makes no other field required.

@@ -22,7 +22,7 @@ Nested writes of a Moost server reach the children a parent already has. If your
 
 ### Changed
 
-- `@atscript/db-odata`: `updateOne` and `replaceOne` take a filter with conditions beside the whole key, as `deleteOne` does: an entity that does not meet them is not written. `deleteMany` takes a filter that names each row by its whole key and deletes them one by one.
+- `@atscript/db-odata`, the calls of its adapter (`ODataAdapter`), which Atscript DB makes: `updateOne` and `replaceOne` take a filter with conditions beside the whole key, as `deleteOne` does: an entity that does not meet them is not written. The `updateOne` and `replaceOne` of a table take a row, no filter. `deleteMany`, of the adapter and of a table, takes a filter that names each row by its whole key and deletes them one by one.
 
 ### Added
 

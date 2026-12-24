@@ -233,7 +233,7 @@ private hideInRelations(relations: unknown, table: AtscriptDbReadable, at = ""):
 }
 ```
 
-`hiddenFields()` names whole fields, not parts of an object. The key of the rows of the read always comes; a related key can be hidden. `/meta` still lists the field (prune it with `applyMetaOverlay`). A field no user may read: `@db.writeOnly`, no hooks. A table with a hidden field (either way) has no `$search`: `400`, and `/meta` says `searchable: false`. A caller whom the hooks leave only host-computed fields gets those and the key; only a view without a key answers `400`.
+`hiddenFields()` names whole fields, not parts of an object. The key of the rows of the read always comes; a related key can be hidden. `/meta` still lists the field (prune it with `applyMetaOverlay`). A field no user may read: `@db.writeOnly`, no hooks. A hidden field (either way) turns off the service's `$search` on that table: `400`, and `/meta` says `searchable: false`; on a set the service cannot search, `@db.column.searchable` fields keep Moost DB's own search, without the hidden ones. A caller whom the hooks leave only host-computed fields gets those and the key; only a view without a key answers `400`.
 
 A computed column: a view + `computeHost`, see [Views and computed columns](#views-and-computed-columns). Give read-only sets an `ODataReadableController` subclass with the same read hooks. On OData v2 a scoped relation is refused `400` `NOT_SUPPORTED`, never answered unscoped. Other Moost DB hooks (`guardWrite`, `applyMetaOverlay`, `returnRepresentation`, …) and Aooth's `@ArbacResource` work as on any Moost DB controller (atscript-db skill); `prepareRequest` too, but the bases implement it (the gone-set check): an override calls `await super.prepareRequest(ctx)` first.
 
