@@ -5,9 +5,9 @@ packages:
 # What the repo develops and tests against (devDependencies): the latest ecosystem round.
 catalog:
   "@atscript/core": ^0.2.54
-  "@atscript/db": ^0.1.244
-  "@atscript/db-client": ^0.1.244
-  "@atscript/moost-db": ^0.1.244
+  "@atscript/db": ^0.1.246
+  "@atscript/db-client": ^0.1.246
+  "@atscript/moost-db": ^0.1.246
   "@atscript/typescript": ^0.2.54
   "@atscript/ui": ^0.1.242
   "@atscript/ui-table": ^0.1.242
