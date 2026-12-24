@@ -36,7 +36,7 @@ coffees.update({
     <div class="inner">
       <SectionHead
         title="Typos stop at the compiler."
-        line="Your service's fields, filters and action parameters become TypeScript types, so a wrong name is an error before the app runs."
+        line="Your service's fields, filters and action parameters become TypeScript types, so a wrong name is a compile error."
         more="/guide/type-safety"
         about="type safety"
       />

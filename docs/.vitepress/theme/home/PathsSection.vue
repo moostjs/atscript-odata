@@ -14,7 +14,7 @@ const PATHS = [
     name: "Moost server",
     pros: [
       "Your own users and rules",
-      "The browser never sees the service",
+      "The browser never calls the service",
       "Scripts and jobs, too",
     ],
     also: "Set up the server",

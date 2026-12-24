@@ -24,7 +24,7 @@ const REFUSED = [
     <div class="inner">
       <SectionHead
         title="Clear errors, before anything is sent."
-        line="When OData cannot do what you ask, the call is refused, and the error tells you the reason."
+        line="When OData has no way to express your call, the call is refused, and the error tells you the reason."
         more="/guide/limitations"
         about="the limits"
       />
