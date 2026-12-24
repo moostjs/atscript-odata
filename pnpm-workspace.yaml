@@ -31,9 +31,9 @@ catalogs:
   # feature or fix the packages rely on, or when a raised peer asks for it, not with every round.
   peer:
     "@atscript/core": ^0.2.50
-    "@atscript/db": ^0.1.240
-    "@atscript/db-client": ^0.1.240
-    "@atscript/moost-db": ^0.1.240
+    "@atscript/db": ^0.1.243
+    "@atscript/db-client": ^0.1.243
+    "@atscript/moost-db": ^0.1.243
     "@atscript/typescript": ^0.2.50
     "@atscript/ui": ^0.1.218
     "@moostjs/event-http": ^0.7.26
