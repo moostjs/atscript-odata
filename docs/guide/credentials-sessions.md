@@ -76,7 +76,7 @@ const auth: ODataAuth = async () => {
 
 The space's own `headers` option takes a function too, `headers: () => ({ … })`. It is called as `init` is, once per table operation, and its headers choose the session in the same way; where both give a header, `init` wins.
 
-Outside an HTTP request (the read at start, a job, a script) the request has no headers. An error the function throws reaches the caller unchanged; throw an `HttpError` to choose the answer.
+Outside an HTTP request (the read at start, a job, a script) the request has no headers. An error the function throws reaches your code unchanged; over HTTP the client gets a `500` without its text. Throw an `HttpError` to choose the answer.
 
 `header(name)` and `cookie(name)` read the request with Wooks' `useHeaders` and `useCookies`, so a cookie reads as Wooks reads it: the name is case-sensitive, the `Cookie` header is split only at `"; "` (a pair after a bare `;` is not found), an empty value is `undefined`, and a quoted value keeps its quotes; percent-encoding is undone.
 

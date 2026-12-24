@@ -68,7 +68,7 @@ const perTenant: ODataAuth = async () => {
 | 5   | Keep `ttl` ≤ the service's own session idle timeout.                                                                                                                                                                                                |
 | 6   | Credentials stay on the server (env / secret store), never in the browser bundle.                                                                                                                                                                   |
 | 7   | Outside an HTTP request (the start read, jobs, scripts) `currentIncomingRequest()` has no headers. `cookie(name)` is Wooks' `useCookies`: case-sensitive name, split only at `"; "`, an empty value → `undefined`, a quoted value keeps its quotes. |
-| 8   | An error thrown by a strategy reaches the caller unchanged; throw an `HttpError` to choose the status.                                                                                                                                              |
+| 8   | An error thrown by a strategy reaches your code unchanged; over HTTP the client gets a `500` without its text. Throw an `HttpError` to choose the answer.                                                                                           |
 
 ## Key imports
 

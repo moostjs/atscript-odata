@@ -121,7 +121,7 @@ The server writes the parent first, then each child, one request after the other
 - An entry that names a child of another parent is refused with `409` `CONFLICT` before anything is written. So is an `$update` or `$remove` entry whose key itself names another parent (`OrderId: "2"` in a write of order 1), stored or not. In the other entries the server fills in the parent's key.
 - Right before a child is updated, replaced or deleted, the server reads it by its key and foreign key, unless the foreign key is part of the key. One that went to another parent in between is not written: an update or replace answers `409`.
 
-**There is no rollback.** When a child fails, the parent and the children before it stay written. That includes a child the service does not take at all (its entity set allows no update, or the entry uses `$inc`), and a `409` for a child that changed in between, although its message says that nothing was written. Read the parent with its children again before you repeat the write.
+**There is no rollback.** When a child fails, the parent and the children before it stay written. That includes a child the service does not take at all (its entity set allows no update, or the entry uses `$inc`), and a `409` for a child that changed in between. Read the parent with its children again before you repeat the write.
 
 A to-one row in a table call of your own code needs no limit. The browser client needs none either: its deep insert is one OData request.
 
