@@ -193,9 +193,47 @@ Related rows inside a write body never meet their own controller's hooks: keep g
 
 Never scope only the first level of `$with`: the inner relations are then answered unscoped. A related set without the scoped property needs a scope of its own (by `relation.name`).
 
-**What a row holds**: what its type declares, whatever the service sends. A type with fewer properties than its set (external view `@db.view 'Set'`, your own `@db.table` interface) or an `@db.ignore` field (no write sends it either) → the read names the declared ones in `$select`; undeclared (open-type) properties are left out; related rows, value-help routes and an insert's returned row alike. A `@db.writeOnly` field is neither asked for nor answered over HTTP; a `$select` of nothing else → the key and `__etag`; one that both names and excludes (`a,-b`) → `400`. An operation's returned entities are cut the same way, `@db.writeOnly` fields too, but `hasField` / `transformProjection` do not run on them ([operations.md](operations.md)).
+**What a row holds**: what its type declares, whatever the service sends. A type with fewer properties than its set (external view `@db.view 'Set'`, your own `@db.table` interface) or an `@db.ignore` field (no write sends it either) → the read names the declared ones in `$select`; undeclared (open-type) properties are left out; related rows, value-help routes and an insert's returned row alike. A `@db.writeOnly` field is neither asked for nor answered over HTTP; a `$select` of nothing else → the key and `__etag` (in a `$with` entry the key alone); one that both names and excludes (`a,-b`) → `400`. An operation's returned entities are cut the same way, `@db.writeOnly` fields too, but `hasField` / `transformProjection` do not run on them ([operations.md](operations.md)).
 
-**What a `$select` returns** (both hosts): a row of the read itself (`query`, `pages`, `one`) is complete enough to show and save. A `$select` that names fields also returns the key, the currency/unit of a named amount (`@db.amount.currency.ref` / `@db.unit.ref`) and `__etag`; one that leaves out the currency or `__etag` (`{ currency_code: 0 }`) is followed, the key always comes. Everything else is literal: a `$with` entry returns exactly the fields its `$select` names → name the key and the currency there (`["ID", "price", "currency_code"]`); so does a table call (`space.getTable(X).findMany(…)`). The server adds nothing it hides (`@db.writeOnly`, `hasField`); a `transformProjection` that returns its own list names the currency and `__etag` itself.
+**What a `$select` returns** (both hosts): a row of the read itself (`query`, `pages`, `one`) is complete enough to show and save. A `$select` that names fields also returns the key, the currency/unit of a named amount (`@db.amount.currency.ref` / `@db.unit.ref`) and `__etag`; one that leaves out the currency or `__etag` (`{ currency_code: 0 }`) is followed, the key always comes. Everything else is literal: a `$with` entry returns exactly the fields its `$select` names → name the key and the currency there (`["ID", "price", "currency_code"]`); so does a table call (`space.getTable(X).findMany(…)`). The server does not add a currency or `__etag` it hides (`@db.writeOnly`, `hasField`); a `transformProjection` that returns its own list names them itself.
+
+**Hide a field from some users**: `hasField` only refuses requests that name the field; it cuts no rows, so a read or a `$with` entry without a `$select`, or with an exclusion, still returns it. Pair it with `transformProjection` (rows of the read) and `validateControls` (related rows, every level), in the base class of all controllers:
+
+```ts
+type Select = UniqueryControls["$select"]; // @uniqu/core
+
+protected override hasField(path: string): boolean { // "CreditLimit", "Customer.CreditLimit"
+  return super.hasField(path) && !hiddenFields().includes(path.split(".").at(-1)!);
+}
+protected override transformProjection(select?: Select): Select {
+  return this.withoutHidden(select, this.readable);
+}
+protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
+  const error = super.validateControls(controls, type);
+  if (error) return error;
+  this.hideInRelations(controls.$with, this.readable); // and scopeRelations(controls.$with), if you scope
+  return undefined;
+}
+private withoutHidden(select: Select, table: AtscriptDbReadable, at = ""): Select {
+  if (Array.isArray(select) && select.length > 0) return select; // hasField refuses a hidden name in it
+  // Only fields the table has: an exclusion of an unknown field is a 400.
+  const fields = table.fieldDescriptors.filter((field) => !field.ignored);
+  const hidden = fields.filter((field) => !this.hasField(at + field.path));
+  return { ...select, ...Object.fromEntries(hidden.map((field) => [field.path, 0])) } as Select;
+}
+private hideInRelations(relations: unknown, table: AtscriptDbReadable, at = ""): void {
+  for (const relation of (relations ?? []) as WithRelation[]) {
+    const target = table.relatedTable(relation.name) as AtscriptDbReadable | undefined;
+    if (!target) continue; // an unknown relation is refused after this hook
+    const path = `${at}${relation.name}.`;
+    relation.controls ??= {};
+    relation.controls.$select = this.withoutHidden(relation.controls.$select, target, path);
+    this.hideInRelations(relation.controls.$with, target, path);
+  }
+}
+```
+
+`hiddenFields()` names whole fields, not parts of an object. The key of the rows of the read always comes; a related key can be hidden. `/meta` still lists the field (prune it with `applyMetaOverlay`). A field no user may read: `@db.writeOnly`, no hooks.
 
 A computed column: a view + `computeHost`, see [Views and computed columns](#views-and-computed-columns). Give read-only sets an `ODataReadableController` subclass with the same read hooks. On OData v2 a scoped relation is refused `400` `NOT_SUPPORTED`, never answered unscoped. Other Moost DB hooks (`guardWrite`, `applyMetaOverlay`, `returnRepresentation`, …) and Aooth's `@ArbacResource` work as on any Moost DB controller (atscript-db skill); `prepareRequest` too, but the bases implement it (the gone-set check): an override calls `await super.prepareRequest(ctx)` first.
 

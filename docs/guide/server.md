@@ -441,10 +441,10 @@ A row the server answers holds what its type declares, whatever the service send
 
 - **A type with fewer properties than its entity set** (an [external view](#computed-columns), an interface of your own over [`@db.table`](./annotations#db-table)) reads only those: the request names them in `$select`, also when the caller asks for no selection. A generated type leaves nothing out and is read without one.
 - **A field marked [`@db.ignore`](./annotations#db-ignore)** is neither asked for nor answered, a write that carries it [leaves it out](./writes#complex-values), and naming it in a query is refused as an unknown field.
-- **A field marked [`@db.writeOnly`](https://db.atscript.dev/http/crud#write-only)** (callers may set it, never read it) is neither asked for nor answered over HTTP, whatever `$select` says. A `$select` of nothing else answers the key and `__etag`.
+- **A field marked [`@db.writeOnly`](https://db.atscript.dev/http/crud#write-only)** (callers may set it, never read it) is neither asked for nor answered over HTTP, whatever `$select` says. A `$select` of nothing else answers the key and `__etag`, in a `$with` entry the key alone.
 - **A property the service sends but its `$metadata` does not declare** (an open type) is left out.
 
-It holds for related rows (`$with`), nested objects, value-help routes and the row an insert returns. The answer of an [operation](./operations#calling-them) that returns entities is cut the same way, and goes without the `@db.writeOnly` fields too. A request's `$select` names the fields to read or the ones to leave out (`-Phone`); both in one is refused with `400`. To hide a field per user, use the hooks of Moost DB ([`hasField`](https://db.atscript.dev/http/customization#hasfield), `transformProjection`): they run on reads, not on an operation's answer.
+It holds for related rows (`$with`), nested objects, value-help routes and the row an insert returns. The answer of an [operation](./operations#calling-them) that returns entities is cut the same way, and goes without the `@db.writeOnly` fields too. A request's `$select` names the fields to read or the ones to leave out (`-Phone`); both in one is refused with `400`. To hide a field from some users only, see [below](#hide-fields).
 
 ### What a `$select` returns {#select}
 
@@ -471,7 +471,68 @@ const items = await orderItems.query({
 
 A table call of your own server code (`space.getTable(X).findMany(…)`) adds nothing either: it returns the fields its `$select` names.
 
-A field the server hides (`@db.writeOnly`, `hasField`) is not added. The server adds the currency and `__etag` before `transformProjection` runs, so a hook that returns a list of its own names them itself.
+The server does not add a currency or `__etag` it hides (`@db.writeOnly`, `hasField`). It adds them before `transformProjection` runs, so a hook that returns a list of its own names them itself.
+
+### Hide a field from some users {#hide-fields}
+
+[`hasField`](https://db.atscript.dev/http/customization#hasfield) of Moost DB refuses a request that names a hidden field, in a filter, a sort or a `$select`. It does not cut the rows: a read without a `$select`, or with one that leaves other fields out, still returns the field. So pair it with [`transformProjection`](https://db.atscript.dev/http/customization#transformprojection) for the rows of the read, and with `validateControls` for the related rows of `$with`. In a [base class](#your-own-base-class), all your controllers get it:
+
+```ts
+import type { AtscriptDbReadable } from "@atscript/db";
+import type { TDbControlsType } from "@atscript/moost-db";
+import { ODataTableController } from "@atscript/moost-odata";
+import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
+import type { UniqueryControls, WithRelation } from "@uniqu/core";
+import { Inherit } from "moost";
+
+type Select = UniqueryControls["$select"];
+
+@Inherit()
+export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
+  // Refuse a request that names a hidden field: "CreditLimit", or "Customer.CreditLimit" in $with.
+  protected override hasField(path: string): boolean {
+    return super.hasField(path) && !hiddenFields().includes(path.split(".").at(-1)!);
+  }
+
+  // Leave the hidden fields out of the rows of the read.
+  protected override transformProjection(select?: Select): Select {
+    return this.withoutHidden(select, this.readable);
+  }
+
+  // Leave them out of the related rows.
+  protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
+    const error = super.validateControls(controls, type);
+    if (error) return error;
+    this.hideInRelations(controls.$with, this.readable);
+    return undefined;
+  }
+
+  /** The $select without the fields of the table that hasField hides. */
+  private withoutHidden(select: Select, table: AtscriptDbReadable, at = ""): Select {
+    // A list stays as it is: hasField refuses one that names a hidden field.
+    if (Array.isArray(select) && select.length > 0) return select;
+    const fields = table.fieldDescriptors.filter((field) => !field.ignored);
+    const hidden = fields.filter((field) => !this.hasField(at + field.path));
+    return { ...select, ...Object.fromEntries(hidden.map((field) => [field.path, 0])) } as Select;
+  }
+
+  /** Does so for every relation of $with, and for the relations inside it. */
+  private hideInRelations(relations: unknown, table: AtscriptDbReadable, at = ""): void {
+    for (const relation of (relations ?? []) as WithRelation[]) {
+      const target = table.relatedTable(relation.name) as AtscriptDbReadable | undefined;
+      if (!target) continue; // an unknown relation is refused after this hook
+      const path = `${at}${relation.name}.`;
+      relation.controls ??= {};
+      relation.controls.$select = this.withoutHidden(relation.controls.$select, target, path);
+      this.hideInRelations(relation.controls.$with, target, path);
+    }
+  }
+}
+```
+
+`hiddenFields()` is yours: the names of the fields the current user may not see, `["CreditLimit"]` for example. Name whole fields, not parts of an object. If your `validateControls` scopes the related rows too, do both in it.
+
+The key of the rows of the read is always returned; the key of a related row can be hidden. `/meta` still lists a hidden field, unless you [take it out there](https://db.atscript.dev/http/customization#applymetaoverlay). The hooks run on reads, not on the answer of an operation. A field no user may read needs none of this: mark it `@db.writeOnly`.
 
 ## What `/meta` says
 
