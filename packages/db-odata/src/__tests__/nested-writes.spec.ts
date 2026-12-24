@@ -154,14 +154,14 @@ describe.each(Object.entries(SHOPS))("the children a write carries, on OData %s"
         [parent.field]: "B",
         [parent.nav]: children,
       } as never);
-    const replace = (children: unknown) =>
+    const replace = (children?: unknown) =>
       parents.replaceOne({
         [parent.key]: 7,
         ...parent.row,
         [parent.field]: "B",
-        [parent.nav]: children,
+        ...(children === undefined ? {} : { [parent.nav]: children }),
       } as never);
-    return { patch, replace, writes, children: sets[child.set]!.rows };
+    return { patch, replace, writes };
   }
 
   const patched = [update, `${parent.set}(7)`, { [parent.field]: "B" }];
@@ -213,10 +213,17 @@ describe.each(Object.entries(SHOPS))("the children a write carries, on OData %s"
     expect(s.writes).toEqual([put, ["DELETE", `${child.set}(1)`], replaced(2), created]);
   });
 
+  it("leaves the children as they are on a replace without them", async () => {
+    const s = serve();
+    expect(await s.replace()).toMatchObject({ matchedCount: 1 });
+    expect(s.writes).toEqual([put]);
+  });
+
   it("refuses the child of another parent before anything is written", async () => {
     const entry = { [child.key]: 3, ...change };
     for (const run of [
       (s: ReturnType<typeof serve>) => s.patch({ $update: [entry] }),
+      (s: ReturnType<typeof serve>) => s.patch({ $remove: [{ [child.key]: 3 }] }),
       (s: ReturnType<typeof serve>) => s.patch({ $upsert: [entry] }),
       (s: ReturnType<typeof serve>) => s.patch({ $replace: [{ ...fresh, ...entry }] }),
       (s: ReturnType<typeof serve>) => s.replace([{ ...fresh, ...entry }]),
@@ -225,12 +232,6 @@ describe.each(Object.entries(SHOPS))("the children a write carries, on OData %s"
       expect(await rejection(() => run(s))).toMatchObject({ code: "CONFLICT" });
       expect(s.writes).toEqual([]);
     }
-  });
-
-  it("removes no child of another parent", async () => {
-    const s = serve();
-    await s.patch({ $remove: [{ [child.key]: 3 }] });
-    expect(s.writes).toEqual([patched]);
   });
 
   it("does not write a child that went to another parent meanwhile", async () => {
@@ -242,5 +243,82 @@ describe.each(Object.entries(SHOPS))("the children a write carries, on OData %s"
     const run = () => s.patch({ $update: [{ [child.key]: 1, ...change }] });
     expect(await rejection(run)).toMatchObject({ code: "CONFLICT" });
     expect(s.writes).toEqual([patched]);
+  });
+});
+
+describe("the children a write carries, the foreign key part of their key", () => {
+  /** Order 1 with the products 11 and 12, order 2 with 11. */
+  function serve() {
+    const rows = [
+      { OrderID: 1, ProductID: 11 },
+      { OrderID: 1, ProductID: 12 },
+      { OrderID: 2, ProductID: 11 },
+    ];
+    const writes: string[] = [];
+    const fetch = async (url: string, init: RequestInit): Promise<Response> => {
+      const [path, search = ""] = decodeURIComponent(url)
+        .slice(NORTHWIND.length + 1)
+        .split("?");
+      if (init.method !== "GET") {
+        writes.push(`${init.method} ${path}`);
+        return noContent();
+      }
+      if (path!.endsWith(")")) return v2One({ OrderID: 1 });
+      const filter = new URLSearchParams(search).get("$filter")!;
+      return v2(rows.filter((row) => meets(row, filter)));
+    };
+    const s = stack("northwind-v2.xml", NORTHWIND, [], {
+      fetch: fetch as never,
+      service: { csrf: false },
+    });
+    (s.types.Order!.metadata as Map<string, unknown>).set("db.depth.limit", 1);
+    s.table("Order_Detail");
+    const orders = s.table("Order");
+    const order = { OrderID: 1, ShipCity: "Oslo" };
+    const patch = (Order_Details: unknown) =>
+      orders.updateOne({ ...order, Order_Details } as never);
+    const replace = (Order_Details: unknown) =>
+      orders.replaceOne({ ...order, Order_Details } as never);
+    return { patch, replace, writes };
+  }
+  const detail = { UnitPrice: "1", Quantity: 3, Discount: 0 };
+
+  it("writes and removes the parent's own", async () => {
+    const s = serve();
+    await s.patch({
+      $update: [{ OrderID: 1, ProductID: 12, Quantity: 3 }],
+      $remove: [{ OrderID: 1, ProductID: 11 }],
+    });
+    expect(s.writes).toEqual([
+      "MERGE Orders(OrderID=1)",
+      "DELETE Order_Details(OrderID=1,ProductID=11)",
+      "MERGE Order_Details(OrderID=1,ProductID=12)",
+    ]);
+  });
+
+  it.each(["patch", "replace"] as const)(
+    "gives the entries of a list the parent's key and removes the others (%s)",
+    async (write) => {
+      const s = serve();
+      const list = [{ ProductID: 12, ...detail }];
+      await s[write](write === "patch" ? { $replace: list } : list);
+      expect(s.writes).toEqual([
+        `${write === "patch" ? "MERGE" : "PUT"} Orders(OrderID=1)`,
+        "DELETE Order_Details(OrderID=1,ProductID=11)",
+        "PUT Order_Details(OrderID=1,ProductID=12)",
+      ]);
+    },
+  );
+
+  it.each([
+    ["stored", 11],
+    ["not stored", 12],
+  ])("refuses a key of another parent before anything is written: %s", async (_case, ProductID) => {
+    const s = serve();
+    for (const op of ["$update", "$remove"]) {
+      const run = () => s.patch({ [op]: [{ OrderID: 2, ProductID }] });
+      expect(await rejection(run)).toMatchObject({ code: "CONFLICT" });
+    }
+    expect(s.writes).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { answered, roastery } from "../../../odata/src/__tests__/selections";
-import { propsOf } from "../../../odata/src/__tests__/view-type";
+import { propsOf, viewOf } from "../../../odata/src/__tests__/view-type";
 import { ODataReadableController } from "../index";
 import {
   json,
@@ -255,6 +255,39 @@ describe("a $select that leaves nothing it may read", () => {
     expect(service.net.paths()).toEqual([]);
   });
 
+  it("of host fields only answers the key and them, and is refused without a key", async () => {
+    // The caller may see the host field, not the fields of the service.
+    class Rows extends ODataReadableController<any> {
+      protected override hasField(path: string): boolean {
+        return path === "mark" || (path === "ShipperID" && super.hasField(path));
+      }
+      protected computeHost(rows: Record<string, unknown>[]) {
+        for (const row of rows) row.mark = 1;
+      }
+    }
+    Inherit()(Rows);
+    const service = served("northwind-v4.xml", HOST, route);
+    const rowsOf = (id: string, fields?: string[]) => {
+      const view = viewOf(service.types.Shipper!, id, { hosts: { mark: [] }, fields });
+      const { metadata } = propsOf(view).get("mark")!;
+      (metadata as Map<string, unknown>).set("db.compute.host", true);
+      return service.space.getView(view as never);
+    };
+    const server = await serve((app) =>
+      app.registerControllers(
+        readableController(rowsOf("Keyed"), "keyed", Rows),
+        readableController(rowsOf("Keyless", ["CompanyName"]), "keyless", Rows),
+      ),
+    );
+    expect((await server.get("/keyed/query?$select=mark")).body).toEqual([
+      { ShipperID: 1, mark: 1 },
+    ]);
+    service.net.calls.length = 0;
+    const { status, body } = await server.get("/keyless/query?$select=mark");
+    expect([status, body.errors[0].message]).toEqual([400, "it excludes every field"]);
+    expect(service.net.paths()).toEqual([]);
+  });
+
   it("is refused when it mixes included and excluded fields, at every level", async () => {
     const { server, service } = await shippers();
     for (const path of [
@@ -269,6 +302,17 @@ describe("a $select that leaves nothing it may read", () => {
     }
     expect(service.net.paths()).toEqual([]);
   });
+});
+
+// The service does not say which fields its free-text search reads.
+it("a set with a sealed field is not searchable, and /meta says so", async () => {
+  const { server, service } = await shippers();
+  expect((await server.get("/s/meta")).body).toMatchObject({
+    searchable: false,
+    searchIndexes: [],
+  });
+  expect((await server.get("/s/query?$search=x")).status).toBe(400);
+  expect(service.net.paths()).toEqual([]);
 });
 
 // WHY: a number excluded after a list was taken for an index of it, so a short URL made an array
