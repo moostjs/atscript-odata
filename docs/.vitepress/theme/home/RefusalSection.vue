@@ -23,7 +23,7 @@ const REFUSED = [
   <section>
     <div class="inner">
       <SectionHead
-        title="It never guesses."
+        title="Clear about its limits."
         line="What OData cannot say is refused, with the reason, before it is sent."
         more="/guide/limitations"
         about="the limits"

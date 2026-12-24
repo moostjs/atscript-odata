@@ -5,7 +5,7 @@ const PATHS = [
   {
     art: "browser",
     name: "Browser app",
-    pros: ["Each user's own login", "No server of your own", "In your SAP system, too"],
+    pros: ["Each user's own login", "No server code of your own", "In your SAP system, too"],
     also: "Deploy as a BSP app",
     href: "/guide/deploy-bsp",
   },

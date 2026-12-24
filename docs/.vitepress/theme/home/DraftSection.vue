@@ -36,7 +36,10 @@ const STEPS = [
           </li>
         </ol>
       </div>
-      <p class="note">Tested on SAP's Fiori mock server, not yet on a live system.</p>
+      <p class="note">
+        Tested on SAP CAP and on SAP's Fiori® mock server; not yet on a live SAP RAP or SAP Gateway
+        system.
+      </p>
     </div>
   </section>
 </template>
