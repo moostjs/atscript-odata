@@ -85,7 +85,7 @@ Both hosts alike (engine callers: `completePatch(patch, type)` of `@atscript/oda
 | collection                                                          | whole (plain array or `$replace`); `null` → `[]`; `@db.writeOnly` members inside its items are lost if not sent, and HTTP reads of a Moost server leave the whole collection out |
 | `@db.ignore` field, flat or nested                                  | dropped without an error, also from insert, replace and `preflight`'s payload; nothing else in the patch → no write sent                                                         |
 
-**Replace (`PUT`)** resets everything it leaves out, write-only fields too: send them or use an update. Moost server, a role (`allowedFields`) or a controller (`keptOnReplace`) lets the caller write only some fields → `PUT` is refused `400` `NOT_SUPPORTED` before any request; use `PATCH`.
+**Replace (`PUT`)** resets everything it leaves out, write-only fields too: send them or use an update. Moost server, a role (`allowedFields`) or a controller (`keptOnReplace`) lets the caller write only some fields → `PUT` is refused `400` `NOT_SUPPORTED` before any request; use `PATCH`. A service can refuse every `PUT` with `405` without declaring it (`/meta` still lists `replace`) → `400` `NOT_SUPPORTED` on both hosts; use `PATCH`.
 
 ## Preflight
 

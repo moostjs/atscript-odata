@@ -401,7 +401,8 @@ codes):
   with the service's code when it has one no detail repeats; a detail without
   a target is listed at the path `""`; a pseudo target like `/#TRANSIENT#` counts as none. The server
   answers by the same rule, on v2 and v4;
-- a `501` of the service (not implemented) is a `ClientError` 400 `NOT_SUPPORTED` with its message;
+- a `405` (a method the service does not allow, a `PUT` for example) or `501` (not implemented) of the
+  service is a `ClientError` 400 `NOT_SUPPORTED` with its message;
 - any other `5xx` of the service is a `ClientError` 502 `STORE_FAILED` (`504`: 504 `STORE_TIMEOUT`), a
   `429` one 429 `STORE_THROTTLED` with the service's `Retry-After` as `params.retryAfter` on the
   entry: moost-db's answers, with a generic message;

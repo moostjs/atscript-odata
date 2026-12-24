@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A request whose method the service does not allow (`405`), for example a full replace (`PUT`) on a service that takes only `PATCH`, is `400` `NOT_SUPPORTED` with the service's message on both hosts, as a `501` is. A Moost server answered `502` `STORE_FAILED` ("The data service failed to answer the request"), as if the service were down. **What changes in the browser client:** the `ClientError` had `status` 405. If your code checks for that, check for `status === 400` and `body.code === "NOT_SUPPORTED"`; the service's error, with its own status, is the `cause`.
+- Both hosts: a `405` or `501` without a message of the service itself (an empty body, a page or text of the web server) names the refused method: "The service does not allow PUT on this resource (HTTP 405)". Before, the caller read "HTTP 405" or the web server's text, which stays in the `body` of the `ODataError`.
+
 ## 0.0.26 (2026-12-24)
 
 Nested writes of a Moost server reach the children a parent already has. If your server hides fields, read the security section first. Built and tested on Atscript 0.2.54, Atscript DB 0.1.244, Atscript UI 0.1.242, uniqu 0.6.1, Moost 0.7.27 and Wooks 0.8.17.
