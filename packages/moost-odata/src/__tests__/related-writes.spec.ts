@@ -121,6 +121,21 @@ describe("the related rows of a write request", () => {
     expect(answer.sent).toContain("PATCH Coffees(ID=5)");
   });
 
+  it.each<[string, string, unknown, string[]]>([
+    ["$update", "PATCH", { $update: [{ ID: 1, quantityKg: 2 }] }, ["PATCH OrderItems(ID=1)"]],
+    ["$remove", "PATCH", { $remove: [{ ID: 1 }] }, ["DELETE OrderItems(ID=1)"]],
+    ["a replace", "PUT", [{ ID: 1, coffee_ID: 5, quantityKg: 2 }], ["PUT OrderItems(ID=1)"]],
+  ])("are written one by one, after their parent: %s", async (_op, method, items, writes) => {
+    const { send } = await orders({ Order: 1 });
+    const order = { ID: 7, country_code: "DE", cafe_ID: 1, deliveryDate: "2026-01-01" };
+    const answer = await send(method, "/orders", { ...order, items });
+    expect([answer.status, answer.body]).toEqual([200, { matchedCount: 1, modifiedCount: 1 }]);
+    expect(answer.sent.filter((line) => !/^(GET|HEAD)/.test(line))).toEqual([
+      `${method} Orders(ID=7)`,
+      ...writes,
+    ]);
+  });
+
   it("are linked by their foreign key", async () => {
     const { send } = await orders();
     const answer = await send("PATCH", "/items", { ID: 1, coffee_ID: 6 });

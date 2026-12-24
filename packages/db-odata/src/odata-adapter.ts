@@ -27,10 +27,8 @@ import {
   describeEntitySet,
   dialectFor,
   describeField,
-  isNotFoundError,
   isODataQueryError,
   pageRead,
-  retryWhileChanged,
   rowsFailure,
   runOperation,
   sendEach,
@@ -80,6 +78,12 @@ export const ODATA_SEARCH_INDEX = "DEFAULT";
 const STORE_DEFAULT_FNS: ReadonlySet<TDbDefaultFn> = new Set<TDbDefaultFn>(["store"]);
 
 type Row = Record<string, unknown>;
+
+/** The entity a write by key is for, and the filter it has to match, when that asks for more. */
+interface WriteTarget {
+  key: Row;
+  condition?: FilterExpr;
+}
 
 /** What the table layer reads a primary-key or foreign-key field with. */
 const KEY_FILTER_OPS: readonly ComparisonOp[] = ["$eq", "$in"];
@@ -132,8 +136,9 @@ export interface ODataAdapterOptions {
  * `@atscript/odata` engine. One instance serves one table; its entity set is the table's name
  * (`@db.table`, which the generator writes as the entity set's name).
  *
- * Writes go one entity at a time, by key: create, partial update, replace and delete. Writes by a
- * filter and field operators throw {@link ODataNotSupportedError} before any request. On an entity
+ * Writes go one entity at a time, by key: create, partial update, replace and delete. A filter
+ * that names the key may carry further conditions, which the entity has to meet. Writes by any
+ * other filter and field operators throw {@link ODataNotSupportedError} before any request. On an entity
  * set with optimistic concurrency the table has a version token (the entity's ETag): an update or
  * replace that carries it (`$cas`) is sent with it as `If-Match`, and a change made since the
  * caller's read matches nothing, which moost-db answers as its version mismatch. One that does
@@ -696,9 +701,8 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   /**
-   * Replaces the entity (`PUT`) addressed by `filter`, which has to be an equality on every key
-   * property. Properties the service maintains are not sent. An entity the service does not
-   * have matches nothing.
+   * Replaces the entity (`PUT`) addressed by `filter` ({@link changeOne}). Properties the service
+   * maintains are not sent.
    */
   replaceOne(
     filter: FilterExpr,
@@ -706,19 +710,19 @@ export class ODataAdapter extends BaseDbAdapter {
     expectedVersion?: TDbVersion,
   ): Promise<TDbUpdateResult> {
     return this.write("replaceOne", "update", async (init, operation) => {
-      const key = this.keyFor(operation, filter);
-      return this.change(operation, key, init, expectedVersion, (etag) =>
-        this.service.replace(this.entitySet.name, key, data, { ...init, etag }),
+      const target = this.targetOf(operation, filter);
+      const etag = this.expectedEtag(operation, expectedVersion);
+      return this.changeOne(target, init, etag, (at) =>
+        this.service.replace(this.entitySet.name, target.key, data, at),
       );
     });
   }
 
   /**
-   * Partially updates the entity (`MERGE` on v2, `PATCH` on v4) addressed by `filter`, which has
-   * to be an equality on every key property. A complex value in `data` replaces the stored one
-   * (the optional members it leaves out are sent as `null`, a
-   * `@db.writeOnly` one keeps its value: `completePatch`); a dot path is merged into it. Field operators
-   * (`$inc`, `$mul`) are refused. An entity the service does not have matches nothing.
+   * Partially updates the entity (`MERGE` on v2, `PATCH` on v4) addressed by `filter`
+   * ({@link changeOne}). A complex value in `data` replaces the stored one (the optional members it
+   * leaves out are sent as `null`, a `@db.writeOnly` one keeps its value: `completePatch`); a dot
+   * path is merged into it. Field operators (`$inc`, `$mul`) are refused.
    */
   // oxlint-disable-next-line max-params
   updateOne(
@@ -738,30 +742,33 @@ export class ODataAdapter extends BaseDbAdapter {
           { path: opPath, code: "UNSUPPORTED_FIELD_OPERATOR" },
         );
       }
-      const key = this.keyFor(operation, filter);
+      const target = this.targetOf(operation, filter);
+      const etag = this.expectedEtag(operation, expectedVersion);
       const patch = completePatch(data, this._table.type);
-      return this.change(operation, key, init, expectedVersion, (etag) =>
-        this.service.update(this.entitySet.name, key, patch, { ...init, etag }),
+      return this.changeOne(target, init, etag, (at) =>
+        this.service.update(this.entitySet.name, target.key, patch, at),
       );
     });
   }
 
-  /**
-   * Deletes the entity addressed by `filter`: an equality on every key property. An entity the
-   * service does not have is not deleted (`deletedCount: 0`). Last-write-wins, as an update
-   * without a version token: the current ETag is read right before the delete, again when the
-   * entity changed in between (`retryWhileChanged`). Further conditions beside the key (the row
-   * scope moost-db adds) have to hold for the entity: see {@link removeMatching}.
-   */
+  /** Deletes the entity addressed by `filter` ({@link changeOne}). */
   deleteOne(filter: FilterExpr): Promise<TDbDeleteResult> {
-    return this.write("deleteOne", "delete", async (init, operation) => {
-      const addressed = addressedBy(filter, this.entitySet.key);
-      if (!addressed) throw this.notByKey(operation);
-      const { key, exact } = addressed;
-      const deleted = exact
-        ? await this.removeByKey(key, init)
-        : await this.removeMatching(filter, key, init);
-      return { deletedCount: deleted ? 1 : 0 };
+    return this.write("deleteOne", "delete", (init, operation) =>
+      this.removeEach(operation, [filter], init),
+    );
+  }
+
+  /**
+   * Deletes the entities a filter names one by one: a filter {@link deleteOne} takes, or an `$or`
+   * of them (how the table layer deletes the children of a nested write). One request after the
+   * other, without rollback: the first failure ends it. Any other filter is refused before the
+   * first request: an OData service does not delete by filter.
+   */
+  deleteMany(filter: FilterExpr): Promise<TDbDeleteResult> {
+    return this.write("deleteMany", "delete", (init, operation) => {
+      const { $or: named, ...rest } = filter as { $or?: FilterExpr[] };
+      const list = Array.isArray(named) && Object.keys(rest).length === 0;
+      return this.removeEach(operation, list ? named : [filter], init);
     });
   }
 
@@ -771,10 +778,6 @@ export class ODataAdapter extends BaseDbAdapter {
 
   replaceMany(): Promise<TDbUpdateResult> {
     return this.refuseByFilter("replaceMany");
-  }
-
-  deleteMany(): Promise<TDbDeleteResult> {
-    return this.refuseByFilter("deleteMany");
   }
 
   /** The service owns its schema: there is nothing to create. */
@@ -818,20 +821,32 @@ export class ODataAdapter extends BaseDbAdapter {
     }
   }
 
-  /** The key of a write by key; any other filter is refused (there is no write by query). */
-  private keyFor(operation: string, filter: FilterExpr): Record<string, unknown> {
-    const key = keyOf(filter, this.entitySet.key);
-    if (key) return key;
-    throw this.notByKey(operation);
+  /** The entity a write by key addresses; a filter that names none is refused. */
+  private targetOf(operation: string, filter: FilterExpr): WriteTarget {
+    const { name, key: names } = this.entitySet;
+    const addressed = addressedBy(filter, names);
+    if (!addressed) {
+      throw new ODataNotSupportedError(
+        operation,
+        name,
+        `${operation} needs a filter with an equality on every key property of ` +
+          `"${name}" (${names.join(", ")}): an OData service writes one entity by its key`,
+      );
+    }
+    const { key, exact } = addressed;
+    return exact ? { key } : { key, condition: this.odataFilter(filter) };
   }
 
-  private notByKey(operation: string): ODataNotSupportedError {
-    const { name, key: names } = this.entitySet;
-    return new ODataNotSupportedError(
+  /** The caller's version token (`$cas`), the ETag to send; a version number is refused. */
+  private expectedEtag(operation: string, expected?: TDbVersion): string | undefined {
+    if (expected === undefined || typeof expected === "string") return expected;
+    throw new ODataNotSupportedError(
       operation,
-      name,
-      `${operation} needs a filter that is exactly an equality on every key property of ` +
-        `"${name}" (${names.join(", ")}): an OData service writes one entity by its key`,
+      this.entitySet.name,
+      "A version number ($cas) cannot be checked by an OData service, which compares ETags: " +
+        "send the entity's version token",
+      undefined,
+      { path: "$cas", code: "CAS_NOT_SUPPORTED" },
     );
   }
 
@@ -879,102 +894,70 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   /**
-   * How a write by key reads the entity (`changeByKey` of `@atscript/odata`): its ETag, when the
-   * entity set declares optimistic concurrency (with or without naming the properties), read
-   * right before a write without the caller's token to be sent as `If-Match`; when the entity
-   * answers without one, `*` is sent (the set wants an If-Match). After a write with nothing to
-   * send, its existence is read
-   * by the key alone.
+   * The one way an entity is updated, replaced or deleted (`changeByKey` of `@atscript/odata`).
+   * The filter of the write names the whole key and may carry further conditions (the row scope
+   * moost-db adds, the foreign key of a nested write's child): an entity that does not meet
+   * them is not written and counts as not matched, as one the service does not have.
    *
-   * The pre-read only satisfies the service's If-Match requirement (it would answer `428`
-   * otherwise). It is not optimistic concurrency: the ETag is read by the adapter, not carried
-   * from the caller's own read, so the write is last-write-wins and overwrites whatever changed
-   * since the caller read the entity. A change in the moment between this read and the write (a
-   * `412`) has the ETag read again and the write sent again (three attempts); conflict detection
-   * is the caller's version token (`$cas`, see {@link change}).
+   * - Without the caller's version token the write is last-write-wins. On a set that declares
+   *   optimistic concurrency the entity's ETag is read right before the write, only because the
+   *   service wants an `If-Match` (it would answer `428`), `*` when it has none. Changed in the
+   *   moment between (a `412`), it is read and written again (three attempts, then
+   *   `SERIALIZATION_FAILURE`).
+   * - With it (`expected`, from `$cas`), it is the `If-Match`: a `412` (the entity changed) and a
+   *   `404` match nothing, which moost-db answers as its version mismatch (409, the current token)
+   *   or a missing row.
+   * - Conditions beside the key are checked by a read with the filter before the write, which then
+   *   carries the ETag of that read, or `expected`. An entity without an ETag is written right
+   *   after the read, which leaves that moment open. A filter that is the key alone reads nothing
+   *   more.
    */
-  private byKey(key: Record<string, unknown>, init: ODataSendInit) {
+  // oxlint-disable-next-line max-params
+  private async changeOne(
+    { key, condition }: WriteTarget,
+    init: ODataSendInit,
+    expected: string | undefined,
+    send: (at: ODataSendInit & { etag?: string }) => Promise<unknown>,
+  ): Promise<TDbUpdateResult> {
     const { name: entitySet, key: select, optimisticConcurrency } = this.entitySet;
-    return {
+    const readEtag = optimisticConcurrency !== undefined;
+    const { matched, modified } = await changeByKey((etag) => send({ ...init, etag }), {
+      // Whole, as every read for an ETag: a service may compute it from any property.
       read: async () => {
+        if (condition) {
+          const { rows, etags } = await this.service.read(
+            { entitySet, filter: condition, top: 1 },
+            init,
+          );
+          if (rows.length === 0) return undefined;
+          const etag = etags?.[0];
+          if (etag !== undefined || !readEtag) return { etag };
+        }
         const found = await this.service.readOne({ entitySet, key }, init);
         return found ? { etag: found.etag } : undefined;
       },
-      readEtag: optimisticConcurrency !== undefined,
+      readEtag,
+      conditional: condition !== undefined,
       exists: async () => !!(await this.service.readOne({ entitySet, key, select }, init)),
-    };
-  }
-
-  /**
-   * An update or replace by key (`changeByKey` of `@atscript/odata`). With `expected` (the
-   * caller's version token, from `$cas`) it is sent as `If-Match` and nothing is read first: a
-   * `412` (the entity changed) and a `404` match nothing, which moost-db answers as its version
-   * mismatch (409, the current token) or a missing row. Without it, the ETag the set needs is
-   * read right before the write (last-write-wins), and read again when the entity changed in
-   * between (three attempts, then `SERIALIZATION_FAILURE`).
-   */
-  // oxlint-disable-next-line max-params
-  private async change(
-    operation: string,
-    key: Record<string, unknown>,
-    init: ODataSendInit,
-    expected: TDbVersion | undefined,
-    send: (etag: string | undefined) => Promise<ODataWriteResult>,
-  ): Promise<TDbUpdateResult> {
-    if (expected !== undefined && typeof expected !== "string") {
-      throw new ODataNotSupportedError(
-        operation,
-        this.entitySet.name,
-        "A version number ($cas) cannot be checked by an OData service, which compares ETags: " +
-          "send the entity's version token",
-        undefined,
-        { path: "$cas", code: "CAS_NOT_SUPPORTED" },
-      );
-    }
-    const { matched, modified } = await changeByKey(send, {
-      ...this.byKey(key, init),
       ...(expected === undefined ? {} : { etag: expected }),
     });
     return { matchedCount: matched ? 1 : 0, modifiedCount: modified ? 1 : 0 };
   }
 
-  /** Deletes an entity by its key; whether it was there. */
-  private async removeByKey(key: Record<string, unknown>, init: ODataSendInit): Promise<boolean> {
-    const { matched } = await changeByKey(
-      (etag) => this.service.remove(this.entitySet.name, key, { ...init, etag }),
-      this.byKey(key, init),
-    );
-    return matched;
-  }
-
-  /**
-   * Deletes the entity of `key` while it matches `filter` (the key and further conditions);
-   * whether it did. The entity is read by the filter and deleted with the ETag of that read, so it
-   * cannot stop matching in between: a change has both done again (`retryWhileChanged`). An
-   * entity that comes without an ETag is deleted by its key right after the read, which leaves
-   * that moment open.
-   */
-  private async removeMatching(
-    filter: FilterExpr,
-    key: Record<string, unknown>,
+  /** Deletes the entity each filter addresses, one after the other; all are checked first. */
+  private async removeEach(
+    operation: string,
+    filters: FilterExpr[],
     init: ODataSendInit,
-  ): Promise<boolean> {
-    const { name: entitySet } = this.entitySet;
-    // Whole, as every read for an ETag: a service may compute it from any property.
-    const read: ReadSpec = { entitySet, filter: this.odataFilter(filter), top: 1 };
-    return retryWhileChanged(async () => {
-      const { rows, etags } = await this.service.read(read, init);
-      if (rows.length === 0) return false;
-      const etag = etags?.[0];
-      if (etag === undefined) return this.removeByKey(key, init);
-      try {
-        await this.service.remove(entitySet, key, { ...init, etag });
-        return true;
-      } catch (error) {
-        if (isNotFoundError(error)) return false;
-        throw error;
-      }
-    });
+  ): Promise<TDbDeleteResult> {
+    let deletedCount = 0;
+    for (const target of filters.map((filter) => this.targetOf(operation, filter))) {
+      const { matchedCount } = await this.changeOne(target, init, undefined, (at) =>
+        this.service.remove(this.entitySet.name, target.key, at),
+      );
+      deletedCount += matchedCount;
+    }
+    return { deletedCount };
   }
 
   /** Runs an operation with the call options of the current request, and maps what it throws. */

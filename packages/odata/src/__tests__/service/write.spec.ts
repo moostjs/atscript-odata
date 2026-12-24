@@ -730,3 +730,33 @@ describe("a service that creates what an update or replace does not find", () =>
     }
   });
 });
+
+describe("changeByKey of an entity that has to meet conditions", () => {
+  /** A write whose condition read answers `read`; what the write was called with. */
+  async function change(read: { etag?: string } | undefined, options: object = {}) {
+    const sent: unknown[] = [];
+    const result = await changeByKey(
+      (etag) => {
+        sent.push(etag);
+        return Promise.resolve({});
+      },
+      { read: () => Promise.resolve(read), conditional: true, ...options },
+    );
+    return { sent, matched: result.matched };
+  }
+
+  it("reads first and writes with that ETag, or without one where the set has none", async () => {
+    expect(await change({ etag: "1" })).toEqual({ sent: ["1"], matched: true });
+    expect(await change({})).toEqual({ sent: [undefined], matched: true });
+    expect(await change({}, { readEtag: true })).toEqual({ sent: ["*"], matched: true });
+  });
+
+  it("writes with the caller's token after the read", async () => {
+    expect(await change({ etag: "2" }, { etag: "1" })).toEqual({ sent: ["1"], matched: true });
+  });
+
+  it("writes nothing when the read finds none, with a token or without", async () => {
+    expect(await change(undefined)).toEqual({ sent: [], matched: false });
+    expect(await change(undefined, { etag: "1" })).toEqual({ sent: [], matched: false });
+  });
+});

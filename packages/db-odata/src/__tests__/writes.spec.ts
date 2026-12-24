@@ -18,6 +18,7 @@ import {
   stack,
   text,
   v2,
+  roasteryModel,
   v4,
   v2Error,
   v2One,
@@ -98,9 +99,9 @@ const viewParameters = (what: string): string =>
 const byFilter = (operation: string): string =>
   `${operation} writes the rows a filter matches; the OData adapter writes one entity of "Shippers" at a time, by its key`;
 
-const notByKey = (operation: string): string =>
-  `${operation} needs a filter that is exactly an equality on every key property of ` +
-  '"Order_Details" (OrderID, ProductID): an OData service writes one entity by its key';
+const notByKey = (operation: string, set = '"Order_Details" (OrderID, ProductID)'): string =>
+  `${operation} needs a filter with an equality on every key property of ` +
+  `${set}: an OData service writes one entity by its key`;
 
 describe("creating an entity", () => {
   it("posts the row on v2 and answers with the key the service generated", async () => {
@@ -901,6 +902,160 @@ describe("deleting an entity", () => {
   });
 });
 
+describe("a filter with conditions beside the key", () => {
+  type Write = "update" | "replace" | "delete";
+  type Adapter = ReturnType<ReturnType<Stack["table"]>["getAdapter"]>;
+
+  /** Whether the entity matched, through the adapter method of each write. */
+  const RUN: Record<Write, (a: Adapter, filter: object, row: object, at?: string) => unknown> = {
+    update: async (a, filter, row, at) =>
+      (await a.updateOne(filter, { ...row }, undefined, at)).matchedCount,
+    replace: async (a, filter, row, at) =>
+      (await a.replaceOne(filter, { ...row }, at)).matchedCount,
+    delete: async (a, filter) => (await a.deleteOne(filter)).deletedCount,
+  };
+  const SERVICES = {
+    v2: {
+      set: "Suppliers",
+      type: "Supplier",
+      update: "MERGE",
+      condition: { Name: "A" },
+      asked: "Name eq 'A'",
+      data: { Name: "B" },
+      open: (script: Reply[]) => writes("odata-v2.xml", DEMO_V2, script),
+      page: (etag?: string) => v2([{ __metadata: etag ? { etag } : {}, ID: 1, Name: "A" }]),
+      none: () => v2([]),
+      one: (etag?: string) => v2One({ __metadata: etag ? { etag } : {}, ID: 1, Name: "A" }),
+    },
+    v4: {
+      set: "OrderItems",
+      type: "OrderItem",
+      update: "PATCH",
+      condition: { order_ID: 7 },
+      asked: "order_ID eq 7",
+      data: { quantityKg: 2 },
+      open: (script: Reply[]) => writes(roasteryModel(), `${HOST}/roastery`, script),
+      page: (etag?: string) => v4([{ ...(etag && { "@odata.etag": etag }), ID: 1 }]),
+      none: () => v4([]),
+      one: (etag?: string) => json({ ...(etag && { "@odata.etag": etag }), ID: 1 }),
+    },
+  };
+  const cases = (["v2", "v4"] as const).flatMap((version) =>
+    (["update", "replace", "delete"] as const).map((write) => [write, version] as const),
+  );
+
+  describe.each(cases)("%s on OData %s", (write, version) => {
+    const { set, type, update, condition, asked, data, open, page, none, one } = SERVICES[version];
+    const method = { update, replace: "PUT", delete: "DELETE" }[write];
+    const run = (s: Stack, at?: string) =>
+      RUN[write](s.table(type).getAdapter(), { ID: 1, ...condition }, data, at);
+    const lines = (s: Stack) => sent(s).map(([verb, url, etag]) => [verb, url.split("&")[0], etag]);
+    const read = ["GET", `${set}?$top=1`, undefined];
+    const change = (etag?: string) => [method, `${set}(ID=1)`, etag];
+    const gone = () => v2Error(404, "", "Not found");
+    const changed = () => v2Error(412, "", "Precondition failed");
+
+    it("writes the entity that meets them, with the ETag it was read with", async () => {
+      const s = open([page('W/"1"'), noContent()]);
+      expect(await run(s)).toBe(1);
+      expect(lines(s)).toEqual([read, change('W/"1"')]);
+      expect(s.net.urls()[0]).toContain(`(ID eq 1 and ${asked})`);
+    });
+
+    it("writes nothing when none does, or the entity is not there", async () => {
+      const s = open([none()]);
+      expect(await run(s)).toBe(0);
+      expect(lines(s)).toEqual([read]);
+    });
+
+    it("matches nothing when the entity goes after the read, and asks again when it changed", async () => {
+      const s = open([page('W/"1"'), gone(), page('W/"1"'), changed(), none()]);
+      expect([await run(s), await run(s)]).toEqual([0, 0]);
+      expect(lines(s)).toEqual([read, change('W/"1"'), read, change('W/"1"'), read]);
+    });
+
+    it("reads the ETag by the key where the list comes without one", async () => {
+      const s = open([page(), one('W/"1"'), noContent()]);
+      expect(await run(s)).toBe(1);
+      expect(lines(s)).toEqual([read, ["GET", `${set}(ID=1)`, undefined], change('W/"1"')]);
+    });
+
+    if (write === "delete") return;
+
+    it("sends the caller's version token, not the one just read: a stale one matches nothing, once", async () => {
+      const s = open([page('W/"2"'), changed(), page('W/"2"'), noContent()]);
+      expect([await run(s, 'W/"1"'), await run(s, 'W/"2"')]).toEqual([0, 1]);
+      expect(lines(s)).toEqual([read, change('W/"1"'), read, change('W/"2"')]);
+    });
+
+    it("sends nothing with the caller's version token when the entity does not meet them", async () => {
+      const s = open([none()]);
+      expect(await run(s, 'W/"1"')).toBe(0);
+      expect(lines(s)).toEqual([read]);
+    });
+  });
+
+  it("is sent without an If-Match on a set without ETags", async () => {
+    const row = () => v2([{ ShipperID: 1, CompanyName: "Speedy", Phone: "1" }]);
+    const s = writes("northwind-v2.xml", NORTHWIND, [row(), noContent(), row(), noContent()]);
+    const adapter = s.table("Shipper").getAdapter();
+    const filter = { $and: [{ ShipperID: 1 }, { Phone: "1" }] };
+    await adapter.updateOne(filter, { Phone: "2" });
+    await adapter.replaceOne(filter, { CompanyName: "Speedy", Phone: "2" });
+    expect(sent(s).map(([method, , etag]) => [method, etag])).toEqual([
+      ["GET", undefined],
+      ["MERGE", undefined],
+      ["GET", undefined],
+      ["PUT", undefined],
+    ]);
+  });
+
+  it("answers a patch with nothing to send by the read alone", async () => {
+    const s = writes("northwind-v2.xml", NORTHWIND, [v2([{ ShipperID: 1 }]), v2([])]);
+    const adapter = s.table("Shipper").getAdapter();
+    const run = () => adapter.updateOne({ ShipperID: 1, Phone: "1" }, { ShipperID: 4 });
+    expect(await run()).toEqual({ matchedCount: 1, modifiedCount: 0 });
+    expect(await run()).toEqual({ matchedCount: 0, modifiedCount: 0 });
+  });
+});
+
+describe("deleting the entities a filter names", () => {
+  const s = (script: Reply[]) => writes("northwind-v2.xml", NORTHWIND, script);
+
+  it("deletes one after the other and counts those that were there", async () => {
+    const service = s([noContent(), v2Error(404, "", "Not found"), noContent()]);
+    const $or = [{ ShipperID: 1 }, { ShipperID: 2 }, { $and: [{ ShipperID: 3 }] }];
+    expect(await service.table("Shipper").deleteMany({ $or } as never)).toEqual({
+      deletedCount: 2,
+    });
+    expect(sent(service).map(([method, url]) => `${method} ${url}`)).toEqual([
+      "DELETE Shippers(ShipperID=1)",
+      "DELETE Shippers(ShipperID=2)",
+      "DELETE Shippers(ShipperID=3)",
+    ]);
+  });
+
+  it("ends at the first failure: what was deleted before it stays deleted", async () => {
+    const service = s([noContent(), v2Error(409, "", "In use")]);
+    const $or = [{ ShipperID: 1 }, { ShipperID: 2 }, { ShipperID: 3 }];
+    const run = () => service.table("Shipper").deleteMany({ $or } as never);
+    expect(await rejection(run)).toMatchObject({ code: "CONFLICT" });
+    expect(service.net.calls).toHaveLength(2);
+  });
+
+  it.each<[string, object]>([
+    ["one branch without the key", { $or: [{ ShipperID: 1 }, { Phone: "1" }] }],
+    ["a condition beside the $or", { $or: [{ ShipperID: 1 }, { ShipperID: 2 }], Phone: "1" }],
+    ["a list of keys", { ShipperID: { $in: [1, 2] } }],
+    ["no condition", {}],
+  ])("refuses any other filter before the first request: %s", async (_case, filter) => {
+    const service = s([]);
+    const refused = await rejection(() => service.table("Shipper").getAdapter().deleteMany(filter));
+    expect(refused).toMatchObject({ code: "NOT_SUPPORTED", operation: "deleteMany" });
+    expect(service.net.calls).toHaveLength(0);
+  });
+});
+
 // Until the version-token contract exists upstream, a caller's ETag cannot travel through the
 // table layer: the adapter reads the current one right before the write. That satisfies the
 // service's If-Match requirement; the write itself is last-write-wins.
@@ -1486,12 +1641,12 @@ describe("what the service model does not allow", () => {
       ),
     ).toMatchObject(refusal("replaceMany", byFilter("replaceMany")));
     expect(await rejection(() => shippers.deleteMany({ CompanyName: "A" } as never))).toMatchObject(
-      refusal("deleteMany", byFilter("deleteMany")),
+      refusal("deleteMany", notByKey("deleteMany", '"Shippers" (ShipperID)')),
     );
     expect(s.net.calls).toHaveLength(0);
   });
 
-  it("refuses a write whose filter is not exactly the key, and a version to compare", async () => {
+  it("refuses a write whose filter does not name the whole key, and a version to compare", async () => {
     const s = writes("northwind-v2.xml", NORTHWIND, []);
     const adapter = s.table("Order_Detail").getAdapter();
 

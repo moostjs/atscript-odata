@@ -142,6 +142,11 @@ export interface ODataKeyedChange {
  *   write matches nothing, although the entity is there now. An `If-Match: *` would keep a service
  *   from creating it, but not every service takes one on a set without ETags (WCF Data Services
  *   answer it `400`).
+ * - `conditional`: the entity has to meet conditions beside its key, which `read` checks: one that
+ *   does not meet them is not there for it. It runs before the write in either case. Without a
+ *   token the write carries the ETag of that read, so the entity cannot stop meeting them in
+ *   between; one without an ETag is written right after the read. With a token the write
+ *   carries the token, so an entity that changed still matches nothing by its `412`.
  *
  * Any other failure is thrown.
  *
@@ -154,12 +159,14 @@ export async function changeByKey(
     read: () => Promise<{ etag?: string } | undefined>;
     etag?: string;
     readEtag?: boolean;
+    conditional?: boolean;
     exists?: () => Promise<boolean>;
   },
 ): Promise<ODataKeyedChange> {
-  const { read, etag: token, readEtag = false } = options;
+  const { read, etag: token, readEtag = false, conditional = false } = options;
   const missing: ODataKeyedChange = { matched: false, modified: false };
   if (token !== undefined) {
+    if (conditional && !(await read())) return missing;
     let result: unknown;
     try {
       result = await write(token);
@@ -174,13 +181,14 @@ export async function changeByKey(
     return { matched: current?.etag === token, modified: false, current };
   }
   const exists = options.exists ?? (async () => (await read()) !== undefined);
+  const readFirst = readEtag || conditional;
   const attempt = async (): Promise<ODataKeyedChange> => {
     let etag: string | undefined;
-    if (readEtag) {
+    if (readFirst) {
       const current = await read();
       if (!current) return missing;
       // An entity read without an ETag: `*` for the If-Match the set wants.
-      etag = current.etag ?? "*";
+      etag = current.etag ?? (readEtag ? "*" : undefined);
     }
     let result: unknown;
     try {
@@ -201,9 +209,9 @@ export async function changeByKey(
     }
     if (created(result)) return missing;
     if (!skipped(result)) return { matched: true, modified: true };
-    // Nothing was sent: the entity is there when its ETag was just read, else it is asked.
-    return { matched: readEtag || (await exists()), modified: false };
+    // Nothing was sent: the entity is there when it was just read, else it is asked.
+    return { matched: readFirst || (await exists()), modified: false };
   };
   // Sent again only with an ETag read anew: without one, the same request would go again.
-  return readEtag ? retryWhileChanged(attempt) : attempt();
+  return readFirst ? retryWhileChanged(attempt) : attempt();
 }
