@@ -2,24 +2,42 @@
 import SectionHead from "./SectionHead.vue";
 
 const SITES = [
-  ["Atscript", "Types and validation from the model", "atscript-logo", "https://atscript.dev/"],
-  ["Atscript DB", "Tables, queries, sync and REST", "atscript-db-logo", "https://db.atscript.dev/"],
-  ["Atscript UI", "Forms, tables and workflows", "atscript-ui-logo", "https://ui.atscript.dev/"],
+  [
+    "Atscript",
+    "Types and validation from one model file",
+    "atscript-logo",
+    "https://atscript.dev/",
+  ],
+  [
+    "Atscript DB",
+    "Database tables and REST from the model",
+    "atscript-db-logo",
+    "https://db.atscript.dev/",
+  ],
+  [
+    "Atscript UI",
+    "Forms and tables from the model",
+    "atscript-ui-logo",
+    "https://ui.atscript.dev/",
+  ],
   [
     "Atscript Java",
-    "Records and endpoints for Spring Boot",
+    "The same models in Spring Boot",
     "atscript-java-logo",
     "https://java.atscript.dev/",
   ],
   ["Moost", "The TypeScript server framework", "moost-logo", "https://moost.org/"],
-  ["Aooth", "Sign-in, users and access rules", "aooth-logo", "https://aooth.moost.org/"],
+  ["Aooth", "Sign-in, sessions and roles", "aooth-logo", "https://aooth.moost.org/"],
 ] as const;
 </script>
 
 <template>
   <section>
     <div class="inner">
-      <SectionHead title="More from your model." line="The same file goes further." />
+      <SectionHead
+        title="Works well with Atscript OData."
+        line="Need a database, a server or sign-in? These projects are made to fit together."
+      />
       <ul class="show">
         <li v-for="[name, text, logo, href] in SITES" :key="name">
           <img :src="`/${logo}.svg`" alt="" />

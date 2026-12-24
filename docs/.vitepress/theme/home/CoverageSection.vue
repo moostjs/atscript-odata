@@ -8,11 +8,11 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     "Models",
     "/guide/generating-models",
     [
-      ["Texts next to codes", "/guide/value-helps#texts-next-to-codes"],
-      ["Relations between sets", "/guide/relations"],
-      ["The live $metadata", "/guide/live-metadata"],
-      ["Drift report", "/guide/live-metadata#drift-report"],
-      ["Your own annotations", "/guide/generating-models#enrich-the-generated-types"],
+      ["Codes shown with their texts", "/guide/value-helps#texts-next-to-codes"],
+      ["Relations between entity sets", "/guide/relations"],
+      ["Runs on the live $metadata", "/guide/live-metadata"],
+      ["Server warning when the service changed", "/guide/live-metadata#drift-report"],
+      ["Add your own annotations", "/guide/generating-models#enrich-the-generated-types"],
     ],
   ],
   [
@@ -20,10 +20,10 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     "/guide/browser-client",
     [
       ["Typed clients", "/guide/browser-client#typed-clients"],
-      ["Totals per group, on v4", "/guide/aggregation"],
-      ["Columns you compute", "/guide/browser-client#computed-columns"],
-      ["Calls grouped in a $batch", "/guide/browser-client#batching"],
-      ["SAP and standard dialects", "/guide/dialects"],
+      ["Sums and counts per group, on v4", "/guide/aggregation"],
+      ["Computed columns of your own", "/guide/browser-client#computed-columns"],
+      ["Several calls in one $batch", "/guide/browser-client#batching"],
+      ["SAP and standard OData dialects", "/guide/dialects"],
     ],
   ],
   [
@@ -32,18 +32,21 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     [
       ["ETags checked on save", "/guide/writes#version-tokens"],
       ["Actions and functions", "/guide/operations"],
-      ["Several rows at once", "/guide/writes#several-rows-at-once"],
-      ["Messages at their fields", "/guide/errors#messages-by-field"],
+      ["Save several rows at once", "/guide/writes#several-rows-at-once"],
+      ["Service messages at their fields", "/guide/errors#messages-by-field"],
     ],
   ],
   [
     "Running",
     "/guide/server",
     [
-      ["As a BSP app", "/guide/deploy-bsp"],
+      ["Deploy as a BSP app", "/guide/deploy-bsp"],
       ["Scripts and jobs", "/guide/server#from-scripts-and-jobs"],
       ["Credentials and sessions", "/guide/credentials-sessions"],
-      ["Your own tables beside OData", "/guide/value-helps#your-own-models-next-to-odata-sets"],
+      [
+        "Your own database tables next to OData",
+        "/guide/value-helps#your-own-models-next-to-odata-sets",
+      ],
     ],
   ],
 ];

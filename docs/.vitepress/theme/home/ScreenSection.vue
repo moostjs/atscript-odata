@@ -19,7 +19,7 @@ annotate Coffee {
     <div class="inner">
       <SectionHead
         title="Make every screen yours."
-        line="Your layout, your cells, your fields. The rest stays generated."
+        line="You lay out the screens in Vue or React and put your own components into cells and fields. The rest stays generated."
         more="/guide/why#customization"
         about="customization"
       />
@@ -37,7 +37,7 @@ annotate Coffee {
           />
         </picture>
         <div class="sheet night">
-          <p class="file">Your components, by name</p>
+          <p class="file">Your own components for two fields</p>
           <MarkedCode :code="ANNOTATE" />
         </div>
         <ul>

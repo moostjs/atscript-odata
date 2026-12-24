@@ -5,21 +5,29 @@ const PATHS = [
   {
     art: "browser",
     name: "Browser app",
-    pros: ["Each user's own login", "No server code of your own", "In your SAP system, too"],
+    pros: ["Each user's own login", "No server code of your own", "Can run in your SAP system"],
     also: "Deploy as a BSP app",
     href: "/guide/deploy-bsp",
   },
   {
     art: "moost",
     name: "Moost server",
-    pros: ["Your own users and rules", "The service stays hidden", "Scripts and jobs"],
+    pros: [
+      "Your own users and rules",
+      "The browser never sees the service",
+      "Scripts and jobs, too",
+    ],
     also: "Set up the server",
     href: "/guide/server",
   },
   {
     art: "open",
     name: "Open stack",
-    pros: ["For services your team owns", "Data in your own database", "Your screens come along"],
+    pros: [
+      "For services your team owns",
+      "Move the data to your own database",
+      "You keep your screens",
+    ],
     also: "From SAP CAP",
     href: "/from-cap/",
   },
@@ -30,8 +38,8 @@ const PATHS = [
   <section class="slant">
     <div class="inner">
       <SectionHead
-        title="Three ways to run it."
-        line="Start in the browser. Add a server when you need one."
+        title="Three ways to run your app."
+        line="Start with an app that runs only in the browser. Add a server of your own, on the Moost framework, when you need one."
         more="/guide/choose-your-path"
         about="the three ways"
       />

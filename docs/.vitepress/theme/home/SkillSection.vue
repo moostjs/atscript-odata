@@ -27,8 +27,8 @@ async function copy(): Promise<void> {
   <section class="slant">
     <div class="inner split">
       <SectionHead
-        title="Your AI already speaks it."
-        line="One command teaches it the models, both hosts and the screens."
+        title="Teach your AI assistant Atscript OData."
+        line="One command gives Claude Code, Cursor, Windsurf or Codex the instructions for writing Atscript OData code."
         more="/guide/agent-skill"
         about="the agent skill"
       />

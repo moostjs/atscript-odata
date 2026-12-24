@@ -40,8 +40,8 @@ GET Orders?‹limit|$top=5›
   <section class="slant night">
     <div class="inner">
       <SectionHead
-        title="One query, v2 and v4."
-        line="You write it once. Each service gets the OData it speaks."
+        title="One query for OData v2 and v4."
+        line="You write a query once, in TypeScript. The client sends each service the request that its OData version understands."
         more="/guide/browser-client#typed-clients"
         about="typed clients"
       />

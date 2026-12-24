@@ -24,7 +24,7 @@ const MODEL = `
 const FACTS = [
   ["label", "Label"],
   ["help", "Value help"],
-  ["fill", "Filled field"],
+  ["fill", "Auto-filled field"],
   ["must", "Required"],
 ];
 const CAFES = ["Café Brise", "Koffiehuis De Mol", "Café Ecke", "Kaffe Fjell", "Bar Fiume"];
@@ -35,13 +35,13 @@ const CAFES = ["Café Brise", "Koffiehuis De Mol", "Café Ecke", "Kaffe Fjell", 
     <div class="inner">
       <SectionHead
         title="From $metadata to form."
-        line="Pick a fact and follow it to the screen."
+        line="Your $metadata becomes a typed model, and the form follows it: labels, value helps, required fields. Pick one to trace it."
         more="/guide/generating-models"
         about="generated models"
       />
       <div class="stage show">
         <fieldset>
-          <legend class="visually-hidden">Fact</legend>
+          <legend class="visually-hidden">What to trace</legend>
           <label v-for="[id, name] in FACTS" :key="id" :class="id">
             <input
               class="visually-hidden"
@@ -59,7 +59,7 @@ const CAFES = ["Café Brise", "Koffiehuis De Mol", "Café Ecke", "Kaffe Fjell", 
             <MarkedCode :code="METADATA" />
           </div>
           <div class="sheet night">
-            <p class="file"><b>Generated</b> roastery.as</p>
+            <p class="file"><b>Generated model</b> roastery.as</p>
             <MarkedCode :code="MODEL" />
           </div>
         </div>

@@ -20,8 +20,8 @@ const STEPS = [
   <section class="slant night">
     <div class="inner">
       <SectionHead
-        title="Drafts, saved in one call."
-        line="You update a row. The draft steps run inside."
+        title="Save to draft-enabled services in one call."
+        line="Some services take changes only through drafts. You update the row as usual, and the draft steps run inside that one call."
         more="/guide/drafts"
         about="draft-enabled sets"
       />
