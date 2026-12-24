@@ -138,8 +138,8 @@ additions:
   ignores such a term and answers the rows unsearched; a type whose fields carry
   `@db.column.searchable` keeps moost-db's substring search over those fields.
 - **Only the writes the set allows** (`ODataTableController`): `/meta` lists in `crud` the writes the
-  entity set allows (insertable, updatable, deletable), so atscript-ui shows no button that cannot
-  work. Another write is refused before any request with moost-db's `400` `NOT_SUPPORTED`, naming
+  entity set allows (insertable, updatable, deletable), so atscript-ui shows no button for the
+  others. Another write is refused before any request with moost-db's `400` `NOT_SUPPORTED`, naming
   why. A set that takes no write at all (not insertable, updatable or deletable; reached only
   through a navigation; the parameters of a parameterized view) is served the same way: reads
   work, every write answers `400`. An `ODataReadableController` has no write routes:
@@ -441,11 +441,11 @@ The adapter reports a failure of the service as one of atscript-db's store-failu
 atscript-db 0.1.197), which moost-db answers itself, on any controller over the space, in its
 envelope (`{ message, statusCode, code, errors }`, the code also on the one entry):
 
-| The service                                                                                                                                             | Answer | `code`            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------- |
-| `5xx` but `501`, no answer, `401` / `403` (the server's credentials), an HTML login page, a redirected write, a write without a session, another status | `502`  | `STORE_FAILED`    |
-| timed out, or the call was aborted (`callTimeout`); `504`                                                                                               | `504`  | `STORE_TIMEOUT`   |
-| `429`                                                                                                                                                   | `429`  | `STORE_THROTTLED` |
+| The service                                                                                                                                                       | Answer | `code`            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------- |
+| `5xx` but `501` and `504`, no answer, `401` / `403` (the server's credentials), an HTML login page, a redirected write, a write without a session, another status | `502`  | `STORE_FAILED`    |
+| timed out, or the call was aborted (`callTimeout`); `504`                                                                                                         | `504`  | `STORE_TIMEOUT`   |
+| `429`                                                                                                                                                             | `429`  | `STORE_THROTTLED` |
 
 - Refused credentials are always the server's fault: the server calls the service with
   credentials it was given, and the caller can do nothing about them.

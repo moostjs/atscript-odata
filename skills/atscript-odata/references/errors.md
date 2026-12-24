@@ -63,11 +63,11 @@ Form: put `entry.message` at `errors[entry.path]` for entries with a `path` (`As
 
 `toDbError` (db-odata) makes every failure a `DbError`, which moost-db answers itself on **any** controller over the space (OData bases, moost-db's own classes, Aooth ARBAC). A call the service did not serve is an atscript-db store-failure code:
 
-| Service did                                                                                                                | Status | `code`                                                                 |
-| -------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------- |
-| `5xx` but `501`, no answer, `401`/`403` (server's credentials), login page, redirected write, write without session, other | `502`  | `STORE_FAILED`                                                         |
-| `504`, timeout / abort                                                                                                     | `504`  | `STORE_TIMEOUT`                                                        |
-| `429`                                                                                                                      | `429`  | `STORE_THROTTLED` (`Retry-After` + entry `params.retryAfter`, seconds) |
+| Service did                                                                                                                          | Status | `code`                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------- |
+| `5xx` but `501` and `504`, no answer, `401`/`403` (server's credentials), login page, redirected write, write without session, other | `502`  | `STORE_FAILED`                                                         |
+| `504`, timeout / abort                                                                                                               | `504`  | `STORE_TIMEOUT`                                                        |
+| `429`                                                                                                                                | `429`  | `STORE_THROTTLED` (`Retry-After` + entry `params.retryAfter`, seconds) |
 
 - Message is generic, translated by `code` (Moost translator); the service's text stays in `cause`. Service `400`/`409` texts DO reach the caller.
 - moost-db logs every `5xx` it answers (topic `moost-db`) with the cause; `503` as a warning.
