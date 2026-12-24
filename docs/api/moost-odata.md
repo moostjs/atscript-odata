@@ -376,7 +376,7 @@ The options of [`valueHelpControllers`](#valuehelpcontrollers). `base` is `OData
 type ODataAuth = () => ODataCallInit | undefined | Promise<ODataCallInit | undefined>;
 ```
 
-A credentials strategy: what the `init` option of `createODataSpace` takes, called once per table operation, in the HTTP request it is made for. It returns the credentials the server was given for the service, and may add a time limit (`callTimeout`). A function of your own is one too; `currentIncomingRequest()` gives it the request. An error it throws reaches the caller unchanged: throw an `HttpError` to choose the answer.
+A credentials strategy: what the `init` option of `createODataSpace` takes, called once per table operation, in the HTTP request it is made for. It returns the credentials the server was given for the service, and may add a time limit (`callTimeout`). A function of your own is one too; `currentIncomingRequest()` gives it the request. An error it throws reaches your code unchanged; over HTTP the client gets a `500` without its text. Throw an `HttpError` to choose the answer.
 
 ### `IncomingRequest`
 
