@@ -1,7 +1,6 @@
 import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { nextTick } from "vue";
-import HomeLayout from "./HomeLayout.vue";
 
 import "./style.css";
 
@@ -17,7 +16,6 @@ function markAtscriptAnnotations() {
 
 export default {
   extends: DefaultTheme,
-  Layout: HomeLayout,
 } satisfies Theme;
 
 if (typeof window !== "undefined") {

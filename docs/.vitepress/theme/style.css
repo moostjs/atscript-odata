@@ -89,13 +89,17 @@
   scroll-margin-top: calc(var(--vp-nav-height) + 16px);
 }
 
-/* The custom home layout replaces the default hero. */
-.VPHome .VPHero {
-  display: none;
-}
+/* The last section of the home page reaches the footer. */
 .VPHome {
   margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
+}
+
+/* Room for the whole top bar on a small tablet. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .VPNavBar .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenuGroup .button {
+    padding: 0 8px;
+  }
 }
 
 /*

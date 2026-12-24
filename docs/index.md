@@ -1,5 +1,13 @@
 ---
 layout: home
-title: Atscript OData
-titleTemplate: Typed Vue apps on your OData service
+markdownStyles: false
+title: "Atscript OData: Vue apps from your $metadata"
+titleTemplate: false
+description: Typed models, tables, forms and value helps for Vue from the $metadata of your OData v2 or v4 service. Works with SAP OData services. MIT-licensed and open source.
 ---
+
+<script setup>
+import HomePage from './.vitepress/theme/home/HomePage.vue'
+</script>
+
+<HomePage />

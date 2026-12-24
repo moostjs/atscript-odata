@@ -298,7 +298,13 @@ export default defineConfig({
   transformHead: ({ pageData }) => {
     if (pageData.isNotFound) return [];
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
-    return [["link", { rel: "canonical", href: `${HOST}/${path}` }]];
+    const url = `${HOST}/${path}`;
+    return [
+      ["link", { rel: "canonical", href: url }],
+      ["meta", { property: "og:url", content: url }],
+      ["meta", { property: "og:title", content: pageData.title || TITLE }],
+      ["meta", { property: "og:description", content: pageData.description || DESCRIPTION }],
+    ];
   },
 
   vite: {
@@ -326,9 +332,6 @@ export default defineConfig({
     ["meta", { name: "theme-color", content: "#471AEC" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: TITLE }],
-    ["meta", { property: "og:title", content: `${TITLE}: typed Vue apps on your OData service` }],
-    ["meta", { property: "og:description", content: DESCRIPTION }],
-    ["meta", { property: "og:url", content: HOST }],
     ["meta", { property: "og:image", content: `${HOST}/og.png` }],
     ["meta", { property: "og:image:width", content: "1200" }],
     ["meta", { property: "og:image:height", content: "630" }],
@@ -374,6 +377,7 @@ export default defineConfig({
           { text: "Atscript", link: "https://atscript.dev" },
           { text: "Atscript DB", link: "https://db.atscript.dev" },
           { text: "Atscript UI", link: "https://ui.atscript.dev" },
+          { text: "Atscript for Java", link: "https://java.atscript.dev" },
           { text: "Moost", link: "https://moost.org" },
           { text: "Aooth", link: "https://aooth.moost.org" },
         ],
