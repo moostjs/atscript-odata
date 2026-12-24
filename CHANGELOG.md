@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.0.27 (2026-12-24)
+
+A request the service does not allow, a full replace for example, is answered as not supported and no longer as a failure of the service. Peer dependencies stay as in 0.0.26. Built and tested on Atscript 0.2.54, Atscript DB 0.1.244, Atscript UI 0.1.242, uniqu 0.6.1, Moost 0.7.27 and Wooks 0.8.17.
 
 ### Fixed
 
