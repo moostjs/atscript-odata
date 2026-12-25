@@ -99,6 +99,7 @@ As `400` `INVALID_QUERY`, on both hosts too:
 - `sum` or `avg` of what is no number (a text, a boolean, a date), with the entry at `$select`;
 - a plain `$select` field that is not in `$groupBy`;
 - a `$having` or `$sort` key that is neither a `$groupBy` field nor an aggregate's alias, with the entry at the key;
+- a `$sort` direction other than `1` or `-1`, with the entry at `$sort`, in any read;
 - a text pattern (`$regex`) in `$having` on a number.
 
 ## Left to the service

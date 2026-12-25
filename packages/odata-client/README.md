@@ -331,7 +331,9 @@ on create (a lone v2 `sap:creatable="false"`) `@db.writable.update`: a create fo
 update-only property read-only and never sends it, an edit form a create-only one, and a replace
 need not carry a create-only one. The client refuses neither: one given where it may not be
 written is left out of the request without notice. A key no create sets is the service's, as a
-computed key is.
+computed key is. An update-only scalar that is never null carries `@db.default.store` too: the
+service fills it, so no insert demands it
+([Writes](https://odata.atscript.dev/guide/writes#what-the-service-maintains-is-not-sent)).
 
 ### Concurrency: the version token
 

@@ -517,8 +517,11 @@ The write endpoints are moost-db's, over the writes of [`@atscript/db-odata`](ht
   create sets (a lone v2 `sap:creatable="false"`) is a computed key.
 - **Set on create only, never set on create.** `Core.Immutable` or a lone v2
   `sap:updatable="false"` becomes `@db.writable.create`, a lone v2 `sap:creatable="false"`
-  `@db.writable.update`. Atscript DB drops such a property from a write that may not set it (an
-  atscript-ui form never sends it there), and a replace need not carry a create-only one. Create
+  `@db.writable.update`, with `@db.default.store` on a scalar that is never null: the service fills
+  it, so no create demands it
+  ([Writes](https://odata.atscript.dev/guide/writes#what-the-service-maintains-is-not-sent)).
+  Atscript DB drops such a property from a write that may not set it (an atscript-ui form never
+  sends it there), and a replace need not carry a create-only one. Create
   the space with `unwritable: "reject"` to answer such a write `400` `FIELD_NOT_WRITABLE`
   instead.
 - **An array `POST`** goes out as one `$batch`, each row in a changeset of its own: not atomic,

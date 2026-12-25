@@ -63,7 +63,7 @@ Browser `ClientError` 400 `NOT_SUPPORTED`; server `400` `NOT_SUPPORTED`; entry `
 - `$search` in a grouped read;
 - calendar buckets, expressions, `first`/`last`, conditional aggregates, field lists, two-level aggregates.
 
-Also refused on both hosts, `400` `INVALID_QUERY`: `sum`/`avg` of a non-number (entry at `$select`); a plain `$select` field not in `$groupBy`; a `$having`/`$sort` key that is neither a `$groupBy` field nor an alias (entry at the key); `$regex` in `$having` on a number.
+Also refused on both hosts, `400` `INVALID_QUERY`: `sum`/`avg` of a non-number (entry at `$select`); a plain `$select` field not in `$groupBy`; a `$having`/`$sort` key that is neither a `$groupBy` field nor an alias (entry at the key); a `$sort` direction other than `1` / `-1` (entry at `$sort`, in any read); `$regex` in `$having` on a number.
 
 Left to the service (its `400` reaches the caller, `INVALID_QUERY` on the server): which properties may be grouped/aggregated, amounts compared in `$having` without currency.
 
