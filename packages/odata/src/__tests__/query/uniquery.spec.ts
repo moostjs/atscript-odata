@@ -229,6 +229,44 @@ describe("readSpecFromUniquery", () => {
     ).toBe("INVALID_VALUE");
   });
 
+  it("takes 1 and -1 as sort directions, as Atscript DB does, and refuses anything else", () => {
+    const sorted = ($sort: unknown) =>
+      readSpecFromUniquery("Products", { controls: { $sort } as never }).orderBy;
+    expect(sorted({ ProductName: 1, UnitPrice: -1 })).toEqual([
+      { path: "ProductName" },
+      { path: "UnitPrice", desc: true },
+    ]);
+    for (const none of [undefined, null, {}]) expect(sorted(none)).toBeUndefined();
+
+    const directions = ["asc", "desc", "1", "-1", 0, 2, true, null, undefined];
+    const refused = [
+      ...directions.map((direction) => ({ ProductName: 1, UnitPrice: direction })),
+      "ProductName",
+      "",
+      ["ProductName"],
+      [{ ProductName: 1 }],
+      true,
+    ];
+    for (const $sort of refused) {
+      expect(
+        queryError(() => sorted($sort)),
+        JSON.stringify($sort),
+      ).toMatchObject({
+        code: "INVALID_VALUE",
+        path: "$sort",
+        message: "$sort must be an object of fields with 1 or -1, e.g. { name: 1 }",
+      });
+    }
+    // Inside a relation, named as its other controls are.
+    const nested = queryError(() =>
+      readSpecFromUniquery("Categories", {
+        controls: { $with: [{ name: "Products", controls: { $sort: { UnitPrice: "desc" } } }] },
+      } as never),
+    );
+    expect(nested).toMatchObject({ code: "INVALID_VALUE", path: "$sort" });
+    expect(nested.message).toMatch(/^Products\.\$sort must be/);
+  });
+
   it("reports the controls that are not a read", () => {
     const cases: [Uniquery["controls"], string][] = [
       [{ $groupBy: ["CategoryID"] }, "$groupBy"],

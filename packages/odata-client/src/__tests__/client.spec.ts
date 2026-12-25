@@ -529,6 +529,25 @@ describe("the order of a read", () => {
   });
 });
 
+describe("a sort direction that is neither 1 nor -1", () => {
+  const $sort = { CompanyName: "desc" };
+  it.each([
+    ["query", { $sort }],
+    ["pages", { $sort }],
+    ["query", { $with: [{ name: "Orders", controls: { $sort: { OrderDate: "desc" } } }] }],
+  ] as const)("is refused with 400 before any request, in %s %j", async (call, controls) => {
+    const f = northwindV4([]);
+    const client = clientOf(f, "Customers", "Customer");
+
+    const error = (await rejection(() => client[call]({ controls } as never))) as ClientError;
+
+    expect(error).toBeInstanceOf(ClientError);
+    expect(error.status).toBe(400);
+    expect(error.body).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$sort" }] });
+    expect(f.net.calls).toEqual([]);
+  });
+});
+
 describe("count", () => {
   it("asks /$count with the filter", async () => {
     const { client, net } = customers([text("37")]);

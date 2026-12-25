@@ -50,9 +50,20 @@ export function wholeNumber(value: unknown, control: string, at: string): number
   return number;
 }
 
-/** @internal `$sort` as an order; `undefined` when it names nothing. */
-export function orderByOf(sort: unknown): OrderBySpec[] | undefined {
-  if (!sort) return undefined;
+/**
+ * @internal `$sort` as an order; `undefined` when it names nothing. Fields with `1` or `-1`, as
+ * Atscript DB takes it: `"desc"` is refused, not read as ascending.
+ */
+export function orderByOf(sort: unknown, at: string): OrderBySpec[] | undefined {
+  if (sort === undefined || sort === null) return undefined;
+  const directions = typeof sort === "object" && !Array.isArray(sort) && Object.values(sort);
+  if (!directions || directions.some((direction) => direction !== 1 && direction !== -1)) {
+    throw new ODataQueryError(
+      "INVALID_VALUE",
+      `${at}$sort must be an object of fields with 1 or -1, e.g. { name: 1 }`,
+      { path: "$sort" },
+    );
+  }
   const orderBy: OrderBySpec[] = Object.entries(sort).map(([path, direction]) =>
     direction === -1 ? { path, desc: true } : { path },
   );
@@ -205,7 +216,7 @@ function levelOf(
   if (controls.$select !== undefined) {
     level.select = selectOf(controls.$select, at, members, options.model);
   }
-  const orderBy = orderByOf(controls.$sort);
+  const orderBy = orderByOf(controls.$sort, at);
   if (orderBy) level.orderBy = orderBy;
   const paged = controls.$page !== undefined || controls.$size !== undefined;
   if (paged) {
@@ -260,7 +271,8 @@ function levelOf(
  * @throws ODataQueryError `UNSUPPORTED_CONTROL` for a control that is not a read (`$groupBy`,
  * `$having`, computed `$select` entries, …) or that the host did not list in `ignoreControls`, and
  * for an excluded member of a complex value the service selects as a whole only (OData v2, a
- * collection); `UNKNOWN_PROPERTY` for an excluded name the type does not have.
+ * collection); `UNKNOWN_PROPERTY` for an excluded name the type does not have; `INVALID_VALUE`
+ * for a paging control that is no whole number and a `$sort` direction that is neither 1 nor -1.
  */
 export function readSpecFromUniquery(
   entitySet: string,

@@ -41,6 +41,18 @@ const decoded = (f: Fixture, root = RAP_ROOT) =>
   f.net.urls().map((url) => url.replace(`${root}/`, ""));
 
 describe("aggregate", () => {
+  it("refuses a sort direction that is neither 1 nor -1 with 400, before any request", async () => {
+    const f = sales();
+    const controls = { $groupBy: ["Region"], $select: ["Region"], $sort: { Region: "desc" } };
+
+    const error = (await rejection(() => f.client.aggregate({ controls } as never))) as ClientError;
+
+    expect(error).toBeInstanceOf(ClientError);
+    expect(error.status).toBe(400);
+    expect(error.body).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$sort" }] });
+    expect(f.net.calls).toEqual([]);
+  });
+
   it("sends one $apply and answers the groups, decimals as strings", async () => {
     const f = lineItems([
       v4Rows([

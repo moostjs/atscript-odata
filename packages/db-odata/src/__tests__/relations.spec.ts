@@ -604,6 +604,22 @@ describe("what a relation read through $expand cannot do", () => {
     expect(net.calls).toHaveLength(0);
   });
 
+  it("takes no sort direction but 1 and -1, for the rows and for a relation", async () => {
+    const { table, net } = stack("northwind-v4.xml", NORTHWIND, []);
+    const $sort = { OrderDate: "desc" };
+
+    const own = await rejection(() => table("Order").findMany(q({}, { $sort })));
+    const related = await rejection(() =>
+      table("Customer").findMany(q({}, { $with: [{ name: "Orders", controls: { $sort } }] })),
+    );
+
+    for (const error of [own, related]) {
+      expect(error).toBeInstanceOf(DbError);
+      expect(error).toMatchObject({ code: "INVALID_QUERY", errors: [{ path: "$sort" }] });
+    }
+    expect(net.calls).toHaveLength(0);
+  });
+
   it("pages no relation: the table layer refuses $skip and $limit inside $with", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, []);
 

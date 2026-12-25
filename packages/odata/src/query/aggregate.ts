@@ -630,7 +630,7 @@ export function aggregateSpecFromUniquery(
   if (filter && Object.keys(filter).length > 0) spec.filter = filter;
   const having = controls.$having as FilterExpr | undefined;
   if (having && Object.keys(having).length > 0) spec.having = having;
-  const orderBy = orderByOf(controls.$sort);
+  const orderBy = orderByOf(controls.$sort, "");
   if (orderBy) spec.orderBy = orderBy;
   if (controls.$skip !== undefined) spec.skip = wholeNumber(controls.$skip, "$skip", "");
   if (controls.$limit !== undefined) spec.top = wholeNumber(controls.$limit, "$limit", "");
