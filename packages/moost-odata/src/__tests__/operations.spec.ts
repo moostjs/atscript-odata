@@ -1504,4 +1504,103 @@ describe("generated bases on OData v4", () => {
       "preview",
     ]);
   });
+
+  // `release` is available by `__OperationControl/release`: a required field inside a complex
+  // property, which the generated rule reads as `row.__OperationControl?.release`.
+  describe.each([
+    ["ODataReadableController", ReadableController, []],
+    ["ODataTableController", TableController as typeof ReadableController, ["Orders"]],
+  ] as const)("gate by a nested availability field (%s)", (_base, Decorate, writable) => {
+    /** Orders by id, each with its `__OperationControl`; the actions the service runs. */
+    async function gated(controls: Record<string, { release: boolean | null } | null>) {
+      const { app, net } = await server({
+        generated: generateService(SALES_V4, {
+          name: "sales",
+          controllers: { writable: [...writable] },
+        }),
+        root: ROOT4,
+        route: (call) => {
+          const id = /^Orders\(OrderId='(\d)'\)\/demo\.sales\.release$/.exec(call.path)?.[1];
+          if (id !== undefined) return json({ OrderId: id }, { headers: { etag: 'W/"n"' } });
+          if (!call.path.startsWith("Orders?")) return text("no such call", { status: 404 });
+          const value = Object.entries(controls).map(([OrderId, __OperationControl]) => ({
+            "@odata.etag": `W/"${OrderId}"`,
+            OrderId,
+            __OperationControl,
+          }));
+          return json({ value });
+        },
+        declare: (generated) => {
+          @Decorate(generated.types.Order as never, "sales/Orders")
+          class OrdersController extends generated.controllers.OrdersBase {}
+          return [OrdersController];
+        },
+      });
+      return {
+        app,
+        release: (body: object) =>
+          app.send("/sales/Orders/actions/release", post({ input: { note: "n" }, ...body })),
+        /** The ids of the orders the service was asked to release. */
+        released: () =>
+          calls(net).flatMap((call) => /'(\d)'\)\/demo.*release/.exec(call)?.[1] ?? []),
+      };
+    }
+
+    it("refuses an action on a row that is not available, before any call", async () => {
+      const { release, released } = await gated({ "1": { release: false } });
+
+      const answer = await release({ ids: [{ OrderId: "1" }] });
+
+      expect(answer.status).toBe(409);
+      expect(answer.body).toMatchObject({ name: "ActionDisabledError", action: "release" });
+      expect(released()).toEqual([]);
+    });
+
+    it("runs an action on an available row", async () => {
+      const { release, released } = await gated({ "1": { release: true } });
+
+      const answer = await release({ ids: [{ OrderId: "1" }] });
+
+      expect(answer.status).toBe(201);
+      expect(answer.body).toMatchObject({ processed: 1, skipped: [], failed: [] });
+      expect(released()).toEqual(["1"]);
+    });
+
+    it("skips only the unavailable of several rows, by their ids or by a query", async () => {
+      // No answer (`null`, the member or the whole value) is no refusal: the service decides.
+      const { app, release, released } = await gated({
+        "1": { release: true },
+        "2": { release: false },
+        "3": { release: null },
+        "4": null,
+        "5": { release: false },
+      });
+      const summary = {
+        matched: 5,
+        processed: 3,
+        skipped: [{ id: { OrderId: "2" } }, { id: { OrderId: "5" } }],
+        failed: [],
+      };
+
+      const byIds = await release({
+        ids: ["1", "2", "3", "4", "5"].map((OrderId) => ({ OrderId })),
+      });
+      expect(byIds.body).toMatchObject(summary);
+      expect(released()).toEqual(["1", "3", "4"]);
+
+      const byQuery = await release({ query: { q: "", expectCount: 5 } });
+      expect(byQuery.body).toMatchObject(summary);
+      expect(released()).toEqual(["1", "3", "4", "1", "3", "4"]);
+
+      // A read lists the action on the rows it is available on, by the same rule.
+      const rows = (await app.get("/sales/Orders/query?$actions=true")).body;
+      expect(rows.map((row: { $actions: string[] }) => row.$actions.includes("release"))).toEqual([
+        true,
+        false,
+        true,
+        true,
+        false,
+      ]);
+    });
+  });
 });
