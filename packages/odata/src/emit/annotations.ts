@@ -243,6 +243,11 @@ export function annotationDef(key: string): AnnotationDef {
   return def;
 }
 
+/** Whether occurrences of a generated annotation are added to those the type has (`append`). */
+export function appendsTo(key: string): boolean {
+  return DEFS[key]?.append === true;
+}
+
 /**
  * Builds one annotation occurrence from positional values. Trailing arguments may be left out
  * (`undefined`) when the spec makes them optional.

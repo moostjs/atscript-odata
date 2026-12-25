@@ -753,6 +753,68 @@ export annotate OrderRow as OrderRowPlain {}
     );
   });
 
+  it("keeps the lists its block and its copy write over inherited ones, as compiled", async () => {
+    // A list replaces the inherited one; one declared with `append` is added to it.
+    const project = await compileProject(
+      XML,
+      `import { Order } from './svc'
+
+annotate Order {
+    @ui.form.attr 'a', '1'
+    @ui.table.classes 'order'
+    @expect.pattern '^[0-9]*$'
+    number
+}
+
+@db.view 'OrderRows'
+@db.view.for Order
+export interface OrderRow extends Order {}
+
+annotate OrderRow {
+    @ui.form.attr 'a', '1'
+    @ui.form.attr 'b', '2'
+    @ui.table.classes 'row'
+    @expect.pattern '^1'
+    number
+}
+
+export annotate OrderRow as OrderRowForm {
+    @ui.form.attr 'c', '3'
+    @ui.form.attr 'a', '1'
+    number
+}
+`,
+    );
+    expect(project.diagnostics.filter((d) => d.startsWith("E:"))).toEqual([]);
+    const { OrderRow, OrderRowForm } = project.app;
+    const names = (type: TAtscriptAnnotatedType) => {
+      const list = (key: string) => meta(prop(type, "number"), key) as Record<string, string>[];
+      return {
+        attr: list("ui.form.attr").map((attr) => attr.name),
+        classes: list("ui.table.classes"),
+        pattern: list("expect.pattern").map((rule) => rule.pattern),
+      };
+    };
+    const added = { classes: ["order", "row"], pattern: ["^[0-9]*$", "^1"] };
+    const compiled = [
+      { attr: ["a", "b"], ...added },
+      { attr: ["c", "a"], ...added },
+    ];
+    expect([names(OrderRow!), names(OrderRowForm!)]).toEqual(compiled);
+
+    const connection = await createODataSource({
+      baseUrl: ROOT,
+      fetch: routedFetch({ "/svc/$metadata": LIVE }).fetch,
+      model: project.model,
+      types: project.types,
+    }).connect();
+    expect(connection.fast).toBe(false);
+    connection.rebase!(OrderRow!);
+    connection.rebase!(OrderRowForm!);
+    expect(hasProp(OrderRowForm!, "note2")).toBe(true);
+    expect([names(OrderRow!), names(OrderRowForm!)]).toEqual(compiled);
+  });
+
   it("leaves a type that is no view of a generated declaration as it is", async () => {
     const { connection, Order } = await connect(LIVE);
     const before = keys(Order);

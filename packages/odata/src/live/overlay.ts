@@ -1,5 +1,6 @@
 import { $alias, $blk, type TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 
+import { appendsTo } from "../emit/annotations";
 import type { PlanInterface, ServicePlan } from "../emit/types";
 
 /**
@@ -9,7 +10,10 @@ import type { PlanInterface, ServicePlan } from "../emit/types";
  */
 type OverlayStep = [step: string, kind: 0 | 1 | 2];
 
-/** What an app's `annotate` blocks changed at one annotation of one node. */
+/**
+ * What an app's `annotate` blocks changed at one annotation of one node: its value (a list too,
+ * which a block writes whole), or the elements of one that is added to the generated ones.
+ */
 type OverlayAnnotation =
   | { key: string; value: unknown }
   | { key: string; reset: true }
@@ -86,8 +90,7 @@ function annotationsOf(c: Node, b: Node, reference: boolean): OverlayAnnotation[
     ) {
       continue;
     }
-    if (Array.isArray(cv) || Array.isArray(bv)) {
-      // A repeatable annotation: its elements.
+    if (appendsTo(key)) {
       const cl = asList(cv);
       const bl = asList(bv);
       out.push({
@@ -226,9 +229,10 @@ type BlockEntry = [annotations: unknown[][], path: OverlayStep[]];
 
 /**
  * Writes the entries on `type` as one block of atscript's own runtime (`$blk`), so shells,
- * appends and resets behave as for a compiled block. A list with removed elements is written as
- * a reset followed by the type's own elements without them, then the added ones. An entry whose
- * path `type` lacks, or whose value refers to a type `keep` refuses, is left out and returned.
+ * appends and resets behave as for a compiled block. A list is written after a reset where it
+ * takes the place of the type's own, or loses elements of it (the type's own without them, then
+ * the added ones). An entry whose path `type` lacks, or whose value refers to a type `keep`
+ * refuses, is left out and returned.
  */
 export function replayOverlay(
   name: string,
@@ -256,6 +260,8 @@ export function replayOverlay(
       if ("reset" in annotation) {
         written.push(["annotate.reset", annotation.key, 1]);
       } else if ("value" in annotation) {
+        // The value read of an `append` annotation of the app's holds the inherited elements too.
+        if (Array.isArray(annotation.value)) written.push(["annotate.reset", annotation.key, 1]);
         written.push([annotation.key, annotation.value]);
       } else if (annotation.removed.length > 0) {
         const own = asList(node.metadata.get(annotation.key)).filter(
