@@ -650,6 +650,7 @@ describe("a host field reading an object", () => {
       {},
     ],
     ["the object", { HomeAddress: 0 }, {}],
+    ["the object and a member of it", { "HomeAddress.City": 0, HomeAddress: 0 }, {}],
     ["the key", { UserName: 0 }, { HomeAddress: HOME }],
   ])(
     "leaves out what $select excludes of it and computes from the whole: %s",

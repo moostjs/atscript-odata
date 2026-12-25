@@ -845,6 +845,14 @@ describe("complex types as nested objects", () => {
       expect(net.urls()).toEqual(["People?$select=UserName,AddressInfo"]);
     });
 
+    it("leaves the collection out when it is excluded next to a member of it", async () => {
+      const { table, net } = people();
+      const $select = { "AddressInfo.City": 0, AddressInfo: 0 };
+      const [row] = await table("Person").findMany(q({}, { $select }));
+      expect(row).not.toHaveProperty("AddressInfo");
+      expect(net.urls()[0]).not.toContain("AddressInfo");
+    });
+
     it("cuts the excluded members out of every item", async () => {
       const { table, net } = people();
       const $select = { "AddressInfo.Address": 0, "AddressInfo.City.Region": 0 };

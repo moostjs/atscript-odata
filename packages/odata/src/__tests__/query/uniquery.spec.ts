@@ -124,6 +124,65 @@ describe("readSpecFromUniquery", () => {
     }
   });
 
+  describe.each([
+    ["v4", tripPin()],
+    ["v2", { ...tripPin(), version: "v2" } as ServiceModel],
+  ])("an excluded member of an excluded parent (%s)", (version, people) => {
+    const without = (...paths: string[]) =>
+      readSpecFromUniquery(
+        "People",
+        { controls: { $select: Object.fromEntries(paths.map((path) => [path, 0])) } },
+        { model: people },
+      ).select;
+
+    it.each([
+      ["HomeAddress", "HomeAddress.City"],
+      ["HomeAddress", "HomeAddress.City.Name"],
+      // A collection of complex values.
+      ["AddressInfo", "AddressInfo.City"],
+      ["AddressInfo", "AddressInfo.City.Name"],
+    ])("is covered by it, in either order: %s, %s", (parent, member) => {
+      const rest = without(parent);
+      expect(rest).toContain("FirstName");
+      expect(without(member, parent)).toEqual(rest);
+      expect(without(parent, member)).toEqual(rest);
+    });
+
+    it("is still checked: an unknown one is refused, as on a Moost server", () => {
+      for (const paths of [
+        ["HomeAddress", "HomeAddress.Nope"],
+        ["HomeAddress.City.Nope", "HomeAddress"],
+        ["AddressInfo", "AddressInfo.Nope"],
+        ["Nope", "Nope.City"],
+      ]) {
+        expect(
+          queryError(() => without(...paths)),
+          paths.join(),
+        ).toMatchObject({ code: "UNKNOWN_PROPERTY" });
+      }
+      expect(queryError(() => without("Friends", "Friends.FirstName")).code).toBe(
+        "UNSUPPORTED_SELECT",
+      );
+    });
+
+    it("is refused without the parent where the service selects that as a whole only", () => {
+      const refused = [["AddressInfo.City"], ["AddressInfo.City", "HomeAddress"]];
+      if (version === "v2") refused.push(["HomeAddress.City"], ["HomeAddress.City.Name"]);
+      // The excluded city covers its name; the address around it is not excluded.
+      if (version === "v2") refused.push(["HomeAddress.City", "HomeAddress.City.Name"]);
+      for (const paths of refused) {
+        expect(
+          queryError(() => without(...paths)),
+          paths.join(),
+        ).toMatchObject({ code: "UNSUPPORTED_CONTROL", path: "$select" });
+      }
+      if (version === "v2") return;
+      const rest = without("HomeAddress.City");
+      expect(rest).toContain("HomeAddress.Address");
+      expect(without("HomeAddress.City.Name", "HomeAddress.City")).toEqual(rest);
+    });
+  });
+
   it("refuses an exclusion the service has no words for, and an unknown name", () => {
     const refused = (entitySet: string, path: string, model: ServiceModel) => {
       const { code } = queryError(() =>

@@ -199,6 +199,19 @@ describe("query", () => {
     expect(net.urls()).toHaveLength(2);
   });
 
+  it("leaves out a complex value on OData v2 when a member of it is excluded too", async () => {
+    const f = fixture(model("odata-v2.xml"), NORTHWIND_V2, [v2Rows([]), v2Rows([])]);
+    const suppliers = clientOf(f, "Suppliers", "Supplier");
+    await suppliers.query({ controls: { $select: { "Address.City": 0, Address: 0 } } } as never);
+    await suppliers.query({ controls: { $select: { Address: 0, "Address.City": 0 } } } as never);
+    const select = `$select=ID,Name,Concurrency`;
+    expect(f.net.urls()).toEqual([
+      expect.stringContaining(select),
+      expect.stringContaining(select),
+    ]);
+    expect(f.net.urls().join()).not.toContain("Address");
+  });
+
   it("reads without a limit when asked to", async () => {
     const unlimited = customers([v2Rows([])], { queryLimit: 0 });
     await unlimited.client.query();

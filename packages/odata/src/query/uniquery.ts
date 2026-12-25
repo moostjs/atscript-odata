@@ -72,22 +72,25 @@ export function orderByOf(sort: unknown, at: string): OrderBySpec[] | undefined 
 
 /**
  * The paths of a structured type that are left without the `excluded` ones: its properties, and of
- * a complex property an excluded path runs into, the members left of it.
+ * a complex property an excluded path runs into, the members left of it. An excluded parent covers
+ * its excluded members, whose names are still checked.
  *
+ * @param covered the type is that of a value left out as a whole
  * @throws ODataQueryError `UNKNOWN_PROPERTY` for an excluded name the type does not have (the
  * draft machinery included), `UNSUPPORTED_SELECT` for a related entity, `UNSUPPORTED_CONTROL` for a
  * member of a complex value the service selects as a whole only (any on OData v2, one of a
- * collection).
+ * collection) and that is not left out itself.
  */
 function remainingOf(
   members: StructuredMembers,
   excluded: string[],
   at: string,
   model: ServiceModel,
+  covered = false,
 ): string[] {
   const has = (record: object, name: string): boolean =>
     Object.hasOwn(record, name) && !isDraftMember(model, members.name, name);
-  const whole = new Set<string>();
+  const whole = new Set(excluded.filter((path) => !path.includes(".")));
   const inside = new Map<string, string[]>();
   for (const path of excluded) {
     const dot = path.indexOf(".");
@@ -107,24 +110,24 @@ function remainingOf(
         { path: `${at}${path}` },
       );
     }
-    if (dot < 0) {
-      whole.add(name);
-    } else if (property.collection || model.version === "v2") {
+    if (dot < 0) continue;
+    if (!covered && !whole.has(name) && (property.collection || model.version === "v2")) {
       throw unsupported(
         "$select",
         at,
         `"${path}" cannot be left out: the service selects "${name}" as a whole only`,
       );
-    } else {
-      inside.set(name, [...(inside.get(name) ?? []), path.slice(dot + 1)]);
     }
+    inside.set(name, [...(inside.get(name) ?? []), path.slice(dot + 1)]);
   }
   return Object.values(members.properties).flatMap(({ name, type }) => {
-    if (whole.has(name) || !has(members.properties, name)) return [];
+    if (!has(members.properties, name)) return [];
+    const left = !covered && !whole.has(name);
     const paths = inside.get(name);
     const nested = paths && structuredMembers(type.name, "complex", model);
-    if (!nested) return [name];
-    return remainingOf(nested, paths, `${at}${name}.`, model).map((path) => `${name}.${path}`);
+    if (!nested) return left ? [name] : [];
+    const rest = remainingOf(nested, paths, `${at}${name}.`, model, !left);
+    return rest.map((path) => `${name}.${path}`);
   });
 }
 
