@@ -136,7 +136,12 @@ describe("ODataClient as a db-client Client", () => {
     const page = await client.pages({ controls: { $sort: { CompanyName: 1 } } });
     expectTypeOf(page.count).toEqualTypeOf<number>();
     expectTypeOf(page.data[0]!.CustomerID).toEqualTypeOf<string>();
-    expectTypeOf<Parameters<typeof client.one>[0]>().toEqualTypeOf<string>();
+    // The key's value, or an object of its fields.
+    void (() => [client.one("ALFKI"), client.one({ CustomerID: "ALFKI" })]);
+    // @ts-expect-error the key is a string
+    void (() => client.one(1));
+    // @ts-expect-error in an object too
+    void (() => client.one({ CustomerID: 1 }));
     expect(page.data[0]!.CustomerID).toBe("ALFKI");
   });
 

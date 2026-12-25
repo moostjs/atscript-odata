@@ -4,13 +4,13 @@ packages:
 
 # What the repo develops and tests against (devDependencies): the latest ecosystem round.
 catalog:
-  "@atscript/core": ^0.2.56
-  "@atscript/db": ^0.1.247
-  "@atscript/db-client": ^0.1.247
-  "@atscript/moost-db": ^0.1.247
-  "@atscript/typescript": ^0.2.56
-  "@atscript/ui": ^0.1.244
-  "@atscript/ui-table": ^0.1.244
+  "@atscript/core": ^0.2.58
+  "@atscript/db": ^0.1.249
+  "@atscript/db-client": ^0.1.249
+  "@atscript/moost-db": ^0.1.249
+  "@atscript/typescript": ^0.2.58
+  "@atscript/ui": ^0.1.245
+  "@atscript/ui-table": ^0.1.245
   "@moostjs/event-http": ^0.7.34
   "@types/node": ^24
   "@uniqu/core": ^0.6.1
@@ -20,7 +20,7 @@ catalog:
   "@wooksjs/http-body": ^0.8.27
   "moost": ^0.7.34
   typescript: ^5
-  unplugin-atscript: ^0.2.56
+  unplugin-atscript: ^0.2.58
   vite: npm:@voidzero-dev/vite-plus-core@0.1.14
   vite-plus: 0.1.14
   vitest: npm:@voidzero-dev/vite-plus-test@0.1.14

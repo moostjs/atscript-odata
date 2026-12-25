@@ -9,11 +9,12 @@
 import type { TAtscriptTypeObject, TAtscriptTypeComplex, TAtscriptTypeFinal, TAtscriptTypeArray, TAtscriptAnnotatedType, TAtscriptField, TMetadataMap, Validator, TValidatorOptions } from "@atscript/typescript/utils"
 import { Coffee } from "./roastery.as"
 
+export interface CoffeeRow extends Coffee {}
 /**
  * Atscript interface **CoffeeRow**
  * @see {@link ./coffee-row.as:9:18}
  */
-export declare class CoffeeRow extends Coffee {
+export declare class CoffeeRow {
   soldKg?: number /* int */
   static __is_atscript_annotated_type: true
   static type: TAtscriptTypeObject<keyof CoffeeRow & string, CoffeeRow>
