@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.28 (2026-12-25)
+
+Three fixes: lists in your `annotate` blocks stay whole on live types, a required property that no create sends no longer blocks a create, and a wrong sort direction is refused. Peer dependencies stay as in 0.0.26. Built and tested on Atscript 0.2.58, Atscript DB 0.1.249, Atscript UI 0.1.245, uniqu 0.6.1, Moost 0.7.34 and Wooks 0.8.27.
+
+### Changed
+
+- A single value that is never null and never set on create (an OData v2 `sap:creatable="false"` alone, `Nullable="false"`, no key) is generated with `@db.default.store` next to `@db.writable.update`: no create sends it, so the service fills it. A create is no longer asked for a value it can't send, and the compiler of Atscript DB 0.1.248 and newer no longer warns about the property. **What to do:** generate your models again. **What changes:** a full replace may leave such a property out, and the `PUT` then resets it, as it resets everything it leaves out; before, the replace was refused.
+- A `$sort` direction other than `1` or `-1`, such as `"desc"`, is refused: `400` `INVALID_QUERY` in the browser client, `INVALID_VALUE` from the engine, in reads, related rows and aggregates. Before, everything but `-1` sorted ascending without notice. Typed code can't write one; check queries that you build from text.
+
+### Fixed
+
+- Live types lost entries of a list. **Who was affected:** an app whose `annotate` block writes a list that the type already has, such as `@ui.form.attr`, `@ui.form.options` or `@ui.valueHelp.column`, repeating some entries and adding others. When the service's live `$metadata` differed from the generated model, only the added entries were left. The list is now the one your block writes.
+
 ## 0.0.27 (2026-12-24)
 
 A request the service does not allow, a full replace for example, is answered as not supported and no longer as a failure of the service. Peer dependencies stay as in 0.0.26. Built and tested on Atscript 0.2.54, Atscript DB 0.1.244, Atscript UI 0.1.242, uniqu 0.6.1, Moost 0.7.27 and Wooks 0.8.17.
