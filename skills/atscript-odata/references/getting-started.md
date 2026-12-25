@@ -17,9 +17,9 @@ pnpm add -D unplugin-atscript @unocss/reset
 
 # browser client
 pnpm add @atscript/odata-client @atscript/db-client @atscript/db @atscript/core @atscript/typescript @uniqu/core
-# + Atscript UI per its installation guide (@atscript/ui, @atscript/ui-styles, vunor;
-#   Vue 3: @atscript/vue-table, @atscript/vue-form; React 19: @atscript/react-table, @atscript/react-form, 0.1.244+,
-#   which need @atscript/db-client 0.1.247+ and atscript 0.2.56+)
+# + Atscript UI per its installation guide (@atscript/ui, @atscript/ui-styles, vunor: ^0.7.0 with ui-styles 0.1.245+;
+#   Vue 3: @atscript/vue-table, @atscript/vue-form; React 19: @atscript/react-table, @atscript/react-form, 0.1.245+,
+#   which need atscript-db 0.1.248+ and atscript 0.2.58+)
 
 # Moost server
 pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \

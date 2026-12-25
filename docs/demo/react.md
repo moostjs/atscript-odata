@@ -4,7 +4,7 @@ outline: deep
 
 # Browser App in React
 
-The Coffees and Orders screens of the [browser client app](./browser), written in React over the same service. The page talks OData v4 to the service itself, with no server of your own. This walkthrough shows what is React in the app.
+The Coffees and Orders screens of the [browser client app](./browser), written in React over the same service. The page talks OData v4 to the service itself, with no server of your own. This walkthrough shows what is React in the app. The code is shortened; each part links to its file.
 
 [Open the app](https://react.demo.odata.atscript.dev/) · [Source: atscript-odata-demo-react](https://github.com/moostjs/atscript-odata-demo-react)
 
@@ -64,8 +64,16 @@ See [Live Metadata](/guide/live-metadata).
 `useTable` makes a table and returns its handle. The table reads columns, filters, value helps and actions from the service's metadata; the screen names the ones to start with. From [`orders-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/orders-screen.tsx):
 
 ```tsx
-const columns: (keyof roastery.Order)[] = ["ID", "status_code", "cafe_ID", "total"];
-const filters: (keyof roastery.Order)[] = ["status_code", "country_code", "orderDate"];
+const columns: (keyof roastery.Order)[] = [
+  "ID",
+  "status_code",
+  "cafe_ID",
+  "country_code",
+  "orderDate",
+  "deliveryDate",
+  "total",
+];
+const filters: (keyof roastery.Order)[] = ["status_code", "country_code", "cafe_ID", "orderDate"];
 
 const table = useTable({
   url: odata.urlOf(roastery.Order), // the entity set of a generated type
@@ -81,7 +89,7 @@ const cells = defineCells<typeof roastery.Order>({
 });
 ```
 
-`defineCells` replaces single cells, and types `row` by the entity set. [`list-page.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/list-page.tsx) puts the table on the page; what is inside `AsTableRoot` finds it without props:
+`defineCells` replaces single cells, and types `row` by the entity set. To type the rows that callbacks like `onMainAction` get, name the row type, as [`coffees-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/coffees-screen.tsx) does: `useTable<CoffeeRow>({ … })`. [`list-page.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/list-page.tsx) puts the table on the page; what is inside `AsTableRoot` finds it without props:
 
 ```tsx
 <AsTableRoot table={table} types={cellTypes}>
@@ -126,9 +134,10 @@ const form = useAsForm({
 
 ## A form that edits, and a version conflict {#edit}
 
-`EditRecordForm` in [`record-form.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/record-form.tsx) starts from the record as read, and sends only what the user has changed. `record`, `save` and `reload` are its props:
+`EditRecordForm` in [`record-form.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/record-form.tsx) starts from the record as read, and sends only what the user has changed. `type`, `record`, `save` and `reload` are its props:
 
 ```tsx
+const [data] = useState(record);
 const { def, formData } = useAsFormDef(type, { data, mode: "edit" });
 const { busy, errors, send } = useSend();
 const form = useAsForm({
@@ -145,7 +154,7 @@ useLayoutEffect(() => void form.rebaseOnto(record), [form, record]);
 
 async function submit() {
   try {
-    await save(form.getPatch() as Partial<TAtscriptDataType<T>>);
+    await save(form.getPatch<PatchOf<T>>());
   } catch (error) {
     if (!(error instanceof VersionMismatchError)) throw error;
     await reload();
@@ -157,7 +166,7 @@ async function submit() {
 }
 ```
 
-The patch carries the record's version token, its ETag. If someone else has saved the record since, the service refuses the update, and the client throws `VersionMismatchError`. The form then reads the record again, keeps the user's edits on top, and asks to save again. Try it with [coffee 17](https://react.demo.odata.atscript.dev/coffees/17) in two tabs. See [Version tokens](/guide/writes#version-tokens) and Atscript UI's [change tracking](https://ui.atscript.dev/forms/change-tracking).
+`PatchOf<T>`, from `@atscript/db-client`, is the type of a patch to a record of type `T`. The patch carries the record's version token, its ETag. If someone else has saved the record since, the service refuses the update, and the client throws `VersionMismatchError`. The form then reads the record again, keeps the user's edits on top, and asks to save again. Try it with [coffee 17](https://react.demo.odata.atscript.dev/coffees/17) in two tabs. See [Version tokens](/guide/writes#version-tokens) and Atscript UI's [change tracking](https://ui.atscript.dev/forms/change-tracking).
 
 ## A form field of your own {#own-field}
 
@@ -170,15 +179,32 @@ export annotate Coffee {
 }
 ```
 
-[`cup-score.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/fields/cup-score.tsx) is Atscript UI's decimal input with a suffix:
+[`cup-score.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/fields/cup-score.tsx) is an input of the app's own in Atscript UI's field shell. Here without its ARIA attributes:
 
 ```tsx
-export function CupScore(props: AsComponentProps<string | number | null>) {
-  const { value } = props;
+export function CupScore(props: AsComponentProps<string | null>) {
+  const { value, inputId, disabled, readonly } = props;
+  const { inputProps } = useAsDecimalInput(props);
   const grade = value ? GRADES.find(({ from }) => Number(value) >= from) : undefined;
-  return <AsDecimal {...props} suffix={grade?.name} />;
+  return (
+    <AsFieldShell {...props}>
+      <div className="cup-score">
+        <input
+          {...inputProps}
+          id={inputId}
+          type="text"
+          inputMode="decimal"
+          disabled={disabled}
+          readOnly={readonly}
+        />
+        {grade && <span className="grade">{grade.name}</span>}
+      </div>
+    </AsFieldShell>
+  );
 }
 ```
+
+`AsFieldShell` gives it the label, error and change marker of every other field. `useAsDecimalInput` gives the input its text and handlers, and keeps the value a string, as the generated types have a decimal, so no digit is lost.
 
 `fieldComponents` in `src/lib/forms.ts` maps the names to the components, and every record form gets it: `<AsForm components={fieldComponents}>`. The roast scale and the quantity stepper are built the same way. See [custom components](https://ui.atscript.dev/forms/custom-components-react).
 
