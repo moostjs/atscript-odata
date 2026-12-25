@@ -135,7 +135,7 @@ const components = {
 | `'cup-score'`   | `Coffee.score`, Cup score             | `CupScore.vue`        | the score and its SCA grade                                                                       |
 | `'quantity'`    | `OrderItem.quantityKg`, Quantity (kg) | `QuantityStepper.vue` | a stepper, and the line total at the item's Price per kg, a sibling field read with `useAsData()` |
 
-Each wraps its control in Atscript UI's `AsFieldShell`, so its label, error and change marker are those of every other field. Edited fields carry a Changed pill by their label: [`uno.config.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/uno.config.ts) restyles Atscript UI's [change marker](https://ui.atscript.dev/forms/change-tracking#the-default-marker-and-how-to-restyle-it) by overriding its `as-default-field` shortcut. See [Atscript UI: customization](https://ui.atscript.dev/forms/customization) and [custom components](https://ui.atscript.dev/forms/custom-components).
+Each wraps its control in Atscript UI's `AsFieldShell`, so its label, error and change marker are those of every other field. Edited fields carry a Changed pill by their label: [`uno.config.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/uno.config.ts) restyles Atscript UI's [change marker](https://ui.atscript.dev/forms/changed-marks#the-default-marker-and-how-to-restyle-it) by overriding its `as-default-field` shortcut. See [Atscript UI: customization](https://ui.atscript.dev/forms/customization) and [custom components](https://ui.atscript.dev/forms/custom-components).
 
 ### Your own look
 

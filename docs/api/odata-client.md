@@ -138,7 +138,7 @@ function buildMeta(options: BuildMetaOptions): MetaResponse;
 
 Builds the `/meta` answer of an entity set, as `@atscript/moost-db` answers `GET /meta` for a table: the type serialized by `serializeMetaType` of `@atscript/db/meta` (the code moost-db serves `/meta` with, so the two are byte-identical for the same type), the fields with their sort and filter capabilities and `filterOps`, the key, the relations the service expands, `versionColumn`, the reads and the writes the set allows in `crud`, the aggregate functions, and the `actions` given. `ODataClient.meta()` answers this, with its actions. Throws when the model has no such entity set or the type is not an interface.
 
-With `view` (`type` is then the view's), each host field the type serves is listed as `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`, one whose input the type lacks is left out of `fields` and `type` alike (a `$select` naming it is refused as an unknown field: 400 `INVALID_QUERY`, an `UNKNOWN_FIELD` entry), and `crud` lists the writes only for a `@db.view.writable` view. Keys, relations, the version token and the actions stay the entity set's.
+With `view` (`type` is then the view's), each host field the type serves is listed as `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`, one whose input the type lacks is left out of `fields` and `type` alike (a `$select` naming it is refused as an unknown field: 400 `INVALID_QUERY`, an `UNKNOWN_FIELD` entry), and `crud` lists the writes only for a `@db.view.writable` view. For a type marked [`@db.table.appendOnly`](/guide/annotations#db-table-append-only), or a view of one, `crud` lists `insert` alone. Keys, relations, the version token and the actions stay the entity set's.
 
 ### `toClientError`
 
@@ -586,6 +586,7 @@ interface BuildMetaOptions {
 type ODataClientErrorCode =
   | "FIELD_HOST_COMPUTED" // 400, params { field, op }: a view's host field in a filter, $sort, $groupBy, $having, an aggregate, a calendar bucket or a grouped $select
   | "NOT_SUPPORTED" // 400: not implemented, a write the set refuses, a write through a view that is not writable, a grouped read it cannot answer, a v2 relation filter or sort
+  | "INSERT_ONLY" // 400: an update, replace or remove of a table marked @db.table.appendOnly
   | "UNEXPECTED_CONTENT" // 401: an HTML page (a login redirect) where data was asked for, or a redirected write
   | "CAS_NOT_SUPPORTED" // entry of a 400 NOT_SUPPORTED: a $cas that is not the set's version token
   | "UNSUPPORTED_ARRAY_OPERATOR" // entry of a 400 NOT_SUPPORTED: $insert, $update, $upsert, $remove

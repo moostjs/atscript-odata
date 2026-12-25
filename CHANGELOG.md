@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.0.29 (2026-12-25)
+
+A hidden value inside an optional complex value no longer shows that it is there, and `@db.table.appendOnly` holds in the browser client too. If your server hides fields, read the security section first. The peer dependencies are raised. Built and tested on Atscript 0.2.61, Atscript DB 0.1.253, Atscript UI 0.1.248, uniqu 0.6.1, Moost 0.7.36 and Wooks 0.8.29.
+
+### Security
+
+- Moost server: a reader could tell that a hidden value was there, though not the value itself. **Who was affected:** a server that marks every member of an optional complex value `@db.writeOnly`, or hides them all. A row whose service held a value in them was answered with `{}`, one without a value with `null` or without the property. Such a complex value is now missing in the row in every case: rows, related rows and the entities an operation returns. For `@db.ignore` the browser client does the same in rows and related rows; it hands on the answer of an operation as it is. A required complex value stays, as `{}`. **Affected versions:** up to 0.0.28. **What to do:** upgrade together with Atscript DB 0.1.253, which this release asks for: it has the rule for the rows of a Moost server, this release the one for the answers of operations and for `@db.ignore`. Code that compares such a value with `null` finds `undefined` now.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript DB 0.1.253 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and what it asks for: Atscript 0.2.61 (`@atscript/core`, `@atscript/typescript`), and on a Moost server Moost 0.7.36 (`moost`, `@moostjs/event-http`) and Wooks 0.8.29 (`@wooksjs/event-core`, `@wooksjs/event-http`, `@wooksjs/http-body`). Atscript UI 0.1.218 and uniqu 0.6.1 stay. **What to do:** upgrade them in one step, and check that the lockfile holds one version of `@wooksjs/event-core` (`pnpm why @wooksjs/event-core`): two crash the server.
+
+### Added
+
+- Browser client: [`@db.table.appendOnly`](https://odata.atscript.dev/guide/annotations#db-table-append-only), for a table whose rows are added and never changed, such as a ledger. An update, a replace and a remove are refused with `400` `INSERT_ONLY` before any call, also through a writable view and in a batch, and `crud` in the metadata lists `insert` only. A Moost server refuses the same. The operations of the service still run.
+- `@atscript/odata`: `declaredFields` also answers `veiled`, the optional nested objects that hold a hidden field; `dropHidden` takes a third argument for rows that are written.
+
+### Fixed
+
+- Browser client: a `$select` that excludes a complex value and a member of it is answered without the value on OData v2 and for collections, no longer refused. An unknown member next to its excluded parent is refused on v4 too.
+
 ## 0.0.28 (2026-12-25)
 
 Three fixes: lists in your `annotate` blocks stay whole on live types, a required property that no create sends no longer blocks a create, and a wrong sort direction is refused. Peer dependencies stay as in 0.0.26. Built and tested on Atscript 0.2.58, Atscript DB 0.1.249, Atscript UI 0.1.245, uniqu 0.6.1, Moost 0.7.34 and Wooks 0.8.27.

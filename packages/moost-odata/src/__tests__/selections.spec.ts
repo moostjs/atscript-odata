@@ -44,3 +44,17 @@ it("a row read with a $select is saved with a conflict check, a change without a
   );
   await savesWhatItRead(server.client("/rows") as never);
 });
+
+it("a complex value is left out next to a member of it, a collection too", async () => {
+  const City = { Name: "Boise" };
+  const person = { UserName: "a", HomeAddress: { City }, AddressInfo: [{ City }] };
+  const service = served("TripPinRESTierService.xml", HOST, () => json({ value: [person] }));
+  const server = await serve((app) =>
+    app.registerControllers(readableController(service.table("Person"), "p")),
+  );
+  for (const name of ["HomeAddress", "AddressInfo"]) {
+    const { [name as "HomeAddress"]: _left, ...rest } = person;
+    const { status, body } = await server.get(`/p/query?$select=-${name},-${name}.City`);
+    expect([status, body]).toEqual([200, [rest]]);
+  }
+});

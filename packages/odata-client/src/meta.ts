@@ -191,6 +191,7 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
  *   columns and forms, db-client's validator lifts it into `$cas`.
  * - `crud`: the reads that work, with their controls, and the writes the service allows:
  *   `insert` (insertable), `update` and `replace` (updatable), `remove` (deletable), each `[]`.
+ *   An `@db.table.appendOnly` type lists `insert` alone.
  *   A set that is not addressable lists no write; a draft-enabled one those its draft steps
  *   carry (none on OData v2).
  * - aggregation: `aggregateFns` lists the functions of the set's `$apply` (none without it),
@@ -247,7 +248,7 @@ export function buildMeta(options: BuildMetaOptions): MetaResponse {
     fields,
     type: serialized,
     actions: [...(options.actions ?? [])],
-    crud: { ...readCrudOf(set, relations), ...(view && !view.writable ? {} : writeCrud(set)) },
+    crud: { ...readCrudOf(set, relations), ...writeCrud(set, { entitySet, type, view }) },
     ...(versionColumn === undefined ? {} : { versionColumn }),
     aggregateFns: [...set.aggregateFns],
     aggregateExpressions: false,

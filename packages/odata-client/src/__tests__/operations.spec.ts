@@ -251,6 +251,15 @@ describe("action()", () => {
     expect(calls[1]!.body).toEqual({ reason: "eom" });
   });
 
+  it("runs on the rows of an @db.table.appendOnly table too: the service decides what it changes", async () => {
+    const { client, calls, types } = sales(SALES_V4);
+    (types.Order!.metadata as Map<string, unknown>).set("db.table.appendOnly", true);
+    const orders = client("Orders");
+    expect((await orders.meta()).actions.map(({ name }) => name)).toContain("closeAll");
+    expect(await orders.action("closeAll", undefined, { reason: "eom" })).toEqual({});
+    expect(calls.map(shown)).toEqual(["POST Orders/demo.sales.closeAll"]);
+  });
+
   it("reports a message about a parameter of a bound operation at that parameter, as of an unbound one", async () => {
     const refused = () =>
       json({ error: { code: "BAD_REASON", message: "Say why", target: "reason" } }, 400);

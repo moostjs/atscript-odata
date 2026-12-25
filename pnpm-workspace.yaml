@@ -4,23 +4,23 @@ packages:
 
 # What the repo develops and tests against (devDependencies): the latest ecosystem round.
 catalog:
-  "@atscript/core": ^0.2.59
-  "@atscript/db": ^0.1.250
-  "@atscript/db-client": ^0.1.250
-  "@atscript/moost-db": ^0.1.250
-  "@atscript/typescript": ^0.2.59
-  "@atscript/ui": ^0.1.246
-  "@atscript/ui-table": ^0.1.246
-  "@moostjs/event-http": ^0.7.35
+  "@atscript/core": ^0.2.61
+  "@atscript/db": ^0.1.253
+  "@atscript/db-client": ^0.1.253
+  "@atscript/moost-db": ^0.1.253
+  "@atscript/typescript": ^0.2.61
+  "@atscript/ui": ^0.1.248
+  "@atscript/ui-table": ^0.1.248
+  "@moostjs/event-http": ^0.7.36
   "@types/node": ^24
   "@uniqu/core": ^0.6.1
   "@uniqu/url": ^0.6.1
-  "@wooksjs/event-core": ^0.8.28
-  "@wooksjs/event-http": ^0.8.28
-  "@wooksjs/http-body": ^0.8.28
-  "moost": ^0.7.35
+  "@wooksjs/event-core": ^0.8.29
+  "@wooksjs/event-http": ^0.8.29
+  "@wooksjs/http-body": ^0.8.29
+  "moost": ^0.7.36
   typescript: ^5
-  unplugin-atscript: ^0.2.59
+  unplugin-atscript: ^0.2.61
   vite: npm:@voidzero-dev/vite-plus-core@0.1.14
   vite-plus: 0.1.14
   vitest: npm:@voidzero-dev/vite-plus-test@0.1.14
@@ -30,18 +30,18 @@ catalogs:
   # and the other peers need (moost-db asks for its own Moost and Wooks). Raise one only for a
   # feature or fix the packages rely on, or when a raised peer asks for it, not with every round.
   peer:
-    "@atscript/core": ^0.2.53
-    "@atscript/db": ^0.1.244
-    "@atscript/db-client": ^0.1.244
-    "@atscript/moost-db": ^0.1.244
-    "@atscript/typescript": ^0.2.53
+    "@atscript/core": ^0.2.61
+    "@atscript/db": ^0.1.253
+    "@atscript/db-client": ^0.1.253
+    "@atscript/moost-db": ^0.1.253
+    "@atscript/typescript": ^0.2.61
     "@atscript/ui": ^0.1.218
-    "@moostjs/event-http": ^0.7.27
+    "@moostjs/event-http": ^0.7.36
     "@uniqu/core": ^0.6.1
-    "@wooksjs/event-core": ^0.8.17
-    "@wooksjs/event-http": ^0.8.17
-    "@wooksjs/http-body": ^0.8.17
-    "moost": ^0.7.27
+    "@wooksjs/event-core": ^0.8.29
+    "@wooksjs/event-http": ^0.8.29
+    "@wooksjs/http-body": ^0.8.29
+    "moost": ^0.7.36
 
 catalogMode: prefer
 

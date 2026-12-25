@@ -26,7 +26,7 @@ It uses the public service. For your own one, see [Run the app on your own servi
 [`src/odata.ts`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/odata.ts) makes the OData client factory, which gives Atscript UI's tables and forms their data, and starts reading the live `$metadata`:
 
 ```ts
-import "./model/roastery.ui.as"; // the app's own UI hints, before the types are used
+import "./model/roastery.ui.as"; // the app's annotate blocks, before the types are used
 
 export const odata = createODataClientFactory({
   services: [{ baseUrl: "/odata/v4/roastery", model, types: roastery }],
@@ -89,7 +89,7 @@ const cells = defineCells<typeof roastery.Order>({
 });
 ```
 
-`defineCells` replaces single cells, and types `row` by the entity set. To type the rows that callbacks like `onMainAction` get, name the row type, as [`coffees-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/coffees-screen.tsx) does: `useTable<CoffeeRow>({ … })`. [`list-page.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/list-page.tsx) puts the table on the page; what is inside `AsTableRoot` finds it without props:
+`defineCells` replaces single cells, and types `row` by the entity set. To type the rows that callbacks like `onMainAction` get, name the row type, as [`coffees-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/coffees-screen.tsx) does: `useTable<CoffeeRow>({ … })`. The table component takes it too, for `onRowClick`: `<AsTable<roastery.OrderItem>>` in [`order-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/order-screen.tsx). [`list-page.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/components/list-page.tsx) puts the table on the page; what is inside `AsTableRoot` finds it without props:
 
 ```tsx
 <AsTableRoot table={table} types={cellTypes}>
@@ -129,6 +129,8 @@ const form = useAsForm({
   onSubmit: (value) => send(() => submit(value)),
 });
 ```
+
+The form starts at the service's defaults: a new coffee has roast 3 and is on sale. A required number without a default, such as the price, starts empty, and the form asks for it.
 
 `onSubmit` runs when the form's own checks pass. `useSend`, in the same file, sends the request and puts a refusal of the service on the fields it names ([Messages by field](/guide/errors#messages-by-field)). For a coffee, `submit` calls `odata.client(roastery.Coffee).insert(coffee)`.
 

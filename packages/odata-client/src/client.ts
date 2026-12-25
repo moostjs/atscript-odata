@@ -49,7 +49,6 @@ import {
   atRow,
   mixedSelect,
   notFound,
-  readOnlyView,
   toClientError,
   unlessAborted,
   unsupportedOperation,
@@ -77,6 +76,7 @@ import {
   payloadKey,
   withoutKey,
   refusalOf,
+  typeRefusal,
   versionOf,
   versionTokenOf,
   writableRow,
@@ -889,11 +889,14 @@ class ODataEntityClient implements ClientLike<
   }
 
   /**
-   * Refuses, before anything else, a write the service model does not allow on the set: the
-   * engine's refusal, which the call answers as a Moost server does (`NOT_SUPPORTED`).
+   * Refuses, before anything else, a write the annotated type does not take (`typeRefusal`) or
+   * the service model does not allow on the set: the engine's refusal, which the call answers as a
+   * Moost server does (`NOT_SUPPORTED`).
    */
   private allow(operation: WriteOperation): void {
-    if (this.view && !this.view.writable) throw readOnlyView(operation, this.view.name);
+    const { entitySet, type, view } = this;
+    const refused = typeRefusal({ entitySet, type, view }, operation);
+    if (refused) throw refused;
     const known = Object.hasOwn(this.service.model.entitySets, this.entitySet);
     const refusal = refusalOf(known ? this.describe() : undefined, this.entitySet, operation);
     if (refusal) throw refusal;
@@ -1403,7 +1406,8 @@ class ODataEntityClient implements ClientLike<
  *
  * Refused before any call: a write the entity set does not allow (400 `NOT_SUPPORTED`, as a
  * Moost server answers it: the set is not insertable, updatable or deletable, or its draft steps
- * cannot carry the write, as on OData v2), a payload the metadata's type rejects (`ClientValidationError`), and what OData
+ * cannot carry the write, as on OData v2), a change or remove of an `@db.table.appendOnly` table
+ * (400 `INSERT_ONLY`), a payload the metadata's type rejects (`ClientValidationError`), and what OData
  * cannot express (400): a `$cas` that is not the set's version token, array operators other than
  * `$replace`, field operators, related entities in an update or replace, `onConflict: "ignore"`.
  *

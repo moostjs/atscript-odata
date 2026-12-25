@@ -22,6 +22,11 @@ export interface DeclaredFields {
   readonly relations: ReadonlyMap<string, DeclaredFields>;
   /** The names left out by annotation: `@db.ignore`, and the ones `declaredFields` was given. */
   readonly hidden: ReadonlySet<string>;
+  /**
+   * The nested objects a row may lack that hold a hidden field, at any depth: optional ones, and
+   * those inside an optional one. A row goes without one that shows nothing ({@link keepDeclared}).
+   */
+  readonly veiled: ReadonlySet<string>;
 }
 
 type Node = TAtscriptAnnotatedType;
@@ -51,8 +56,10 @@ function interfaceOf(node: Node): TAtscriptTypeObject | undefined {
  */
 export function declaredFields(type: Node, sealed: readonly string[] = []): DeclaredFields {
   const hiding = [IGNORED, ...sealed];
-  const known = new Map<TAtscriptTypeObject, DeclaredFields>();
-  const collect = (def: TAtscriptTypeObject): DeclaredFields => {
+  /** By the interface; apart from it, as it is inside an optional object. */
+  const known = [false, true].map(() => new Map<TAtscriptTypeObject, DeclaredFields>());
+  const collect = (def: TAtscriptTypeObject, inOptional: boolean) => {
+    const optional = new Set<string>();
     const fields = new Map<string, DeclaredFields | null>();
     const relations = new Map<string, DeclaredFields>();
     const hidden = new Set<string>();
@@ -66,16 +73,20 @@ export function declaredFields(type: Node, sealed: readonly string[] = []): Decl
       }
       const nested = interfaceOf(node);
       if (!RELATION_KEYS.some((key) => metadata.has(key))) {
-        fields.set(name, nested ? open(nested) : null);
+        const lacking = node.type.kind === "object" && (inOptional || node.optional === true);
+        fields.set(name, nested ? open(nested, lacking) : null);
+        if (lacking) optional.add(name);
       } else if (nested) relations.set(name, open(nested));
     }
-    return { fields, relations, hidden };
+    return { fields, relations, hidden, optional };
   };
-  const open = (def: TAtscriptTypeObject): DeclaredFields => {
-    let found = known.get(def);
+  const open = (def: TAtscriptTypeObject, inOptional = false): DeclaredFields => {
+    const opened = known[Number(inOptional)]!;
+    let found = opened.get(def);
     if (!found) {
-      let parts: DeclaredFields | undefined;
-      const read = () => (parts ??= collect(def));
+      let parts: ReturnType<typeof collect> | undefined;
+      const read = () => (parts ??= collect(def, inOptional));
+      let veiled: ReadonlySet<string> | undefined;
       found = {
         get fields() {
           return read().fields;
@@ -86,18 +97,37 @@ export function declaredFields(type: Node, sealed: readonly string[] = []): Decl
         get hidden() {
           return read().hidden;
         },
+        get veiled() {
+          const { optional, fields } = read();
+          return (veiled ??= new Set(
+            [...optional].filter((name) => hidesFields(fields.get(name)!)),
+          ));
+        },
       };
-      known.set(def, found);
+      opened.set(def, found);
     }
     return found;
   };
   const def = interfaceOf(type);
-  return def ? open(def) : { fields: new Map(), relations: new Map(), hidden: new Set() };
+  if (def) return open(def);
+  return { fields: new Map(), relations: new Map(), hidden: new Set(), veiled: new Set() };
+}
+
+/**
+ * Takes the objects a row may lack that hold a hidden field out of it when they show nothing:
+ * `{}` beside a `null` or a missing one would tell that the hidden field has a value.
+ */
+function dropVeiled(row: Row, { veiled }: DeclaredFields): void {
+  for (const name of veiled) {
+    const value = row[name];
+    if (value === null || (isObject(value) && Object.keys(value).length === 0)) delete row[name];
+  }
 }
 
 /**
  * Takes out of a row, or of rows, in place, every member `declared` does not hold, in nested
- * objects and collections too. The version token stays.
+ * objects and collections too, and an optional object that holds a hidden field and shows nothing
+ * without it (`null` too). The version token stays.
  *
  * @param expanded the navigations read with the rows, kept as they are (their rows are another
  * read's to cut); any other goes. Without it every declared navigation stays, its rows cut by its
@@ -122,19 +152,28 @@ export function keepDeclared(
     if (related) keepDeclared(value[name], related);
     else delete value[name];
   }
+  dropVeiled(value, declared);
 }
 
-/** Takes the fields `declared` names as hidden out of a row, or of rows, in place, at any depth. */
-export function dropHidden(value: unknown, declared: DeclaredFields): void {
+/**
+ * Takes the fields `declared` names as hidden out of a row, or of rows, in place, at any depth,
+ * and an optional object that shows nothing without them, as {@link keepDeclared} does.
+ *
+ * @param payload the rows are written: an object stays as the caller gave it, `null` clears one
+ */
+export function dropHidden(value: unknown, declared: DeclaredFields, payload = false): void {
   if (Array.isArray(value)) {
-    for (const item of value) dropHidden(item, declared);
+    for (const item of value) dropHidden(item, declared, payload);
     return;
   }
   if (!isObject(value)) return;
   for (const name of declared.hidden) delete (value as Row)[name];
   for (const nested of [declared.fields, declared.relations]) {
-    for (const [name, inner] of nested) if (inner && value[name]) dropHidden(value[name], inner);
+    for (const [name, inner] of nested) {
+      if (inner && value[name]) dropHidden(value[name], inner, payload);
+    }
   }
+  if (!payload) dropVeiled(value, declared);
 }
 
 /** Whether a field is hidden anywhere a row of the type can reach: nested, or related. */

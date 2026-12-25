@@ -1,4 +1,5 @@
-import type { TCrudPermissions, TDbInsertManyResult } from "@atscript/db-client";
+import type { ClientError, TCrudPermissions, TDbInsertManyResult } from "@atscript/db-client";
+import { viewEntryType } from "@atscript/db/meta";
 import {
   allowedWrites,
   ODataQueryError,
@@ -14,7 +15,8 @@ import {
 
 import type { TAtscriptAnnotatedType, TAtscriptTypeObject } from "@atscript/typescript/utils";
 
-import { rowsFailed, writeRefused } from "./errors";
+import { insertOnly, readOnlyView, rowsFailed, writeRefused } from "./errors";
+import type { ODataClientView } from "./views";
 
 /** The write operations of db-client's `Client`, by the names `crud` lists them under. */
 export type WriteOperation = "insert" | "update" | "replace" | "remove";
@@ -61,12 +63,38 @@ export function refusalOf(
   return writeRefusal(set, WRITES[operation]);
 }
 
-/** The writes the service allows on the entity set (`allowedWrites`), as moost-db lists them in `crud`. */
-export function writeCrud(set: EntitySetDescription): TCrudPermissions {
+/** What a client serves: an entity set by its annotated type, or a view of it by the view's. */
+export interface WriteTarget {
+  readonly entitySet: string;
+  readonly type: TAtscriptAnnotatedType;
+  readonly view?: ODataClientView | undefined;
+}
+
+/**
+ * Why the annotated type takes no `operation`, whatever the service allows: a view that is not
+ * `@db.view.writable` takes no write, an `@db.table.appendOnly` table (a view's is its entry) only
+ * inserts. `undefined` when the type allows the write.
+ */
+export function typeRefusal(
+  { entitySet, type, view }: WriteTarget,
+  operation: WriteOperation,
+): ClientError | undefined {
+  if (view && !view.writable) return readOnlyView(operation, view.name);
+  if (operation === "insert") return undefined;
+  const table = viewEntryType(type) ?? type;
+  const appendOnly = (table.metadata as ReadonlyMap<string, unknown>).has("db.table.appendOnly");
+  return appendOnly ? insertOnly(operation, entitySet) : undefined;
+}
+
+/**
+ * The writes the service (`allowedWrites`) and the type ({@link typeRefusal}) allow, as moost-db
+ * lists them in `crud`.
+ */
+export function writeCrud(set: EntitySetDescription, target: WriteTarget): TCrudPermissions {
   const allowed = allowedWrites(set);
   const crud: TCrudPermissions = {};
   for (const operation of WRITE_OPERATIONS) {
-    if (allowed[WRITES[operation]]) crud[operation] = [];
+    if (allowed[WRITES[operation]] && !typeRefusal(target, operation)) crud[operation] = [];
   }
   return crud;
 }

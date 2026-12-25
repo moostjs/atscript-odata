@@ -37,7 +37,10 @@ export interface IgnoredFields {
    * @throws ODataQueryError `UNKNOWN_PROPERTY`, as for any field the service lacks.
    */
   refuse(query: NamingQuery | undefined, grouped?: boolean): void;
-  /** Takes the fields out of the rows, in place: a service may send what was not asked for. */
+  /**
+   * Takes the fields out of the rows, in place: a service may send what was not asked for. An
+   * optional object that shows nothing without them goes too, as on a Moost server.
+   */
   drop(rows: Row[]): void;
   /** The rows of a write without the fields, as Atscript DB drops them: without notice. */
   strip(rows: Row[]): Row[];
@@ -152,7 +155,7 @@ export function ignoredFields(
     drop: (rows) => dropHidden(rows, declared),
     strip: (rows) => {
       const sent = copied(rows);
-      dropHidden(sent, declared);
+      dropHidden(sent, declared, true);
       return sent;
     },
   };

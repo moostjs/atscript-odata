@@ -58,18 +58,19 @@ A row as read can be written back unchanged (with `unwritable: "reject"`: withou
 
 ## Refused before any request
 
-| What                                                    | Browser client                                                | Server                                                                                |
-| ------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| write the set does not allow                            | `400` `NOT_SUPPORTED` (same body as the server)               | `400` `NOT_SUPPORTED`                                                                 |
-| a write the draft steps of a draft set cannot carry     | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                                                 |
-| any write to a set reached only via navigation          | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                                                 |
-| payload the type rejects                                | `ClientValidationError`, by field                             | `400` with field paths                                                                |
-| value in a `@db.rel.store` navigation                   | `NAV_STORE_WRITE`                                             | `NAV_STORE_WRITE`                                                                     |
-| `$inc`, `$dec`, `$mul`                                  | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_FIELD_OPERATOR`     | the same                                                                              |
-| `$insert`/`$update`/`$upsert`/`$remove` on a collection | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_ARRAY_OPERATOR`     | emulated: read + write whole collection (last-write-wins)                             |
-| related entities in update/replace                      | `INVALID_QUERY`, entry `UNSUPPORTED_DEEP_UPDATE`              | split into one write per table, only within `@db.depth.limit` (else `DEPTH_EXCEEDED`) |
-| `$cas` other than the set's token                       | `400` `NOT_SUPPORTED`, entry `CAS_NOT_SUPPORTED`              | integer version: the same                                                             |
-| `onConflict: "ignore"`                                  | `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict` | —                                                                                     |
+| What                                                       | Browser client                                                | Server                                                                                |
+| ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| write the set does not allow                               | `400` `NOT_SUPPORTED` (same body as the server)               | `400` `NOT_SUPPORTED`                                                                 |
+| a write the draft steps of a draft set cannot carry        | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                                                 |
+| any write to a set reached only via navigation             | `400` `NOT_SUPPORTED`                                         | `400` `NOT_SUPPORTED`                                                                 |
+| update/replace/remove, table marked `@db.table.appendOnly` | `400` `INSERT_ONLY`                                           | `400` `INSERT_ONLY`                                                                   |
+| payload the type rejects                                   | `ClientValidationError`, by field                             | `400` with field paths                                                                |
+| value in a `@db.rel.store` navigation                      | `NAV_STORE_WRITE`                                             | `NAV_STORE_WRITE`                                                                     |
+| `$inc`, `$dec`, `$mul`                                     | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_FIELD_OPERATOR`     | the same                                                                              |
+| `$insert`/`$update`/`$upsert`/`$remove` on a collection    | `400` `NOT_SUPPORTED`, entry `UNSUPPORTED_ARRAY_OPERATOR`     | emulated: read + write whole collection (last-write-wins)                             |
+| related entities in update/replace                         | `INVALID_QUERY`, entry `UNSUPPORTED_DEEP_UPDATE`              | split into one write per table, only within `@db.depth.limit` (else `DEPTH_EXCEEDED`) |
+| `$cas` other than the set's token                          | `400` `NOT_SUPPORTED`, entry `CAS_NOT_SUPPORTED`              | integer version: the same                                                             |
+| `onConflict: "ignore"`                                     | `INVALID_QUERY`, entry `UNSUPPORTED_CONTROL` on `$onConflict` | —                                                                                     |
 
 Allowed writes come from one function, `writeRefusal` / `allowedWrites` of `@atscript/odata`, used by both hosts and by `crud` in their metadata. Both hosts judge writes by the live `$metadata`: a write the live service stopped allowing is refused (server: [server.md](server.md) rule 12).
 

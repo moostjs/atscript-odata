@@ -503,7 +503,7 @@ describe("value help through atscript-ui", () => {
   ];
 
   it.each(prefixSearches)(
-    'searches a target without free-text search in the "%s" dialect: prefix on the fields, exact key',
+    'searches a target without free-text search in the "%s" dialect: prefix on the texts, a numeric key exactly',
     async (dialect, startsWith) => {
       const northwind = northwindV2(
         [v2Rows([]), v2Rows([]), v2Rows([])],
@@ -531,7 +531,7 @@ describe("value help through atscript-ui", () => {
       await new ValueHelpClient(factory(orders)).search(orderHelp, { text: "10248" });
       expect(northwind.net.urls()).toEqual([
         `${NORTHWIND_V2}/Customers?$top=20` +
-          `&$filter=(${startsWith("CompanyName", "Al (x)")} or CustomerID eq 'Al (x)')` +
+          `&$filter=(${startsWith("CompanyName", "Al (x)")} or ${startsWith("CustomerID", "Al (x)")})` +
           "&$select=CustomerID,CompanyName",
         `${NORTHWIND_V2}/Customers?$top=20&$select=CustomerID,CompanyName`,
         `${NORTHWIND_V2}/Orders?$top=20` +

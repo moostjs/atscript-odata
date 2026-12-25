@@ -27,7 +27,7 @@ This is what the generator writes for the `SoldToParty` of a sales order whose v
 - [`@meta.label`](./annotations#meta-label): the field's label, from the service.
 
 ::: info Standard Atscript UI annotations
-These are Atscript UI's own value-help annotations, not an OData extension: a model you write by hand for Atscript DB uses exactly the same ones, and its screens behave the same. See [A pick fills other fields](https://ui.atscript.dev/forms/references#a-pick-fills-other-fields-ui-valuehelp-fill) in the Atscript UI guide.
+These are Atscript UI's own value-help annotations, not an OData extension: a model you write by hand for Atscript DB uses exactly the same ones, and its screens behave the same. See [A pick fills other fields](https://ui.atscript.dev/forms/reference-bindings#a-pick-fills-other-fields-ui-valuehelp-fill) in the Atscript UI guide.
 :::
 
 ## From value list to annotations
@@ -122,7 +122,7 @@ Listed in the trailer instead: a text two navigations away (`to_Supplier/to_Plan
 
 ## Dictionary labels
 
-An entity type whose single key has a text (`Common.Text`, `sap:text`) in a string property of the same type gets `@ui.dict.label` on that text, with the key's arrangement: `TextLast` → `'keyText'`, `TextOnly` → `'text'`, else the default `textKey`. Every code bound to the set, by a foreign key or a value help, shows with it: in table cells, array chips, the export, filter chips and read-only fields, as `Brisk Hammer (17)`. The pickers list the rows by it too: `Brisk Hammer`, not the first string property (`SKU-0001`). A code's own `@ui.valueLabel` (a text its row holds) still wins where the row is at hand. See Atscript UI's [A code with its text](https://ui.atscript.dev/forms/references#a-code-with-its-text-ui-dict-label).
+An entity type whose single key has a text (`Common.Text`, `sap:text`) in a string property of the same type gets `@ui.dict.label` on that text, with the key's arrangement: `TextLast` → `'keyText'`, `TextOnly` → `'text'`, else the default `textKey`. Every code bound to the set, by a foreign key or a value help, shows with it: in table cells, array chips, the export, filter chips and read-only fields, as `Brisk Hammer (17)`. The pickers list the rows by it too: `Brisk Hammer`, not the first string property (`SKU-0001`). A code's own `@ui.valueLabel` (a text its row holds) still wins where the row is at hand. See Atscript UI's [A code with its text](https://ui.atscript.dev/forms/reference-texts#a-code-with-its-text-ui-dict-label).
 
 The set's own table names the rows an action runs on by the label too, in the action dialog's chips and a confirm's `$1`, with the same arrangement as a cell: by default the label, then the row's key. The Restock dialog of the [SAP CAP example](/from-cap/browser-app#the-restock-action) shows `Persuasion (b7e2d4a0-5c1f-4e8b-8a10-000000000003)`; `@ui.dict.label 'text'` on its `title` would show the title alone. A row that isn't loaded, or whose label is empty, shows its key.
 
@@ -211,6 +211,8 @@ A binding names an interface; the host gives that interface a URL ([`db.http.pat
 - **Moost server.** Moost DB gives a type the URL of the one [controller](./atscript-primer#moost) that serves it. **A value help appears when its target entity set has a controller**. `valueHelpControllers(space, { prefix, base, own })` declares them from the live types after `space.connect()`: every value-help service set, or with `own` every target of the types your controllers serve, value-help sets only the live service has included. A target nobody serves gets no URL, and the field gets no picker, without a warning. See [Value-help controllers](./server#value-help-controllers).
 
 Foreign keys work the same way: a property with [`@db.rel.FK`](./annotations#db-rel-fk) (see [Relations](./relations)) gets Atscript UI's foreign-key picker over the target set, served by the same URL.
+
+What the user types goes to the service's `$search` where the set is searchable. On any other set Atscript UI looks for rows whose label, description or text key begins with it; a numeric key has to be typed completely.
 
 ## Your own models next to OData sets
 

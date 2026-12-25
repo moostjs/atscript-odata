@@ -170,6 +170,69 @@ describe("keepDeclared", () => {
     expect(read).toEqual({ Name: "Anna" });
   });
 
+  describe("an optional object that shows nothing without its hidden field", () => {
+    /** A nested `Box`: optional or not, `Pin` and an `Inner` object of the same shape. */
+    function boxed() {
+      const box = (inner?: Node) => {
+        const handle = defineAnnotatedType("object").prop("Pin", string()).prop("Note", string());
+        return (inner ? handle.prop("Inner", inner) : handle).$type;
+      };
+      const optional = defineAnnotatedType("object").prop("Pin", string());
+      return defineAnnotatedType("object")
+        .prop("Always", box())
+        .prop("Maybe", { ...box(box()), optional: true })
+        .prop("Seen", optional.optional().$type)
+        .id("Boxed").$type;
+    }
+    const declared = () => {
+      const type = boxed();
+      mark(type, "Always.Pin", "db.ignore");
+      mark(type, "Maybe.Pin", "db.ignore");
+      mark(type, "Maybe.Inner.Pin", "db.ignore");
+      return declaredFields(type);
+    };
+
+    it.each([
+      ["keepDeclared", keepDeclared],
+      ["dropHidden", dropHidden],
+    ])("is missing, whatever the service sent: %s", (_name, cut) => {
+      const rows = [
+        {},
+        { Maybe: null },
+        { Maybe: {} },
+        { Maybe: { Pin: "s" } },
+        { Maybe: { Pin: "s", Inner: null } },
+        // Required, but inside an optional object.
+        { Maybe: { Pin: "s", Inner: { Pin: "s" } } },
+      ];
+      cut(rows, declared());
+      expect(rows).toEqual(rows.map(() => ({})));
+      expect(rows.flatMap(Object.keys)).toEqual([]);
+    });
+
+    it("stays where it shows something, is required, or holds no hidden field", () => {
+      const rows = [
+        { Maybe: { Pin: "s", Note: null } },
+        { Maybe: { Pin: "s", Inner: { Pin: "s", Note: "n" } } },
+        { Always: { Pin: "s" } },
+        { Seen: null },
+      ];
+      keepDeclared(rows, declared());
+      expect(rows).toEqual([
+        { Maybe: { Note: null } },
+        { Maybe: { Inner: { Note: "n" } } },
+        { Always: {} },
+        { Seen: null },
+      ]);
+    });
+
+    it("stays in a payload, whose null clears it", () => {
+      const rows = [{ Maybe: null }, { Maybe: { Pin: "s" } }];
+      dropHidden(rows, declared(), true);
+      expect(rows).toEqual([{ Maybe: null }, { Maybe: {} }]);
+    });
+  });
+
   it("dropHidden takes out the hidden fields alone; hidesFields tells whether there are any", () => {
     const type = person();
     expect(hidesFields(declaredFields(type))).toBe(false);

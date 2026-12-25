@@ -32,6 +32,8 @@ export type ODataClientErrorEntry = NonNullable<ServerError["errors"]>[number];
  *   read (the engine's `UNSUPPORTED_AGGREGATE`), or OData v2 cannot express the read
  *   (`UNSUPPORTED_ON_V2`: a filter or sort of a relation), as moost-db answers the core's
  *   `NOT_SUPPORTED`
+ * - `INSERT_ONLY` (400): an update, replace or remove of a table marked `@db.table.appendOnly`, as
+ *   Atscript DB refuses it
  * - `UNEXPECTED_CONTENT` (401): the service answered with an HTML page where data was asked for,
  *   or with a redirect where a write was sent (never followed), which is what a login or
  *   single-sign-on redirect leads to
@@ -57,6 +59,7 @@ export type ODataClientErrorEntry = NonNullable<ServerError["errors"]>[number];
 export type ODataClientErrorCode =
   | "FIELD_HOST_COMPUTED"
   | "NOT_SUPPORTED"
+  | "INSERT_ONLY"
   | "UNEXPECTED_CONTENT"
   | "CAS_NOT_SUPPORTED"
   | "UNSUPPORTED_ARRAY_OPERATOR"
@@ -110,6 +113,18 @@ export function readOnlyView(operation: string, view: string): ClientError {
       [],
     ),
   );
+}
+
+/**
+ * An update, replace or remove of an `@db.table.appendOnly` table: `400`, `INSERT_ONLY`, before
+ * any call, with the text and the entry a Moost server answers. The text is Atscript DB's
+ * (`assertInsertOnly`, which it does not export).
+ */
+export function insertOnly(operation: "update" | "replace" | "remove", table: string): ClientError {
+  const reason = operation === "remove" ? "deleted" : "updated or replaced";
+  const message = `Table "${table}" is insert-only (@db.table.appendOnly): its rows are not ${reason}`;
+  const code = "INSERT_ONLY" satisfies ODataClientErrorCode;
+  return new ClientError(400, body(400, message, code, [{ path: "", message, code }]));
 }
 
 /** Where a host field is used, as moost-db's `FIELD_HOST_COMPUTED` names it in `params.op`. */

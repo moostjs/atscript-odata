@@ -100,6 +100,40 @@ describe("an @db.ignore property in the browser", () => {
     expect(paths()[1]).toBe("Orders(7)/items?$skiptoken=1");
   });
 
+  it("leaves out an optional complex value that shows nothing without it, whatever the service sent", async () => {
+    const people = [
+      undefined,
+      null,
+      {},
+      { Address: "Secret St. 1", City: { Name: "Boise" } },
+      { Address: null, City: null },
+    ].map((HomeAddress, i) =>
+      Object.assign({ UserName: `p${i}` }, HomeAddress === undefined ? {} : { HomeAddress }),
+    );
+    const row = { UserName: "r", HomeAddress: null, Friends: people, BestFriend: people[3] };
+    const f = fixture(
+      model("TripPinRESTierService.xml"),
+      TRIPPIN,
+      [v4Rows(people), json(people[3]), v4Rows([row])],
+      {},
+      "trippin",
+    );
+    const address = propsOf(f.types.Person!).get("HomeAddress")!;
+    ignore(address, "Address");
+    ignore(address, "City");
+    const client = createODataClientFactory({
+      services: [{ name: "trippin", service: f.service, types: f.types }],
+    }).client(f.types.Person as never) as unknown as ODataClient;
+    const names = people.map(({ UserName }) => ({ UserName }));
+
+    expect(await client.query()).toStrictEqual(names);
+    expect(await client.one("p3" as never)).toStrictEqual(names[3]);
+    const related = { controls: { $with: [{ name: "Friends" }, { name: "BestFriend" }] } };
+    expect(await client.query(related as never)).toStrictEqual([
+      { UserName: "r", Friends: names, BestFriend: names[3] },
+    ]);
+  });
+
   it("stays out of a $select that leaves out a member of a complex property", async () => {
     const f = fixture(model("TripPinRESTierService.xml"), TRIPPIN, [v4Rows([])], {}, "trippin");
     ignore(f.types.Person!, "LastName");
