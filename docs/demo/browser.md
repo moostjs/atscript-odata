@@ -66,7 +66,7 @@ odataPlugin({
 
 `src/generated/` then holds `roastery.xml`, the language it was read in (`roastery.value-helps.json`), `roastery.as` (an [Atscript](/guide/atscript-primer#atscript) interface per entity set and code list, with labels, value helps and texts) and `roastery.model.gen.ts` (the service model and the operation handles). See [Generating Models](/guide/generating-models).
 
-The service sets an order's café only when the order is placed (`Core.Immutable`), so `roastery.as` marks `cafe_ID` [`@db.writable.create`](/guide/annotations#db-writable-create): a [new order](https://browser.demo.odata.atscript.dev/orders/new) lets you pick the café, and an order's page shows it read-only and leaves it out of the save. See [What the service maintains](/guide/writes#what-the-service-maintains-is-not-sent).
+The service sets an order's café only when the order is placed (`Core.Immutable`), so `roastery.as` marks `cafe_ID` [`@db.writable.create`](/guide/annotations#db-writable-create): a [new order](https://browser.demo.odata.atscript.dev/orders/new) lets you pick the café, and an order's page shows it read-only and leaves it out of the save. See [What the service maintains](/guide/maintained-fields).
 
 ## Your UI hints
 
@@ -248,7 +248,7 @@ import { CoffeeRow } from "./model/coffee-row.as";
 
 // Sold on Coffees (src/model/coffee-row.as), which the service doesn't have: the kg of the coffee in the orders that
 // weren't cancelled, one aggregate() on OrderItems per page of rows. The Moost app fills it in its controller.
-// https://odata.atscript.dev/guide/browser-client#computed-columns
+// https://odata.atscript.dev/guide/computed-columns
 odata.computeHost(CoffeeRow, async (rows, ctx) => {
   if (!ctx.fields.has("soldKg") || rows.length === 0) return;
   const sold = await odata.client(roastery.OrderItem).aggregate({
@@ -266,7 +266,7 @@ odata.computeHost(CoffeeRow, async (rows, ctx) => {
 });
 ```
 
-The Coffees screen is given `odata.urlOf(CoffeeRow)`, `/odata/roastery/CoffeeRows`: its table reads the Coffees entity set and fills Sold, and its side sheet shows Sold read-only and saves to Coffees. The aggregate calls go out after each page read, as the signed-in user. See [Views and computed columns](/guide/browser-client#computed-columns).
+The Coffees screen is given `odata.urlOf(CoffeeRow)`, `/odata/roastery/CoffeeRows`: its table reads the Coffees entity set and fills Sold, and its side sheet shows Sold read-only and saves to Coffees. The aggregate calls go out after each page read, as the signed-in user. See [Views and computed columns](/guide/computed-columns).
 
 ## Calls made together go out together
 
@@ -284,32 +284,13 @@ const overview = Promise.all([
 ]);
 ```
 
-Each result is typed: the first call's rows have `status_code`, `statusName` and `orders`, and `bestsellers` answers `roastery.Coffee[]`. See [Batching](/guide/browser-client#batching) and [Aggregation](/guide/aggregation).
+Each result is typed: the first call's rows have `status_code`, `statusName` and `orders`, and `bestsellers` answers `roastery.Coffee[]`. See [Batching](/guide/batching) and [Aggregation](/guide/aggregation).
 
 ## Typed by the generated types
 
-The app passes generated types where it can, so a misspelled field is a compile error. [`src/routes.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/routes.ts) configures each list screen with a `ListConfig<R>`, its field names checked against the rows' type:
+The app passes generated types where it can, so a misspelled field is a compile error. [`src/routes.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/routes.ts) configures each list screen with a `ListConfig<R>`, its field names checked against the rows' type.
 
-```ts
-const coffees: ListConfig<CoffeeRow> = {
-  path: "/coffees",
-  type: CoffeeRow,
-  title: "Coffees",
-  name: "name",
-  columns: [
-    "ID",
-    "origin_code",
-    "process_code",
-    "roastLevel",
-    "score",
-    "price",
-    "stockKg",
-    "soldKg",
-  ],
-  filters: ["origin_code", "process_code", "active"],
-  // …
-};
-```
+The code of `ListConfig<R>` is in [Typed screen configs](/guide/type-safety#typed-screen-configs).
 
 [`ListScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/ListScreen.vue) gets the table's URL from the type, `odata.urlOf(props.screen.type)`: for Coffees, the view's. The form dialog of [`src/lib/dialog.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/lib/dialog.ts) is typed by the form's type: its `submit` gets that type's values. See [Type Safety](/guide/type-safety).
 
@@ -331,7 +312,7 @@ openDialog({
 });
 ```
 
-See [Operations in the browser](/guide/operations#in-the-browser) and [Several rows](/guide/operations#several-rows).
+See [Operations in the Browser](/guide/operations-browser) and [Several rows](/guide/operations-rows).
 
 ## Run the app on your own service {#on-your-own-service}
 

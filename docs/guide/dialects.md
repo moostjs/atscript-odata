@@ -15,12 +15,12 @@ createODataClientFactory({
 
 ## How a service is recognized
 
-The parser marks a document that SAP® Gateway or RAP produced as an SAP document; the engine then defaults to `sap`, and to `standard` for everything else.
+A service that SAP® Gateway or RAP produced gets `sap`, every other service `standard`. These signs in the metadata tell them apart:
 
 - **OData v2**: the document declares the SAP data namespace (`http://www.sap.com/Protocols/SAPData`, the `sap:*` attributes) and carries no SAP CAP marker. The v2 output of SAP CAP declares that namespace too; it is told apart by a schema-level `Core.Links` annotation pointing at `cap.cloud.sap`, or by references to the public vocabulary addresses.
 - **OData v4**: a schema namespace starts with `com.sap.gateway.`, or an `edmx:Include` alias starts with `SAP__`.
 
-So SAP Gateway and RAP services get `sap`; SAP CAP services (v4, and v2 through its adapter), and any other service, get `standard`.
+SAP CAP services get `standard`, on v4 and on v2 through its adapter.
 
 ## What a preset decides
 
@@ -32,13 +32,13 @@ So SAP Gateway and RAP services get `sap`; SAP CAP services (v4, and v2 through 
 | v4 free-text search term              | sent as typed, so `AND`, `OR`, quotes are search syntax                     | sent as one quoted phrase              |
 | v2 function import content type       | no `Content-Type` on a bodyless `POST`                                      | `Content-Type: application/json`       |
 
-The last one matters only for [operations](./operations). There are no partial overrides: a service uses one preset as a whole. The switches are listed in the [API reference](/api/odata#odatadialect).
+The last one matters only for [operations](./operations). There are no partial overrides: a service uses one preset as a whole. The switches are listed in the [API reference](/api/odata-building-blocks#odatadialect).
 
 ### Text filters on SAP services
 
 Under `sap`, a case-insensitive pattern such as a table's "contains" filter is sent case-sensitive, with the term upper-cased where the property is declared upper-case only (`sap:display-format="UpperCase"`, `Common.IsUpperCase`). Under `standard` it is wrapped in `tolower()`, which the service has to accept. If a non-SAP service refuses `tolower`, name `sap`; if an SAP service accepts it and you want case-insensitive matching, name `standard`.
 
-Patterns are limited to what OData functions can express on both: `^literal`, `literal$` and `literal` (`startswith`, `endswith`, `substringof` on v2, `contains` on v4). Any other regular expression is refused.
+Patterns are limited to what OData can express on both: `^literal` (`startswith`), `literal$` (`endswith`), `literal` (`substringof` on v2, `contains` on v4) and `^literal$` (`eq`). Escape an operator to use it as text (`a\.b`). Any other regular expression is refused.
 
 ## What does not depend on the dialect
 
@@ -76,7 +76,7 @@ Facts that come up with SAP services:
 
 - **`sap-client`** goes in the `query` option, so every call carries it, the CSRF fetch and `$metadata` included: `query: { "sap-client": "100" }`.
 - **`sap-language`** of the metadata reads comes from the models' `language` (see [Live Metadata](./live-metadata#the-language)), over one in `query`. A `sap-language` in `query` fixes the language of every data call too.
-- **Sessions**: the CSRF token is bound to the session cookie, so a server needs a session for writes; the space of a [Moost server](./atscript-primer#moost) keeps one per credential (see [Writes and Concurrency](./writes#csrf-tokens)).
+- **Sessions**: the CSRF token is bound to the session cookie, so a server needs a session for writes; the space of a [Moost server](./atscript-primer#moost) keeps one per credential (see [Version Tokens and CSRF](./version-tokens#csrf-tokens)).
 - **Paging**: `sap:pageable="false"` is advisory. `$top` and `$skip` are sent anyway; a service that ignores them on the first page is detected, and the page is cut to its size.
 - **Mandatory filters** (`sap:requires-filter`, `RequiresFilter`) are advisory: reads are sent without them, and a service that insists answers `400` with its message.
 - **Counts in `$apply`** are not offered: SAP services answer them with `501` (see [Aggregation](./aggregation#functions)).
@@ -85,5 +85,5 @@ Facts that come up with SAP services:
 
 ## See also
 
-- [`dialectFor`, `defaultDialectName`, `resolveDialect`](/api/odata#dialectfor) in the API reference.
+- [`dialectFor`, `defaultDialectName`, `resolveDialect`](/api/odata-building-blocks#dialectfor) in the API reference.
 - [Limitations](./limitations): what no preset changes.

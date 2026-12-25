@@ -28,9 +28,9 @@ There are three ways to use Atscript OData. Start with the first, and go further
 
 - Tables, forms and value helps over the service, and typed calls in your code: `odata.client(type)`, `odata.call(handle, …)` ([Browser Client](./browser-client), [Type Safety](./type-safety#in-the-browser)).
 - Each user's own login. The service sees the real user and applies their authorizations.
-- The service's operations, offered and called from the page: on rows, in the toolbar, with a form for their parameters ([Operations in the browser](./operations#in-the-browser)).
-- Columns the service doesn't have, computed in the page as the signed-in user ([Views and computed columns](./browser-client#computed-columns)).
-- A screen's calls grouped into `$batch` requests ([Batching](./browser-client#batching)).
+- The service's operations, offered and called from the page: on rows, in the toolbar, with a form for their parameters ([Operations in the Browser](./operations-browser)).
+- Columns the service doesn't have, computed in the page as the signed-in user ([Views and computed columns](./computed-columns)).
+- A screen's calls grouped into `$batch` requests ([Batching](./batching)).
 
 **What it needs**
 
@@ -45,9 +45,9 @@ There are three ways to use Atscript OData. Start with the first, and go further
 **When not to use it**
 
 - You need rules of your own on top of the service's, or the service hidden from the browser.
-- You need an action on all the rows a filter matches. The browser runs an action on the rows you pick, and calls every row it is given: the service decides ([what differs](./operations#what-differs-from-the-moost-server)).
+- You need an action on all the rows a filter matches. The browser runs an action on the rows you pick, and calls every row it is given: the service decides ([what differs](./limitations#operations-host-differences)).
 
-**Start here:** [Installation](./installation) · [Quick Start, 5a](./quick-start#_5a-browser-client) · [Browser Client](./browser-client) · [Deploy into an SAP system](./deploy-bsp)
+**Start here:** [Installation](./installation) · [Quick Start](./quick-start) · [Browser Client](./browser-client) · [Deploy into an SAP system](./deploy-bsp)
 
 ## Path 2: your Moost server in front {#path-2}
 
@@ -59,11 +59,11 @@ Your server is a [Moost](./atscript-primer#moost) app with one controller per en
 
 **What you get**
 
-- **Your own users and rules.** The server signs in its users, with [Aooth](https://aooth.moost.org) or any Moost auth, and decides who reads and writes what before the service is called ([Your own base class](./server#your-own-base-class)).
+- **Your own users and rules.** The server signs in its users, with [Aooth](https://aooth.moost.org/moost/auth-guard) or any Moost auth, and decides who reads and writes what before the service is called ([Your own base class](./own-rules#your-own-base-class)).
 - **One technical account toward the service.** The service sees the server, never the end users ([Credentials and Sessions](./credentials-sessions)).
-- **Actions on all matching rows.** Rows an action doesn't apply to, as the service says, are skipped before the call ([what differs](./operations#what-differs-from-the-moost-server)).
-- **Columns computed with the server's credentials** ([Views and computed columns](./server#computed-columns)).
-- **Scripts and jobs** that read and write through the same models ([From scripts and jobs](./server#from-scripts-and-jobs)).
+- **Actions on all matching rows.** Rows an action doesn't apply to, as the service says, are skipped before the call ([what differs](./limitations#operations-host-differences)).
+- **Columns computed with the server's credentials** ([Views and computed columns](./computed-columns)).
+- **Scripts and jobs** that read and write through the same models ([From scripts and jobs](./scripts-and-jobs)).
 - **Tables of your own database** in the same server, next to the OData sets ([Your own models next to OData sets](./value-helps#your-own-models-next-to-odata-sets)).
 - **No OData in the page.** It talks REST to your server.
 
@@ -81,7 +81,7 @@ A technical user is a choice of architecture, not a way to save SAP user license
 - You don't want to run a server.
 - Every call must carry the end user's own authorizations at the service: here the service sees only the technical user.
 
-**Start here:** [Quick Start, 5b](./quick-start#_5b-moost-server) · [Moost Server](./server) · [Credentials and Sessions](./credentials-sessions)
+**Start here:** [Add a Moost Server](./moost-quick-start) · [Moost Server](./server) · [Credentials and Sessions](./credentials-sessions)
 
 ## Path 3: move to the open stack {#path-3}
 
@@ -120,7 +120,7 @@ When you switch from the browser app to a Moost server, or from a Moost server t
 | Views                  | thin views only                                        | projection views too, filtered ones included                                                    |
 | New code               | none                                                   | the space, one controller per entity set, the technical user                                    |
 
-See [Type Safety on a Moost page](./type-safety#on-a-moost-page) and [From a Moost page](./operations#from-a-moost-page). Every behavior that differs between the two hosts is in [Host differences](./limitations#host-differences) and, for operations, [What differs from the Moost server](./operations#what-differs-from-the-moost-server).
+See [Type Safety on a Moost page](./type-safety#on-a-moost-page) and [From a Moost page](./operations-server#from-a-moost-page). Every behavior that differs between the two hosts is in [Host differences](./limitations#host-differences) and, for operations, [What differs from the Moost server](./limitations#operations-host-differences).
 
 ### Switching from a Moost server to the open stack
 
@@ -141,4 +141,4 @@ Same screens, two data paths: the page of the [browser app](https://browser.demo
 
 - [Why Atscript OData](./why): the pains, our answers, and what we don't do.
 - [Host differences](./limitations#host-differences): every difference between paths 1 and 2, in one table.
-- [Limitations](./limitations): what isn't supported, by design or not yet.
+- [Limitations](./limitations): what isn't supported, and what to do instead.

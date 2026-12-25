@@ -1,6 +1,6 @@
 import { defineConfig } from "vitepress";
 import llmstxtPlugin from "vitepress-plugin-llmstxt";
-import { EDIT_LINK, SOURCE_LINK } from "./links";
+import { EDIT_LINK, REPO_URL, SOURCE_LINK } from "./links";
 
 const atscriptGrammar = {
   name: "atscript",
@@ -190,51 +190,88 @@ const guideSidebar = [
   {
     text: "Getting Started",
     items: [
+      { text: "What Is Atscript OData", link: "/guide/" },
       { text: "Why Atscript OData", link: "/guide/why" },
-      { text: "Choose Your Path", link: "/guide/choose-your-path" },
-      { text: "Overview", link: "/guide/" },
-      { text: "Atscript and Moost in 5 Minutes", link: "/guide/atscript-primer" },
-      { text: "Installation", link: "/guide/installation" },
       { text: "Quick Start", link: "/guide/quick-start" },
-      { text: "Demo Apps", link: "/demo/" },
-      { text: "AI Agent Skill", link: "/guide/agent-skill" },
+      { text: "Core Concepts", link: "/guide/atscript-primer" },
+    ],
+  },
+  {
+    text: "Set Up",
+    items: [
+      { text: "Installation", link: "/guide/installation" },
+      { text: "Choose Your Path", link: "/guide/choose-your-path" },
+      { text: "Browser Client", link: "/guide/browser-client" },
+      { text: "Deploy into an SAP System (BSP)", link: "/guide/deploy-bsp" },
+    ],
+  },
+  {
+    text: "Moost Server",
+    items: [
+      { text: "Add a Moost Server", link: "/guide/moost-quick-start" },
+      { text: "Moost Server", link: "/guide/server" },
+      { text: "Credentials and Sessions", link: "/guide/credentials-sessions" },
+      { text: "Value-help Controllers", link: "/guide/value-help-controllers" },
+      { text: "Your Own Rules", link: "/guide/own-rules" },
+      { text: "Scripts and Jobs", link: "/guide/scripts-and-jobs" },
     ],
   },
   {
     text: "Models",
     items: [
       { text: "Generating Models", link: "/guide/generating-models" },
+      { text: "What Is Generated", link: "/guide/what-is-generated" },
       { text: "Live Metadata", link: "/guide/live-metadata" },
       { text: "Value Helps", link: "/guide/value-helps" },
-      { text: "Relations", link: "/guide/relations" },
-    ],
-  },
-  {
-    text: "Hosts",
-    items: [
-      { text: "Browser Client", link: "/guide/browser-client" },
-      { text: "Deploy into an SAP system (BSP)", link: "/guide/deploy-bsp" },
-      { text: "Moost Server", link: "/guide/server" },
       { text: "Type Safety", link: "/guide/type-safety" },
-      { text: "Credentials and Sessions", link: "/guide/credentials-sessions" },
     ],
   },
   {
-    text: "Reading and Writing",
+    text: "Reading",
     items: [
-      { text: "Writes and Concurrency", link: "/guide/writes" },
-      { text: "Draft-enabled Sets", link: "/guide/drafts" },
-      { text: "Operations", link: "/guide/operations" },
+      { text: "What a Read Returns", link: "/guide/what-a-read-returns" },
+      { text: "Relations", link: "/guide/relations" },
+      { text: "Computed Columns", link: "/guide/computed-columns" },
       { text: "Aggregation", link: "/guide/aggregation" },
+      { text: "Batching", link: "/guide/batching" },
+    ],
+  },
+  {
+    text: "Writing",
+    items: [
+      { text: "Writes", link: "/guide/writes" },
+      { text: "Version Tokens and CSRF", link: "/guide/version-tokens" },
+      { text: "What the Service Maintains", link: "/guide/maintained-fields" },
+      { text: "Relations in Writes", link: "/guide/relations-in-writes" },
+      { text: "Draft-enabled Sets", link: "/guide/drafts" },
       { text: "Errors", link: "/guide/errors" },
+    ],
+  },
+  {
+    text: "Operations",
+    items: [
+      { text: "Operations", link: "/guide/operations" },
+      { text: "On a Moost Server", link: "/guide/operations-server" },
+      { text: "In the Browser", link: "/guide/operations-browser" },
+      { text: "Several Rows", link: "/guide/operations-rows" },
+      { text: "Change a Generated Operation", link: "/guide/operations-override" },
     ],
   },
   {
     text: "Reference",
     items: [
+      { text: "API", link: "/api/" },
       { text: "Annotations at a Glance", link: "/guide/annotations" },
       { text: "Dialects and Vendors", link: "/guide/dialects" },
       { text: "Limitations", link: "/guide/limitations" },
+    ],
+  },
+  {
+    text: "Resources",
+    items: [
+      { text: "Demo Apps", link: "/demo/" },
+      { text: "AI Agent Skill", link: "/guide/agent-skill" },
+      { text: "Changelog", link: `${REPO_URL}/blob/main/CHANGELOG.md` },
     ],
   },
 ];
@@ -275,7 +312,14 @@ const apiSidebar = [
     text: "API",
     items: [
       { text: "Packages", link: "/api/" },
-      { text: "@atscript/odata", link: "/api/odata" },
+      {
+        text: "@atscript/odata",
+        link: "/api/odata",
+        items: [
+          { text: "Errors and messages", link: "/api/odata-errors" },
+          { text: "Building blocks", link: "/api/odata-building-blocks" },
+        ],
+      },
       { text: "@atscript/odata/plugin", link: "/api/odata-plugin" },
       { text: "@atscript/odata-client", link: "/api/odata-client" },
       { text: "@atscript/db-odata", link: "/api/db-odata" },

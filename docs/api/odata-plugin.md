@@ -11,7 +11,7 @@ pnpm add @atscript/odata @atscript/core @atscript/typescript @atscript/db @atscr
 pnpm add -D unplugin-atscript
 ```
 
-The `./plugin` subpath is Node-only (it reads and writes files). The main entry `@atscript/odata` is documented on its [own page](./odata). The plugin is both the default export and the named export `odataPlugin`.
+The `./plugin` subpath is Node-only (it reads and writes files). The main entry `@atscript/odata` is documented on [its own pages](./odata). The plugin is both the default export and the named export `odataPlugin`.
 
 ## CLI: `atscript-odata fetch`
 
@@ -56,7 +56,13 @@ const odataPlugin: (options?: TODataPluginOptions) => TAtscriptPlugin;
 export default odataPlugin;
 ```
 
-The Atscript plugin. It declares the `@odata.*` annotations, lists the `.as` file of each service in the config's `generated` (see [Enrich the generated types](/guide/generating-models#enrich-the-generated-types)) and, in the `buildStart` hook of every `asc` run, `build()` call and bundler build (watch rebuilds and dev server starts included), generates one `.as` file and one model module per configured service from its saved `$metadata`, and the controllers module of a service that asks for one (`controllers`). The model module records what it was built from (`model.build`: the name, `entitySets`, `operations`, the operations selected, `language` and the digests of the saved documents), which the hosts compare the live documents with (see [`ServiceModelBuild`](./odata#servicemodelbuild)). A missing or unreadable metadata file, an unreadable manifest, an unknown entity set, an `operations.exclude` or `controllers.writable` name the service lacks, or `controllers` without the model module fails the build; a missing value-help document does not. The editor's language server does not run the hook: it reads what the last build wrote. Keep `dbPlugin()` and `uiPlugin()` in the same config, since the generated types use their annotations. Use one `odataPlugin` per config and list every service in it: Atscript runs the `config` hook of the first instance of a plugin only, so a second instance's `.as` files are not in `generated`; a second instance warns once, at the start of a build. A path with glob characters (`[`, `]`, `{`, `}`, `*`, `?`, `(`, `)`) is escaped in `generated`, so it matches the file only.
+The Atscript plugin. It declares the `@odata.*` annotations and generates, per service, the `.as` file, the model module and, with `controllers`, the controllers module from the saved `$metadata`. It does so in the `buildStart` hook of every `asc` run, `build()` call and bundler build (watch rebuilds and dev server starts included). The editor's language server does not run the hook: it reads what the last build wrote.
+
+- **What fails the build**: a missing or unreadable metadata file, an unreadable manifest, an unknown entity set, an `operations.exclude` or `controllers.writable` name the service lacks, `controllers` without the model module. A missing value-help document does not.
+- **The build record.** The model module holds what it was built from (`model.build`: the name, `entitySets`, `operations`, the operations selected, `language` and the digests of the saved documents), which the hosts compare the live documents with (see [`ServiceModelBuild`](./odata-building-blocks#servicemodelbuild)).
+- **Keep `dbPlugin()` and `uiPlugin()`** in the same config: the generated types use their annotations.
+- **Use one `odataPlugin` per config** and list every service in it. Atscript runs the `config` hook of the first instance of a plugin only, so a second instance's `.as` files are not in `generated` (see [Enrich the generated types](/guide/generating-models#enrich-the-generated-types)); it warns once, at the start of a build.
+- **A path with glob characters** (`[`, `]`, `{`, `}`, `*`, `?`, `(`, `)`) is escaped in `generated`, so it matches the file only.
 
 ```ts
 // atscript.config.ts
@@ -79,7 +85,13 @@ export default defineConfig({
 
 See [Generating models](/guide/generating-models) for what is generated and when.
 
-**Operations.** Every function import, function and action the selection holds gets an interface `<Name>Params` at the end of the `.as` file, a plain Atscript interface: the operation's label as `@meta.label`, and its parameters as fields, as entity properties are (`@meta.label`, `@meta.required`, `@expect.maxLength`, `@expect.min` / `@expect.max`, `@db.column.precision`, primitive tags, `?` when a parameter is nullable or `Core.OptionalParameter` and its field control is not `Mandatory`). For an operation called on rows, the parameters the row's key fills are left out. `<Name>` is the import name; for a bound OData v4 operation, the interface name of its entity type and its local name (`OrderRelease`). The operation's facts (whether a row can take it, how several rows are grouped) stay in the model module's model (`OperationModel.available`, `.grouping`), where the hosts take them from. Draft lifecycle operations are never generated, and neither is one the service marks never available. An operation whose types fall outside the selected entity sets, or that the engine cannot call, is left out and listed in `skipped` (kind `operation`); so is an availability path no row can be checked by. The selection rule is [`selectOperations`](./odata#selectoperations).
+**Operations.** Every function import, function and action the selection holds gets an interface `<Name>Params` at the end of the `.as` file. The selection rule is [`selectOperations`](./odata#selectoperations).
+
+- **`<Name>`** is the import name; for a bound OData v4 operation, the interface name of its entity type and its local name (`OrderRelease`).
+- **It holds** the operation's label as `@meta.label`, and its parameters as fields, as entity properties are (`@meta.label`, `@meta.required`, `@expect.maxLength`, `@expect.min` / `@expect.max`, `@db.column.precision`, primitive tags, `?` when a parameter is nullable or `Core.OptionalParameter` and its field control is not `Mandatory`). For an operation called on rows, the parameters the row's key fills are left out.
+- **The facts** (whether a row can take it, how several rows are grouped) stay in the model module's model (`OperationModel.available`, `.grouping`).
+- **Never generated**: draft lifecycle operations, and one the service marks never available.
+- **Left out and listed in `skipped`** (kind `operation`): an operation whose types fall outside the selected entity sets, or that the engine cannot call, and an availability path no row can be checked by.
 
 ```
 @meta.label 'Release'
@@ -128,7 +140,7 @@ function generateODataModels(
 ): TODataGenerationResult[];
 ```
 
-What the plugin runs: generates the `.as` file and the model module of every configured service, writing a file only when its content changes. With a `cache`, a service whose metadata file has not changed since the cache last saw it is not read again. Call it yourself to generate outside an Atscript build (a script, a test); relative paths need `root`.
+What the plugin runs: generates the `.as` file, the model module and, with `controllers`, the controllers module of every configured service, writing a file only when its content changes. With a `cache`, a service whose metadata file has not changed since the cache last saw it is not read again. Call it yourself to generate outside an Atscript build (a script, a test); relative paths need `root`.
 
 ### `fetchODataMetadata`
 
@@ -157,7 +169,7 @@ for (const { reference, error } of result.failed) console.warn(reference, error)
 function odataAnnotations(): TAnnotationsTree;
 ```
 
-The `@odata.*` annotation specs as the tree an Atscript config takes under `annotations`. `odataPlugin` declares them already; use this only to declare the annotations without the plugin (for example in a config that compiles generated files someone else produced). The annotations are listed at [`ODATA_ANNOTATIONS`](./odata#odata-annotations).
+The `@odata.*` annotation specs as the tree an Atscript config takes under `annotations`. `odataPlugin` declares them already; use this only to declare the annotations without the plugin (for example in a config that compiles generated files someone else produced). The annotations are listed at [`ODATA_ANNOTATIONS`](./odata-building-blocks#odata-annotations).
 
 ## Types
 
@@ -201,11 +213,13 @@ interface TODataPluginService {
 
 Relative paths are taken from the Atscript `rootDir`, or from the plugin's `root`.
 
-`language` is the language the saved documents are in, as the service takes it: an SAP® language code (`EN`, `DE`) or a language tag (`en`). It is written into `model.build`, and every metadata read of the hosts asks for it (`sap-language` and `Accept-Language`), so the labels stay in this language and the saved documents match the live ones. Default: the one `atscript-odata fetch --language` wrote to the manifest. Without one, the live documents come in whatever language the service picks for each caller, and the generated `.as` ends with a note saying so. Set it, also for a file saved from a signed-in browser (the browser's language); a service that is not SAP ignores `sap-language`. See [The language](/guide/live-metadata#the-language). The manifest written by `atscript-odata fetch` beside `metadata` (`sales.xml` → `sales.value-helps.json`) is read by itself; `valueHelps` is needed only for documents saved by hand. See [Value helps](/guide/value-helps).
+`language` is the language the saved documents are in, as the service takes it: an SAP® language code (`EN`, `DE`) or a language tag (`en`). It is written into `model.build`, and every metadata read of the hosts asks for it (`sap-language` and `Accept-Language`), so the labels stay in this language and the saved documents match the live ones. Set it, also for a file saved from a signed-in browser (the browser's language). Without one, the live documents come in whatever language the service picks for each caller, and the generated `.as` ends with a note saying so. A service that is not SAP ignores `sap-language`. See [The language](/guide/live-metadata#the-language).
+
+The manifest written by `atscript-odata fetch` beside `metadata` (`sales.xml` → `sales.value-helps.json`) is read by itself; `valueHelps` is needed only for documents saved by hand. See [Value helps](/guide/value-helps).
 
 `operations.exclude` leaves operations out of the `.as` types, the `ops` handles, the controllers module and the model module's model, by import, local or qualified name; it is recorded in `model.build`, so the hosts select the same on the live service. A name the service does not have fails the build.
 
-`controllers` writes the controllers module of a Moost server beside the `.as` file (`<output name>.controllers.gen.ts`, or `controllers.output`), in the same build and under the same cache stamp as the model module: a base per entity set with operations bound to its type, their Moost DB db actions, and the service's operations base, one POST route per unbound operation (see [Operations](/guide/operations) and [`printControllersModule`](./odata#printcontrollersmodule)). Every base extends `ODataReadableController`, but those of the sets `controllers.writable` names, which extend `ODataTableController`. `controllers` with `model: false`, and a `writable` name the service does not have, fail the build. A service without operations gets a module that exports nothing.
+`controllers` writes the controllers module of a Moost server beside the `.as` file (`<output name>.controllers.gen.ts`, or `controllers.output`), in the same build and under the same cache stamp as the model module: a base per entity set with operations bound to its type, their Moost DB db actions, and the service's operations base, one POST route per unbound operation (see [Operations](/guide/operations) and [`printControllersModule`](./odata-building-blocks#printcontrollersmodule)). Every base extends `ODataReadableController`, but those of the sets `controllers.writable` names, which extend `ODataTableController`. `controllers` with `model: false`, and a `writable` name the service does not have, fail the build. A service without operations gets a module that exports nothing.
 
 ### `TODataGenerateOptions`
 
@@ -246,7 +260,7 @@ interface TODataGenerationResult {
 }
 ```
 
-`controllers` lists every db action (`route` below the controller's prefix: `actions/<Name>`; `operation` as the engine calls it) and every route of the operations base, so a regeneration that adds one shows. `SkippedItem` and `ParseWarning` are exported by the main entry: see [`@atscript/odata`](./odata#model-and-plan-types). An operation left out is a `SkippedItem` of kind `operation`, `where` naming it (on v4 a bound one with its binding, `Ns.Release(Ns.Order)`).
+`controllers` lists every db action (`route` below the controller's prefix: `actions/<Name>`; `operation` as the engine calls it) and every route of the operations base, so a regeneration that adds one shows. `SkippedItem` and `ParseWarning` are exported by the main entry: see [`@atscript/odata`](./odata-building-blocks#model-and-plan-types). An operation left out is a `SkippedItem` of kind `operation`, `where` naming it (on v4 a bound one with its binding, `Ns.Release(Ns.Order)`).
 
 ### `TODataGenerationCache`
 

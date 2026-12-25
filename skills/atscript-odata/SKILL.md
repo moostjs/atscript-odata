@@ -93,8 +93,7 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import * as sales from "./odata/sales.as";
 import { model } from "./odata/sales.model.gen";
-import "@unocss/reset/tailwind.css";
-import "virtual:uno.css";
+import "@atscript/ui-styles/css/all"; // ready-made styles; with UnoCSS: https://ui.atscript.dev/guide/installation#unocss
 
 const odata = createODataClientFactory({
   services: [

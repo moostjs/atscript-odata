@@ -2,13 +2,13 @@
 outline: deep
 ---
 
-# Atscript and Moost in Five Minutes
+# Core Concepts
 
-You know OData: `$metadata`, entity sets, vocabulary terms like `Common.Label`, maybe SAP® Gateway, SAP CAP or SAP Fiori® elements. Atscript OData builds on two tools you may not have met: Atscript for the models, and Moost for a server of your own when you want one. This page gives you just enough of both to read the rest of these docs.
+You know OData: `$metadata`, entity sets, vocabulary terms like `Common.Label`, maybe SAP® Gateway, SAP CAP or SAP Fiori® elements. Atscript OData builds on two tools you may not have met: Atscript for the models, and Moost for a server of your own when you want one. This page explains just enough of both to read the rest of these docs, and the [words](#words) they use.
 
 ## Atscript: models in `.as` files {#atscript}
 
-[Atscript](https://atscript.dev) is a small language for data models. A `.as` file holds interfaces, written much like TypeScript's:
+[Atscript](https://atscript.dev/packages/typescript/what) is a small language for data models. A `.as` file holds interfaces, written much like TypeScript's:
 
 ```atscript
 @meta.label 'Sales Order'       // annotates the interface
@@ -22,14 +22,14 @@ export interface Order {
 }
 ```
 
-- **An `interface`** lists fields and their types. Next to `string`, `number` and `boolean`, Atscript has more precise types, such as `decimal` (exact, held as a string), `number.int.int32`, `string.uuid` and `string.date`. [Edm types](./generating-models#edm-types) shows which Edm type becomes which.
+- **An `interface`** lists fields and their types. Next to `string`, `number` and `boolean`, Atscript has more precise types, such as `decimal` (exact, held as a string), `number.int.int32`, `string.uuid` and `string.date`. [Edm types](./what-is-generated#edm-types) shows which Edm type becomes which.
 - **An annotation** (`@family.name value`) gives the field or interface below it a meaning. It plays the part of an OData vocabulary term (`Common.Label` becomes [`@meta.label`](./annotations#meta-label)), but it sits right on the field it describes.
 - **The compiler** turns a `.as` file into TypeScript types (a `.as.d.ts` file, which `asc -f dts` writes) and a JavaScript module that keeps the annotations at runtime and validates data against them. In a Vite app, `unplugin-atscript` compiles them as you go. Your code imports a `.as` file like any module: `import { Order } from "./odata/sales.as"`.
 - **Plugins** in `atscript.config.ts` declare the annotations a project can use, so a misspelled one is a build error, right in your editor.
 
 ## How Atscript OData uses it {#how-atscript-odata-uses-it}
 
-The build plugin of Atscript OData reads your saved `$metadata` and writes a `.as` file: an interface per entity set, with what the service declares turned into annotations (labels, lengths, keys, value lists, navigations). [Generating Models](./generating-models#the-as-file) has the full mapping.
+The build plugin of Atscript OData reads your saved `$metadata` and writes a `.as` file: an interface per entity set, with what the service declares turned into annotations (labels, lengths, keys, value lists, navigations). [What Is Generated](./what-is-generated#the-as-file) has the full mapping.
 
 That file is rewritten on every build, so don't edit it. Your own hints go into **`annotate` blocks** in a `.as` file of yours:
 
@@ -50,6 +50,20 @@ annotate Order {
 - **`annotate Order as OrderForm { … }`** makes a copy for one screen and leaves `Order` as it is.
 
 More in [Enrich the generated types](./generating-models#enrich-the-generated-types) and Atscript's [annotate blocks](https://atscript.dev/packages/typescript/ad-hoc-annotations).
+
+## Words these docs use {#words}
+
+- **Host**: the program that talks OData to your service. It is either the page in the browser ([Browser Client](./browser-client)) or a server of yours ([Moost Server](./server)).
+- **Service name**: the name you give a service in `atscript.config.ts`, such as `sales`. It is written into every generated type as [`@db.space`](./annotations#db-space). In the browser it is also a part of the address of each entity set, such as `/odata/sales/OrderSet`.
+- **Model module**: the generated file `sales.model.gen.ts`. It holds what a host needs to know about the service at runtime.
+- **Connect**: at start, the host reads the `$metadata` of the running service and updates the generated types to it. So your code is typed by the saved file, and the app runs on the live one ([Live Metadata](./live-metadata)).
+- **Value help**: a list to pick a value from, such as the customers for the field "Customer" ([Value Helps](./value-helps)).
+- **Version token**: the field `__etag` of a row. The service changes it with every save, so a save can tell that somebody else was faster ([Version tokens](./version-tokens)).
+- **`/meta`**: the description of an entity set that Atscript UI reads: its fields, and what can be sorted, filtered and written.
+- **SAP service**: one whose `$metadata` came from SAP Gateway or RAP. It gets the `sap` dialect by itself; SAP CAP and every other service get `standard` ([Dialects and Vendors](./dialects)).
+- **Refused before any request**: what OData or your service cannot do is refused with a clear error, and nothing is sent. Where `/meta` can say it, Atscript UI does not offer it either.
+
+The examples use an invented SAP Gateway service, `ZDEMO_ORDERS_SRV`, with the entity sets `OrderSet`, `OrderItemSet` and `CustomerSet`. Their generated types are `Order`, `OrderItem` and `Customer` in `src/odata/sales.as`. Examples with coffees and cafés use the public service of the [demo apps](/demo/).
 
 ## The annotation families {#families}
 

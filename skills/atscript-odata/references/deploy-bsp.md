@@ -36,11 +36,11 @@ const odata = createODataClientFactory({
 # .env.local (never commit it): the dev server forwards /sap/opu and /sap/public here
 SAP_HOST=https://my-sap-host
 SAP_USER=DEVELOPER          # basic auth…
-SAP_PASSWORD=…
+SAP_PASSWORD=… # with a # or $: single quotes, a backslash before each $: 'ab#cd\$ef'
 # SAP_COOKIE=…              # …or the Cookie header of a signed-in browser tab (SSO); wins when both are set
 ```
 
-Upload: `vp build`, then SE38 → `/UI5/UI5_REPOSITORY_LOAD` → app name `ZUI_MY_APP` → Upload → the `dist/` folder → package, description, transport request, code page UTF-8. Open `https://my-sap-host/sap/bc/ui5_ui5/sap/zui_my_app/index.html`; a launchpad tile is a URL-type app pointing there.
+Upload: `npx vite build`, then SE38 → `/UI5/UI5_REPOSITORY_LOAD` → app name `ZUI_MY_APP` → Upload → the `dist/` folder → package, description, transport request, code page UTF-8. Open `https://my-sap-host/sap/bc/ui5_ui5/sap/zui_my_app/index.html`; a launchpad tile is a URL-type app pointing there.
 
 ## Rules
 

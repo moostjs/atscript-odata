@@ -168,7 +168,7 @@ async function submit() {
 }
 ```
 
-`PatchOf<T>`, from `@atscript/db-client`, is the type of a patch to a record of type `T`. The patch carries the record's version token, its ETag. If someone else has saved the record since, the service refuses the update, and the client throws `VersionMismatchError`. The form then reads the record again, keeps the user's edits on top, and asks to save again. Try it with [coffee 17](https://react.demo.odata.atscript.dev/coffees/17) in two tabs. See [Version tokens](/guide/writes#version-tokens) and Atscript UI's [change tracking](https://ui.atscript.dev/forms/change-tracking).
+`PatchOf<T>`, from `@atscript/db-client`, is the type of a patch to a record of type `T`. The patch carries the record's version token, its ETag. If someone else has saved the record since, the service refuses the update, and the client throws `VersionMismatchError`. The form then reads the record again, keeps the user's edits on top, and asks to save again. Try it with [coffee 17](https://react.demo.odata.atscript.dev/coffees/17) in two tabs. See [Version tokens](/guide/version-tokens) and Atscript UI's [change tracking](https://ui.atscript.dev/forms/change-tracking).
 
 ## A form field of your own {#own-field}
 
@@ -208,7 +208,7 @@ export function CupScore(props: AsComponentProps<string | null>) {
 
 `AsFieldShell` gives it the label, error and change marker of every other field. `useAsDecimalInput` gives the input its text and handlers, and keeps the value a string, as the generated types have a decimal, so no digit is lost.
 
-`fieldComponents` in `src/lib/forms.ts` maps the names to the components, and every record form gets it: `<AsForm components={fieldComponents}>`. The roast scale and the quantity stepper are built the same way. See [custom components](https://ui.atscript.dev/forms/custom-components-react).
+`fieldComponents` in `src/lib/forms.ts` maps the names to the components, and every record form gets it: `<AsForm components={fieldComponents}>`. The roast scale and the quantity stepper are built the same way. See [custom components](https://ui.atscript.dev/forms/custom-components).
 
 ## An action by its typed handle {#action}
 
@@ -223,7 +223,7 @@ async function run(label: string, action: typeof ops.Orders.confirm | typeof ops
 return order.canShip && <button onClick={() => run("Ship", ops.Orders.ship)}>Ship</button>;
 ```
 
-`ops` is generated with the types. The handle `ops.Orders.ship` fixes what the call takes and answers, so a wrong parameter is a compile error. `canShip` is a field of the order, which the service names in its metadata as the condition of the action. See [Calling an operation](/guide/operations#calling-an-operation) and [Availability](/guide/operations#availability).
+`ops` is generated with the types. The handle `ops.Orders.ship` fixes what the call takes and answers, so a wrong parameter is a compile error. `canShip` is a field of the order, which the service names in its metadata as the condition of the action. See [Calling an operation](/guide/operations-browser#calling-an-operation) and [Availability](/guide/operations-browser#availability).
 
 ## What it leaves out {#left-out}
 

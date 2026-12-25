@@ -111,6 +111,7 @@ SAP_HOST=https://my-sap-host
 SAP_COOKIE=MYSAPSSO2=…; SAP_SESSIONID_…=…
 ```
 
+- A password with a `#` or a `$` needs single quotes, and a backslash before each `$`: `SAP_PASSWORD='ab#cd\$ef'`.
 - To get the cookie, sign in to the system in your browser, open the devtools' Network tab, pick a request to the system and copy its `Cookie` request header. When both are set, the cookie wins.
 - Never commit `.env.local`. Vite's project templates ignore `*.local` in `.gitignore`; check that yours does.
 - The dev server serves the app under its base too: `http://localhost:<port>/sap/bc/ui5_ui5/sap/zui_my_app/`.
@@ -121,7 +122,7 @@ SAP_COOKIE=MYSAPSSO2=…; SAP_SESSIONID_…=…
 
 The upload is the report `/UI5/UI5_REPOSITORY_LOAD`:
 
-1. Build the app: `vp build` (or `vite build`).
+1. Build the app: `npx vite build`.
 2. In transaction SE38, run `/UI5/UI5_REPOSITORY_LOAD`. Enter the app name (`ZUI_MY_APP`, the same as `app`), choose **Upload** and run it.
 3. Select the `dist/` folder, the one with `index.html` in it.
 4. Enter the package, a description and a transport request, set the code page to UTF-8, and confirm.
@@ -140,7 +141,7 @@ When the user's SAP logon has expired, the system answers the next call in one o
 
 - `401`, which reaches your code as a `ClientError` with status `401`;
 - its logon page, with status `200`. The browser client reports that as a `ClientError` `401` too, with code `UNEXPECTED_CONTENT`;
-- with single sign-on (SAML), a redirect to the sign-in server on another host. `fetch` can't follow it, so the client reports a `TransportError`.
+- with single sign-on (SAML), a redirect to the sign-in server on another host. A read fails with a `TransportError`, since `fetch` can't follow the redirect. A write is never redirected: it fails with a `ClientError` `401`, code `UNEXPECTED_CONTENT`.
 
 The fix is the same every time: reload the page. The system's normal sign-in runs, and because the route is in the hash, the user lands back where they were. Anything typed and not saved is lost, so ask first. Call this where your app handles errors from calls (your `catch` blocks, the start error of `connect()`):
 
@@ -159,12 +160,12 @@ A `TransportError` can also mean the network dropped; asking first keeps a reloa
 
 ## Troubleshooting
 
-| You see                                                                 | Why                                                             | Fix                                                                                                |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| A blank page, with 404s for `/sap/bc/ui5_ui5/sap/<other-name>/assets/…` | The app was uploaded under another name than `app`              | Build with `app` set to the uploaded name, and upload again                                        |
-| An image is missing                                                     | Its path is a plain string in code, so Vite didn't add the base | Start the path with `import.meta.env.BASE_URL`                                                     |
-| A reload or a link gives 404                                            | The route is in the path, not the hash                          | Use `createWebHashHistory` or `createHashRouter` ([Routes go in the hash](#routes-go-in-the-hash)) |
-| In dev, a logon page or 401 from `/sap/opu/…`                           | The password or cookie in `.env.local` is wrong or has expired  | Update `.env.local` and restart the dev server                                                     |
+| You see                                                                 | Why                                                                                                           | Fix                                                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| A blank page, with 404s for `/sap/bc/ui5_ui5/sap/<other-name>/assets/…` | The app was uploaded under another name than `app`                                                            | Build with `app` set to the uploaded name, and upload again                                        |
+| An image is missing                                                     | Its path is a plain string in code, so Vite didn't add the base                                               | Start the path with `import.meta.env.BASE_URL`                                                     |
+| A reload or a link gives 404                                            | The route is in the path, not the hash                                                                        | Use `createWebHashHistory` or `createHashRouter` ([Routes go in the hash](#routes-go-in-the-hash)) |
+| In dev, a logon page or 401 from `/sap/opu/…`                           | The password or cookie in `.env.local` is wrong or has expired, or a `#` or `$` in the password is not quoted | Update `.env.local` and restart the dev server                                                     |
 
 ## See also
 

@@ -210,4 +210,4 @@ import { ClientError, VersionMismatchError } from "@atscript/db-client";
 
 ## See also
 
-- https://odata.atscript.dev/guide/quick-start (step 4, the screen) · Atscript UI: https://ui.atscript.dev (atscript-ui skills)
+- https://odata.atscript.dev/guide/quick-start · Atscript UI: https://ui.atscript.dev (atscript-ui skills)

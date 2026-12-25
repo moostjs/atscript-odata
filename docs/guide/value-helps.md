@@ -128,7 +128,7 @@ The set's own table names the rows an action runs on by the label too, in the ac
 
 A single key without such a text gets a label only from a [navigation text](#texts-through-a-navigation) that names the type; a composite key gets none. Without one, the codes show alone, and the pickers fall back to the first string property that is not a key. No [`@ui.dict.descr`](./annotations#ui-dict-descr) is generated.
 
-Atscript UI reads the texts of a page's codes with one read per dictionary and 50 codes: the codes `$in`, under the binding's filter, with the key and the label, and a `$limit` of twice the codes. Both hosts send it as `$top` and follow the service's paging up to it. A read whose URL would be longer than 4,096 characters goes out as a `$batch` of its one request (see [Batching](./browser-client#batching)): 50 UUID codes usually stay below that, 100 do not.
+Atscript UI reads the texts of a page's codes with one read per dictionary and 50 codes: the codes `$in`, under the binding's filter, with the key and the label, and a `$limit` of twice the codes. Both hosts send it as `$top` and follow the service's paging up to it. A read whose URL would be longer than 4,096 characters goes out as a `$batch` of its one request (see [Batching](./batching)): 50 UUID codes usually stay below that, 100 do not.
 
 ## What is not bound
 
@@ -208,7 +208,7 @@ The hosts read the value-help documents the build recorded on every connect, tog
 A binding names an interface; the host gives that interface a URL ([`db.http.path`](./annotations#db-http-path)), and Atscript UI reads the picker's rows there.
 
 - **Browser client.** Connecting a service gives every entity set type of it its URL, value-help service sets included (`/odata/sales/<encoded value-help service>/<EntitySet>`, which reads the set at the value-help service's root with the session of the service). Nothing to declare. See [Browser Client](./browser-client).
-- **Moost server.** Moost DB gives a type the URL of the one [controller](./atscript-primer#moost) that serves it. **A value help appears when its target entity set has a controller**. `valueHelpControllers(space, { prefix, base, own })` declares them from the live types after `space.connect()`: every value-help service set, or with `own` every target of the types your controllers serve, value-help sets only the live service has included. A target nobody serves gets no URL, and the field gets no picker, without a warning. See [Value-help controllers](./server#value-help-controllers).
+- **Moost server.** Moost DB gives a type the URL of the one [controller](./atscript-primer#moost) that serves it. **A value help appears when its target entity set has a controller**. `valueHelpControllers(space, { prefix, base, own })` declares them from the live types after `space.connect()`: every value-help service set, or with `own` every target of the types your controllers serve, value-help sets only the live service has included. A target nobody serves gets no URL, and the field gets no picker, without a warning. See [Value-help controllers](./value-help-controllers).
 
 Foreign keys work the same way: a property with [`@db.rel.FK`](./annotations#db-rel-fk) (see [Relations](./relations)) gets Atscript UI's foreign-key picker over the target set, served by the same URL.
 
@@ -253,4 +253,4 @@ The picker needs its target's URL, from the host that serves the target:
 
 - [Atscript UI: references and value help](https://ui.atscript.dev/forms/references): how the picker, fills and columns behave.
 - [Generating Models](./generating-models): the plugin options and the trailer.
-- [`mergeValueHelps`](/api/odata#mergevaluehelps), [`valueHelpReferences`](/api/odata#valuehelpreferences): the same merge for a model of your own.
+- [`mergeValueHelps`](/api/odata-building-blocks#mergevaluehelps), [`valueHelpReferences`](/api/odata-building-blocks#valuehelpreferences): the same merge for a model of your own.

@@ -34,9 +34,10 @@ await space.connect(); // the live $metadata, before app.init()
 
 const app = new Moost();
 // app.init() refuses a path registered twice (Moost keeps both silently otherwise)
-app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen(3000);
+const http = app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } }));
 app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
+await http.listen(3000); // after init(): earlier requests would get 404
 ```
 
 `createODataSpace` live options: transport options, `model`, `types`, `copies`, `name`, `onDrift`, `init`, `sessions`, `batch`, `search` ([dialects.md](dialects.md) #8), `unwritable` (`"strip"` default / `"reject"`: [writes.md](writes.md#dropped-not-sent)), `logger`, `onClose`; returns an `ODataSpace` (a `DbSpace`) with `connect(init?)`, `connection`, `service`. The fixed form `createODataSpace({ service, init })` is for tests and tools only.
@@ -151,7 +152,7 @@ import { Inherit } from "moost";
 @Inherit()
 export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
   protected override transformFilter(filter: FilterExpr): FilterExpr {
-    return { ...filter, SalesOrg: currentSalesOrg() }; // own rows: reads, deletes, actions
+    return { $and: [filter, { SalesOrg: currentSalesOrg() }] }; // own rows: reads, deletes, actions
   }
   protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
     const stamp = (row: object) => ({ ...row, SalesOrg: currentSalesOrg() });

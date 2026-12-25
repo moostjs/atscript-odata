@@ -12,7 +12,14 @@ pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
   moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body
 ```
 
-Two entry points: `.`, Node, and [`/client`](#atscript-moost-odata-client), for the browser. The package adds OData specifics to the controllers of [`@atscript/moost-db`](https://db.atscript.dev/http/): base classes for the controllers you declare, the operations of the service (the marker of the generated bases and the base of the operations controller), the read-only controllers of value-help targets, and credentials strategies for the space's `init`. Failures of the service need nothing of it: the adapter throws Atscript DB's store-failure codes, which every moost-db controller answers itself (see [Errors](/guide/errors#server-answers)). You declare one controller per entity set you serve; the OData plugin's `controllers` option generates bases with the operations for them to extend (see [Operations](/guide/operations)), and [`valueHelpControllers`](#valuehelpcontrollers) declares the controllers of the value-help targets. The sessions with the service are kept by the space of `@atscript/db-odata` (see [`ODataSessionOptions`](./db-odata#odatasessionoptions)).
+Two entry points: `.`, Node, and [`/client`](#atscript-moost-odata-client), for the browser. The package adds OData specifics to the controllers of [`@atscript/moost-db`](https://db.atscript.dev/http/):
+
+- **base classes** for the controllers you declare, one per entity set you serve;
+- **the operations** of the service: the marker of the generated bases and the base of the operations controller (see [Operations on a Moost Server](/guide/operations-server));
+- **[`valueHelpControllers`](#valuehelpcontrollers)**, the read-only controllers of value-help targets;
+- **credentials strategies** for the space's `init`.
+
+Failures of the service need nothing of it: the adapter throws Atscript DB's store-failure codes, which every moost-db controller answers itself (see [Errors](/guide/errors#server-answers)). The sessions are kept by the space (see [`ODataSessionOptions`](./db-odata#odatasessionoptions)).
 
 "An SAP® service" on this page means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 
@@ -26,6 +33,10 @@ class ODataReadableController<
   DataType = TAtscriptDataType<T>,
 > extends AsDbReadableController<T, DataType> {
   protected prepareRequest(ctx: TDbRequestContext): void | Promise<void>;
+  protected applySearchFallback(
+    filter: FilterExpr | undefined,
+    controls: Record<string, unknown>,
+  ): FilterExpr | undefined;
   protected buildActions(): TDbActionInfo[];
   protected runOperation<R = unknown>(
     input: ODataOperationInput & ({ rows: readonly object[] } | { ids: readonly object[] }),
@@ -36,7 +47,7 @@ class ODataReadableController<
 
 moost-db's read-only controller (`/query`, `/pages`, `/one`, `/meta`) for an entity set of an OData service. On top of `AsDbReadableController` it:
 
-- refuses `$search` with `400` on an entity set the service cannot search (moost-db would answer every row unsearched);
+- refuses `$search` with `400` on an entity set the service cannot search, unless the type has `@db.column.searchable` fields, which moost-db then searches (without either, moost-db would answer every row unsearched);
 - answers every endpoint, `/meta` included, with moost-db's `404` `NOT_FOUND` (`notFoundError()`) when the live service no longer has the entity set, from `prepareRequest`. The server still starts, and the drift warning of the space names the set. A subclass that implements `prepareRequest` calls `await super.prepareRequest(ctx)` first;
 - refuses a db action marked with [`@ODataOperation`](#odataoperation) whose operation the live service no longer fits, from `prepareRequest` (after the guards, before the ids are read): moost-db's `404` `NOT_FOUND` when the service no longer has it, a plain `Error` (`500`, logged) when it changed it so that the build's calls no longer fit (see [`ODataSpace.refusalOf`](./db-odata#odataspace)). `buildActions` leaves such actions out of `/meta`, `$actions` and `GET /meta/actions/:id`, which moost-db all builds from it;
 - calls the operation a db action is marked with: `runOperation` (see [below](#runoperation)).
@@ -51,7 +62,7 @@ import { ODataReadableController } from "@atscript/moost-odata";
 export class CustomerSetController extends ODataReadableController<typeof sales.Customer> {}
 ```
 
-The model token resolves the space registered under the types' `@db.space` (`provideDbSpace(space, "sales")`); a table of the space (`space.getTable(sales.Customer)`) binds as well. A class of your own between yours and this one needs Moost's `@Inherit()`. Such a class is also the `base` of [`valueHelpControllers`](#valuehelpcontrollers). Bound to a view of an entity set (`@ReadableController(View)`, `@TableController(View)` for a `@db.view.writable` one), the additions of both bases work on the entity set the view reads through: see [Views and computed columns](/guide/server#computed-columns).
+The model token resolves the space registered under the types' `@db.space` (`provideDbSpace(space, "sales")`); a table of the space (`space.getTable(sales.Customer)`) binds as well. A class of your own between yours and this one needs Moost's `@Inherit()`. Such a class is also the `base` of [`valueHelpControllers`](#valuehelpcontrollers). Bound to a view of an entity set (`@ReadableController(View)`, `@TableController(View)` for a `@db.view.writable` one), the additions of both bases work on the entity set the view reads through: see [Views and computed columns](/guide/computed-columns).
 
 ### `ODataTableController`
 
@@ -60,9 +71,12 @@ class ODataTableController<
   T extends TAtscriptAnnotatedType = TAtscriptAnnotatedType,
   DataType = TAtscriptDataType<T>,
 > extends AsDbController<T, DataType> {
-  constructor(app: Moost, table?: AtscriptDbTable<T>);
   protected buildCrud(): TCrudPermissions;
   protected prepareRequest(ctx: TDbRequestContext): void | Promise<void>;
+  protected applySearchFallback(
+    filter: FilterExpr | undefined,
+    controls: Record<string, unknown>,
+  ): FilterExpr | undefined;
   protected buildActions(): TDbActionInfo[];
   protected runOperation<R = unknown>(
     input: ODataOperationInput & ({ rows: readonly object[] } | { ids: readonly object[] }),
@@ -73,10 +87,10 @@ class ODataTableController<
 
 moost-db's read and write controller (`POST`, `PUT`, `PATCH`, `DELETE` next to the read endpoints) for an entity set the service lets you write to. Everything `ODataReadableController` adds, and:
 
-- **Only the writes the set allows.** `/meta` lists in `crud` only the writes the live set allows ([`allowedWrites`](./odata#allowedwrites)). Another write is refused with `400` `NOT_SUPPORTED` before any request.
+- **Only the writes the set allows.** `/meta` lists in `crud` only the writes the live set allows ([`allowedWrites`](./odata-building-blocks#allowedwrites)). Another write is refused with `400` `NOT_SUPPORTED` before any request.
 - **A set that takes no write at all**, or one the live service no longer lets you write to, starts like any other: `/meta` lists no refused write in `crud`, and each refused write answers `400` `NOT_SUPPORTED`. The drift warning of the space names a set that lost writes.
 
-Its writes go in the session the space keeps for the credentials it sends. See [Writes and concurrency](/guide/writes).
+Its writes go in the session the space keeps for the credentials it sends. See [Writes](/guide/writes).
 
 ```ts
 import { TableController } from "@atscript/moost-db";
@@ -120,7 +134,7 @@ function ODataOperation(
 ): MethodDecorator;
 ```
 
-Marks a controller method as the route of an OData operation: `operation` is its typed handle of the model module's `ops` (`ops.OrderSet.ReleaseOrder`). The generated bases put it on every method, beside moost-db's `@DbAction`, `@InputForm` and `@DbActionRows` / `@DbActionIDs`. It is how `runOperation()` finds the operation (a method without it throws), and how the OData bases know which db actions are operations to check against the live service. Put it, with `@DbAction`, on a db action of your own that calls an operation (a button over an unbound one; see [the recipe](/guide/operations#a-button-over-an-unbound-operation)). An override that sets it again replaces it, a new `grouping` included.
+Marks a controller method as the route of an OData operation: `operation` is its typed handle of the model module's `ops` (`ops.OrderSet.ReleaseOrder`). The generated bases put it on every method, beside moost-db's `@DbAction`, `@InputForm` and `@DbActionRows` / `@DbActionIDs`. It is how `runOperation()` finds the operation (a method without it throws), and how the OData bases know which db actions are operations to check against the live service. Put it, with `@DbAction`, on a db action of your own that calls an operation (a button over an unbound one; see [the recipe](/guide/operations-override#a-button-over-an-unbound-operation)). An override that sets it again replaces it, a new `grouping` included.
 
 ### `runOperation`
 
@@ -133,9 +147,19 @@ Marks a controller method as the route of an OData operation: `operation` is its
 | `params` | The parameters: the form of `@InputForm`                                                                                                                         |
 | `extra`  | OData v2 only: parameters the operation does not declare, sent untyped; set in code, in an override                                                              |
 
-The handle of a bound operation is called on the controller's entity set, the handle of an unbound one unbound. The row's `__etag` is the server's own read, from the row load (a caller sends ids, which carry no token); it goes as `If-Match` on a call that writes (a v4 action, a v2 import that is not a `GET`); a function, and a call on the collection, sends `If-Match: *` on a set with a version token. A `412` on it means the row changed between that load and the call: moost-db's `409` `VERSION_MISMATCH` with the entity's current token (or `404` when the entity is gone), as a stale write answers, without a retry. An id the row load does not find (an action without an availability gate) answers moost-db's `404` `NOT_FOUND` before any call (the gate of a gated action counts it unavailable: `409`). So does a row of `@DbActionIDs()` whose ETag read finds no entity, its call not sent, and a row whose call the service answers `404`; of several rows, that row's `failed` entry (`status: 404`, `code: "NOT_FOUND"`). An operation the live service no longer fits is refused by `prepareRequest`, before the ids are read; an override of `prepareRequest` that does not call `super` still gets it refused here, but after the row load (an availability path gone live then fails that load first). What the service answers is mapped as for every call of the table (see [Errors](/guide/errors#operations)).
+The handle of a bound operation is called on the controller's entity set, the handle of an unbound one unbound. What the service answers is mapped as for every call of the table (see [Errors](/guide/errors#operations)).
 
-On rows it answers [`ODataRowsAnswer`](./odata#odatarowsanswer), moost-db's action target summary (`useDbActionTarget()`: its counts, the gate's `skipped` rows, each failed row reported with `fail(id, error)`, so its entry carries the `status`, `code` and message moost-db answers that error with) with one `value` per row that ran and the service's messages. Several rows go out as one `$batch` by the mark's grouping ([`ODataOperationOptions`](#odataoperationoptions)); with the space's `batch: false` one call per row, and a `changeSet` run is refused (`400` `NOT_SUPPORTED`). Every row of several failed: the first row's error with every row's entries at `[i]`; a refused `changeSet` run: its one error, nothing applied (see [Several rows](/guide/operations#several-rows)). One row's failure is its own error. On the collection it answers `{ value, message?, messages?, details? }`.
+- **The row's `__etag`** is the server's own read, from the row load. It goes as `If-Match` on a call that writes (a v4 action, a v2 import that is not a `GET`); a function, and a call on the collection, sends `If-Match: *` on a set with a version token.
+- **A `412` on it** means the row changed between that load and the call: moost-db's `409` `VERSION_MISMATCH` with the current token, or `404` when the entity is gone, without a retry.
+- **A row that does not exist** answers moost-db's `404` `NOT_FOUND`: an id the row load does not find (the gate of a gated action counts it unavailable: `409`), a row of `@DbActionIDs()` whose ETag read finds no entity, and a row whose call the service answers `404`. Of several rows it is that row's `failed` entry (`status: 404`, `code: "NOT_FOUND"`).
+- **An operation the live service no longer fits** is refused by `prepareRequest`, before the ids are read. An override of `prepareRequest` that does not call `super` still gets it refused here, but after the row load.
+
+On rows it answers [`ODataRowsAnswer`](./odata#odatarowsanswer): moost-db's action target summary (`useDbActionTarget()`) with one `value` per row that ran and the service's messages. Each entry of `failed` carries the `status`, `code` and message moost-db answers that error with. On the collection it answers `{ value, message?, messages?, details? }`.
+
+- **Several rows** go out as one `$batch` by the mark's grouping ([`ODataOperationOptions`](#odataoperationoptions)); with the space's `batch: false` one call per row, and a `changeSet` run is refused (`400` `NOT_SUPPORTED`).
+- **Every row of several failed**: the first row's error with every row's entries at `[i]`. Where the gate skipped rows, or on a query target, it is the summary instead (`processed: 0`, each row in `failed`).
+- **A refused `changeSet` run**: its one error, nothing applied (see [Several Rows](/guide/operations-rows)).
+- **One row's failure** is its own error.
 
 The entities (and complex values) in `value` hold the fields their type declares, without the `@db.writeOnly` and `@db.ignore` ones, nested and related ones too: the controller's own type for the entities of its set, the generated one otherwise. The controller's hooks do not run on them. `details` comes without `longtextUrl`. The operations base answers alike. `callOperation` of the [adapter](./db-odata#odataadapter) and the [space](./db-odata#odataspace) returns the answer whole.
 
@@ -161,7 +185,7 @@ interface ODataOperationsClient {
 }
 ```
 
-`baseUrl` is the path of your operations controller (`@Controller("api/sales/ops")` over the generated operations base). `call(handle, params)` posts `params` as the JSON body to `<baseUrl>/<operation>` and answers what the route answers, `{ value, message?, messages?, details? }`. The handle types it: the parameters are required when the operation has a required one, and `value` is its result. A non-`2xx` answer throws db-client's `ClientError` with its status and body (`{ message: statusText, statusCode }` for a body that is no JSON); a server that cannot be reached, or an answer that is no JSON, throws `TransportError`; a handle of a bound operation throws `Error` (it is a db action of its table's controller). See [From a Moost page](/guide/operations#from-a-moost-page).
+`baseUrl` is the path of your operations controller (`@Controller("api/sales/ops")` over the generated operations base). `call(handle, params)` posts `params` as the JSON body to `<baseUrl>/<operation>` and answers what the route answers, `{ value, message?, messages?, details? }`. The handle types it: the parameters are required when the operation has a required one, and `value` is its result. A non-`2xx` answer throws db-client's `ClientError` with its status and body (`{ message: statusText, statusCode }` for a body that is no JSON); a server that cannot be reached, or an answer that is no JSON, throws `TransportError`; a handle of a bound operation throws `Error` (it is a db action of its table's controller). See [From a Moost page](/guide/operations-server#from-a-moost-page).
 
 ```ts
 import { operationsClient } from "@atscript/moost-odata/client";
@@ -175,7 +199,7 @@ const { value } = await salesOps.call(ops.GetPrice, { Material: "M-100" });
 
 ## Functions: controllers of another base
 
-What the two base classes add, for a moost-db controller that extends another base over an OData table: an ARBAC controller of [Aooth](https://aooth.moost.org), or moost-db's own classes. Each does nothing for a table of another adapter. See [Moost DB's own classes and Aooth's ARBAC controllers](/guide/server#moost-db-s-own-classes-and-aooth-s-arbac-controllers) for the whole base class.
+What the two base classes add, for a moost-db controller that extends another base over an OData table: an ARBAC controller of [Aooth](https://aooth.moost.org), or moost-db's own classes. Each does nothing for a table of another adapter. See [Moost DB's own classes and Aooth's ARBAC controllers](/guide/own-rules#moost-db-s-own-classes-and-aooth-s-arbac-controllers) for the whole base class.
 
 ### `refuseGoneEntitySet`
 
@@ -188,7 +212,7 @@ Throws moost-db's `404` `NOT_FOUND` (`notFoundError()`) when the live service no
 ```ts
 protected override async prepareRequest(ctx: TDbRequestContext) {
   refuseGoneEntitySet(this.readable);
-  await super.prepareRequest(ctx);
+  await super.prepareRequest?.(ctx); // the base's own, when it has one
 }
 ```
 
@@ -235,9 +259,22 @@ protected override buildCrud() {
 function valueHelpControllers(space: ODataSpace, options: ValueHelpControllerOptions): Function[];
 ```
 
-The read-only controllers of the value-help targets of a live space, made from its live types: call it after `await space.connect()` and before `app.init()`, and register what it returns. Without `own`, every set of the service's value-help services; with `own`, every `@ui.valueHelp` target of the types those controllers serve (in the service or in a value-help service), except the sets they serve (a controller of a `@db.view.writable` view serves its entity set). Each is `class extends base {}`, named `<EntitySet>ValueHelpController`, bound with moost-db's `@ReadableController` at `<prefix>/<service>/<EntitySet>` or `<prefix>/<service>/<value-help service>/<EntitySet>`. It refuses `$with` and relational filters with `400` `INVALID_QUERY` and has no write routes. Its reads are the space's, as the technical user: guard the routes through `base` or a global interceptor. A set with a route segment outside `[A-Za-z0-9_.~-]` gets no route, with a console warning. See [Value-help controllers](/guide/server#value-help-controllers).
+The read-only controllers of the value-help targets of a live space, made from its live types. Call it after `await space.connect()` and before `app.init()`, and register what it returns. See [Value-help Controllers](/guide/value-help-controllers).
 
-Throws before the space is connected, for a space over an engine at hand (`createODataSpace({ service })`), for a `base` that is no `ODataReadableController` or misses `@Inherit()` between the two, and for a route made twice for the space (a second call with the same prefix and a base of another name, or references that differ only by `.` / `..` segments): Moost's router would keep both handlers and answer with the second what the first one's guard refuses. A call made again with a base of the same name makes its routes again, as a dev server's reload does (`@moostjs/vite` runs the entry again over the space it kept). Bases are told apart by name (a class without a name only as itself), so give the classes a factory makes distinct names; `disableDuplicatePath` is the guard that refuses duplicates at `app.init()`. Two spaces with one service name and one prefix make the same routes too; create the adapter with `new MoostHttp({ router: { disableDuplicatePath: true } })` so that `app.init()` refuses any duplicate path.
+- **Without `own`**: every set of the service's value-help services. **With `own`**: every `@ui.valueHelp` target of the types those controllers serve (in the service or in a value-help service), except the sets they serve (a controller of a `@db.view.writable` view serves its entity set).
+- **Each** is `class extends base {}`, named `<EntitySet>ValueHelpController`, bound with moost-db's `@ReadableController` at `<prefix>/<service>/<EntitySet>` or `<prefix>/<service>/<value-help service>/<EntitySet>`. It refuses `$with` and relational filters with `400` `INVALID_QUERY` and has no write routes.
+- **Its reads are the space's**, as the technical user: guard the routes through `base` or a global interceptor.
+- **A set with a route segment outside `[A-Za-z0-9_.~-]`** gets no route, with a console warning.
+
+It throws:
+
+- before the space is connected, and for a space over an engine at hand (`createODataSpace({ service })`);
+- for a `base` that is no `ODataReadableController`, or misses `@Inherit()` between the two;
+- for a route made twice for the space: a second call with the same prefix and a base of another name, or references that differ only by `.` / `..` segments.
+
+A call made again with a base of the same name makes its routes again, as a dev server's reload does. Bases are told apart by name (a class without a name only as itself), so give the classes a factory makes distinct names.
+
+Two spaces with one service name and one prefix make the same routes, which it cannot see. Create the adapter with `new MoostHttp({ router: { disableDuplicatePath: true } })`, so that `app.init()` refuses any duplicate path: Moost's router would keep both handlers and answer with the second what the first one's guard refuses.
 
 ```ts
 import { valueHelpControllers } from "@atscript/moost-odata";
@@ -340,7 +377,7 @@ interface ODataOperationOptions {
 }
 ```
 
-The options of [`ODataOperation`](#odataoperation). The generated bases write the build's grouping (the `InvocationGrouping` of the `UI.DataFieldForAction` naming the operation, else `isolated`, Fiori's default) on every operation called on rows: several rows go out as one `$batch`, each row in a changeset of its own (`isolated`: the rows that ran stay applied when others fail) or all in one (`changeSet`: applied all or none). An override in your subclass sets another; a live change of it is neither refused nor followed. See [Several rows](/guide/operations#several-rows).
+The options of [`ODataOperation`](#odataoperation). The generated bases write the build's grouping (the `InvocationGrouping` of the `UI.DataFieldForAction` naming the operation, else `isolated`, Fiori's default) on every operation called on rows: several rows go out as one `$batch`, each row in a changeset of its own (`isolated`: the rows that ran stay applied when others fail) or all in one (`changeSet`: applied all or none). An override in your subclass sets another; a live change of it is neither refused nor followed. See [Several rows](/guide/operations-rows).
 
 ### `ODataOperationInput`
 

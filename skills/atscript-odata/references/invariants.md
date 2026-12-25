@@ -24,4 +24,4 @@ Cross-cutting rules for every Atscript OData setup. Domain refs link here instea
 ## See also
 
 - [SKILL.md](../SKILL.md) for the references table.
-- Docs conventions: https://odata.atscript.dev/guide/#conventions-used-across-these-pages
+- Words the docs use: https://odata.atscript.dev/guide/atscript-primer#words

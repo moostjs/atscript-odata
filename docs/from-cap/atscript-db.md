@@ -100,11 +100,11 @@ And [`@db.default 'EUR'`](/guide/annotations#db-default) on `currency`: what an 
 
 The search box sends `$search`. Atscript DB looks the words up in this index, [`@db.index.fulltext`](/guide/annotations#db-index-fulltext), which `asc db sync` creates in SQLite (FTS5) and SQLite keeps up to date on every write. The books' `/meta` says they can be searched, and the search box shows.
 
-**The box finds less than SAP CAP's did.** SAP CAP's `$search` matched part of a word, in any case, across the book's text fields and the author's name: `Emm` found Emma, and `austen` found Austen's three books. A full-text index matches words, and only in the fields it holds:
+**The box finds less than SAP CAP's did.** SAP CAP's `$search` matched part of a word, in any case, across the book's text fields and the names of the author and the genre, which `@Common.Text` adds to the search: `Emm` found Emma, and `austen` found Austen's three books. A full-text index matches words, and only in the fields it holds:
 
 - **On SQLite, as the example has it,** the box finds whole words of the title, in any case, best match first: `emma` and `Pride and` find their books. `Emm` finds nothing unless you type `Emm*`: a trailing `*` matches the start of a word, and the box doesn't add one. `austen` finds nothing, because author names aren't in the index; the Author filter finds an author's books. Words aren't stemmed either (`prejudices` misses Prejudice): [`@db.index.fulltext.language "english"`](/guide/annotations#db-index-fulltext-language) on the table turns that on.
 - **For part of a word on SQLite,** its built-in `trigram` tokenizer finds it from three characters on (`Emm` finds Emma), without stemming: give the index a language and map that language to it, `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` ([tokenizers](https://db.atscript.dev/adapters/sqlite#fulltext-trigram)). It's SQLite only, and the example doesn't use it.
-- **PostgreSQL, MySQL and MongoDB** match words their own way too: PostgreSQL and MongoDB stem English words and skip stop words by default, MySQL skips stop words and words under three letters, and MongoDB's Atlas Search, an index of its own, can match the start of a word. The details for each database: [full-text search](https://db.atscript.dev/search/).
+- **The other databases** match words in their own way: see [full-text search](https://db.atscript.dev/search/).
 
 ### UI hints that now live in the model {#ui-hints-in-the-model}
 
@@ -126,7 +126,7 @@ Everything else: keys, labels, lengths, precision, required fields, ranges, rela
 
 - **[`@db.rel.store`](/guide/annotations#db-rel-store) navigations** have no foreign key in the `$metadata`: turn them into foreign-key relations ([relations](https://db.atscript.dev/relations/)).
 - **`@odata.*` lines**, such as [`@odata.valueHelpService`](/guide/annotations#odata-valuehelpservice): remove them. Only the OData hosts read them.
-- **What the `$metadata` doesn't carry**: other `@assert.*` checks, `@assert.unique`, the bounds in the [trailer](/guide/generating-models#the-trailer-what-the-types-cannot-express). Add them as annotations or controller rules; the [concept map](./concepts) pairs them.
+- **What the `$metadata` doesn't carry**: other `@assert.*` checks, `@assert.unique`, the bounds in the [trailer](/guide/what-is-generated#the-trailer-what-the-types-cannot-express). Add them as annotations or controller rules; the [concept map](./concepts) pairs them.
 - **Another database or several:** name a [space](https://db.atscript.dev/sync/model-manifest#multi-database-apps-db-space) of your own instead of the default one.
   :::
 
@@ -173,7 +173,7 @@ Nothing moves the rows for you. The example fills empty tables in one of two way
 
 ### Using the database SAP CAP already uses {#existing-database}
 
-With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and columns as SAP CAP did with [`@db.table`](/guide/annotations#db-table) and [`@db.column`](/guide/annotations#db-column): the qualified entity name with underscores (`my_bookshop_Books`), and `<association>_<key>` for a foreign key (`author_ID`). Then check with `asc db sync --dry-run` that the plan changes nothing you don't want changed.
+With PostgreSQL or SQLite, you can keep SAP CAP's database. Name the tables and columns as SAP CAP did with [`@db.table`](/guide/annotations#db-table) and [`@db.column`](/guide/annotations#db-column): the qualified entity name with underscores (`my_bookshop_Books`), and `<association>_<key>` for a foreign key (`author_ID`). The audit times need a conversion: SAP CAP keeps them as ISO text in SQLite, `number.timestamp` keeps milliseconds. Convert the two columns first, as [`copy-from-cap.ts`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/scripts/copy-from-cap.ts) does for its copy. Then check with `asc db sync --dry-run` that the plan changes nothing you don't want changed.
 
 ## The controllers at the same URLs {#serve-it-with-moost}
 
@@ -273,16 +273,7 @@ Like SAP CAP's handler, it answers 404 for a deleted book and refuses a stock pa
 
 ### Where the other SAP CAP handlers go {#other-handlers}
 
-| SAP CAP                                       | Moost DB                                                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `before('CREATE' \| 'UPDATE', …)` on the body | `onWrite(action, data)`: change the body, or return an `HttpError` to refuse                               |
-| a rule over the stored rows                   | `checkWrite(ctx)`: after the write, inside its transaction                                                 |
-| checks before the write, in the transaction   | `guardWrite(ctx)`                                                                                          |
-| `before('READ', …)` restricting rows          | `transformFilter(filter)`                                                                                  |
-| actions and functions                         | db actions (`@DbAction`) or endpoints of your own                                                          |
-| `@requires`, `@restrict`                      | [Aooth](https://aooth.moost.org) roles and privileges on the controllers: `@ArbacResource`, `@ArbacAction` |
-
-[Moost DB customization](https://db.atscript.dev/http/customization) lists every hook.
+The other handlers have their counterparts too: see [Services and handlers](./concepts#services-and-handlers). `@requires` and `@restrict` become [Aooth](https://aooth.moost.org/arbac/) roles on the controllers.
 
 ## Drafts: nothing to remove {#drafts}
 

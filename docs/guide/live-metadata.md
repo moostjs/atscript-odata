@@ -61,7 +61,7 @@ On connect a host reads `$metadata` and every value-help document the build reco
 The browser runs on whatever the live service has. It takes the fast or the slow path above and stops there: no drift report, no diff against the saved model, nothing hidden, nothing logged.
 
 - **What the live service added is there**: a property, an entity set, a value-help set, a write a set now allows. The client's `meta()`, the tables and the forms show it.
-- **Operations follow the live service too**: one only it has is listed and callable by name, one it dropped is gone (see [Operations](./operations#when-the-service-changes-in-the-browser)).
+- **Operations follow the live service too**: one only it has is listed and callable by name, one it dropped is gone (see [Operations in the Browser](./operations-browser#when-the-service-changes-in-the-browser)).
 - **What it dropped is gone.** Code of yours that still uses a property the live service dropped fails at runtime: a read that names it is refused with `ClientError` 400 (`UNKNOWN_FIELD` on the entry), before any request. An entity set gone live answers every call with `ClientError` 404 `NOT_FOUND`, and a write the set no longer allows is refused with `ClientError` 400 `NOT_SUPPORTED` (see [Errors](./errors#at-a-glance)).
 - **To find such code**, [save the `$metadata` again](./generating-models#save-the-metadata) and rebuild: the TypeScript compiler then names every use of what is gone.
 - **The code of the slow path loads on demand.** The `$metadata` parser and what comes after it are a chunk of their own in your build, which the app requests only when the live documents differ (or without a generated model).
@@ -86,7 +86,7 @@ The report lists:
 - operations added, removed and incompatible with the build, with the reason (`ReleaseOrder: parameter Note Edm.String → Edm.Int32`);
 - value-help documents that could not be read, with the reason and what became of their fields (`…/$metadata: HTTP 503: Service Unavailable (the saved one is used)`). This one is reported also when nothing else differs. A document the build did not have either is not listed.
 
-The server keeps running on the live model: validation and `/meta` follow it. An entity set gone live answers `404`, a write the live service no longer allows is refused (see [Moost Server](./server#sets-gone-or-changed-live)), and an operation removed or changed against the build answers `404` or `500` (see [Operations](./operations#when-the-service-changes)). Regenerate the models to build against the live service.
+The server keeps running on the live model: validation and `/meta` follow it. An entity set gone live answers `404`, a write the live service no longer allows is refused (see [Moost Server](./server#sets-gone-or-changed-live)), and an operation removed or changed against the build answers `404` or `500` (see [Operations on a Moost Server](./operations-server#when-the-service-changes)). Regenerate the models to build against the live service.
 
 `onDrift(drift, message)` in the space replaces the warning, for example to send it to your monitoring. `space.connection.drift` carries the same report. Signatures: [`ODataDrift`](/api/odata#odatadrift).
 
@@ -103,7 +103,7 @@ The server keeps running on the live model: validation and `/meta` follow it. An
 | A view of it: [`@db.view.for Order`](./annotations#db-view-for) and `interface OrderRow extends Order` | Follows the live `Order` (below)                                                    |
 | `interface MyOrder extends Order` that is no view, or a property reference (`orderId: Order.OrderId`)  | Keeps the saved structure                                                           |
 
-**Views.** A view of a generated declaration ([Views and computed columns](./browser-client#computed-columns)) follows its live entity on the slow path: properties only the live service has appear, the ones it dropped go, the inherited fields are the entity set's live fields, and the view's own fields (its host-computed columns) stay. An `annotate` block that changes an inherited field of the view is written on the live field again, so it works the same on both paths. The browser factory does this when it connects or first serves the view; the Moost server when the view is got (`space.getView`, a controller at `app.init()`), so get views after `space.connect()`.
+**Views.** A view of a generated declaration ([Views and computed columns](./computed-columns)) follows its live entity on the slow path: properties only the live service has appear, the ones it dropped go, the inherited fields are the entity set's live fields, and the view's own fields (its host-computed columns) stay. An `annotate` block that changes an inherited field of the view is written on the live field again, so it works the same on both paths. The browser factory does this when it connects or first serves the view; the Moost server when the view is got (`space.getView`, a controller at `app.init()`), so get views after `space.connect()`.
 
 ## Limits
 
@@ -131,5 +131,5 @@ A browser registration without `model` and `types` builds the types from the liv
 ## See also
 
 - [Generating Models](./generating-models): the plugin's `language` option and `atscript-odata fetch --language`.
-- [`createODataSource`](/api/odata#createodatasource), [`ODataConnection`](/api/odata#odataconnection), [`ServiceModelBuild`](/api/odata#servicemodelbuild): the signatures.
+- [`createODataSource`](/api/odata#createodatasource), [`ODataConnection`](/api/odata#odataconnection), [`ServiceModelBuild`](/api/odata-building-blocks#servicemodelbuild): the signatures.
 - [Errors](./errors#at-a-glance): what each host does when the `$metadata` cannot be read.

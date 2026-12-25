@@ -26,7 +26,7 @@ const space = createODataSpace({
 
 `init` is called once per table operation, inside the HTTP request it serves, and by `space.connect()` for the `$metadata` read at start, outside any request. The reads a write makes (its ETag read, the CSRF token fetch) and the write itself all carry what `init` returned.
 
-Who may read or write what is your server's decision, made before a table is called: guards, scopes and the hooks of [Moost Server](./server#your-own-base-class). The technical user needs the rights of everything the server serves.
+Who may read or write what is your server's decision, made before a table is called: guards, scopes and the hooks of [Your Own Rules](./own-rules#your-own-base-class). The technical user needs the rights of everything the server serves.
 
 In the browser there is nothing to configure: the browser's own cookies and login are the credentials (see [Browser Client](./browser-client#reaching-the-service)).
 
@@ -78,7 +78,7 @@ The space's own `headers` option takes a function too, `headers: () => ({ … })
 
 Outside an HTTP request (the read at start, a job, a script) the request has no headers. An error the function throws reaches your code unchanged; over HTTP the client gets a `500` without its text. Throw an `HttpError` to choose the answer.
 
-`header(name)` and `cookie(name)` read the request with Wooks' `useHeaders` and `useCookies`, so a cookie reads as Wooks reads it: the name is case-sensitive, the `Cookie` header is split only at `"; "` (a pair after a bare `;` is not found), an empty value is `undefined`, and a quoted value keeps its quotes; percent-encoding is undone.
+`header(name)` takes the name in any case. `cookie(name)` is case-sensitive, and answers `undefined` for a missing or empty cookie.
 
 ## Sessions
 
@@ -101,7 +101,7 @@ const space = createODataSpace({
 | `sessions.max`    | The most sessions kept at once                                                                        | 1000 (`DEFAULT_MAX_SESSIONS`)      |
 | `sessions: false` | No sessions: every call stateless                                                                     |                                    |
 
-A write needs a session: without one (no credentials, or `sessions: false`) an SAP service refuses it, answered `502` `STORE_FAILED`, with the remedy in the server's log. A session also spares the service a new logon with every call. See [Writes and Concurrency](./writes#csrf-tokens).
+A write needs a session: without one (no credentials, or `sessions: false`) an SAP service refuses it, answered `502` `STORE_FAILED`, with the remedy in the server's log. A session also spares the service a new logon with every call. See [Version Tokens and CSRF](./version-tokens#csrf-tokens).
 
 ## Refused credentials
 
@@ -126,5 +126,5 @@ At start, a refused `$metadata` read rejects `space.connect()`, and the app does
 
 - [`@atscript/moost-odata` API](/api/moost-odata): the strategies, `currentIncomingRequest`.
 - [`@atscript/db-odata` API](/api/db-odata#odatasessionoptions): `sessions`, `DEFAULT_SESSION_TTL`, `DEFAULT_MAX_SESSIONS`.
-- [Writes and Concurrency](./writes#csrf-tokens): CSRF and sessions from the write side.
+- [Version Tokens and CSRF](./version-tokens#csrf-tokens): CSRF and sessions from the write side.
 - [Errors](./errors#server-answers): how refusals are answered.

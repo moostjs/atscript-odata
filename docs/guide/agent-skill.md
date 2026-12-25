@@ -24,6 +24,13 @@ npx skills add moostjs/atscript-db   # tables, Moost DB controllers and hooks, q
 npx skills add moostjs/atscript-ui   # tables, forms, value-help pickers
 ```
 
+With a Moost server, these two as well:
+
+```bash
+npx skills add moostjs/moostjs       # controllers, dependency injection, HTTP
+npx skills add moostjs/aoothjs       # sign-in, sessions, roles
+```
+
 ## What it covers
 
 The skill follows the pages of this guide, one reference per topic, and the agent loads only the ones a task needs:

@@ -2,6 +2,7 @@ import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { nextTick } from "vue";
 
+import { useMovedHeadings } from "./moved-headings";
 import "./style.css";
 
 /** Marks annotation tokens of `atscript` code blocks, so the stylesheet can color them per theme. */
@@ -16,6 +17,7 @@ function markAtscriptAnnotations() {
 
 export default {
   extends: DefaultTheme,
+  setup: useMovedHeadings,
 } satisfies Theme;
 
 if (typeof window !== "undefined") {

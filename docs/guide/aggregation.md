@@ -48,7 +48,7 @@ A set without `$apply` lists no aggregate functions in its metadata, so Atscript
 
 - **A related row** of a to-one navigation filters the rows as in reads: `{ order: { $some: { status_code: { $ne: "X" } } } }` is `filter((order ne null and order/status_code ne 'X'))`, on both hosts. On a to-many navigation the server refuses it (`REL_FILTER_NOT_SUPPORTED`); see [Filtering by a related row](./relations#filtering-by-a-related-row).
 - `$groupBy: []` is one row over every matching row, also when no row matches.
-- **`$select` is a list.** Without one, or with an empty one, the rows hold the `$groupBy` fields. A field map (`{ Currency: 1 }`) is refused, and so is a read with neither a field to group by nor an aggregate.
+- **`$select` is a list.** Without one, or with an empty one, the rows hold the `$groupBy` fields. A field map (`{ Currency: 1 }`) is refused, and so is a read with neither a field to group by nor an aggregate ([the codes](#refusals-by-host)).
 - A grouping without aggregates gives the distinct values of the fields (what Atscript UI's distinct-values filter asks for).
 - **Rows** hold the grouped fields (a member of a complex property nested, as in reads) and every aggregate under its alias, decimals and longs as strings: the `sum`, `min` and `max` of a decimal are decimal strings, typed `decimal`; those of an `Edm.Int64` (a `long`) are its integer text, typed `long`; the `avg` of either is a decimal string, typed `DecimalText`. Convert one with `Number(…)` or `BigInt(…)` before doing arithmetic. Counts are numbers. The rows are typed by the query: see [Type Safety](./type-safety#what-is-checked).
 - An alias the service could take for a property (RAP refuses those as "already used") is sent under another name and comes back under yours.
@@ -85,22 +85,40 @@ SAP services answer `$count` and `countdistinct` inside `$apply` with `501`, so 
 
 ## Refused before any request
 
-On both hosts (browser: `ClientError` 400 `NOT_SUPPORTED`; server: `400` `NOT_SUPPORTED`), the error entry's `path` naming the field or control:
+Both hosts answer `400`, before any request, with the same code. The error entry's `path` names the control or the field:
 
-- a set without `$apply`, and every set on OData v2;
-- `count` of a field;
-- an amount or quantity aggregated without its currency or unit in `$groupBy`;
-- a path through a navigation, a collection or a structured value;
-- `$search` in a grouped read;
-- calendar buckets, expressions, `first` / `last`, conditional aggregates, field lists and two-level aggregates.
+| Refused                                                                                                                        | Code                           | Entry at    |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ----------- |
+| `first` or `last` with `$rowOrder`                                                                                             | `AGG_FN_NOT_SUPPORTED`         | `$select`   |
+| A function the set does not offer: `count` and `countDistinct` on an SAP service, any on a set without `$apply` or on OData v2 | `AGG_FN_NOT_SUPPORTED`         | `$select`   |
+| A condition (`$where`) in an aggregate                                                                                         | `AGG_WHERE_NOT_SUPPORTED`      | `$select`   |
+| `countDistinct` of several fields                                                                                              | `AGG_FIELD_LIST_NOT_SUPPORTED` | `$select`   |
+| An expression                                                                                                                  | `AGG_EXPR_NOT_SUPPORTED`       | `$select`   |
+| Two levels (`$from`)                                                                                                           | `AGG_NESTED_NOT_SUPPORTED`     | `$from`     |
+| A grouping without a function, on a set without `$apply`                                                                       | `NOT_SUPPORTED`                | `""`        |
+| `count` of a field                                                                                                             | `NOT_SUPPORTED`                | the field   |
+| `$search` in a grouped read                                                                                                    | `NOT_SUPPORTED`                | `$search`   |
+| `first` or `last` without `$rowOrder`, or a `$rowOrder` without them                                                           | `INVALID_QUERY`                | `$rowOrder` |
+| A function Atscript DB does not know                                                                                           | `INVALID_QUERY`                | `$select`   |
+| `sum` or `avg` of what is no number (a text, a boolean, a date)                                                                | `INVALID_QUERY`                | `$select`   |
 
-As `400` `INVALID_QUERY`, on both hosts too:
+These are `INVALID_QUERY` on both hosts too:
 
-- `sum` or `avg` of what is no number (a text, a boolean, a date), with the entry at `$select`;
 - a plain `$select` field that is not in `$groupBy`;
 - a `$having` or `$sort` key that is neither a `$groupBy` field nor an aggregate's alias, with the entry at the key;
 - a `$sort` direction other than `1` or `-1`, with the entry at `$sort`, in any read;
 - a text pattern (`$regex`) in `$having` on a number.
+
+### Where the hosts differ {#refusals-by-host}
+
+On a Moost server, Moost DB checks these before the OData adapter is asked, so the code is another one. The status is `400` on both:
+
+| Refused                                                          | Browser: `NOT_SUPPORTED` | Moost server: `INVALID_QUERY`                                           |
+| ---------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------- |
+| An amount or quantity without its currency or unit in `$groupBy` | at the amount            | at `$select`                                                            |
+| A path through a navigation, a collection or a structured value  | at the path              | entry `NAVIGATION_PATH`, `FIELD_NOT_PERMITTED` or `FIELD_NESTED_OBJECT` |
+| A calendar bucket in `$select`                                   | at `$select`             | at the date, entry `FIELD_NOT_PERMITTED`                                |
+| Neither a group nor an aggregate                                 | at `$groupBy`            | at `$select`                                                            |
 
 ## Left to the service
 
@@ -117,4 +135,4 @@ Which properties a set lets you group by or aggregate is the service's knowledge
 - [Atscript DB aggregation](https://db.atscript.dev/api/aggregation): the query shape.
 - [Limitations](./limitations).
 - [Type Safety](./type-safety): what is checked in an `aggregate()`, on each host.
-- [`planAggregate` and `aggregateSpecFromUniquery`](/api/odata#aggregation-planning): the planner for your own host.
+- [`planAggregate` and `aggregateSpecFromUniquery`](/api/odata-building-blocks#aggregation-planning): the planner for your own host.

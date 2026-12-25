@@ -95,9 +95,9 @@ Never write the model from scratch: copy `src/generated/catalog.as` (only the se
 | what the `$metadata` lacks (other `@assert.*`, `@assert.unique`, trailer bounds)                                                                         | add by hand: annotations or controller rules                                                                         |
 
 - **Config:** no OData plugin for moved sets; `db: { adapter: "@atscript/db-sqlite", connection }`; `asc db sync` (`--dry-run`, `--safe`) replaces `cds deploy`. While some sets stay on SAP CAP: keep the plugin for them and `exclude: ["src/generated/**"]` in `db`. Server: `provideDbSpace(createAdapter(file))` (no name: default space).
-- **Data:** nothing moves it. Seed SAP CAP's `db/data/*.csv` (`coerceForType` per row) or copy from the running service (OData JSON, follow `@odata.nextLink`, ISO times → epoch ms); insert parents first. Reusing SAP CAP's database (PostgreSQL, SQLite): name tables/columns as SAP CAP did (`my_bookshop_Books`, `author_ID`) with `@db.table` / `@db.column`, check with `--dry-run`.
+- **Data:** nothing moves it. Seed SAP CAP's `db/data/*.csv` (`coerceForType` per row) or copy from the running service (OData JSON, follow `@odata.nextLink`, ISO times → epoch ms); insert parents first. Reusing SAP CAP's database (PostgreSQL, SQLite): name tables/columns as SAP CAP did (`my_bookshop_Books`, `author_ID`) with `@db.table` / `@db.column`, convert its audit times first (ISO text in SQLite → epoch ms), check with `--dry-run`.
 - **Controllers:** same paths, `AsDbController` / `AsDbReadableController`; the page does not change. One Moost app can serve OData spaces and Atscript DB spaces side by side.
-- **Search:** a full-text index matches whole words of its own fields only, unlike SAP CAP's `$search` (part of a word, every text field, the author's name). SQLite as the example has it: no stemming without `@db.index.fulltext.language`, a word start only as `word*` (the box adds no `*`). Part of a word, SQLite only: `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` with `@db.index.fulltext.language "english"` on the index (3+ characters, no stemming; the example doesn't). Search authors with a filter. Per-database rules: https://db.atscript.dev/search/.
+- **Search:** a full-text index matches whole words of its own fields only, unlike SAP CAP's `$search` (part of a word, every text field, and the author's and genre's names through `@Common.Text`). SQLite as the example has it: no stemming without `@db.index.fulltext.language`, a word start only as `word*` (the box adds no `*`). Part of a word, SQLite only: `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` with `@db.index.fulltext.language "english"` on the index (3+ characters, no stemming; the example doesn't). Search authors with a filter. Per-database rules: https://db.atscript.dev/search/.
 - **Related sets move together** (no relation across a moved table and an OData set); re-point value helps naming a moved type (`annotate`).
 - **Not OData.** Atscript DB serves its own REST protocol; consumers that need OData (SAP Fiori® elements apps, integrations) keep an OData service.
 - **Drafts:** nothing to remove (the app never saw SAP CAP's drafts). Business drafts become app data: a `status: 'draft' | 'submitted' | 'approved'` field (`@db.default 'draft'`; lists filter on it; `checkWrite` refuses an incomplete `submitted` row) or a requests table holding proposed values until approved. No framework.
@@ -115,20 +115,21 @@ Never write the model from scratch: copy `src/generated/catalog.as` (only the se
 
 Mapping for what you add by hand (full list: https://odata.atscript.dev/from-cap/concepts):
 
-| `.cds` model                                   | Atscript                                                                                             |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `cuid`                                         | `@meta.id` + `@db.default.uuid` on `ID: string.uuid`                                                 |
-| `managed`                                      | `number.timestamp.created` / `.updated`; `createdBy` / `modifiedBy` in `onWrite`                     |
-| `String(111)`, `Decimal(9,2)`, `Integer`       | `@expect.maxLength 111`; `decimal` + `@db.column.precision 9, 2`; `number.int`                       |
-| `default 'new'`; `enum { … }`                  | `@db.default 'new'`; a union of literals                                                             |
-| `Association to Authors`                       | `@db.rel.FK` on the foreign key + `@db.rel.to` on the navigation                                     |
-| `Association to many … on … = $self`           | `@db.rel.from`                                                                                       |
-| `Composition of many Items`                    | `@db.rel.from` + `@db.rel.onDelete 'cascade'` on the child's foreign key                             |
-| `@mandatory`; `@assert.range` / `.format`      | no `?`, on a text also `@meta.required`; `@expect.min`/`.max` / `@expect.pattern`                    |
-| `@assert.unique`                               | `@db.index.unique`                                                                                   |
-| `as projection on`, `as select from`           | `@db.view` + `@db.view.for` (+ `@db.view.joins`)                                                     |
-| a projection read and written (the read model) | `@db.view.writable` on a view that `extends` the table                                               |
-| `virtual` element filled in `after('READ', …)` | `@db.compute.host` field of the view + the controller's `computeHost` (browser: `odata.computeHost`) |
+| `.cds` model                                     | Atscript                                                                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cuid`                                           | `@meta.id` + `@db.default.uuid` on `ID: string.uuid`                                                                                                         |
+| `managed`                                        | `number.timestamp.created` / `.updated`; `createdBy` / `modifiedBy` in `onWrite`                                                                             |
+| `String(111)`, `Decimal(9,2)`, `Integer`         | `@expect.maxLength 111`; `decimal` + `@db.column.precision 9, 2`; `number.int`                                                                               |
+| `default 'new'`; `enum { … }`                    | `@db.default 'new'`; a union of literals                                                                                                                     |
+| `Association to Authors`                         | `@db.rel.FK` on the foreign key + `@db.rel.to` on the navigation                                                                                             |
+| `Association to many … on … = $self`             | `@db.rel.from`                                                                                                                                               |
+| `Composition of many Items`                      | `@db.rel.from` + `@db.rel.onDelete 'cascade'` on the child's foreign key                                                                                     |
+| `@mandatory`; `@assert.range` / `.format`        | no `?`, on a text also `@meta.required`; `@expect.min`/`.max` / `@expect.pattern`                                                                            |
+| `@assert.unique`                                 | `@db.index.unique`                                                                                                                                           |
+| `as projection on`, `as select from`             | `@db.view` + `@db.view.for` (+ `@db.view.joins`)                                                                                                             |
+| a projection that only restricts rows or columns | a controller over the table: `transformFilter` + `guardWrite` (rows), `hasField` + `transformProjection` (columns; `hasField` alone leaves them in the rows) |
+| a projection read and written (the read model)   | `@db.view.writable` on a view that `extends` the table                                                                                                       |
+| `virtual` element filled in `after('READ', …)`   | `@db.compute.host` field of the view + the controller's `computeHost` (browser: `odata.computeHost`)                                                         |
 
 Drop the runtime when the last set moved: every screen reads an Atscript DB endpoint, no consumer needs the OData API, authentication has a new home, `@sap/cds`, `.cds` files and SAP CAP build steps removed.
 

@@ -42,6 +42,7 @@ What each annotation in a generated `.as` file, or in an app's `annotate` blocks
 | `@ui.dict.label`                                    | On the target's text field: every bound code shows it; pickers list by it     | gen: text of a single key, or through a navigation                                     |
 | `@ui.dict.descr`                                    | Second text in the picker                                                     | app (never generated)                                                                  |
 | `@ui.type 'select'`                                 | Dropdown in forms, checklist in filters                                       | gen: fixed values                                                                      |
+| `@ui.literalLabel 'Open', 'Open order'`             | Text shown for one value of a union (forms, cells, filters); one per value    | gen: label of an enumeration's member; app                                             |
 
 ## `@db`, `@odata`
 
@@ -77,6 +78,6 @@ What each annotation in a generated `.as` file, or in an app's `annotate` blocks
 
 ## See also
 
-- Docs: https://odata.atscript.dev/guide/annotations, https://odata.atscript.dev/guide/generating-models#the-as-file
+- Docs: https://odata.atscript.dev/guide/annotations, https://odata.atscript.dev/guide/what-is-generated#the-as-file
 - References: [generating-models.md](generating-models.md) (the `$metadata` mapping), [value-helps.md](value-helps.md), [relations.md](relations.md), [writes.md](writes.md)
 - Full references: atscript skill (`@meta`, `@expect`, `@normalize`), atscript-ui skill (`@ui`), atscript-db skill (`@db`)

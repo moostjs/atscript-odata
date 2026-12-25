@@ -128,9 +128,9 @@ The book's text, `ID @Common.Text: title`, makes `title` the dictionary label of
 | `@Common.ValueList` | [`@ui.valueHelp`](/guide/annotations#ui-valuehelp) with fills and columns ([Value Helps](/guide/value-helps)) |
 | `@Common.Text` with `@UI.TextArrangement` | [`@ui.valueLabel`](/guide/annotations#ui-valuelabel); the text of a single key, or a foreign key's through its association (`author.name`): [`@ui.dict.label`](/guide/annotations#ui-dict-label) on the target ([Value Helps](/guide/value-helps#texts-through-a-navigation)) |
 | associations and compositions | relations, loaded with `$with` ([Relations](/guide/relations)) |
-| `@odata.etag` | the version token `__etag` ([Writes](/guide/writes#version-tokens)) |
+| `@odata.etag` | the version token `__etag` ([Version Tokens and CSRF](/guide/version-tokens)) |
 
-The file ends with what the types couldn't express ([the trailer](/guide/generating-models#the-trailer-what-the-types-cannot-express)). An SAP CAP service gets the `standard` [dialect](/guide/dialects) by itself.
+The file ends with what the types couldn't express ([the trailer](/guide/what-is-generated#the-trailer-what-the-types-cannot-express)). An SAP CAP service gets the `standard` [dialect](/guide/dialects) by itself.
 :::
 
 ### SAP CAP's rules still run on every save {#sap-cap-rules}
@@ -222,7 +222,7 @@ The page has no code for it. The browser client reads the action from the live `
 odata.call(ops.Books.restock, { row, params: { quantity: 5 } });
 ```
 
-See [Operations in the browser](/guide/operations#in-the-browser).
+See [Operations in the Browser](/guide/operations-browser).
 
 ## Signing in: each user's own login {#credentials}
 

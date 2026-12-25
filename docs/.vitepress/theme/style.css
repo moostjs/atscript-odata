@@ -89,6 +89,18 @@
   scroll-margin-top: calc(var(--vp-nav-height) + 16px);
 }
 
+/*
+ * A page opened at a heading (a link from outside): the browser scrolls to it, and the top bar must
+ * not cover it. The same places as a click inside the site gives (VitePress' scroll offset of 134px,
+ * from the text of the heading: an h2 has 24px above it).
+ */
+.vp-doc :is(h1, h3, h4)[id] {
+  scroll-margin-top: 134px;
+}
+.vp-doc h2[id] {
+  scroll-margin-top: 110px;
+}
+
 /* The last section of the home page reaches the footer. */
 .VPHome {
   margin-bottom: 0 !important;

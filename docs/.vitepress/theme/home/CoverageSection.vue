@@ -21,8 +21,8 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     [
       ["Typed clients", "/guide/browser-client#typed-clients"],
       ["Sums and counts per group, on v4", "/guide/aggregation"],
-      ["Computed columns of your own", "/guide/browser-client#computed-columns"],
-      ["Several calls in one $batch", "/guide/browser-client#batching"],
+      ["Computed columns of your own", "/guide/computed-columns"],
+      ["Several calls in one $batch", "/guide/batching"],
       ["SAP and standard OData dialects", "/guide/dialects"],
     ],
   ],
@@ -30,7 +30,7 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     "Writing",
     "/guide/writes",
     [
-      ["ETags checked on save", "/guide/writes#version-tokens"],
+      ["ETags checked on save", "/guide/version-tokens"],
       ["Actions and functions", "/guide/operations"],
       ["Save several rows at once", "/guide/writes#several-rows-at-once"],
       ["Service messages at their fields", "/guide/errors#messages-by-field"],
@@ -41,7 +41,7 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     "/guide/server",
     [
       ["Deploy as a BSP app", "/guide/deploy-bsp"],
-      ["Scripts and jobs", "/guide/server#from-scripts-and-jobs"],
+      ["Scripts and jobs", "/guide/scripts-and-jobs"],
       ["Credentials and sessions", "/guide/credentials-sessions"],
       [
         "Your own database tables next to OData",

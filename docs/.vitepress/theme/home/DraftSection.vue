@@ -37,7 +37,7 @@ const STEPS = [
         </ol>
       </div>
       <p class="note">
-        Tested on SAP CAP and on SAP's Fiori® mock server; not yet on a live SAP RAP or SAP Gateway
+        Tested on SAP CAP and on SAP's Fiori® mock server; not on a live SAP RAP or SAP Gateway
         system.
       </p>
     </div>

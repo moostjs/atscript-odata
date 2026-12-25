@@ -25,7 +25,7 @@ ODATA_USER=
 ODATA_PASSWORD=
 ```
 
-Its types must be regenerated and its controllers declared too: see [On your own service](#on-your-own-service).
+A password with a `#` or a `$` needs [quotes](/guide/deploy-bsp#develop-against-your-sap-system). The types must be regenerated and the controllers declared too: see [On your own service](#on-your-own-service).
 
 ## The repo layout {#the-layout}
 
@@ -68,7 +68,7 @@ Never edit `src/generated/`: `pnpm generate` and the build write it. The server 
 },
 ```
 
-So the build also writes [`roastery.controllers.gen.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/generated/roastery.controllers.gen.ts): `CoffeesBase` and `OrdersBase` with the bound actions as db actions, and `RoasteryOperationsBase` with the unbound operations as routes. See [The controllers module](/guide/operations#the-controllers-module).
+So the build also writes [`roastery.controllers.gen.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/generated/roastery.controllers.gen.ts): `CoffeesBase` and `OrdersBase` with the bound actions as db actions, and `RoasteryOperationsBase` with the unbound operations as routes. See [The controllers module](/guide/operations-server#the-controllers-module).
 
 ## The space
 
@@ -86,7 +86,7 @@ provideDbSpace(space, "roastery"); // the types' @db.space
 
 With `ODATA_USER` set, the server calls the service with basic auth, as `ODATA_USER` with `ODATA_PASSWORD`: the service sees that one user, never the people using the page. `"roastery"` is the [`@db.space`](/guide/annotations#db-space) the generated types carry, so a controller of a generated type finds its table in this space. See [The space](/guide/server#the-space) and [Credentials and Sessions](/guide/credentials-sessions).
 
-An order's café is set only when the order is placed, as in the [browser app](./browser#from-metadata-to-types): the order's page shows it read-only and never sends it, and the space would drop it from an update anyway, since `unwritable` defaults to `"strip"`. See [What the service maintains](/guide/writes#what-the-service-maintains-is-not-sent).
+An order's café is set only when the order is placed, as in the [browser app](./browser#from-metadata-to-types): the order's page shows it read-only and never sends it, and the space would drop it from an update anyway, since `unwritable` defaults to `"strip"`. See [What the service maintains](/guide/maintained-fields).
 
 ## The controllers
 
@@ -111,76 +111,15 @@ export class OperationsController extends RoasteryOperationsBase {
 - `@Controller(path)` is Moost's own decorator for a plain set of routes: here a POST route per unbound operation.
 - `@Inherit()` lets a class take over the routes of the base it extends, and an overridden method the route of the base's; without it, they are not bound. See [Moost: subclassing](https://moost.org/moost/subclassing#controller-inheritance).
 
-The code lists the forms and filters pick from get read-only controllers from `valueHelpControllers`, in `main.ts`: a value help appears only when its target has a controller. See [Moost Server](/guide/server) and [Value-help controllers](/guide/server#value-help-controllers).
+The code lists the forms and filters pick from get read-only controllers from `valueHelpControllers`, in `main.ts`: a value help appears only when its target has a controller. See [Moost Server](/guide/server) and [Value-help controllers](/guide/value-help-controllers).
 
 ## A column the server adds
 
-Sold is not in the service: it is the kilograms of the coffee in the orders that were not cancelled. [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/model/coffee-row.as) declares it on a view of Coffees, the same file as in the [browser app](./browser#a-column-the-page-adds):
+Sold is not in the service: it is the kilograms of the coffee in the orders that were not cancelled. [`src/model/coffee-row.as`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/model/coffee-row.as) declares it on a view of Coffees. It is the same file as in the browser app, where [each of its annotations is explained](./browser#a-column-the-page-adds).
 
-```atscript
-// Coffees as the screens read them: every field of the service's Coffee, plus Sold, which the service doesn't have:
-// the kg of the coffee in the orders that weren't cancelled. The host serving the view fills it after each read: the
-// Moost server's controller (computeHost) or the browser's client factory (odata.computeHost). Writes go to Coffees.
-// Coffee comes from roastery.ui.as, which exports it with the app's hints, so they apply before CoffeeRow is used.
-// https://db.atscript.dev/views/host-computed
-import { Coffee } from './roastery.ui'
+The Coffees controller binds the view, extends the generated `CoffeesBase` (with the [users' rules](#sample-users)), and fills Sold in [`computeHost`](https://db.atscript.dev/http/customization#computehost), the method Moost DB calls after each read of a view with host-computed fields. It makes one `aggregate()` on OrderItems per page of rows, which adds up the kilograms per coffee. The code, line by line: [Views and computed columns](/guide/computed-columns).
 
-@db.view 'CoffeeRows'
-@db.view.for Coffee
-@db.view.writable
-@db.space 'roastery'
-export interface CoffeeRow extends Coffee {
-    @meta.label 'Sold'
-    @db.unit 'kg'
-    @ui.table.width '11ch'
-    @db.compute.host 'ID'
-    soldKg?: number.int
-}
-```
-
-- [`@db.view 'CoffeeRows'`](/guide/annotations#db-view) and [`@db.view.for Coffee`](/guide/annotations#db-view-for): a view named CoffeeRows that reads the Coffees entity set.
-- [`@db.view.writable`](/guide/annotations#db-view-writable): `CoffeeRow` is the read model of Coffees. The controller reads through it and writes to the entity set, which is why it `extends Coffee`.
-- [`@db.space 'roastery'`](/guide/annotations#db-space): binds the view to the space, since interface annotations do not travel through `extends`.
-- [`@db.compute.host 'ID'`](/guide/annotations#db-compute-host): Sold is not in the service, so the controller fills it after each read.
-- [`@db.unit 'kg'`](/guide/annotations#db-unit), [`@meta.label`](/guide/annotations#meta-label) and [`@ui.table.width`](/guide/annotations#ui-table-width): the column is headed Sold, shows kg after the number and starts 11 characters wide.
-
-The Coffees controller binds the view, extends the generated `CoffeesBase` (with the [users' rules](#sample-users)), and fills Sold in [`computeHost`](https://db.atscript.dev/http/customization#computehost), the method Moost DB calls after each read of a view with host-computed fields. It makes one `aggregate()` on OrderItems per page of rows:
-
-```ts
-import { TableController, type TDbComputeHostContext } from "@atscript/moost-db";
-import { CoffeeRow } from "../model/coffee-row.as";
-
-/** Coffees as the page reads them (CoffeeRow): reads through the view, writes to the Coffees entity set.
- *  https://odata.atscript.dev/guide/server#computed-columns */
-@TableController(CoffeeRow, "api/roastery/CoffeeRows")
-export class CoffeesController extends forUser(CoffeesBase, {
-  managers: ["insert", "replace", "update", "remove", "action"],
-}) {
-  // Sold: one aggregate() on OrderItems per page of rows. The browser app fills it with the same body (src/odata.ts).
-  protected override async computeHost(
-    rows: Partial<CoffeeRow>[],
-    ctx: TDbComputeHostContext<CoffeeRow>,
-  ) {
-    if (!ctx.fields.has("soldKg") || rows.length === 0) return;
-    const sold = await space.getTable(roastery.OrderItem).aggregate({
-      filter: {
-        coffee_ID: { $in: rows.map((row) => row.ID!) },
-        order: { $some: { status_code: { $ne: "X" } } },
-      },
-      controls: {
-        $groupBy: ["coffee_ID"],
-        $select: ["coffee_ID", { $fn: "sum", $field: "quantityKg", $as: "kg" }],
-      },
-    });
-    const kg = new Map(sold.map((group) => [group.coffee_ID, group.kg]));
-    for (const row of rows) row.soldKg = kg.get(row.ID!) ?? 0;
-  }
-}
-```
-
-- The `'ID'` of `@db.compute.host` is its input: the read selects each row's `ID` whenever Sold is asked for, and takes it out again when the page did not select it.
-- The filter is Atscript DB's [query syntax](https://db.atscript.dev/http/query-syntax): `$in` matches any of the page's coffees, and `order: { $some: { status_code: { $ne: "X" } } }` reads an item only when its order is not cancelled, a filter by a related row (see [Relations](/guide/relations#filtering-by-a-related-row)).
-- The base's actions (Retire, Stock value) still work on the view's rows, which are the entity set's: see [Views and computed columns](/guide/server#computed-columns).
+- The base's actions (Retire, Stock value) still work on the view's rows, which are the entity set's: see [Views and computed columns](/guide/computed-columns).
 - A filter or sort on Sold is refused `400` `FIELD_HOST_COMPUTED`; the table offers neither, since `/meta`, the description of the table Atscript UI reads, marks it.
 
 ## Two sample users {#sample-users}
@@ -196,7 +135,7 @@ The service knows neither of them, only the server's one technical user. The rul
 - `validateControls` narrows the related rows of `$with`, and `guardWrite` checks the rows an update changes and the café or order a write names.
 - `applyMetaOverlay` makes `/meta` say the same, so Atscript UI shows Lena no button for a manager's job.
 
-There is no sign-in: a cookie names the user, so anyone may be anyone. In a real app, `currentUser()` in [`src/server/users.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/users.ts) is where you return the signed-in user, for example with [Aooth's auth guard](https://aooth.moost.org/moost/auth-guard). For the pattern step by step, see [Your own base class](/guide/server#your-own-base-class).
+There is no sign-in: a cookie names the user, so anyone may be anyone. In a real app, `currentUser()` in [`src/server/users.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/users.ts) is where you return the signed-in user, for example with [Aooth's auth guard](https://aooth.moost.org/moost/auth-guard). For the pattern step by step, see [Your own base class](/guide/own-rules#your-own-base-class).
 
 ## Server startup {#startup}
 
@@ -234,7 +173,7 @@ export const client = <T extends TAtscriptAnnotatedType>(type: T) =>
 export const roasteryOps = operationsClient("/api/roastery/ops", { fetch: serviceFetch });
 ```
 
-The Overview reads with `client(roastery.Order).aggregate(…)` and calls `roasteryOps.call(ops.bestsellers, { weeks: 12, count: 5 })`; the Receive beans… dialog calls `roasteryOps.call(ops.receiveBeans, params)`. Both are checked against the generated types and handles, as in the browser app, and the page ships no OData code: `operationsClient` comes from `@atscript/moost-odata/client`, which is `fetch` only. The list screens take `urlOf(screen.type)`, and the Coffees screen is a `ListConfig<CoffeeRow>` of `type: CoffeeRow`, so its `soldKg` column is checked too, and its URL is `/api/roastery/CoffeeRows`. That route is the only one for Coffees, so the Overview's stock by origin reads `client(CoffeeRow).aggregate(…)` where the browser app reads `client(roastery.Coffee)`. The screens are otherwise the browser app's. With React the server stays the same, and the page is built like the [browser app in React](./react), over the client factory above. See [From a Moost page](/guide/operations#from-a-moost-page) and [Type Safety](/guide/type-safety).
+The Overview reads with `client(roastery.Order).aggregate(…)` and calls `roasteryOps.call(ops.bestsellers, { weeks: 12, count: 5 })`; the Receive beans… dialog calls `roasteryOps.call(ops.receiveBeans, params)`. Both are checked against the generated types and handles, as in the browser app, and the page ships no OData code: `operationsClient` comes from `@atscript/moost-odata/client`, which is `fetch` only. The list screens take `urlOf(screen.type)`, and the Coffees screen is a `ListConfig<CoffeeRow>` of `type: CoffeeRow`, so its `soldKg` column is checked too, and its URL is `/api/roastery/CoffeeRows`. That route is the only one for Coffees, so the Overview's stock by origin reads `client(CoffeeRow).aggregate(…)` where the browser app reads `client(roastery.Coffee)`. The screens are otherwise the browser app's. With React the server stays the same, and the page is built like the [browser app in React](./react), over the client factory above. See [From a Moost page](/guide/operations-server#from-a-moost-page) and [Type Safety](/guide/type-safety).
 
 The forms' custom fields are the browser app's too: the same [`@ui.form.component`](/guide/annotations#ui-form-component) lines in the [`annotate` blocks](/guide/atscript-primer#how-atscript-odata-uses-it) of `src/model/roastery.ui.as`, the components in [`src/ui/components/forms/`](https://github.com/moostjs/atscript-odata-demo-moost/tree/main/src/ui/components/forms), registered in [`RecordForm.vue`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/ui/components/RecordForm.vue), and the Changed pill in `uno.config.ts`. See [Custom form fields](./browser#custom-form-fields).
 
@@ -246,7 +185,7 @@ The look is the browser app's too: the same palette in `uno.config.ts`, the same
 - **Availability.** Rows an action does not apply to, as the service says, are skipped and not sent.
 - **Columns computed with the server's credentials**, such as Sold on [Coffees](https://moost.demo.odata.atscript.dev/coffees). The browser app computes the same column as the signed-in user.
 
-See [What differs from the Moost server](/guide/operations#what-differs-from-the-moost-server) and [Host differences](/guide/limitations#host-differences).
+See [What differs from the Moost server](/guide/limitations#operations-host-differences) and [Host differences](/guide/limitations#host-differences).
 
 ## Run the app on your own service {#on-your-own-service}
 
