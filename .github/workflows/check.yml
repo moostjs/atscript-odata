@@ -1,0 +1,59 @@
+# All checks of the repository. A branch `ci/<name>` tests work before its release.
+name: check
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/install
+      - run: pnpm run build
+      # The other jobs need what the build made: `dist` and the types of the `.as` files.
+      - run: git ls-files --others --ignored --exclude-standard | grep -v node_modules/ | tar -czf /tmp/built.tgz -T -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: /tmp/built.tgz
+          retention-days: 2
+
+  check:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: format
+            run: pnpm exec vp fmt --check
+          - name: types and lint
+            run: pnpm run lint
+          - name: tests of odata
+            run: pnpm --filter @atscript/odata test
+          - name: tests of db-odata and odata-client
+            run: pnpm --filter @atscript/db-odata --filter @atscript/odata-client test
+          - name: tests of moost-odata
+            run: pnpm --filter @atscript/moost-odata test
+          - name: docs
+            run: pnpm run docs:build
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/install
+        with:
+          built: true
+      - run: ${{ matrix.run }}
