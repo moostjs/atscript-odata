@@ -805,9 +805,10 @@ describe('planService: a number an SAP service declares Nullable="false"', () =>
       ]);
     });
 
-    it(`leaves the numbers of any other service (SAP CAP too) to the caller on ${version}`, () => {
+    it(`leaves the numbers of any other service (SAP CAP too) to the caller on ${version}, but the one no create sends`, () => {
       const plan = planOf(items(version));
-      for (const name of FILLED) expect(stored(plan, "Item", name), name).toEqual([]);
+      const filled = FILLED.filter((name) => stored(plan, "Item", name).length > 0);
+      expect(filled).toEqual(["Counted"]);
     });
 
     it(`leaves to the caller on SAP ${version} a number an entity set of the type requires on create`, () => {

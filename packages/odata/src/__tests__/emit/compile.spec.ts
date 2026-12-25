@@ -9,7 +9,7 @@ import { planService } from "../../emit/plan";
 import { PLAN_PRIMITIVES } from "../../emit/primitives";
 import { printAs } from "../../emit/print-as";
 import type { PlanAnnotation, PlanType } from "../../emit/types";
-import { complex, complexRef, entity, entitySet, prop, q, service } from "./builders";
+import { complex, complexRef, entity, entitySet, nav, prop, q, service } from "./builders";
 import { compileAs, removeTempDirs, type Compiled, type Loaded } from "./compile";
 import { showcase } from "./showcase";
 
@@ -397,8 +397,40 @@ describe("declarations named like JavaScript reserved words, Atscript primitives
   });
 });
 
-describe("an SAP number set on update only", () => {
+describe("a property set on update only that is never null", () => {
   afterAll(removeTempDirs);
+
+  it("compiles without a warning on any service: no insert sends it, the service fills it", async () => {
+    const later = { nullable: false, updateOnly: true };
+    const model = service({
+      entityTypes: [
+        entity(
+          "Item",
+          ["Id"],
+          [
+            prop("Id"),
+            prop("Text", "String", later),
+            prop("Done", "Boolean", later),
+            prop("Owner", "String", later),
+            prop("Maybe", "String", { updateOnly: true }),
+          ],
+          {
+            navs: [
+              nav("to_Owner", "Person", { dependent: "local", constraints: [["Owner", "Id"]] }),
+            ],
+          },
+        ),
+        entity("Person", ["Id"], [prop("Id")]),
+      ],
+      sets: [entitySet("Items", q("Item")), entitySet("People", q("Person"))],
+    });
+    const text = printAs(planService(model, { service: "s" }));
+    const compiled = await compileAs({ "model.as": text });
+    expect(compiled.diagnostics).toEqual([]);
+    const { props } = ((await compiled.load("model.as")).Item as Annotated).type;
+    const stored = [...props!].filter(([, node]) => "db.default.store" in metadataOf(node));
+    expect(stored.map(([name]) => name)).toEqual(["Text", "Done", "Owner"]);
+  });
 
   it("compiles with @db.default.store next to @db.writable.update", async () => {
     const model = service({
