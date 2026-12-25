@@ -818,9 +818,7 @@ describe("live registrations", () => {
     // An unbound operation is selected with any entity set: its types are in the closure.
     expect(Object.keys(orders!.types)).toEqual(["Customer", "GetOpenOrderCountParams"]);
     expect(factory("/odata/orders/CustomerSet")).toBeInstanceOf(ODataClient);
-    expect(factory("/odata/orders/OrderSet")).not.toBeInstanceOf(ODataClient);
-    // Once read, a type of a set the service does not serve has no URL, rather than the
-    // fallback's.
+    // Once read, a type of a set the service does not serve has no URL.
     const order = {
       __is_atscript_annotated_type: true,
       metadata: new Map([
@@ -831,11 +829,42 @@ describe("live registrations", () => {
     expect(() => factory.urlOf(order as never)).toThrow(
       'urlOf(OrderSet): service "orders" has no entity set "OrderSet"; the live service may have dropped it',
     );
-    // A client made before the service was read answers the set it lacks with 404: moost-db's
-    // body, as a Moost server answers a set gone live (its own message before atscript-db 0.1.197).
-    const missing = (await rejection(() => before.count())) as ClientError;
-    expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ message: "Not found", statusCode: 404, code: "NOT_FOUND" });
+    // A client of the set answers 404, made before the service was read or after.
+    for (const client of [before, factory("/odata/orders/OrderSet")]) {
+      const missing = (await rejection(() => client.count())) as ClientError;
+      expect(missing.status).toBe(404);
+      expect(missing.body).toEqual({ message: "Not found", statusCode: 404, code: "NOT_FOUND" });
+    }
+  });
+
+  it("answer every URL of theirs: a set the live service dropped is 404 after connect() too, never the fallback's", async () => {
+    // The live service has no CustomerSet; the application still names it.
+    const live = XML.replace(/<EntitySet Name="CustomerSet"[^>]*\/>/, "");
+    expect(live).not.toBe(XML);
+    const net = scriptedFetch(text(live, "application/xml"));
+    const fallback = vi.fn<ClientFactory>((url, options) => new Client(url, options));
+    const factory = createODataClientFactory({
+      services: [{ name: "orders", baseUrl: ROOT, fetch: net.fetch }],
+      fallback,
+    });
+    await factory.connect();
+
+    const url = "/odata/orders/CustomerSet";
+    const client = factory(url);
+    expect(client).toBeInstanceOf(ODataClient);
+    expect(factory.resolve(url)).toEqual({ service: "orders", entitySet: "CustomerSet" });
+    for (const call of [
+      () => client.query(),
+      () => client.meta(),
+      () => client.insert({ CustomerId: "C1" } as never),
+    ]) {
+      const error = (await rejection(call)) as ClientError;
+      expect(error).toBeInstanceOf(ClientError);
+      // moost-db's body, as a Moost server answers a set gone live.
+      expect(error.body).toEqual({ message: "Not found", statusCode: 404, code: "NOT_FOUND" });
+    }
+    expect(fallback).not.toHaveBeenCalled();
+    expect(net.urls()).toEqual([`${ROOT}/$metadata`]);
   });
 
   it("report a login page as 401 and a refused read with its status, and read again next time", async () => {

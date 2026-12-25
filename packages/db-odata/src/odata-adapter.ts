@@ -314,7 +314,7 @@ export class ODataAdapter extends BaseDbAdapter {
   callOperationByName(
     input: Omit<ODataNamedRunInput, "entitySet">,
   ): Promise<ODataCallAnswer | null> {
-    return this.run(input);
+    return this.run(input as ODataRunInput);
   }
 
   private async run(input: Omit<ODataRunInput, "entitySet">): Promise<ODataCallAnswer | null> {
@@ -610,7 +610,9 @@ export class ODataAdapter extends BaseDbAdapter {
    * Refused with {@link ODataNotSupportedError} before any request: a set that cannot aggregate
    * (OData v2, no `Aggregation.ApplySupported`), and what the service model rules out (an amount
    * whose currency is not grouped, `sum` / `avg` of what is no number, `count` of a field,
-   * `$search`). What only the service knows it answers itself.
+   * `$search`). A shape atscript-db has a code of its own for (`ODataAggregateReason`) is a
+   * `DbError` with that code; the table layer refuses it before it calls this. What only the
+   * service knows it answers itself.
    */
   override aggregate(query: DbQuery): Promise<Row[]> {
     return this.call(async (init) => {
@@ -619,7 +621,12 @@ export class ODataAdapter extends BaseDbAdapter {
         const result = await this.service.aggregate(spec, init);
         return spec.count ? [{ count: result.count }] : result.rows;
       } catch (error) {
-        if (isODataQueryError(error) && error.code === "UNSUPPORTED_AGGREGATE") {
+        // One with a `reason` is answered with atscript-db's code for it (`dbFailureOf`).
+        if (
+          isODataQueryError(error) &&
+          error.code === "UNSUPPORTED_AGGREGATE" &&
+          error.reason === undefined
+        ) {
           throw new ODataNotSupportedError("aggregate", this.entitySet.name, error.message, error);
         }
         throw error;
@@ -840,14 +847,10 @@ export class ODataAdapter extends BaseDbAdapter {
   /** The caller's version token (`$cas`), the ETag to send; a version number is refused. */
   private expectedEtag(operation: string, expected?: TDbVersion): string | undefined {
     if (expected === undefined || typeof expected === "string") return expected;
-    throw new ODataNotSupportedError(
-      operation,
-      this.entitySet.name,
+    const message =
       "A version number ($cas) cannot be checked by an OData service, which compares ETags: " +
-        "send the entity's version token",
-      undefined,
-      { path: "$cas", code: "CAS_NOT_SUPPORTED" },
-    );
+      "send the entity's version token";
+    throw new DbError("INVALID_QUERY", [{ path: "$cas", message }]);
   }
 
   /**

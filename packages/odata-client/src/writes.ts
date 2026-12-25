@@ -1,5 +1,6 @@
 import type { ClientError, TCrudPermissions, TDbInsertManyResult } from "@atscript/db-client";
 import { viewEntryType } from "@atscript/db/meta";
+import { DbError, reconcileCas } from "@atscript/db/validator";
 import {
   allowedWrites,
   ODataQueryError,
@@ -15,7 +16,7 @@ import {
 
 import type { TAtscriptAnnotatedType, TAtscriptTypeObject } from "@atscript/typescript/utils";
 
-import { insertOnly, readOnlyView, rowsFailed, writeRefused } from "./errors";
+import { insertOnly, invalidQuery, readOnlyView, rowsFailed, writeRefused } from "./errors";
 import type { ODataClientView } from "./views";
 
 /** The write operations of db-client's `Client`, by the names `crud` lists them under. */
@@ -233,68 +234,33 @@ export function writableRow(
 }
 
 /**
- * Refuses `$cas` (`CAS_NOT_SUPPORTED`) where there is no version token to compare: on an insert,
- * and on an entity set that declares no optimistic concurrency (its type has no
- * `@db.column.version.token` field).
- */
-export function checkCas(
-  row: unknown,
-  at: string,
-  why = "the entity set has no version token",
-): void {
-  if (!isPlainObject(row) || row.$cas === undefined) return;
-  const path = `${at}$cas`;
-  throw writeRefused(
-    "CAS_NOT_SUPPORTED",
-    path,
-    `"${path}": ${why}, so the write cannot be made conditional on one; leave $cas out (the write then overwrites the entity)`,
-  );
-}
-
-/**
  * The version token a row of an update or replace carries, as moost-db reads it: `$cas` with
  * the token field (`{ __etag: "<ETag>" }`), or the token field itself, a non-empty string, as a
  * row comes from a read. Both are taken out of the row: the token is never sent as a property.
  *
  * @param token the type's `@db.column.version.token` field; without one, `$cas` is refused
- * @throws ClientError 400 `CAS_NOT_SUPPORTED`: `$cas` without a token field, of another field or
- *   not a string, or different from the token field the row carries.
+ * @throws ClientError 400 `INVALID_QUERY`, by Atscript DB's own rule and in its words
+ *   (`reconcileCas`): at `$cas` without a token field, for what is no map of one entry, and for a
+ *   version other than the token field the row carries; at `$cas.<key>` for another field, or a
+ *   value that is no token (a number).
  */
 export function versionOf(
   row: unknown,
   token: string | undefined,
   at: string,
 ): { row: unknown; version?: string } {
-  if (!token) {
-    checkCas(row, at);
-    return { row };
+  if (!isPlainObject(row)) return { row };
+  const carried = token !== undefined && Object.hasOwn(row, token);
+  if (row.$cas === undefined && !carried) return { row };
+  const rest = { ...row };
+  let version: unknown;
+  try {
+    version = reconcileCas(rest, token, "version", true);
+  } catch (error) {
+    throw error instanceof DbError ? invalidQuery(error, at) : error;
   }
-  if (!isPlainObject(row) || (row.$cas === undefined && !Object.hasOwn(row, token))) {
-    return { row };
-  }
-  const { $cas, [token]: carried, ...rest } = row;
-  let version = typeof carried === "string" && carried !== "" ? carried : undefined;
-  if ($cas !== undefined) {
-    const path = `${at}$cas`;
-    const entries = isPlainObject($cas) ? Object.entries($cas) : [];
-    const [name, value] = entries[0] ?? [];
-    if (entries.length !== 1 || name !== token || typeof value !== "string") {
-      throw writeRefused(
-        "CAS_NOT_SUPPORTED",
-        path,
-        `"${path}": an OData write is conditional on the entity's ETag, its version token: $cas: { ${token}: "<ETag>" }`,
-      );
-    }
-    if (version !== undefined && version !== value) {
-      throw writeRefused(
-        "CAS_NOT_SUPPORTED",
-        path,
-        `"${path}": the version differs from the "${at}${token}" the row carries`,
-      );
-    }
-    version = value;
-  }
-  return version === undefined ? { row: rest } : { row: rest, version };
+  if (token !== undefined) delete rest[token];
+  return typeof version === "string" && version !== "" ? { row: rest, version } : { row: rest };
 }
 
 /** The version token field of an entity set's type: its `@db.column.version.token` property. */

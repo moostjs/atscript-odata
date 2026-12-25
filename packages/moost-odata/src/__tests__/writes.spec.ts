@@ -3,6 +3,7 @@ import { parseMetadata, type ServiceModel } from "@atscript/odata";
 import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { CAS_REFUSALS } from "../../../odata/src/__tests__/refusals";
 import { ODataTableController, bearerAuth } from "../index";
 import {
   GATEWAY,
@@ -120,6 +121,35 @@ describe("writes through the REST controllers", () => {
     }
     expect(server.logs).toEqual([]);
   });
+
+  it.each(Object.entries(CAS_REFUSALS))(
+    "refuses $cas as the browser client does: %s",
+    async (_name, { cas, path, message, token }) => {
+      const [source, root, type, row] =
+        token === false
+          ? ([
+              model("northwind-v2.xml"),
+              NORTHWIND,
+              "Shipper",
+              { ShipperID: 1, Phone: "1" },
+            ] as const)
+          : ([gatewayModel(), GATEWAY, "Order", { OrderId: "1", Country: "FR" }] as const);
+      const service = served(source, root, () => noContent());
+      const server = await serve((app) =>
+        app.registerControllers(tableController(service.table(type), "rows")),
+      );
+
+      const answer = await server.send("/rows", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...row, $cas: cas }),
+      });
+
+      expect(answer.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
+      expect(answer.body.errors).toEqual([{ path, message, code: "INVALID_QUERY" }]);
+      expect(service.net.calls).toEqual([]);
+    },
+  );
 
   it("deletes by composite key, and answers a missing entity as moost-db does", async () => {
     const { server, net } = await northwind((call) =>

@@ -67,7 +67,6 @@ import {
   type ODataClientView,
 } from "./views";
 import {
-  checkCas,
   insertedIdOf,
   insertedRows,
   isPlainObject,
@@ -756,7 +755,7 @@ class ODataEntityClient implements ClientLike<
     });
   }
 
-  // ── Not supported yet ──────────────────────────────────────────────────────────────────────
+  // ── Not supported ──────────────────────────────────────────────────────────────────────────
 
   geoSearch(): Promise<any> {
     return this.unsupported("geoSearch");
@@ -905,9 +904,10 @@ class ODataEntityClient implements ClientLike<
   /**
    * What a write of `mode` checks and prepares before it sends anything, in this order, for the
    * writes and {@link preflight}: {@link allow}; the view's own fields taken out
-   * ({@link writable}); `$cas` refused on an insert, an update's or replace's version token taken
-   * out (`versionOf`) and what OData cannot express refused or translated (`writableRow`);
-   * {@link validated}; what is sent of it ({@link payloads}); then an insert's token dropped, an update's or replace's key taken (`keyOf`).
+   * ({@link writable}); an update's or replace's version token taken out (`versionOf`) and what OData
+   * cannot express refused or translated (`writableRow`); {@link validated}, which refuses a `$cas`
+   * on an insert as any unknown property; what is sent of it ({@link payloads}); then an insert's
+   * token dropped, an update's or replace's key taken (`keyOf`).
    *
    * @throws what the write throws, before any call.
    */
@@ -921,9 +921,6 @@ class ODataEntityClient implements ClientLike<
     const items = this.asRows(this.writable(data));
     const one = (rows: unknown[]) => (many ? rows : rows[0]);
     if (mode === "insert") {
-      items.forEach((item, index) =>
-        checkCas(item, at(index), "a create is not compared with a version"),
-      );
       const rows = this.payloads(await this.validated(one(items), mode), mode);
       // The service issues the ETag: a token given with a new entity means nothing.
       return { many, rows: rows.map((row) => ({ row: this.withoutToken(row) })) };
@@ -1407,8 +1404,8 @@ class ODataEntityClient implements ClientLike<
  * Refused before any call: a write the entity set does not allow (400 `NOT_SUPPORTED`, as a
  * Moost server answers it: the set is not insertable, updatable or deletable, or its draft steps
  * cannot carry the write, as on OData v2), a change or remove of an `@db.table.appendOnly` table
- * (400 `INSERT_ONLY`), a payload the metadata's type rejects (`ClientValidationError`), and what OData
- * cannot express (400): a `$cas` that is not the set's version token, array operators other than
+ * (400 `INSERT_ONLY`), a payload the metadata's type rejects (`ClientValidationError`), a `$cas`
+ * that is not the set's version token (400 `INVALID_QUERY`), and what OData cannot express (400): array operators other than
  * `$replace`, field operators, related entities in an update or replace, `onConflict: "ignore"`.
  *
  * Every call is made with a session (`call.session`, else the session the service was created

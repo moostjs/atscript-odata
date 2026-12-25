@@ -444,9 +444,10 @@ function isFixed(
  * A live service ({@link LiveServiceRegistration}) is read on the first call of any of its
  * clients, or by `connect()`: its `$metadata` and value-help documents, in the language the
  * models were saved in, and its generated module's classes become the live declarations. Until
- * then a URL of the service gets a client that connects first; an entity set the live service
- * does not have answers every call with a `ClientError` 404 (`NOT_FOUND`), moost-db's body, as a
- * Moost server answers it. A failed read is not kept: the next call reads again.
+ * then a URL of the service gets a client that connects first. The URL of an entity set of a live
+ * service never goes to `fallback`: the client of one the live service does not have, made before
+ * or after the connect, answers every call with a `ClientError` 404 (`NOT_FOUND`), moost-db's
+ * body, as a Moost server answers it. A failed read is not kept: the next call reads again.
  *
  * Once a service's types are known, the factory writes each entity set's URL into its type as
  * `db.http.path`. That is how atscript-ui finds the target of a foreign key or of a
@@ -596,8 +597,9 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
     if (view) return { entry, entitySet: view.entitySet, view };
     const entitySet = rest.at(-1)!;
     const valueHelpService = rest.length === 2 ? rest[0] : undefined;
-    // A fixed service answers only for its sets; a live one is known once it is read.
-    if (entry.targets && !entry.targets.has(targetKey(entitySet, valueHelpService)))
+    // Every entity set URL of a live service is its own, connected or not: the client of a set it
+    // does not have answers 404. A fixed service answers only for the sets it was registered with.
+    if (!entry.source && !entry.targets?.has(targetKey(entitySet, valueHelpService)))
       return undefined;
     return valueHelpService === undefined
       ? { entry, entitySet }
@@ -808,7 +810,7 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
     const { params, extra, row } = input;
     const run: ODataRunInput = {
       ...named,
-      ...(row ? { rows: [row] } : {}),
+      ...(row ? { rows: [row as Record<string, unknown>] } : {}),
       ...(params ? { params } : {}),
       ...(extra ? { extra } : {}),
     };

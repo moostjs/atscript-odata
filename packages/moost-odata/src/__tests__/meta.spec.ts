@@ -310,7 +310,7 @@ describe("/meta over the Moost server against the facts of the service", () => {
     const features = withoutInheritance(model("v4-features-synthetic.xml"));
     const { meta, set } = await metas(features, FEATURES, ["Orders"]);
 
-    // On v4 the client marks the relation `filterable`; the adapter has no relation filters yet.
+    // On v4 the client marks the relation `filterable`; moost-db's /meta says nothing of it.
     expect(set("Orders").navigations.find((nav) => nav.name === "customer")).toMatchObject({
       filterable: true,
     });

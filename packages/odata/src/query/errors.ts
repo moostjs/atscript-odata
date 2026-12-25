@@ -38,6 +38,23 @@ export type ODataQueryErrorCode =
   | "NOT_EXPANDABLE"
   | "MATCHES_NOTHING";
 
+/**
+ * Why a grouped read is refused (`UNSUPPORTED_AGGREGATE`), where Atscript DB has a code for it, so
+ * both hosts answer that code (`dbFailureOf`):
+ *
+ * - `function`: the entity set does not aggregate with the function (`AGG_FN_NOT_SUPPORTED`)
+ * - `condition`: an aggregate with a `$where` (`AGG_WHERE_NOT_SUPPORTED`)
+ * - `fieldList`: `countDistinct` of several fields (`AGG_FIELD_LIST_NOT_SUPPORTED`)
+ * - `expression`: arithmetic in the `$select` (`AGG_EXPR_NOT_SUPPORTED`)
+ * - `twoLevels`: a `$from` (`AGG_NESTED_NOT_SUPPORTED`)
+ */
+export type ODataAggregateReason =
+  | "function"
+  | "condition"
+  | "fieldList"
+  | "expression"
+  | "twoLevels";
+
 export class ODataQueryError extends Error {
   override readonly name = "ODataQueryError";
   readonly code: ODataQueryErrorCode;
@@ -46,15 +63,18 @@ export class ODataQueryError extends Error {
    * caller wrote it (prefixed with the expansion it sits in), or a control name such as `$groupBy`.
    */
   readonly path?: string;
+  /** Of an `UNSUPPORTED_AGGREGATE`: why, where Atscript DB has a code for it. */
+  readonly reason?: ODataAggregateReason;
 
   constructor(
     code: ODataQueryErrorCode,
     message: string,
-    details: { path?: string; cause?: unknown } = {},
+    details: { path?: string; reason?: ODataAggregateReason; cause?: unknown } = {},
   ) {
     super(message, details.cause === undefined ? undefined : { cause: details.cause });
     this.code = code;
     this.path = details.path;
+    if (details.reason !== undefined) this.reason = details.reason;
   }
 }
 

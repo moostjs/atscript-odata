@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.0.30 (2026-12-26)
+
+Fixes that a review of the docs found, and the same error code on both hosts for the same mistake in an aggregation or a `$cas`. If you copied the row scope from the guide [On a Moost server](https://odata.atscript.dev/guide/server), read "What to do" below: a caller could get rows they did not ask for. Peer dependencies stay as in 0.0.29. Built and tested on Atscript 0.2.61, Atscript DB 0.1.253, Atscript UI 0.1.248, uniqu 0.6.1, Moost 0.7.36 and Wooks 0.8.29.
+
+### Breaking (preview)
+
+- Browser client: a grouped read that OData cannot express is refused with the code a Moost server answers, no longer with `NOT_SUPPORTED` for all: `first`, `last` and any function the entity set does not offer `AGG_FN_NOT_SUPPORTED` (so also an aggregate on a set that cannot aggregate, such as every set on OData v2), a condition (`$where`) `AGG_WHERE_NOT_SUPPORTED`, `countDistinct` of several fields `AGG_FIELD_LIST_NOT_SUPPORTED`, an expression `AGG_EXPR_NOT_SUPPORTED`, two levels (`$from`) `AGG_NESTED_NOT_SUPPORTED`. `first` or `last` without `$rowOrder`, a `$rowOrder` without them and an unknown function are `INVALID_QUERY`. The status is `400` as before, and the other refusals stay `NOT_SUPPORTED`. **What to do:** if your code compares `body.code` with `NOT_SUPPORTED` after `aggregate()`, check for these codes, or for `status === 400`. `ODataQueryError` of `@atscript/odata` keeps its code `UNSUPPORTED_AGGREGATE` and says why in `reason`.
+- Browser client: a `$cas` that is not the version token is `400` `INVALID_QUERY` with the path and the words of a Moost server: at `$cas.<field>` for another field or a number, at `$cas` for a set without a token and for a version other than the one the row carries. It was `NOT_SUPPORTED` with `CAS_NOT_SUPPORTED` on the entry. On an insert `$cas` is an unknown property (`ClientValidationError`, `UNEXPECTED_PROPERTY`). The adapter of `@atscript/db-odata` refuses a version number, which only a direct call can give it, with `INVALID_QUERY` too. **What to do:** replace checks for `CAS_NOT_SUPPORTED`; the code is gone, also from the type `ODataClientErrorCode`.
+
+### Changed
+
+- The list at the end of a generated `.as` file words two reasons without "yet": "singletons are not emitted" and "the stream is not exposed". The next generation of your models changes these lines, nothing else. The error of `geoSearch` and `geoPages` in the browser client lost the word too.
+
+### Fixed
+
+- Browser client: an entity set that the live service no longer has answers `404` `NOT_FOUND` after `connect()` too. Its URL went to the `fallback` client, which asked the page's own host for it, so a table over such a set showed an error about HTML. The URL of an entity set of a live service never goes to the `fallback` now, and `resolve` names its entity set. A service registered with fixed types is as before.
+- Both hosts: the messages of an operation on several rows applied as one changeset (`changeSet`) carry their row's key as `id`, as those of an `isolated` run do. A message that names another row of the run by its key path has that row's key; one that names an entity the run was not called on has none.
+- Types: a call by name takes the row of a typed client or table as it is: `callByName` in the browser, `callOperationByName` on a server. It was a compile error, and needed `row: { ...order }`.
+- Moost server: the error of a write refused for want of a session names the options of `createODataSpace` that give it one (`sessions`, `init`, `headers`).
+- Docs: the row scope of the guide replaced the caller's own filter by the scoped field. A request for the orders of organization 2000 was answered with those of 1000, the caller's own; no foreign row was shown. **What to do:** if your `transformFilter` spreads the filter (`{ ...filter, SalesOrg: … }`), combine the two: `{ $and: [filter, { SalesOrg: … }] }`.
+
 ## 0.0.29 (2026-12-25)
 
 A hidden value inside an optional complex value no longer shows that it is there, and `@db.table.appendOnly` holds in the browser client too. If your server hides fields, read the security section first. The peer dependencies are raised. Built and tested on Atscript 0.2.61, Atscript DB 0.1.253, Atscript UI 0.1.248, uniqu 0.6.1, Moost 0.7.36 and Wooks 0.8.29.

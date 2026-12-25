@@ -67,9 +67,13 @@ export type ODataTypedCallInput<P, K> = Pick<ODataCallInput, "extra"> &
 /** How an operation called on several rows sends them (`OperationModel.grouping`). */
 export type ODataOperationGrouping = "isolated" | "changeSet";
 
-/** A message of an operation's answer: on several rows, with the key of the row it came with. */
+/** A message of an operation's answer: on several rows, with the key of the row it is about. */
 export type ODataRowMessage = ODataMessage & {
-  /** The key of the row whose call the message came with, where that is known (`isolated`). */
+  /**
+   * On several rows, the key of the row whose call the message came with. In a run applied as one
+   * changeset (`changeSet`), a message whose target names another row by its key path has that
+   * row's key, and one that cannot be told to a row has none.
+   */
   id?: Record<string, unknown>;
 };
 
@@ -86,8 +90,8 @@ export interface ODataCallAnswer<R = unknown> {
   messages?: string[];
   /**
    * The messages the service attached (`sap-message` / `sap-messages`), as it sent them; on
-   * several rows those of every row that ran, in row order, each with its row's key (`id`) where
-   * the row went out on its own (`isolated`).
+   * several rows those of every row that ran, in row order, each with its row's key (`id`, see
+   * {@link ODataRowMessage}).
    */
   details?: ODataRowMessage[];
   /**
@@ -113,6 +117,6 @@ export interface ODataRowsAnswer<R = unknown> extends TDbActionTargetSummary {
   message?: string;
   /** The texts of the messages of the rows that ran, each once. */
   messages?: string[];
-  /** Their messages, each with its row's key where that is known (`isolated`). */
+  /** Their messages, each with its row's key (`id`, see {@link ODataRowMessage}). */
   details?: ODataRowMessage[];
 }

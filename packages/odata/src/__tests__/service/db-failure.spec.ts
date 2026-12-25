@@ -37,6 +37,22 @@ describe("dbFailureOf", () => {
     expect(dbFailureOf(new ODataQueryError("UNSUPPORTED_AGGREGATE", "No $apply"))?.code).toBe(
       "NOT_SUPPORTED",
     );
+    // Atscript DB's code where it has one for the reason; its entries carry none.
+    for (const [reason, code] of [
+      ["function", "AGG_FN_NOT_SUPPORTED"],
+      ["condition", "AGG_WHERE_NOT_SUPPORTED"],
+      ["fieldList", "AGG_FIELD_LIST_NOT_SUPPORTED"],
+      ["expression", "AGG_EXPR_NOT_SUPPORTED"],
+      ["twoLevels", "AGG_NESTED_NOT_SUPPORTED"],
+    ] as const) {
+      const error = new ODataQueryError("UNSUPPORTED_AGGREGATE", "No", { path: "$select", reason });
+      expect(dbFailureOf(error)).toEqual({
+        code,
+        status: 400,
+        message: "No",
+        entries: [{ path: "$select", message: "No" }],
+      });
+    }
     for (const code of [
       "NOT_INSERTABLE",
       "NOT_UPDATABLE",

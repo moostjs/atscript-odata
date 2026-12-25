@@ -330,7 +330,7 @@ Every write addresses one entity by its key, as OData writes it:
   `@db.default.store` too: SAP stores 0 when a create leaves it out, so an insert need not give
   it. It stays writable: a value given is sent. An update-only scalar that is never null
   carries `@db.default.store` on any service: no insert sends it, and the service fills it
-  ([Writes](https://odata.atscript.dev/guide/writes#what-the-service-maintains-is-not-sent)).
+  ([What the service maintains](https://odata.atscript.dev/guide/maintained-fields)).
 - **Complex values** in an update replace the stored value: the members a value leaves out are sent
   as `null`, because OData merges a complex value into the stored one. A patch with
   `@db.patch.strategy "merge"` is sent as a merge into the stored value.

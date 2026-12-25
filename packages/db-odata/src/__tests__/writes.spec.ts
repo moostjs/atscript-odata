@@ -1666,9 +1666,9 @@ describe("what the service model does not allow", () => {
         adapter.updateOne({ OrderID: 1, ProductID: 2 }, { Quantity: 2 }, undefined, 3),
       ),
     ).toMatchObject({
-      ...refusal("updateOne", VERSION_NUMBER),
-      // At `$cas`, coded as the browser client codes the same refusal.
-      errors: [{ path: "$cas", message: VERSION_NUMBER, code: "CAS_NOT_SUPPORTED" }],
+      name: "DbError",
+      code: "INVALID_QUERY",
+      errors: [{ path: "$cas", message: VERSION_NUMBER }],
     });
     expect(s.net.calls).toHaveLength(0);
   });

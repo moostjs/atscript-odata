@@ -92,7 +92,7 @@ const currentSalesOrg = () => "1000";
 class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
   // Scope the controller's own rows: reads, deletes and actions.
   protected override transformFilter(filter: FilterExpr): FilterExpr {
-    return { ...filter, SalesOrg: currentSalesOrg() };
+    return { $and: [filter, { SalesOrg: currentSalesOrg() }] };
   }
 
   // Stamp every write: no row is created in, or moved to, another sales organization.
@@ -264,6 +264,17 @@ describe("the SalesTable recipe of the guide", () => {
     expect(s.net.paths()[0]).toContain("$expand=Items($filter=SalesOrg eq '1000')");
   });
 
+  it("keeps the caller's own filter by the scoped field: no foreign row, and none they did not ask for", async () => {
+    const s = await recipe();
+    const get = async (path: string) => (await s.send("GET", path)).body;
+    // Another organization: neither its rows nor those of the scope as if they matched.
+    expect(await get("/orders/query?SalesOrg=2000")).toEqual([]);
+    expect(await get("/orders/pages?SalesOrg=2000")).toMatchObject({ data: [], count: 0 });
+    expect(ids(await get("/orders/query?SalesOrg=1000"))).toEqual(["1", "2"]);
+    expect(ids(await get("/orders/query?SalesOrg!=1000"))).toEqual([]);
+    expect(ids(await get("/orders/query?OrderId=2&SalesOrg=1000"))).toEqual(["2"]);
+  });
+
   it("creates rows in the scope, one or several", async () => {
     const s = await recipe();
     const row = { OrderId: "7", SalesOrg: "2000", Note: "n" };
@@ -371,13 +382,13 @@ describe("actions of a controller with a row scope", () => {
       @TableController(generated.types.Order as never, "orders")
       class OrdersController extends OrdersBase {
         transformFilter(filter: FilterExpr): FilterExpr {
-          return { ...filter, SalesOrg: currentSalesOrg() };
+          return { $and: [filter, { SalesOrg: currentSalesOrg() }] };
         }
       }
       @TableController(generated.types.Memo as never, "memos")
       class MemosController extends MemosBase {
         transformFilter(filter: FilterExpr): FilterExpr {
-          return { ...filter, SalesOrg: currentSalesOrg() };
+          return { $and: [filter, { SalesOrg: currentSalesOrg() }] };
         }
       }
       return [OrdersController, MemosController];

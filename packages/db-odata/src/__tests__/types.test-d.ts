@@ -97,6 +97,12 @@ describe("a Moost server's calls, typed by the generated types", () => {
     expectTypeOf(
       await space.callOperationByName({ operation: "receiveBeans", params: {} }),
     ).toEqualTypeOf<ODataCallAnswer | null>();
+    // Rows of a typed table are taken as they are, by the handle and by the name.
+    const orders = await Orders.findMany({ filter: {}, controls: {} });
+    void space.callOperation({ operation: ops.Orders.confirm, rows: orders });
+    const confirm = { operation: "Roastery.confirm", rows: orders };
+    void space.callOperationByName({ ...confirm, entitySet: "Orders" });
+    void adapter.callOperationByName(confirm);
   });
 
   it("P01 filter: a misspelled field", () => {

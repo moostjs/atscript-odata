@@ -2,7 +2,7 @@ import { ClientError } from "@atscript/db-client";
 import { isPickerDeclined } from "@atscript/ui";
 import { describe, expect, it } from "vite-plus/test";
 
-import { REFUSALS } from "../../../odata/src/__tests__/refusals";
+import { AGGREGATE_REFUSALS, REFUSALS } from "../../../odata/src/__tests__/refusals";
 import { ODataClient } from "../index";
 import {
   distinctPager,
@@ -316,6 +316,33 @@ describe("aggregate", () => {
     expect(error.status).toBe(400);
     expect(error.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
     expect(error.body.errors).toMatchObject([{ path, message }]);
+    expect(f.net.calls).toEqual([]);
+  });
+
+  it.each(Object.entries(AGGREGATE_REFUSALS))(
+    "refuses %s with the code of a Moost server",
+    async (_name, { controls, code, path }) => {
+      const f = sales();
+      const error = (await rejection(() =>
+        f.client.aggregate({ controls } as never),
+      )) as ClientError;
+      expect(error).toBeInstanceOf(ClientError);
+      expect(error.body).toMatchObject({ statusCode: 400, code });
+      expect(error.body.errors!.map((entry) => entry.path)).toEqual([path]);
+      expect(f.net.calls).toEqual([]);
+    },
+  );
+
+  it("refuses an aggregate of a set without $apply as a Moost server does", async () => {
+    const f = northwindV2();
+    const customers = clientOf(f, "Customers", "Customer");
+    const error = (await rejection(() =>
+      customers.aggregate({
+        controls: { $groupBy: ["Country"], $select: ["Country", { $fn: "count", $field: "*" }] },
+      } as never),
+    )) as ClientError;
+    expect(error.body).toMatchObject({ statusCode: 400, code: "AGG_FN_NOT_SUPPORTED" });
+    expect(error.body.errors).toMatchObject([{ path: "$select" }]);
     expect(f.net.calls).toEqual([]);
   });
 

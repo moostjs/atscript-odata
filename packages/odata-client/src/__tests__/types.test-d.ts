@@ -88,6 +88,12 @@ describe("the browser client, typed by the generated types", () => {
     // The version token may be left out: the row's ETag is then read first.
     void odata.call(ops.Orders.confirm, { row: { ID: 1 } });
     expectTypeOf(await odata.callByName("receiveBeans")).toEqualTypeOf<ODataCallAnswer>();
+    // A row of a typed client is taken as it is, by the handle and by the name.
+    const [order] = await Orders.query();
+    void odata.call(ops.Orders.confirm, { row: order! });
+    void odata.callByName("Roastery.confirm", { entitySet: "Orders", row: order! });
+    // @ts-expect-error a row is an object, no key alone
+    void odata.callByName("Roastery.confirm", { entitySet: "Orders", row: 1 });
   });
 
   it("P01 filter: a misspelled field", () => {

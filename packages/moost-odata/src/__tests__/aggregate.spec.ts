@@ -2,7 +2,7 @@ import type { ClientError } from "@atscript/db-client";
 import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { REFUSALS } from "../../../odata/src/__tests__/refusals";
+import { AGGREGATE_REFUSALS, REFUSALS } from "../../../odata/src/__tests__/refusals";
 import { ODataReadableController } from "../index";
 import { HOST, json, readableController, rejection, serve, served, stopServers } from "./helpers";
 
@@ -130,6 +130,19 @@ describe("aggregation through moost-db's /query", () => {
       expect(error.status).toBe(400);
       expect(error.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
       expect(error.body.errors).toMatchObject([{ path, message }]);
+      expect(net.calls).toHaveLength(0);
+    },
+  );
+
+  it.each(Object.entries(AGGREGATE_REFUSALS))(
+    "refuses %s with the code of the browser client",
+    async (_name, { controls, code, path }) => {
+      const { server, net } = await sales();
+      const error = (await rejection(() =>
+        server.client("/sales").aggregate({ controls } as never),
+      )) as ClientError;
+      expect(error.body).toMatchObject({ statusCode: 400, code });
+      expect(error.body.errors!.map((entry) => entry.path)).toEqual([path]);
       expect(net.calls).toHaveLength(0);
     },
   );

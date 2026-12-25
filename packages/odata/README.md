@@ -90,7 +90,7 @@ A build then writes two files beside `src/odata/sales.xml`:
 
 Both are generated: do not edit them. To add labels, validation or UI hints, write `annotate`
 blocks in your own `.as` files. The end of the `.as` file lists what the service declares and the
-types cannot express yet. The model module holds no raw vocabulary annotations: the facts the
+types do not express. The model module holds no raw vocabulary annotations: the facts the
 layers use are read out of them.
 
 The generated types use annotations of `@atscript/db` and `@atscript/ui`, so keep `dbPlugin()` and

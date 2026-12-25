@@ -7,7 +7,12 @@ export {
   type AggregateColumn,
   type AggregatePlan,
 } from "./aggregate";
-export { isODataQueryError, ODataQueryError, type ODataQueryErrorCode } from "./errors";
+export {
+  isODataQueryError,
+  type ODataAggregateReason,
+  ODataQueryError,
+  type ODataQueryErrorCode,
+} from "./errors";
 export {
   allowedWrites,
   writeRefusal,

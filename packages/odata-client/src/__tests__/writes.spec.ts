@@ -56,6 +56,7 @@ import {
   type Reply,
 } from "./helpers";
 import { server as batchServer } from "../../../odata/src/__tests__/batch-server";
+import { CAS_REFUSALS } from "../../../odata/src/__tests__/refusals";
 
 const RAP_ROOT = "/sap/opu/odata4/sap/z_demo_orders/srvd/sap/z_demo_orders/0001";
 const ETAG = "W/\"datetime'2024-01-31T10%3A20%3A30.1230000'\"";
@@ -335,10 +336,10 @@ describe("insert", () => {
     const cas = (await rejection(() =>
       client.insert([{ CustomerID: "X", CompanyName: "X", $cas: { version: 1 } }] as never),
     )) as ClientError;
+    // No property of the type, as a Moost server refuses it.
+    expect(cas).toBeInstanceOf(ClientValidationError);
     expect(cas.status).toBe(400);
-    expect(cas.body.code).toBe("NOT_SUPPORTED");
-    expect(cas.errors[0]!.code).toBe("CAS_NOT_SUPPORTED");
-    expect(cas.errors[0]!.path).toBe("[0].$cas");
+    expect(cas.errors).toMatchObject([{ path: "[0].$cas", code: "UNEXPECTED_PROPERTY" }]);
     expect(net.calls).toEqual([]);
   });
 
@@ -829,19 +830,24 @@ describe("update", () => {
     );
   });
 
-  it("refuses $cas on an entity set without a version token (no optimistic concurrency)", async () => {
-    const { client, net } = customersV2([]);
-    const error = (await rejection(() =>
-      client.update({ CustomerID: "ALFKI", City: "Berlin", $cas: { version: 3 } } as never),
-    )) as ClientError;
-    expect(error).toBeInstanceOf(ClientError);
-    expect(error.status).toBe(400);
-    expect(error.body.code).toBe("NOT_SUPPORTED");
-    expect(error.errors).toEqual([
-      { path: "$cas", message: error.message, code: "CAS_NOT_SUPPORTED" },
-    ]);
-    expect(net.calls).toEqual([]);
-  });
+  it.each(Object.entries(CAS_REFUSALS))(
+    "refuses $cas as a Moost server does: %s",
+    async (_name, { cas, path, message, token }) => {
+      const { client, net, row } =
+        token === false
+          ? { ...customersV2([]), row: { CustomerID: "ALFKI", City: "Berlin" } }
+          : { ...orders([]), row: { OrderId: "1", Country: "FR" } };
+      const refusal = async (data: unknown, at: string) => {
+        const error = (await rejection(() => client.update(data as never))) as ClientError;
+        expect(error).toBeInstanceOf(ClientError);
+        expect(error.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
+        expect(error.errors).toEqual([{ path: at, message, code: "INVALID_QUERY" }]);
+      };
+      await refusal({ ...row, $cas: cas }, path);
+      await refusal([row, { ...row, $cas: cas }], `[1].${path}`);
+      expect(net.calls).toEqual([]);
+    },
+  );
 
   describe("patch constructs", () => {
     const person = (script: Reply[] = []) => {
@@ -1242,12 +1248,13 @@ describe("preflight", () => {
 
   it("refuses $cas where the write refuses it: on an insert, and on a set without a version token", async () => {
     const { client, net } = customersV2([]);
-    const cases: [() => Promise<unknown>, () => Promise<unknown>, string][] = [
+    const cases: [() => Promise<unknown>, () => Promise<unknown>, string, string][] = [
       [
         () =>
           client.preflight({ CustomerID: "A", City: "B", $cas: { version: 3 } } as never, "patch"),
         () => client.update({ CustomerID: "A", City: "B", $cas: { version: 3 } } as never),
         "$cas",
+        "INVALID_QUERY",
       ],
       [
         () =>
@@ -1257,13 +1264,14 @@ describe("preflight", () => {
           ),
         () => client.insert([{ CustomerID: "A", CompanyName: "A", $cas: { version: 1 } }] as never),
         "[0].$cas",
+        "UNEXPECTED_PROPERTY",
       ],
     ];
-    for (const [preflight, write, path] of cases) {
+    for (const [preflight, write, path, code] of cases) {
       const error = (await rejection(preflight)) as ClientError;
       expect(error).toBeInstanceOf(ClientError);
-      expect([error.status, error.body.code]).toEqual([400, "NOT_SUPPORTED"]);
-      expect(error.errors).toEqual([{ path, message: error.message, code: "CAS_NOT_SUPPORTED" }]);
+      expect(error.status).toBe(400);
+      expect(error.errors).toMatchObject([{ path, code }]);
       expect(await refusal(preflight)).toEqual(await refusal(write));
     }
     expect(net.calls).toEqual([]);
@@ -1418,18 +1426,13 @@ describe("version tokens: conflict detection when the caller carries the ETag", 
     ).toEqual({ matchedCount: 1, modifiedCount: 0 });
   });
 
-  it("refuses a $cas that is not the token, or that differs from the row's", async () => {
+  it("refuses a $cas that differs from the row's token", async () => {
     const { client, net } = orders([]);
-    for (const [data, message] of [
-      [{ OrderId: "1", Country: "FR", $cas: { version: 3 } }, '$cas: { __etag: "<ETag>" }'],
-      [{ OrderId: "1", Country: "FR", __etag: stale, $cas: { __etag: current } }, "differs"],
-    ] as const) {
-      const error = (await rejection(() => client.update(data as never))) as ClientError;
-      expect([error.status, error.body.code, error.errors[0]!.path, error.errors[0]!.code]).toEqual(
-        [400, "NOT_SUPPORTED", "$cas", "CAS_NOT_SUPPORTED"],
-      );
-      expect(error.message).toContain(message);
-    }
+    const row = { OrderId: "1", Country: "FR", __etag: stale, $cas: { __etag: current } };
+    const error = (await rejection(() => client.update(row as never))) as ClientError;
+    const message = 'Ambiguous version: "__etag" and "$cas.__etag" differ';
+    expect(error.body).toMatchObject({ statusCode: 400, code: "INVALID_QUERY", message });
+    expect(error.errors).toEqual([{ path: "$cas", message, code: "INVALID_QUERY" }]);
     expect(net.calls).toEqual([]);
   });
 
@@ -1447,11 +1450,8 @@ describe("version tokens: conflict detection when the caller carries the ETag", 
     const cas = (await rejection(() =>
       client.insert({ CustomerId: "C1", $cas: { __etag: stale } } as never),
     )) as ClientError;
-    expect([cas.status, cas.body.code, cas.errors[0]!.code]).toEqual([
-      400,
-      "NOT_SUPPORTED",
-      "CAS_NOT_SUPPORTED",
-    ]);
+    expect(cas).toBeInstanceOf(ClientValidationError);
+    expect(cas.errors).toMatchObject([{ path: "$cas", code: "UNEXPECTED_PROPERTY" }]);
   });
 });
 

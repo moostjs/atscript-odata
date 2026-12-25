@@ -1,6 +1,9 @@
 import {
   isAggregateExpr,
+  isAggregateFn,
+  isAggregateOfExpr,
   isLogicalKey,
+  isSelectArithExpr,
   resolveAlias,
   type FilterExpr,
   type Uniquery,
@@ -19,7 +22,7 @@ import type {
   OrderBySpec,
   ProtocolContext,
 } from "../protocol";
-import { ODataQueryError } from "./errors";
+import { ODataQueryError, type ODataAggregateReason } from "./errors";
 import { evaluateFilter } from "./filter";
 import { gate, openSet, pageSize, rootFilter } from "./read";
 import { resolvePath, rootScope, type QueryEnv, type ResolvedPath, type Scope } from "./scope";
@@ -74,8 +77,12 @@ const DECIMAL_TYPE: CodecType = {
   nullable: true,
 };
 
-function unsupported(message: string, path?: string): ODataQueryError {
-  return new ODataQueryError("UNSUPPORTED_AGGREGATE", message, { path });
+function unsupported(
+  message: string,
+  path?: string,
+  reason?: ODataAggregateReason,
+): ODataQueryError {
+  return new ODataQueryError("UNSUPPORTED_AGGREGATE", message, { path, reason });
 }
 
 /**
@@ -196,14 +203,20 @@ function planColumn(
 ): Planned {
   const { scope, env, set, offered, grouped } = context;
   const { fn, field, alias } = entry;
+  if (!isAggregateFn(fn)) {
+    const message = `Unknown aggregate function "${fn}"; use ${offered.join(", ")}`;
+    throw new ODataQueryError("INVALID_VALUE", message, { path: "$select" });
+  }
   if (!(APPLY_FUNCTIONS as readonly string[]).includes(fn)) {
-    throw unsupported(`"${fn}" has no $apply form; use ${offered.join(", ")}`, "$select");
+    const message = `"${fn}" has no $apply form; use ${offered.join(", ")}`;
+    throw unsupported(message, "$select", "function");
   }
   if (!offered.includes(fn as AggregateFunction)) {
     throw unsupported(
       `${set.name} is not aggregated with "${fn}": an SAP service answers $count and ` +
         `countdistinct in $apply with 501 Not Implemented; use ${offered.join(", ")}`,
       "$select",
+      "function",
     );
   }
   if (field === "*") {
@@ -358,12 +371,16 @@ function orderByText(
  * Refused with `UNSUPPORTED_AGGREGATE` before any request, from what `$metadata` tells:
  *
  * - a set without `$apply`: OData v2 (an analytical v2 set aggregates by `$select`, which is not
- *   supported), no `Aggregation.ApplySupported`;
+ *   supported), no `Aggregation.ApplySupported`; it offers no function, so an aggregate of it is
+ *   refused as one the set does not offer;
  * - a function the set does not offer ({@link aggregateFunctions}), `count` of a field (no form),
  *   `sum` / `avg` of a property that is no number;
  * - an amount or quantity (`Measures.ISOCurrency`, `Measures.Unit`) whose currency or unit is not
  *   grouped by;
  * - a path through a navigation, a collection or a structured value; a free-text search.
+ *
+ * Where Atscript DB has a code of its own for the refusal, the error says why
+ * ({@link ODataAggregateReason}).
  *
  * What the service alone knows (which properties a set lets you group by or aggregate, an amount
  * in a `$having` without its currency) it answers itself. A measure (`Aggregation.CustomAggregate`
@@ -372,8 +389,8 @@ function orderByText(
  * that is no custom aggregate, which the engine never writes.
  *
  * @throws ODataQueryError as above, `UNKNOWN_PROPERTY` for a path the type does not have,
- * `INVALID_VALUE` for an alias used twice or equal to a grouped path, and as `planRead` does for
- * the filter.
+ * `INVALID_VALUE` for an unknown function and for an alias used twice or equal to a grouped path,
+ * and as `planRead` does for the filter.
  */
 export function planAggregate(
   spec: AggregateSpec,
@@ -383,7 +400,11 @@ export function planAggregate(
   const env: QueryEnv = { model, ctx };
   const set = openSet(spec.entitySet, env);
   const refused = cannotAggregate(set, model);
-  if (refused) throw unsupported(refused);
+  if (refused) {
+    throw spec.aggregates.length > 0
+      ? unsupported(refused, "$select", "function")
+      : unsupported(refused);
+  }
   const scope = rootScope(set, model);
   const members = scope.members;
   if (!members) {
@@ -556,6 +577,7 @@ const AGGREGATE_CONTROLS = new Set([
   "$limit",
   "$count",
   "$search",
+  "$rowOrder",
 ]);
 
 function entryOf(entry: unknown, groupBy: readonly string[]): AggregateEntry | undefined {
@@ -574,13 +596,16 @@ function entryOf(entry: unknown, groupBy: readonly string[]): AggregateEntry | u
       "$select of a grouped read takes grouped fields and aggregates ({ $fn, $field, $as }); " +
         "calendar buckets and expressions have no $apply form here",
       "$select",
+      isAggregateOfExpr(entry) || isSelectArithExpr(entry) ? "expression" : undefined,
     );
   }
   if (typeof entry.$field !== "string") {
-    throw unsupported("countDistinct over several fields has no $apply form", "$select");
+    const message = "countDistinct over several fields has no $apply form";
+    throw unsupported(message, "$select", "fieldList");
   }
   if (entry.$where !== undefined) {
-    throw unsupported("A conditional aggregate ($where) has no $apply form here", "$select");
+    const message = "A conditional aggregate ($where) has no $apply form here";
+    throw unsupported(message, "$select", "condition");
   }
   return { fn: entry.$fn, field: entry.$field, alias: resolveAlias(entry) };
 }
@@ -592,9 +617,13 @@ function entryOf(entry: unknown, groupBy: readonly string[]): AggregateEntry | u
  * `{fn}_{field}`, `count_star` for `count(*)`), `$having`, `$sort`, `$skip` / `$limit`, `$count`
  * and `$search` (which the planner refuses).
  *
+ * `$rowOrder` is of `first` and `last` alone, which `$apply` has no form for: the spec carries the
+ * function without it, and the planner refuses the function.
+ *
  * @throws ODataQueryError `UNSUPPORTED_AGGREGATE` for a control or a `$select` entry `$apply` has
- * no form for here (`$rowOrder`, `$from`, calendar buckets, expressions, conditions, field
- * lists); `INVALID_VALUE` for a malformed one.
+ * no form for here (`$from`, calendar buckets, expressions, conditions, field lists);
+ * `INVALID_VALUE` for a malformed one, and for `first` or `last` without a `$rowOrder` or the
+ * reverse.
  */
 export function aggregateSpecFromUniquery(
   entitySet: string,
@@ -605,7 +634,8 @@ export function aggregateSpecFromUniquery(
   for (const [control, value] of Object.entries(controls)) {
     if (value === undefined || AGGREGATE_CONTROLS.has(control)) continue;
     if (options.ignoreControls?.includes(control)) continue;
-    throw unsupported(`${control}: the control has no $apply form`, control);
+    const reason = control === "$from" ? "twoLevels" : undefined;
+    throw unsupported(`${control}: the control has no $apply form`, control, reason);
   }
   const groupBy = controls.$groupBy ?? [];
   if (!Array.isArray(groupBy) || !groupBy.every((path) => typeof path === "string")) {
@@ -626,6 +656,13 @@ export function aggregateSpecFromUniquery(
       .map((entry: unknown) => entryOf(entry, groupBy))
       .filter((entry): entry is AggregateEntry => entry !== undefined),
   };
+  const ordersRows = spec.aggregates.some(({ fn }) => fn === "first" || fn === "last");
+  if (ordersRows !== (controls.$rowOrder !== undefined)) {
+    const message = ordersRows
+      ? "$rowOrder is required when first() or last() is used"
+      : "$rowOrder orders rows for first()/last() only";
+    throw new ODataQueryError("INVALID_VALUE", message, { path: "$rowOrder" });
+  }
   const filter = query?.filter as FilterExpr | undefined;
   if (filter && Object.keys(filter).length > 0) spec.filter = filter;
   const having = controls.$having as FilterExpr | undefined;

@@ -1,6 +1,10 @@
 import { isODataValueError } from "../codec/errors";
 import { isDraftGone } from "../draft/conflicts";
-import { isODataQueryError, type ODataQueryError } from "../query/errors";
+import {
+  isODataQueryError,
+  type ODataAggregateReason,
+  type ODataQueryError,
+} from "../query/errors";
 import { isODataError, type ODataError } from "../transport/errors";
 import { isODataWriteError, type ODataWriteError, type ODataWriteErrorCode } from "../write/errors";
 import { isChangesetFailure, writeFailureOf } from "../write/failures";
@@ -19,6 +23,8 @@ import {
  * - `INVALID_QUERY`: the request cannot be expressed, or the service refused it with `400`
  * - `NOT_SUPPORTED`: what OData or the entity set cannot do, or the service answered `405` or
  *   `501`
+ * - `AGG_*`: a grouped read refused for what atscript-db has a code of its own
+ *   (`ODataAggregateReason`)
  * - `CONFLICT`: the service answered `409`
  * - `SERIALIZATION_FAILURE`: a write that read the entity's ETag itself met a change between that
  *   read and the write (on every attempt of `retryWhileChanged`, or the one attempt of a row of
@@ -29,9 +35,18 @@ import {
 export type ODataDbFailureCode =
   | "INVALID_QUERY"
   | "NOT_SUPPORTED"
+  | ODataAggregateFailureCode
   | "CONFLICT"
   | "SERIALIZATION_FAILURE"
   | ODataStoreFailureCode;
+
+/** atscript-db's codes of the grouped reads a store cannot answer. */
+export type ODataAggregateFailureCode =
+  | "AGG_FN_NOT_SUPPORTED"
+  | "AGG_WHERE_NOT_SUPPORTED"
+  | "AGG_FIELD_LIST_NOT_SUPPORTED"
+  | "AGG_EXPR_NOT_SUPPORTED"
+  | "AGG_NESTED_NOT_SUPPORTED";
 
 /** The codes of a service that did not serve the call: `ODataDbFailureCode`'s `STORE_*` ones. */
 export type ODataStoreFailureCode = "STORE_FAILED" | "STORE_TIMEOUT" | "STORE_THROTTLED";
@@ -67,6 +82,11 @@ export interface ODataDbFailure {
 const STATUS: Record<ODataDbFailureCode, ODataDbFailure["status"]> = {
   INVALID_QUERY: 400,
   NOT_SUPPORTED: 400,
+  AGG_FN_NOT_SUPPORTED: 400,
+  AGG_WHERE_NOT_SUPPORTED: 400,
+  AGG_FIELD_LIST_NOT_SUPPORTED: 400,
+  AGG_EXPR_NOT_SUPPORTED: 400,
+  AGG_NESTED_NOT_SUPPORTED: 400,
   CONFLICT: 409,
   SERIALIZATION_FAILURE: 503,
   STORE_FAILED: 502,
@@ -98,6 +118,15 @@ const UNSUPPORTED_READS: ReadonlySet<string> = new Set([
   "UNSUPPORTED_AGGREGATE",
   "UNSUPPORTED_ON_V2",
 ]);
+
+/** The code of an `UNSUPPORTED_AGGREGATE` that says why, as atscript-db's table layer refuses it. */
+const AGGREGATE_CODES: Record<ODataAggregateReason, ODataAggregateFailureCode> = {
+  function: "AGG_FN_NOT_SUPPORTED",
+  condition: "AGG_WHERE_NOT_SUPPORTED",
+  fieldList: "AGG_FIELD_LIST_NOT_SUPPORTED",
+  expression: "AGG_EXPR_NOT_SUPPORTED",
+  twoLevels: "AGG_NESTED_NOT_SUPPORTED",
+};
 
 /**
  * Writes the entity set does not allow (`writeRefusal`), and a `changeSet` run on several rows
@@ -234,6 +263,7 @@ function conflictEntries(
  * | Thrown                                                                         | Code (status)                 | Entries                                                                                 |
  * | ------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
  * | `ODataQueryError` `UNSUPPORTED_AGGREGATE`, `UNSUPPORTED_ON_V2`                 | `NOT_SUPPORTED` (400)         | one at the error's path                                                                 |
+ * | `ODataQueryError` `UNSUPPORTED_AGGREGATE` with a `reason` (`function`, `condition`, `fieldList`, `expression`, `twoLevels`) | `AGG_FN_NOT_SUPPORTED`, `AGG_WHERE_NOT_SUPPORTED`, `AGG_FIELD_LIST_NOT_SUPPORTED`, `AGG_EXPR_NOT_SUPPORTED`, `AGG_NESTED_NOT_SUPPORTED` (400) | one at the control, without a code |
  * | `ODataWriteError` of `writeRefusal` (`NOT_INSERTABLE`, …), `CHANGESET_WITHOUT_BATCH` | `NOT_SUPPORTED` (400)   | one at `""`                                                                             |
  * | `ODataWriteError` `DRAFT_LOCKED` (a draft or lock blocks the write)            | `CONFLICT` (409)              | as for `409`; one at `""` with `DRAFT_LOCKED` when the service gives no code            |
  * | the same, for a draft another save of the user replaced (`404`, `410`, `412`)  | `CONFLICT` (409)              | one at `""`, `DRAFT_LOCKED`                                                             |
@@ -278,7 +308,8 @@ export function dbFailureOf(
   if (isODataQueryError(error)) {
     if (UNSUPPORTED_READS.has(error.code)) {
       const path = error.path ?? "";
-      return failure("NOT_SUPPORTED", error.message, [{ path, message: error.message }]);
+      const code = error.reason === undefined ? "NOT_SUPPORTED" : AGGREGATE_CODES[error.reason];
+      return failure(code, error.message, [{ path, message: error.message }]);
     }
     return failure("INVALID_QUERY", error.message, [queryEntry(error)]);
   }

@@ -481,7 +481,7 @@ class Planner {
       if (!node.table) for (const set of sets) interfaces.push(this.planSetInterface(node, set));
     }
     for (const singleton of Object.values(this.model.singletons)) {
-      this.skip("singleton", singleton.name, "singleton", "singletons are not emitted yet", []);
+      this.skip("singleton", singleton.name, "singleton", "singletons are not emitted", []);
     }
 
     this.select(aliases, interfaces);
@@ -694,7 +694,7 @@ class Planner {
         "type",
         node.model.name,
         "media stream",
-        "media entities are emitted as plain entities; the stream is not exposed yet",
+        "media entities are emitted as plain entities; the stream is not exposed",
         [node.name],
       );
     }

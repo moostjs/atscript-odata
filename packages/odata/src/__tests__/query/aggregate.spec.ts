@@ -304,6 +304,11 @@ describe("planAggregate: what is refused before any request", () => {
     expect(only("count", "Units")).toMatch(/count\("Units"\) has no \$apply form/);
     expect(only("first", "Units")).toMatch(/"first" has no \$apply form/);
     expect(only("sum", "*")).toMatch(/"sum" needs a field/);
+    expect(
+      queryError(() =>
+        sales({ groupBy: [], aggregates: [{ fn: "median", field: "Units", alias: "x" }] }),
+      ),
+    ).toMatchObject({ code: "INVALID_VALUE", path: "$select" });
     expect(refused(() => sales({ groupBy: ["Item.Name"], aggregates: [] }))).toMatch(
       /belongs to a related entity/,
     );
@@ -528,19 +533,62 @@ describe("aggregateSpecFromUniquery", () => {
   it("refuses what has no $apply form, and a plain field that is not grouped", () => {
     const spec = (controls: object) =>
       queryError(() => aggregateSpecFromUniquery("Sales", { controls } as never));
-    expect(spec({ $groupBy: ["Region"], $rowOrder: { Units: 1 } })).toMatchObject({
+    const of = (entry: object, more: object = {}) =>
+      spec({ $groupBy: ["Region"], $select: [entry], ...more });
+    const refused = (path: string, reason?: string) => ({
       code: "UNSUPPORTED_AGGREGATE",
-      path: "$rowOrder",
+      path,
+      reason,
     });
-    expect(
-      spec({
-        $groupBy: [],
-        $select: [{ $fn: "sum", $field: "Units", $where: { Region: "N" }, $as: "n" }],
-      }),
-    ).toMatchObject({ code: "UNSUPPORTED_AGGREGATE" });
+    const double = { $op: "*", $args: ["Units", 2] };
+    expect(of({ $fn: "sum", $field: "Units", $where: { Region: "N" }, $as: "n" })).toMatchObject(
+      refused("$select", "condition"),
+    );
+    expect(of({ $fn: "countDistinct", $field: ["Units", "Region"], $as: "n" })).toMatchObject(
+      refused("$select", "fieldList"),
+    );
+    expect(of({ $fn: "sum", $expr: double, $as: "n" })).toMatchObject(
+      refused("$select", "expression"),
+    );
+    expect(of({ $expr: double, $as: "n" })).toMatchObject(refused("$select", "expression"));
+    expect(spec({ $from: { $groupBy: ["Region"] }, $select: [] })).toMatchObject(
+      refused("$from", "twoLevels"),
+    );
+    // A calendar bucket has no reason of its own.
+    expect(of({ $bucket: "month", $field: "SoldOn", $as: "m" })).toMatchObject(refused("$select"));
     expect(spec({ $groupBy: ["Region"], $select: ["Product"] })).toMatchObject({
       code: "INVALID_VALUE",
       message: 'Plain field "Product" in $select must also appear in $groupBy',
+    });
+  });
+});
+
+describe("aggregateSpecFromUniquery: $rowOrder", () => {
+  const first = { $fn: "first", $field: "Units", $as: "unit" };
+  const specOf = (controls: object) =>
+    aggregateSpecFromUniquery("Sales", {
+      controls: { $groupBy: ["Region"], ...controls },
+    } as never);
+
+  it("goes with first and last alone, each refused without the other", () => {
+    expect(queryError(() => specOf({ $select: [first] }))).toMatchObject({
+      code: "INVALID_VALUE",
+      path: "$rowOrder",
+      message: "$rowOrder is required when first() or last() is used",
+    });
+    expect(queryError(() => specOf({ $rowOrder: { Units: 1 } }))).toMatchObject({
+      code: "INVALID_VALUE",
+      path: "$rowOrder",
+      message: "$rowOrder orders rows for first()/last() only",
+    });
+  });
+
+  it("leaves the refusal of the function to the planner", () => {
+    const { entitySet: _, ...spec } = specOf({ $select: [first], $rowOrder: { Units: 1 } });
+    expect(queryError(() => sales(spec))).toMatchObject({
+      code: "UNSUPPORTED_AGGREGATE",
+      path: "$select",
+      reason: "function",
     });
   });
 });

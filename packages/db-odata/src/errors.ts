@@ -22,8 +22,7 @@ import {
  * A `DbError` with atscript-db's code `NOT_SUPPORTED` (the adapter cannot perform what was asked),
  * which moost-db answers with `400`: the request can avoid it. Its one entry names no `params`, as
  * moost-db's `NOT_SUPPORTED` does, and is coded `NOT_SUPPORTED`, or as the browser client codes the
- * same refusal (`UNSUPPORTED_FIELD_OPERATOR` for a field operator, `CAS_NOT_SUPPORTED` for a
- * version number); the browser client answers a write the entity set does not allow, and a
+ * same refusal (`UNSUPPORTED_FIELD_OPERATOR` for a field operator); the browser client answers a write the entity set does not allow, and a
  * grouped read it cannot answer, with the same body (`dbFailureOf` of `@atscript/odata`).
  */
 export class ODataNotSupportedError extends DbError {
@@ -36,8 +35,8 @@ export class ODataNotSupportedError extends DbError {
    * @param cause the engine's refusal; the entry's `path` is the one an `ODataQueryError` names
    * (the field or control it is about), else empty
    * @param entry the entry's `path` and `code` where the browser client names the same refusal
-   * so (a field operator at its field, `UNSUPPORTED_FIELD_OPERATOR`; a version number at `$cas`,
-   * `CAS_NOT_SUPPORTED`); by default `NOT_SUPPORTED` at the path above
+   * so (a field operator at its field, `UNSUPPORTED_FIELD_OPERATOR`); by default `NOT_SUPPORTED`
+   * at the path above
    */
   // oxlint-disable-next-line max-params
   constructor(

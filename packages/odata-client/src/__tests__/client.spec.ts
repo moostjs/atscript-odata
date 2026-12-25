@@ -938,7 +938,7 @@ describe("the queries atscript-ui sends", () => {
   });
 });
 
-describe("what is not supported yet", () => {
+describe("what is not supported", () => {
   const operations: [string, (client: ODataClient) => Promise<unknown>][] = [
     ["geoSearch", (client) => client.geoSearch([4.9, 52.4])],
     ["geoPages", (client) => client.geoPages([4.9, 52.4])],
@@ -954,7 +954,7 @@ describe("what is not supported yet", () => {
       expect(error).toBeInstanceOf(ClientError);
       expect((error as ClientError).status).toBe(400);
       expect((error as ClientError).body).toEqual({
-        message: `"${name}" is not supported on the OData entity set "Customers" yet`,
+        message: `"${name}" is not supported on the OData entity set "Customers"`,
         statusCode: 400,
         code: "NOT_SUPPORTED",
         errors: [],

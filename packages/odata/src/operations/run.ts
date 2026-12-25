@@ -100,11 +100,14 @@ export type ODataTypedRunInput<P, R, K> = Omit<
 
 /**
  * What a call by name takes (`callOperationByName` of the space and the adapter of
- * `@atscript/db-odata`): an operation only the live service has, untyped.
+ * `@atscript/db-odata`): an operation only the live service has, untyped. A row of a typed table is
+ * taken as it is.
  */
-export type ODataNamedRunInput = Omit<ODataRunInput, "operation"> & {
+export type ODataNamedRunInput = Omit<ODataRunInput, "operation" | "rows"> & {
   /** The name the engine calls it by, or its local name. */
   operation: string;
+  /** An operation called on rows: the rows, each with its key and, where it has one, `__etag`. */
+  rows?: readonly object[];
 };
 
 /**
@@ -311,11 +314,40 @@ function valueOf(result: OperationResult): unknown {
   return value;
 }
 
-/** `text` names the entity of `key` by its key path (`Notes('1')`, `/Notes(ID=1)/Note`). */
-function namesEntity(text: string | undefined, paths: readonly string[]): boolean {
-  if (text === undefined) return false;
-  const first = text.trim().replace(/^\/+/, "").split("/")[0] ?? "";
-  return paths.includes(first);
+/** The first segment of a message target: `Notes('1')` of `/Notes('1')/Note`. */
+const firstSegment = (target: string): string =>
+  target.trim().replace(/^\/+/, "").split("/")[0] ?? "";
+
+/**
+ * The row whose entity a message target names by its key path (`Notes('1')`, `/Notes(ID=1)/Note`),
+ * among the key paths of every row.
+ */
+function rowOfTarget(
+  target: string | undefined,
+  keyPaths: readonly string[][],
+): number | undefined {
+  if (target === undefined) return undefined;
+  const entity = firstSegment(target);
+  const row = keyPaths.findIndex((paths) => paths.includes(entity));
+  return row < 0 ? undefined : row;
+}
+
+/**
+ * The row a message of an applied changeset is about: the one its target names by its key path,
+ * else the one whose call it came with (`cameWith`). `undefined` where it names what is known to be
+ * no such row: an entity of the same set the run was not called on, or a request by its Content-ID.
+ */
+function rowOfMessage(
+  message: ODataMessage,
+  cameWith: number,
+  entitySet: string,
+  keyPaths: readonly string[][],
+): number | undefined {
+  const { target, contentId } = message;
+  const named = rowOfTarget(target, keyPaths);
+  if (named !== undefined) return named;
+  const foreign = target !== undefined && firstSegment(target).startsWith(`${entitySet}(`);
+  return foreign || contentId !== undefined ? undefined : cameWith;
 }
 
 /** The key paths a v2 message target names a row's entity by: named, and bare for one key. */
@@ -367,10 +399,9 @@ function changesetFailure(
 ): ODataError {
   const first = errors[0]!;
   const rowOf = (message: { contentId?: string; target?: string }): number | undefined => {
-    const index =
-      message.contentId !== undefined
-        ? errors.findIndex((error) => error.changeset?.contentId === message.contentId)
-        : keyPaths.findIndex((paths) => namesEntity(message.target, paths));
+    const { contentId, target } = message;
+    if (contentId === undefined) return rowOfTarget(target, keyPaths);
+    const index = errors.findIndex((error) => error.changeset?.contentId === contentId);
     return index < 0 ? undefined : index;
   };
   /** The row and its key, on a message that names it. */
@@ -443,7 +474,9 @@ function changesetFailure(
  *    unanswered sent again), and answers every row that ran in `value`, each failed one as
  *    `null` with its error in `failed` (by index, as that call alone would have thrown it), and
  *    the messages of the rows that ran in `details`, each with its row's key (`id`). `changeSet`
- *    sends every call in one changeset: it answers as `isolated` when it was applied, and throws
+ *    sends every call in one changeset: it answers as `isolated` when it was applied (a message
+ *    whose target names another row by its key path is that row's, one that names an entity of the
+ *    set the run was not called on has no `id`), and throws
  *    the changeset's one error when the service refused it (nothing applied), with every call's
  *    messages, those that name a row marked with it (`ODataMessage.row`: by the Content-ID of its
  *    request on v4, by a target that is its key path on v2). A `$batch` that failed as a whole
@@ -710,6 +743,9 @@ export async function runOperation(
   }
   const value: unknown[] = [];
   const details: ODataRowMessage[] = [];
+  // One changeset is applied as one: a call's answer may hold a message about another row.
+  const paths =
+    grouping === "changeSet" ? planned.map((call) => keyPaths(service, call.bound)) : undefined;
   const failed: { index: number; error: unknown }[] = [];
   settled.forEach((outcome, index) => {
     if (outcome.status === "rejected") {
@@ -718,9 +754,10 @@ export async function runOperation(
       return;
     }
     value.push(valueOf(outcome.value));
-    const key = planned[index]!.bound?.key;
     for (const message of outcome.value.messages ?? []) {
-      details.push(grouping === "isolated" && key ? { ...message, id: key } : message);
+      const row = paths ? rowOfMessage(message, index, entitySet!, paths) : index;
+      const id = row === undefined ? undefined : planned[row]!.bound?.key;
+      details.push(id ? { ...message, id } : message);
     }
   });
   const shaped = answer(value, details);

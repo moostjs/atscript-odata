@@ -5,6 +5,7 @@ import {
   VersionMismatchError,
   type ServerError,
 } from "@atscript/db-client";
+import type { DbError } from "@atscript/db/validator";
 import {
   dbFailureOf,
   isODataError,
@@ -24,12 +25,13 @@ export type ODataClientErrorEntry = NonNullable<ServerError["errors"]>[number];
 /**
  * The codes this package puts into a `ClientError` body by itself. A failure of the engine a
  * Moost server answers with a `DbError` carries the code moost-db answers it with (`dbFailureOf`
- * of `@atscript/odata`: `INVALID_QUERY`, `NOT_SUPPORTED`, `CONFLICT`); any other error the
+ * of `@atscript/odata`: `INVALID_QUERY`, `NOT_SUPPORTED`, `AGG_FN_NOT_SUPPORTED`, `CONFLICT`, …);
+ * any other error the
  * service answered carries the service's own code.
  *
- * - `NOT_SUPPORTED` (400): the client does not implement the operation yet, the entity set does
+ * - `NOT_SUPPORTED` (400): the client does not implement the operation, the entity set does
  *   not allow the write (`NOT_INSERTABLE`, …, of `writeRefusal`) or cannot answer the grouped
- *   read (the engine's `UNSUPPORTED_AGGREGATE`), or OData v2 cannot express the read
+ *   read (the engine's `UNSUPPORTED_AGGREGATE` without a `reason`), or OData v2 cannot express the read
  *   (`UNSUPPORTED_ON_V2`: a filter or sort of a relation), as moost-db answers the core's
  *   `NOT_SUPPORTED`
  * - `INSERT_ONLY` (400): an update, replace or remove of a table marked `@db.table.appendOnly`, as
@@ -37,9 +39,6 @@ export type ODataClientErrorEntry = NonNullable<ServerError["errors"]>[number];
  * - `UNEXPECTED_CONTENT` (401): the service answered with an HTML page where data was asked for,
  *   or with a redirect where a write was sent (never followed), which is what a login or
  *   single-sign-on redirect leads to
- * - `CAS_NOT_SUPPORTED` (on the entry of a 400 `NOT_SUPPORTED`): a write carries a `$cas` that is
- *   not the entity set's version token: an insert, an entity set that declares no optimistic
- *   concurrency, an integer version, or a `$cas` that differs from the token the row carries
  * - `UNSUPPORTED_ARRAY_OPERATOR` (on the entry of a 400 `NOT_SUPPORTED`): a patch changes part
  *   of a collection (`$insert`, `$update`, `$upsert`, `$remove`); OData replaces a collection as a
  *   whole
@@ -61,7 +60,6 @@ export type ODataClientErrorCode =
   | "NOT_SUPPORTED"
   | "INSERT_ONLY"
   | "UNEXPECTED_CONTENT"
-  | "CAS_NOT_SUPPORTED"
   | "UNSUPPORTED_ARRAY_OPERATOR"
   | "UNSUPPORTED_FIELD_OPERATOR"
   | "NOT_FOUND"
@@ -87,13 +85,13 @@ function body(
     : { message, statusCode, code, errors };
 }
 
-/** The error of an operation the client does not implement yet: `400`, `NOT_SUPPORTED`. */
+/** The error of an operation the client does not implement: `400`, `NOT_SUPPORTED`. */
 export function unsupportedOperation(operation: string, entitySet: string): ClientError {
   return new ClientError(
     400,
     body(
       400,
-      `"${operation}" is not supported on the OData entity set "${entitySet}" yet`,
+      `"${operation}" is not supported on the OData entity set "${entitySet}"`,
       "NOT_SUPPORTED" satisfies ODataClientErrorCode,
       [],
     ),
@@ -171,12 +169,23 @@ export function mixedSelect(): ClientError {
   return new ClientError(400, body(400, message, code, [{ path: "$select", message, code }]));
 }
 
+/** What moost-db answers for a `DbError` `INVALID_QUERY` about the row at the path prefix `at`. */
+export function invalidQuery(error: DbError, at: string): ClientError {
+  const code = "INVALID_QUERY";
+  const entries = error.errors.map(({ path, message }) => ({
+    path: `${at}${path}`,
+    message,
+    code,
+  }));
+  return new ClientError(400, body(400, error.message, code, entries));
+}
+
 /**
  * A write the client refuses before any call, as a Moost server refuses what it cannot write:
  * `400` `NOT_SUPPORTED`, one entry at `path` carrying the specific `code`.
  */
 export function writeRefused(
-  code: "CAS_NOT_SUPPORTED" | "UNSUPPORTED_ARRAY_OPERATOR" | "UNSUPPORTED_FIELD_OPERATOR",
+  code: "UNSUPPORTED_ARRAY_OPERATOR" | "UNSUPPORTED_FIELD_OPERATOR",
   path: string,
   message: string,
 ): ClientError {
@@ -413,27 +422,15 @@ function causedAs<E extends ClientError>(client: E, error: ClientError): E {
  * engine's error is its `cause` (not enumerable, outside the body): what the service said behind
  * a generic `STORE_*` message.
  *
- * | Thrown by the engine                                           | Result                                                                    |
- * | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
- * | `ODataQueryError` `UNSUPPORTED_AGGREGATE`, `UNSUPPORTED_ON_V2` | `ClientError` 400, `NOT_SUPPORTED`                                        |
- * | `ODataWriteError` of `writeRefusal` (`NOT_INSERTABLE`, …)      | `ClientError` 400, `NOT_SUPPORTED`                                        |
- * | `ODataQueryError` (other)                                      | `ClientError` 400, `INVALID_QUERY`; `UNKNOWN_FIELD`, … on the entry       |
- * | `ODataWriteError` (other)                                      | `ClientError` 400, `INVALID_QUERY`; the engine's code on the entry        |
- * | `ODataValueError`                                              | `ClientError` 400, `INVALID_QUERY`, the property                          |
- * | `ODataServiceError` `PAGE_LIMIT`                               | `ClientError` 400, `INVALID_QUERY` on `$limit`                            |
- * | `ODataError` `400`                                             | `ClientError` 400, `INVALID_QUERY`, the service's messages by field       |
- * | `ODataError` `409`                                             | `ClientError` 409, `CONFLICT`, as for `400`                               |
- * | `ODataError` `405`, `501`                                      | `ClientError` 400, `NOT_SUPPORTED`, the service's messages by field       |
- * | `ODataError` `412` (the last attempt of a last-write-wins write) | `ClientError` 503, `SERIALIZATION_FAILURE`                              |
- * | `ODataError` `429`                                             | `ClientError` 429, `STORE_THROTTLED`, `params.retryAfter` on the entry    |
- * | `ODataError` `504`                                             | `ClientError` 504, `STORE_TIMEOUT`                                        |
- * | `ODataError` `5xx` (other than `501`)                          | `ClientError` 502, `STORE_FAILED`                                         |
- * | `ODataError` `http` / `csrf` (other)                           | `ClientError` with the HTTP status, the service's code and messages       |
- * | `ODataError` `unexpected-content`, an HTML page or a redirect  | `ClientError` 401, `UNEXPECTED_CONTENT`                                   |
- * | `ODataError` `unexpected-content`, otherwise                   | `TransportError`: a `2xx` answer that cannot be read                      |
- * | `ODataError` `network` / `aborted`                             | `TransportError` (`aborted` is `true` for an aborted call)                |
- * | `ODataServiceError` (other), an unreadable body                | `TransportError`: the service answered, the answer is not usable          |
- * | `ValidatorError` (an operation's parameters, `runOperation`)   | `ClientValidationError` (400): the validator's entries, nothing sent      |
+ * | Thrown by the engine                                                     | Result                                                               |
+ * | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+ * | what `dbFailureOf` maps, by its table                                    | `ClientError` with the status, code and entries of the table         |
+ * | `ODataError` `http` / `csrf` (other: a `401`, a `428`, a `412` that names no changed ETag) | `ClientError` with the HTTP status, the service's code and messages |
+ * | `ODataError` `unexpected-content`, an HTML page or a redirect            | `ClientError` 401, `UNEXPECTED_CONTENT`                              |
+ * | `ODataError` `unexpected-content`, otherwise                             | `TransportError`: a `2xx` answer that cannot be read                 |
+ * | `ODataError` `network` / `aborted`                                       | `TransportError` (`aborted` is `true` for an aborted call)           |
+ * | `ODataServiceError` (but `PAGE_LIMIT`), an unreadable body               | `TransportError`: the service answered, the answer is not usable     |
+ * | `ValidatorError` (an operation's parameters, `runOperation`)             | `ClientValidationError` (400): the validator's entries, nothing sent |
  *
  * The browser calls the service with the user's own session: a `401` or `403` is the user's, and
  * reaches the caller as it is (a Moost server answers its own credentials' refusal `502`). The

@@ -212,6 +212,51 @@ describe("runOperation on several rows, OData v2", () => {
     ]);
   });
 
+  it("answers an applied changeSet run as isolated: each message with its row's key", async () => {
+    const { connection, net } = connect(SALES_V2, gateway);
+    const rows = ROWS.filter((row) => row.OrderId !== "2");
+
+    const answer = await runOperation(connection, release(rows, { grouping: "changeSet" }));
+
+    expect(net.batches).toEqual([
+      [{ changeset: ["POST ReleaseOrder?OrderId='1'", "POST ReleaseOrder?OrderId='3'"] }],
+    ]);
+    expect(answer.failed).toBeUndefined();
+    expect(answer.details).toEqual([
+      { code: "Z/1", message: "Released 1", id: { OrderId: "1" } },
+      { code: "Z/1", message: "Released 3", id: { OrderId: "3" } },
+    ]);
+  });
+
+  it("gives a message of an applied changeSet run the key of the row its target names, and none where that is no row of the run", async () => {
+    const { connection } = connect(SALES_V2, (request) => {
+      if (!request.resource.includes("OrderId='1'")) return json({ d: { OrderId: "3" } });
+      // The first call's answer carries messages about the whole changeset.
+      const message = {
+        code: "Z/1",
+        message: "Released 1",
+        target: "/OrderSet('1')/Note",
+        details: [
+          { code: "Z/2", message: "Order 3 waits for stock", target: "/OrderSet(OrderId='3')" },
+          { code: "Z/3", message: "Order 7 is linked", target: "/OrderSet('7')" },
+          { code: "Z/4", message: "Note set", target: "Note" },
+        ],
+      };
+      const headers = { "sap-message": JSON.stringify(message) };
+      return json({ d: { OrderId: "1" } }, { headers });
+    });
+    const rows = ROWS.filter((row) => row.OrderId !== "2");
+
+    const answer = await runOperation(connection, release(rows, { grouping: "changeSet" }));
+
+    expect(answer.details!.map(({ message, id }) => [message, id])).toEqual([
+      ["Released 1", { OrderId: "1" }],
+      ["Order 3 waits for stock", { OrderId: "3" }],
+      ["Order 7 is linked", undefined],
+      ["Note set", { OrderId: "1" }],
+    ]);
+  });
+
   it("goes one call after the other with batch: false, on past a failed row, and answers alike", async () => {
     const { connection, net } = connect(SALES_V2, gateway);
 
@@ -554,6 +599,34 @@ describe("runOperation on several rows, OData v4", () => {
       { OrderId: "3", Note: "ok", __etag: 'W/"new-3"' },
     ]);
     expect(answer.failed).toBeUndefined();
+  });
+
+  it("answers the messages of an applied changeSet run with their rows' keys", async () => {
+    const messages = (...list: object[]) => ({
+      headers: { "sap-messages": JSON.stringify(list) },
+    });
+    const { connection } = connect(SALES_V4, (request) =>
+      request.resource.includes("OrderId='1'")
+        ? json(
+            { OrderId: "1" },
+            messages(
+              { code: "Z/1", message: "Released 1" },
+              { code: "Z/2", message: "Check order 3", target: "/Orders(OrderId='3')/Note" },
+              { code: "Z/3", message: "Of a request", "@Core.ContentID": "2" },
+            ),
+          )
+        : json({ OrderId: "3" }, messages({ code: "Z/1", message: "Released 3" })),
+    );
+    const rows = ROWS.filter((row) => row.OrderId !== "2");
+
+    const answer = await runOperation(connection, release(rows));
+
+    expect(answer.details!.map(({ message, id }) => [message, id])).toEqual([
+      ["Released 1", { OrderId: "1" }],
+      ["Check order 3", { OrderId: "3" }],
+      ["Of a request", undefined],
+      ["Released 3", { OrderId: "3" }],
+    ]);
   });
 
   it("refuses a changeSet run as a whole: the error names the failed row by its request's Content-ID", async () => {

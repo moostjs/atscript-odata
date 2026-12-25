@@ -2,6 +2,7 @@ export {
   dbFailureOf,
   rowsFailure,
   storeFailure,
+  type ODataAggregateFailureCode,
   type ODataRowFailure,
   type ODataDbFailure,
   type ODataDbFailureCode,

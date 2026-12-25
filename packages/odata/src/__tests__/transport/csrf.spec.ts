@@ -382,7 +382,9 @@ describe("CSRF token", () => {
     const cookie: [string, string][] = [["set-cookie", "SAP_SESSIONID_GWD_100=abc; path=/"]];
     const HINT =
       "CSRF token validation failed. The service binds its CSRF token to a session cookie, and " +
-      "the cookie it sent was not kept because the call ran without a session. Pass a session " +
+      "the cookie it sent was not kept because the call ran without a session. With " +
+      "createODataSpace: leave its `sessions` option on and give the credentials in `init` or " +
+      "`headers`, a session is then kept for each of them. With the engine alone: pass a session " +
       "in the transport options or with the call (createSession(); one per credential on a server).";
 
     function refusedWithCookie(): Response {

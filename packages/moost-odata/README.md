@@ -88,9 +88,10 @@ await space.connect(); // the live $metadata, before app.init()
 
 const app = new Moost();
 // disableDuplicatePath: app.init() refuses a path registered twice instead of keeping both
-app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } })).listen(3000);
+const http = app.adapter(new MoostHttp({ router: { disableDuplicatePath: true } }));
 app.registerControllers(OrderSetController, CustomerSetController);
 await app.init();
+await http.listen(3000);
 ```
 
 `space.connect()` reads the live `$metadata` (its value-help documents included) with the space's
@@ -201,7 +202,7 @@ import { Inherit } from "moost";
 @Inherit()
 export class SalesTable<T extends TAtscriptAnnotatedType> extends ODataTableController<T> {
   protected override transformFilter(filter: FilterExpr): FilterExpr {
-    return { ...filter, SalesOrg: currentSalesOrg() };
+    return { $and: [filter, { SalesOrg: currentSalesOrg() }] };
   }
   protected override onWrite(action: TDbWriteAction, data: unknown): unknown {
     const stamp = (row: object) => ({ ...row, SalesOrg: currentSalesOrg() });
@@ -467,7 +468,7 @@ texts needs an interceptor of your own in front.
 
 What moost-db answers itself, for the other errors of `@atscript/db-odata`: an operation the adapter
 refuses (a write the entity set does not allow, which `/meta` of an `ODataTableController` leaves out
-of `crud`; a write by filter, `$inc` / `$mul`, a version to compare, a grouped read the entity
+of `crud`; a write by filter, `$inc` / `$mul`, a grouped read the entity
 set cannot answer; on OData v2 a filter or sort of a relation) `400` `NOT_SUPPORTED`, the adapter's
 message saying why, with one entry coded `NOT_SUPPORTED` (the browser client answers a write the
 set does not allow with the same body); a write without the version token whose entity changed
@@ -519,7 +520,7 @@ The write endpoints are moost-db's, over the writes of [`@atscript/db-odata`](ht
   `sap:updatable="false"` becomes `@db.writable.create`, a lone v2 `sap:creatable="false"`
   `@db.writable.update`, with `@db.default.store` on a scalar that is never null: the service fills
   it, so no create demands it
-  ([Writes](https://odata.atscript.dev/guide/writes#what-the-service-maintains-is-not-sent)).
+  ([What the service maintains](https://odata.atscript.dev/guide/maintained-fields)).
   Atscript DB drops such a property from a write that may not set it (an atscript-ui form never
   sends it there), and a replace need not carry a create-only one. Create
   the space with `unwritable: "reject"` to answer such a write `400` `FIELD_NOT_WRITABLE`

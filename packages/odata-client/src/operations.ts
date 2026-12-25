@@ -225,10 +225,7 @@ export interface ODataOperationCallOptions {
 }
 
 /** What `callByName` (an untyped call of an operation) takes. */
-export interface ODataUntypedCallInput extends ODataCallInput<
-  Record<string, unknown>,
-  Record<string, unknown>
-> {
+export interface ODataUntypedCallInput extends ODataCallInput<Record<string, unknown>, object> {
   /** With a name, a bound operation: the entity set it is called on. */
   entitySet?: string;
 }

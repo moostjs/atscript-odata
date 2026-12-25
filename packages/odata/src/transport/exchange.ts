@@ -107,8 +107,10 @@ function unexpected(
 
 const SESSION_REQUIRED =
   "The service binds its CSRF token to a session cookie, and the cookie it sent was not kept " +
-  "because the call ran without a session. Pass a session in the transport options or with the " +
-  "call (createSession(); one per credential on a server).";
+  "because the call ran without a session. With createODataSpace: leave its `sessions` option on " +
+  "and give the credentials in `init` or `headers`, a session is then kept for each of them. " +
+  "With the engine alone: pass a session in the transport options or with the call " +
+  "(createSession(); one per credential on a server).";
 
 /**
  * What a `405` or `501` says of the request where the service gives no words of its own (no OData

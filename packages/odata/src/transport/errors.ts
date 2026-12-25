@@ -18,8 +18,10 @@ export type ODataErrorKind = "http" | "network" | "aborted" | "unexpected-conten
  * What the caller can do about an error, where the transport can tell:
  * - `session-required`: a write was refused for its CSRF token although a fresh one was sent, the
  *   service handed out a cookie, and the call ran without a session, so the cookie was not kept.
- *   The service binds its token to that cookie: pass a session (`createSession()`; one per end
- *   user on a server) in the transport options or with the call.
+ *   The service binds its token to that cookie. A space (`createODataSpace`) keeps a session for
+ *   each credential of its `init` or `headers`, unless its `sessions` option is `false`; with the
+ *   engine alone, pass a session (`createSession()`; one per end user on a server) in the
+ *   transport options or with the call.
  * - `batch-unsupported`: a `$batch` request was answered `404`, `405` or `501`: the service has no
  *   batch endpoint. Send the requests one by one.
  * - `redirected`: an unsafe request (a write, a `$batch`) was answered with a redirect, which is

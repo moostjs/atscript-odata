@@ -212,7 +212,7 @@ export class ODataSpace extends DbSpace {
    * @throws Error before the space is connected.
    */
   callOperationByName(input: ODataNamedRunInput): Promise<ODataCallAnswer | null> {
-    return this.run(input);
+    return this.run(input as ODataRunInput);
   }
 
   private async run(input: ODataRunInput): Promise<ODataCallAnswer | null> {

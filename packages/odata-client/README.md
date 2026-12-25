@@ -76,7 +76,7 @@ In a React app (`src/main.tsx`) only the mount differs:
 
 ```tsx
 import { createRoot } from "react-dom/client";
-import { App } from "./app";
+import App from "./App";
 
 odata
   .connect()
@@ -266,9 +266,12 @@ takes `groupBy`. A set without `$apply` (every set on OData v2) lists none.
 
 Refused with `ClientError` 400, code `NOT_SUPPORTED`, before any call: a set without `$apply`; an
 amount or quantity aggregated without its currency or unit in `$groupBy`; `count` of a field;
-calendar buckets, expressions, `first` / `last`, conditions, field lists, two-level aggregates and
-`$search`. The entry's `path` names the field or control. Code `INVALID_QUERY`: `sum` / `avg` of
-what is no number, a plain `$select` field that is not in `$groupBy`, and a `$having` or `$sort` key
+calendar buckets and `$search`. The entry's `path` names the field or control. With the codes of
+Atscript DB, as on a Moost server: `first` / `last`, and any function the set does not offer
+(`AGG_FN_NOT_SUPPORTED`, also an aggregate on a set without `$apply`), conditions
+(`AGG_WHERE_NOT_SUPPORTED`), field lists (`AGG_FIELD_LIST_NOT_SUPPORTED`), expressions
+(`AGG_EXPR_NOT_SUPPORTED`) and two-level aggregates (`AGG_NESTED_NOT_SUPPORTED`). Code
+`INVALID_QUERY`: `first` or `last` without `$rowOrder`, `sum` / `avg` of what is no number, a plain `$select` field that is not in `$groupBy`, and a `$having` or `$sort` key
 that is neither a `$groupBy` field nor an alias. What only the service knows (which properties it
 groups by or aggregates, an amount compared in `$having` without its currency) it answers itself.
 
@@ -304,12 +307,12 @@ Before any request, a write is checked the way `Client` and moost-db check it:
   same writes;
 - the payload is normalized and validated against the metadata's type, as db-client's preflight
   does: a `ClientValidationError` with field paths;
-- what OData cannot express is a `ClientError` 400 with a stable code: a `$cas` that is not the
-  set's version token (`CAS_NOT_SUPPORTED`; see [Concurrency](#concurrency-the-version-token)),
-  the array operators `$insert`, `$update`, `$upsert`, `$remove`
+- a `$cas` that is not the set's version token is a `ClientError` 400 `INVALID_QUERY`, in the words
+  of a Moost server (see [Concurrency](#concurrency-the-version-token));
+- what OData cannot express is a `ClientError` 400 with a stable code: the array operators `$insert`, `$update`, `$upsert`, `$remove`
   (`UNSUPPORTED_ARRAY_OPERATOR`; `$replace` is sent as the whole array), the field operators
   `$inc`, `$dec`, `$mul` (`UNSUPPORTED_FIELD_OPERATOR`; these three are a `400` `NOT_SUPPORTED`
-  with the code on the entry, as the server answers `$inc` and an integer `$cas`), related entities in an update or replace
+  with the code on the entry, as the server answers `$inc`), related entities in an update or replace
   (`UNSUPPORTED_DEEP_UPDATE`, under `INVALID_QUERY`) and `onConflict: "ignore"` (`INVALID_QUERY`). Related
   entities in an insert are created with it (deep insert) through a navigation with a foreign key;
   a value in a navigation without one (`@db.rel.store`) is refused by the validation
@@ -333,7 +336,7 @@ need not carry a create-only one. The client refuses neither: one given where it
 written is left out of the request without notice. A key no create sets is the service's, as a
 computed key is. An update-only scalar that is never null carries `@db.default.store` too: the
 service fills it, so no insert demands it
-([Writes](https://odata.atscript.dev/guide/writes#what-the-service-maintains-is-not-sent)).
+([What the service maintains](https://odata.atscript.dev/guide/maintained-fields)).
 
 ### Concurrency: the version token
 
@@ -358,8 +361,9 @@ the service.
   repeated, three attempts in all, then a `ClientError` 503 `SERIALIZATION_FAILURE`, as a Moost
   server answers it.
 
-`$cas` on a set without a token, with an integer version, or on an insert is refused
-(`CAS_NOT_SUPPORTED`). A token in the row of an insert is not sent. An atscript-ui edit form
+`$cas` on a set without a token (at `$cas`), with another field than the token or with a number
+(at `$cas.<key>`) is refused: `400` `INVALID_QUERY`, as on a Moost server. On an insert it is an
+unknown property. A token in the row of an insert is not sent. An atscript-ui edit form
 sends the token of the row it loaded as `$cas`, so its save detects conflicts.
 
 ### Sessions and CSRF
@@ -388,7 +392,7 @@ const b = orders.update({ ...second, Status: "R" }, { batch: changes });
 await batch.send();
 ```
 
-See [Batching](https://odata.atscript.dev/guide/browser-client#batching).
+See [Batching](https://odata.atscript.dev/guide/batching).
 
 ## Errors
 
