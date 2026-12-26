@@ -132,7 +132,7 @@ export type PlanType =
 export type PlanPrimitive =
   | "string"
   | "string.uuid"
-  | "string.date"
+  | "string.day"
   | "string.isoDate"
   | "boolean"
   | "decimal"

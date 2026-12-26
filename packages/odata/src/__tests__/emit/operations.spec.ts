@@ -72,7 +72,7 @@ describe("the operation types of an OData v2 service", () => {
         "    @db.column.precision 13, 3",
         "    Quantity?: decimal",
         "",
-        "    On?: string.date",
+        "    On?: string.day",
         "}",
       ].join("\n"),
     );

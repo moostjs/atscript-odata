@@ -139,13 +139,13 @@ function handWritten(): ServicePlan {
         planAnnotation("expect.pattern", "^2", "", "Not this millennium"),
         planAnnotation("meta.label", "Day"),
       ],
-      type: { kind: "primitive", name: "string.date" },
+      type: { kind: "primitive", name: "string.day" },
       source,
     },
     {
       name: "Days",
       annotations: [planAnnotation("meta.label", "Days")],
-      type: { kind: "array", of: { kind: "primitive", name: "string.date" } },
+      type: { kind: "array", of: { kind: "primitive", name: "string.day" } },
       source,
     },
   );
@@ -270,6 +270,10 @@ const CANDIDATES: unknown[] = [
   "eur",
   "2024-01-31",
   "31/01/2024",
+  // A day that does not exist, and the last of February in a leap year.
+  "2024-02-30",
+  "2023-02-29",
+  "2024-02-29",
   "yesterday",
   "2024-01-31T10:00:00Z",
   "2024-01-31 10:00",
@@ -302,6 +306,7 @@ const CANDIDATES: unknown[] = [
   [],
   ["a"],
   ["2024-01-31"],
+  ["2024-02-30"],
   [1],
   [{}],
 ];
@@ -532,13 +537,14 @@ describe("types built at runtime from the showcase model", () => {
     expect(prop("Friends", "Name")).toBe(prop("Person", "Name"));
   });
 
-  it("puts a property's own pattern before the one its primitive implies", () => {
-    const patterns = metadataOf(prop("AllTypes", "Date")).get("expect.pattern") as {
+  it("puts a declaration's own pattern before the one its primitive implies", () => {
+    const { Day } = buildTypes(handWritten());
+    const patterns = metadataOf(Day!).get("expect.pattern") as {
       message: string;
     }[];
     expect(patterns.map((p) => p.message)).toEqual([
-      "Invalid date (expected YYYY-MM-DD).",
-      "Invalid date format.",
+      "Not this millennium",
+      "Expected a real day such as 2026-12-31.",
     ]);
   });
 

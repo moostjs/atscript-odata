@@ -4,9 +4,10 @@ import type { PlanPrimitive } from "./types";
 
 /**
  * The Atscript primitive of each Edm type that has one. A date-only `DateTime` (v2
- * `sap:display-format="Date"`) is a `string.date`. An `Edm.String` stays a `string` whatever it
- * holds: an email address (`Communication.IsEmailAddress`, v2 `sap:semantics="email"`) gets no
- * `string.email`, whose pattern would refuse the `""` a service sends for an unfilled one.
+ * `sap:display-format="Date"`) is a `string.day`, as an `Edm.Date` is. An `Edm.String` stays a
+ * `string` whatever it holds: an email address (`Communication.IsEmailAddress`, v2
+ * `sap:semantics="email"`) gets no `string.email`, whose pattern would refuse the `""` a service
+ * sends for an unfilled one.
  */
 export const EDM_PRIMITIVES: ReadonlyMap<EdmPrimitive, PlanPrimitive> = new Map<
   EdmPrimitive,
@@ -29,7 +30,7 @@ export const EDM_PRIMITIVES: ReadonlyMap<EdmPrimitive, PlanPrimitive> = new Map<
   ["Guid", "string.uuid"],
   ["DateTime", "number.timestamp"],
   ["DateTimeOffset", "string.isoDate"],
-  ["Date", "string.date"],
+  ["Date", "string.day"],
 ]);
 
 /** Why a member is left out for its name: see {@link isInheritedName}. */

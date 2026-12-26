@@ -203,7 +203,8 @@ describe("planService: Edm types", () => {
     ["Single", {}, ["number.single"]],
     ["Guid", {}, ["string.uuid"]],
     ["DateTime", {}, ["number.timestamp"]],
-    ["DateTime", { dateOnly: true }, ["string.date"]],
+    ["DateTime", { dateOnly: true }, ["string.day"]],
+    ["Date", {}, ["string.day"]],
     ["DateTimeOffset", {}, ["string.isoDate"]],
     ["Binary", { maxLength: 100 }, ["string"]],
     // An email address (`Communication.IsEmailAddress`, v2 `sap:semantics="email"`) stays plain
@@ -214,17 +215,12 @@ describe("planService: Edm types", () => {
     expect(typeOf(edm, extra)).toEqual(expected);
   });
 
-  it("adds a strict pattern to Date, times and durations", () => {
+  it("adds a strict pattern to times and durations", () => {
     const pattern = (edm: EdmPrimitive, extra: Partial<PropertyModel> = {}) => {
       const [type, annotation] = typeOf(edm, extra, "v4") as string[];
       const source = /^expect\.pattern\((.*), , Invalid/.exec(annotation)![1];
       return [type, new RegExp(source)] as const;
     };
-    const [dateType, date] = pattern("Date");
-    expect(dateType).toBe("string.date");
-    expect(date.test("2024-02-29")).toBe(true);
-    expect(date.test("29-02-2024")).toBe(false);
-
     for (const edm of ["Time", "TimeOfDay"] as const) {
       const [type, time] = pattern(edm);
       expect(type).toBe("string");
@@ -275,10 +271,10 @@ describe("planService: Edm types", () => {
     expect(written(member(plan, "Thing", "Tags").annotations)).toEqual(["meta.label(Tags)"]);
     expect(member(plan, "Thing", "Days").type).toEqual({
       kind: "array",
-      of: { kind: "primitive", name: "string.date" },
+      of: { kind: "primitive", name: "string.day" },
     });
     expect(skippedAt(plan, `${q("Thing")}/Tags`)).toEqual(["annotation: maximum length"]);
-    expect(skippedAt(plan, `${q("Thing")}/Days`)).toEqual(["annotation: date format"]);
+    expect(skippedAt(plan, `${q("Thing")}/Days`)).toEqual([]);
     expect(skippedAt(plan, `${q("Thing")}/Flags`)).toEqual([]);
   });
 

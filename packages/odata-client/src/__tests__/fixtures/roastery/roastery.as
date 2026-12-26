@@ -208,12 +208,10 @@ export interface Order {
     city?: string
 
     @meta.label 'Ordered on'
-    @expect.pattern '^\d{4}-\d{2}-\d{2}$', '', 'Invalid date (expected YYYY-MM-DD).'
-    orderDate?: string.date
+    orderDate?: string.day
 
     @meta.label 'Deliver by'
-    @expect.pattern '^\d{4}-\d{2}-\d{2}$', '', 'Invalid date (expected YYYY-MM-DD).'
-    deliveryDate?: string.date
+    deliveryDate?: string.day
 
     @meta.label 'Month'
     @meta.readonly

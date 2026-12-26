@@ -143,8 +143,8 @@ export declare class Order {
   cafe_ID: number /* ID */
   cafeName?: string
   city?: string
-  orderDate?: string /* date */
-  deliveryDate?: string /* date */
+  orderDate?: string /* day */
+  deliveryDate?: string /* day */
   orderMonth?: string
   status_code?: string
   statusName?: string
@@ -173,8 +173,8 @@ export declare class Order {
     "cafe_ID": number /* ID */
     "cafeName"?: string | null
     "city"?: string | null
-    "orderDate"?: string /* date */ | null
-    "deliveryDate"?: string /* date */ | null
+    "orderDate"?: string /* day */ | null
+    "deliveryDate"?: string /* day */ | null
     "orderMonth"?: string | null
     "status_code"?: string | null
     "statusName"?: string | null
@@ -196,8 +196,8 @@ export declare class Order {
     "cafe_ID": number /* ID */
     "cafeName"?: string | null
     "city"?: string | null
-    "orderDate"?: string /* date */ | null
-    "deliveryDate"?: string /* date */ | null
+    "orderDate"?: string /* day */ | null
+    "deliveryDate"?: string /* day */ | null
     "orderMonth"?: string | null
     "status_code"?: string | null
     "statusName"?: string | null
@@ -223,7 +223,7 @@ export declare class Order {
 
 /**
  * Atscript interface **OrderItem**
- * @see {@link ./roastery.as:297:18}
+ * @see {@link ./roastery.as:295:18}
  */
 export declare class OrderItem {
   ID: number /* int.int32 */
@@ -285,7 +285,7 @@ export declare class OrderItem {
 
 /**
  * Atscript interface **Country**
- * @see {@link ./roastery.as:367:18}
+ * @see {@link ./roastery.as:365:18}
  */
 export declare class Country {
   code: string
@@ -318,7 +318,7 @@ export declare class Country {
 
 /**
  * Atscript interface **Region**
- * @see {@link ./roastery.as:390:18}
+ * @see {@link ./roastery.as:388:18}
  */
 export declare class Region {
   code: string
@@ -351,7 +351,7 @@ export declare class Region {
 
 /**
  * Atscript interface **Process**
- * @see {@link ./roastery.as:414:18}
+ * @see {@link ./roastery.as:412:18}
  */
 export declare class Process {
   code: string
@@ -378,7 +378,7 @@ export declare class Process {
 
 /**
  * Atscript interface **OrderStatus**
- * @see {@link ./roastery.as:430:18}
+ * @see {@link ./roastery.as:428:18}
  */
 export declare class OrderStatus {
   code: string
@@ -405,7 +405,7 @@ export declare class OrderStatus {
 
 /**
  * Atscript interface **Currency**
- * @see {@link ./roastery.as:446:18}
+ * @see {@link ./roastery.as:444:18}
  */
 export declare class Currency {
   code: string
@@ -432,7 +432,7 @@ export declare class Currency {
 
 /**
  * Atscript interface **CoffeeRetireParams**
- * @see {@link ./roastery.as:460:18}
+ * @see {@link ./roastery.as:458:18}
  */
 export declare class CoffeeRetireParams {
   reason?: string
@@ -448,7 +448,7 @@ export declare class CoffeeRetireParams {
 
 /**
  * Atscript interface **CoffeeStockValueParams**
- * @see {@link ./roastery.as:467:18}
+ * @see {@link ./roastery.as:465:18}
  */
 export declare class CoffeeStockValueParams {
   static __is_atscript_annotated_type: true
@@ -463,7 +463,7 @@ export declare class CoffeeStockValueParams {
 
 /**
  * Atscript interface **CoffeeRepriceParams**
- * @see {@link ./roastery.as:470:18}
+ * @see {@link ./roastery.as:468:18}
  */
 export declare class CoffeeRepriceParams {
   percent: decimal
@@ -479,7 +479,7 @@ export declare class CoffeeRepriceParams {
 
 /**
  * Atscript interface **OrderConfirmParams**
- * @see {@link ./roastery.as:477:18}
+ * @see {@link ./roastery.as:475:18}
  */
 export declare class OrderConfirmParams {
   static __is_atscript_annotated_type: true
@@ -494,7 +494,7 @@ export declare class OrderConfirmParams {
 
 /**
  * Atscript interface **OrderShipParams**
- * @see {@link ./roastery.as:480:18}
+ * @see {@link ./roastery.as:478:18}
  */
 export declare class OrderShipParams {
   static __is_atscript_annotated_type: true
@@ -509,7 +509,7 @@ export declare class OrderShipParams {
 
 /**
  * Atscript interface **OrderCancelParams**
- * @see {@link ./roastery.as:483:18}
+ * @see {@link ./roastery.as:481:18}
  */
 export declare class OrderCancelParams {
   reason?: string
@@ -525,7 +525,7 @@ export declare class OrderCancelParams {
 
 /**
  * Atscript interface **receiveBeansParams**
- * @see {@link ./roastery.as:490:18}
+ * @see {@link ./roastery.as:488:18}
  */
 export declare class receiveBeansParams {
   coffee: number /* int.int32 */
@@ -542,7 +542,7 @@ export declare class receiveBeansParams {
 
 /**
  * Atscript interface **bestsellersParams**
- * @see {@link ./roastery.as:499:18}
+ * @see {@link ./roastery.as:497:18}
  */
 export declare class bestsellersParams {
   weeks: number /* int.int32 */

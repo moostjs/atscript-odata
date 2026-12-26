@@ -24,16 +24,18 @@ export function removeCompiled(): void {
 
 /**
  * The module the Atscript compiler produces from the `.as` file the OData plugin generates for a
- * service: what an application imports as `import * as sales from "./sales.as"`.
+ * service: what an application imports as `import * as sales from "./sales.as"`. `edit` changes the
+ * text of the file before it is compiled.
  */
 export async function compileService(
   model: ServiceModel,
   service: string,
+  edit = (as: string) => as,
 ): Promise<Record<string, unknown>> {
   mkdirSync(SCRATCH, { recursive: true });
   const dir = mkdtempSync(path.join(SCRATCH, "t-"));
   created.push(dir);
-  writeFileSync(path.join(dir, "model.as"), printAs(planService(model, { service })));
+  writeFileSync(path.join(dir, "model.as"), edit(printAs(planService(model, { service }))));
   const builder = await build({
     rootDir: dir,
     plugins: [tsPlugin({ moduleExtension: ".as.js" }), dbPlugin(), uiPlugin(), odataPlugin()],

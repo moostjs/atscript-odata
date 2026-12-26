@@ -33,11 +33,11 @@ export const PLAN_PRIMITIVES: Record<PlanPrimitive, PlanPrimitiveDef> = {
     "i",
     "Invalid UUID format.",
   ),
-  "string.date": text(
-    "date",
-    "^(?:\\d{4}-\\d{2}-\\d{2}|\\d{2}/\\d{2}/\\d{4}|\\d{2}-\\d{2}-\\d{4}|\\d{1,2} [A-Za-z]+ \\d{4})$",
+  "string.day": text(
+    "day",
+    "^(?:\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)-02-29)$",
     "",
-    "Invalid date format.",
+    "Expected a real day such as 2026-12-31.",
   ),
   "string.isoDate": text(
     "isoDate",

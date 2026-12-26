@@ -176,8 +176,6 @@ interface Candidate {
   resultRefs: string[];
 }
 
-const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
-
 /** Numeric text (NUMC): digits, or empty, which services send for an unfilled one. */
 const DIGITS_PATTERN = "^\\d*$";
 
@@ -340,9 +338,6 @@ function scalarFacts(
   };
   fact(checked && edm === "String" && (facets.maxLength ?? 0) > 0, "maximum length", () =>
     annotate("expect.maxLength", facets.maxLength),
-  );
-  fact(checked && edm === "Date", "date format", () =>
-    annotate("expect.pattern", DATE_PATTERN, "", "Invalid date (expected YYYY-MM-DD)."),
   );
   fact(checked && (edm === "Time" || edm === "TimeOfDay"), "time format", () =>
     annotate(
@@ -882,8 +877,7 @@ class Planner {
   }
 
   private scalarElement(edm: EdmPrimitive, prop: Typed, facets: TypeFacets = prop): Element {
-    const primitive =
-      edm === "DateTime" && prop.dateOnly ? "string.date" : EDM_PRIMITIVES.get(edm)!;
+    const primitive = edm === "DateTime" && prop.dateOnly ? "string.day" : EDM_PRIMITIVES.get(edm)!;
     return { type: { kind: "primitive", name: primitive }, scalar: { edm, primitive, facets } };
   }
 

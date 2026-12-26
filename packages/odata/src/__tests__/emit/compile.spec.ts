@@ -212,7 +212,7 @@ describe("the generated .as compiled by Atscript", () => {
   it("nests complex types and keeps collections as arrays", () => {
     expect(prop("Customer", "Address").ref?.type()).toBe(types.Address);
     expect(prop("Customer", "Tags").type.of?.type.designType).toBe("string");
-    expect(prop("AllTypes", "Dates").type.of?.type.tags.has("date")).toBe(true);
+    expect(prop("AllTypes", "Dates").type.of?.type.tags.has("day")).toBe(true);
   });
 
   it("binds value lists as value help, with filters, fills, columns, dropdowns and texts", () => {
