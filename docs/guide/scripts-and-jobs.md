@@ -69,6 +69,8 @@ await org.getTable(sales.Order).updateOne({ OrderId: "4500000001", Status: "R" }
 const every = space.getTable(sales.Order).ofAll(); // the orders of all, on purpose
 ```
 
+An owner that is a text needs [`@db.column.collate 'binary'`](./own-rules#exact-owner) here too. Without it the first read or write of the table throws, before any request.
+
 `space.callOperation()` does not know whose rows it is given, so it refuses `rows` of such a set with `OWNER_MISSING`. Read the rows of the owner, then call the operation through the adapter of `ofAll()`, which runs on every row you hand it:
 
 ```ts

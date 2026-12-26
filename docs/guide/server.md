@@ -93,7 +93,7 @@ DELETE /api/sales/OrderSet/4500000001
 A controller binds by the type, as above, or by a table of the space (`space.getTable(sales.Order)`): see [controller binding](https://db.atscript.dev/http/). Without a path the route is the entity set's name (`/OrderSet`).
 
 - **One space per service**, registered under the service's name. A relation is read only between tables of the same service.
-- **Each request's calls go out as it makes them**, with its credentials. A `$batch` is sent for the rows of one call: a db action on several rows ([Several Rows](./operations-rows)) and an insert of several rows ([Writes](./writes#several-rows-at-once)). With `batch: false` these go one call per row, with the same answers; an action whose rows are applied all or none is then refused, `400` `NOT_SUPPORTED`.
+- **Each request's calls go out as it makes them**, with its credentials. A `$batch` is sent for the rows of one call: a db action on several rows ([Several Rows](./operations-rows)) and an insert of several rows ([Writes](./writes#several-rows-at-once)). With `batch: false` these go one call per row, with the same answers; an action whose rows are applied all or none is then refused, `400` `NOT_SUPPORTED`. When one read needs several further requests for its [related rows](./relations), they go as one `$batch` too.
 - **A read too long for a GET** (a URL over 4,096 characters) goes out as a `$batch` of its one request; with `batch: false`, as a GET.
 - **A query too long for an address of your server** (over 7,000 characters) comes from Atscript DB's client as a [`POST`](https://db.atscript.dev/http/query-syntax#long) to the same route, from Atscript DB 0.1.260 on. It gets the answer of the GET, with every rule of your controller. The service may have a limit of its own for the number of conditions; above it, your server answers `502`.
 
@@ -121,7 +121,7 @@ An `ODataReadableController` has no write routes: a write answers `404`. A [draf
 
 The server starts also when the live service differs from your build:
 
-- **An entity set the service no longer has**: every endpoint of its controller, `/meta` included, answers `404` `NOT_FOUND` before any request.
+- **An entity set the service no longer has**: every endpoint of its controller, `/meta` included, answers `404` `NOT_FOUND` before any request. So does the controller of a [view](./computed-columns) of it. The other sets are served without the relations, foreign keys and value helps that led to it.
 - **A set it no longer lets you write to**: the refused writes are gone from `crud`, and answer `400` `NOT_SUPPORTED`.
 - **A property that changed**: validation and `/meta` follow the live type.
 - **An operation that changed or is gone**: its route answers `500` or `404` ([When the service changes](./operations-server#when-the-service-changes)).
@@ -137,7 +137,7 @@ A generated module holds one live version per process (see [Live Metadata](./liv
 ## Next steps
 
 - [Value-help Controllers](./value-help-controllers): serve the lists that the pickers read.
-- [Your Own Rules](./own-rules): limit rows, stamp writes and hide fields per user.
+- [Your Own Rules](./own-rules): limit rows, stamp writes and hide fields per user. One field says whose a row is? Then an annotation and [`rowOwner()`](./own-rules#row-owner) are enough.
 - [Operations on a Moost Server](./operations-server): the service's actions as buttons and routes.
 - [Scripts and Jobs](./scripts-and-jobs): the same space without a server.
 - API: [`@atscript/moost-odata`](/api/moost-odata), [`@atscript/db-odata`](/api/db-odata).

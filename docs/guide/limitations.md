@@ -16,7 +16,7 @@ These parts of OData have no support: JSON `$batch`, OData v2 analytical service
 
 - **No transactions.** Multi-row and nested writes cannot roll back; the rows written before a failure stay.
 - **Last write wins without the version token**, and for every delete. The ETag the host reads right before such a write only satisfies the service's `If-Match` requirement. See [Version Tokens and CSRF](./version-tokens).
-- **No writes by filter**, no field operators (`$inc`, `$mul`), no integer versions. One exception: a `deleteMany` of a table call that names each row by its whole key. See [Not possible](./writes#not-possible).
+- **No writes by filter**, no field operators (`$inc`, `$mul`), no integer versions. One exception: a `deleteMany` of a table call that names each row by its whole key, with or without further conditions. See [Not possible](./writes#not-possible).
 - **A computed complex value or collection** that the type requires has to be sent on create (it is then dropped): only scalars get [`@db.default.store`](./annotations#db-default-store).
 - **On an SAP® service, a create form still asks for a non-nullable date, time, GUID or foreign key that a create can set.** Only a number is left to the service, which stores 0: a date's initial value can't be read back from a non-nullable property, and a foreign key of 0 points nowhere.
 - **`Capabilities.InsertRestrictions/RequiredProperties`** keeps a number it lists required on create. It makes no other field required.
@@ -61,7 +61,7 @@ These parts of OData have no support: JSON `$batch`, OData v2 analytical service
 **Aggregation**
 
 - **OData v4 `$apply` only**, on a set that declares it. OData v2 analytical sets (`sap:semantics="aggregate"`) are not aggregated.
-- **No `count` / `countDistinct` on an SAP S/4HANA® or SAP® Gateway service**; no calendar buckets, expressions, `first` / `last`, conditional aggregates, field lists or two-level aggregates on either host. See [Aggregation](./aggregation).
+- **No `count` / `countDistinct` on an SAP S/4HANA® or SAP® Gateway service**; no calendar buckets, expressions, `first` / `last`, conditional aggregates, field lists or two-level aggregates on either host. Totals of the rows a `$search` finds only where the service lists `search` for `$apply`. See [Aggregation](./aggregation).
 
 **Views**
 

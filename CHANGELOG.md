@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.34 (2026-12-26)
+
+A server starts again when its service has dropped an entity set: only that set answers `404`. The rows a text search finds can be totaled where the service can do it, and `/meta` says where it cannot. Peer dependency raised: Atscript DB 0.1.261. Built and tested on Atscript 0.2.63, Atscript DB 0.1.261, Atscript UI 0.1.250, uniqu 0.6.2, Moost 0.7.40 and Wooks 0.8.31.
+
+### Added
+
+- Both hosts: a grouped read with a `$search` is sent, as `search()` in the `$apply`, when the service lists `search` in its `ApplySupported`. See [Aggregation](https://odata.atscript.dev/guide/aggregation#what-is-sent), also for a warning about SAP CAP.
+- `@atscript/db-odata`: `deleteMany` takes a list of keys as `$in` (`{ OrderId: { $in: [...] } }`), with or without conditions beside it, as it takes an `$or`. It was refused with `NOT_SUPPORTED`.
+
+### Changed
+
+- Both hosts: a `$search` in a grouped read of a set whose service does not list `search` for `$apply` is refused with `AGG_SEARCH_NOT_SUPPORTED`, the code Atscript DB has for it, in place of `NOT_SUPPORTED`. The status stays `400`, the entry stays at `$search`, and no request is sent. The metadata says `aggregateSearch: false` for a set that can search and total, but not both at once. **What to do:** if your code compares the code, change it there.
+- `@atscript/odata`: the generated class of an entity set the live service no longer has keeps its saved name, fields and annotations, and so do your copies and views of it. It was emptied when only the set was gone and its entity type was not. The drift report lists the set, and no longer the changes of its fields or your annotations on it.
+- Peer dependencies: Atscript DB 0.1.261 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`). With it `rowOwner()` may return `{ SalesOrg: … }` for a set with one owner field too. The others stay as in 0.0.33.
+
+### Fixed
+
+- Moost server: when the live service no longer had an entity set, the app did not start if the set's controller was bound by its type, as our quick start does it (`@TableController(sales.Order, …)`): `The OData service has no entity set "Order"`. Now the server starts, that controller and those of its views answer `404`, and the other sets are served, as [the docs](https://odata.atscript.dev/guide/server#sets-gone-or-changed-live) say. **Who was affected:** a server whose service dropped a set but kept its entity type. A controller bound by a table (`space.getTable(sales.Order)`) worked. **What to do:** upgrade.
+- Browser client: `odata.client(type)` and `odata.urlOf(type)` threw after the connection when the live service had dropped the type's entity set. The client now answers every call with `404` `NOT_FOUND`, as the one made from the URL does. A view of the set too.
+
 ## 0.0.33 (2026-12-26)
 
 A Moost server can keep each request to the rows of one owner: name the field that says whose a row is, and write no hook for it. And a filter on a to-one relation holds whatever the service does with it: if your server limits the rows of `$with`, read the security section first. The peer dependencies are raised. Built and tested on Atscript 0.2.63, Atscript DB 0.1.260, Atscript UI 0.1.250, uniqu 0.6.2, Moost 0.7.39 and Wooks 0.8.30.

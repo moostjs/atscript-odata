@@ -411,6 +411,8 @@ interface EntitySetDescription {
   countable: boolean;
   /** Functions of a grouped read; empty when the set cannot be aggregated. */
   aggregateFns: AggregateFunction[];
+  /** false: the set can search and be aggregated, but not in one read. */
+  aggregateSearch?: false;
   /** Advisory: reads are sent without the filter. */
   requiresFilter: boolean;
   requiredFilters: string[];

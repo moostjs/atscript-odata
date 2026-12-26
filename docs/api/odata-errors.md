@@ -133,7 +133,13 @@ type ODataQueryErrorCode =
   | "NOT_EXPANDABLE"
   | "MATCHES_NOTHING";
 
-type ODataAggregateReason = "function" | "condition" | "fieldList" | "expression" | "twoLevels";
+type ODataAggregateReason =
+  | "function"
+  | "condition"
+  | "fieldList"
+  | "expression"
+  | "twoLevels"
+  | "search";
 ```
 
 A read cannot be turned into an OData request: the name is unknown (`UNKNOWN_*`), OData or this OData version cannot express it (`UNSUPPORTED_*`), the model says the set does not allow it (`NOT_*`), or a value does not fit its type. Thrown before any request. The codes are stable.
@@ -411,7 +417,8 @@ type ODataAggregateFailureCode =
   | "AGG_WHERE_NOT_SUPPORTED"
   | "AGG_FIELD_LIST_NOT_SUPPORTED"
   | "AGG_EXPR_NOT_SUPPORTED"
-  | "AGG_NESTED_NOT_SUPPORTED";
+  | "AGG_NESTED_NOT_SUPPORTED"
+  | "AGG_SEARCH_NOT_SUPPORTED";
 
 type ODataStoreFailureCode = "STORE_FAILED" | "STORE_TIMEOUT" | "STORE_THROTTLED";
 
@@ -460,6 +467,7 @@ The `AGG_…` code of each `reason`:
 - `fieldList`: `AGG_FIELD_LIST_NOT_SUPPORTED`
 - `expression`: `AGG_EXPR_NOT_SUPPORTED`
 - `twoLevels`: `AGG_NESTED_NOT_SUPPORTED`
+- `search`: `AGG_SEARCH_NOT_SUPPORTED`
 
 An entry without a code of its own takes the failure's (`INVALID_QUERY`, `NOT_SUPPORTED`, the `STORE_*` codes), as Moost DB fills it in. The `STORE_*` messages are generic: what the service said stays in the error, the `cause` of the host's. Both hosts answer a `412` to a write with the caller's version token as Moost DB answers a version mismatch, without asking this mapping.
 

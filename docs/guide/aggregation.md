@@ -38,7 +38,8 @@ A set without `$apply` lists no aggregate functions in its metadata, so Atscript
 
 | Atscript DB                     | `$apply`                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------- |
-| `filter`                        | `filter(<filter>)` first                                                   |
+| `$search`                       | `search(<text>)` first, where the service lists it                         |
+| `filter`                        | `filter(<filter>)`, before the grouping                                    |
 | `$groupBy`                      | `groupby((<properties>), …)`                                               |
 | `{ $fn, $field, $as }`          | `aggregate(<field> with sum\|min\|max\|average\|countdistinct as <alias>)` |
 | `{ $fn: "count", $field: "*" }` | `$count as <alias>`                                                        |
@@ -47,6 +48,8 @@ A set without `$apply` lists no aggregate functions in its metadata, so Atscript
 | `$count`                        | `$top=0&$count=true`: answers `[{ count }]`, the number of groups          |
 
 - **A related row** of a to-one navigation filters the rows as in reads: `{ order: { $some: { status_code: { $ne: "X" } } } }` is `filter((order ne null and order/status_code ne 'X'))`, on both hosts. On a to-many navigation the server refuses it (`REL_FILTER_NOT_SUPPORTED`); see [Filtering by a related row](./relations#filtering-by-a-related-row).
+- **Totals of the rows a search finds** need a service that lists `search` in the `Transformations` of its `ApplySupported`. No SAP service we know does. Everywhere else a `$search` in a grouped read is refused, and `/meta` of a set that has both, but not together, says `aggregateSearch: false`. Filter the rows instead. A text with parentheses is refused in a grouped read (`INVALID_QUERY`).
+- **On SAP CAP do not list `search`.** CAP 10.2 takes it, leaves it out when a grouping follows, and answers the totals of all rows.
 - `$groupBy: []` is one row over every matching row, also when no row matches.
 - **`$select` is a list.** Without one, or with an empty one, the rows hold the `$groupBy` fields. A field map (`{ Currency: 1 }`) is refused, and so is a read with neither a field to group by nor an aggregate ([the codes](#refusals-by-host)).
 - A grouping without aggregates gives the distinct values of the fields (what Atscript UI's distinct-values filter asks for).
@@ -97,7 +100,7 @@ Both hosts answer `400`, before any request, with the same code. The error entry
 | Two levels (`$from`)                                                                                                           | `AGG_NESTED_NOT_SUPPORTED`     | `$from`     |
 | A grouping without a function, on a set without `$apply`                                                                       | `NOT_SUPPORTED`                | `""`        |
 | `count` of a field                                                                                                             | `NOT_SUPPORTED`                | the field   |
-| `$search` in a grouped read                                                                                                    | `NOT_SUPPORTED`                | `$search`   |
+| `$search` in a grouped read, where the service does not list `search`                                                          | `AGG_SEARCH_NOT_SUPPORTED`     | `$search`   |
 | `first` or `last` without `$rowOrder`, or a `$rowOrder` without them                                                           | `INVALID_QUERY`                | `$rowOrder` |
 | A function Atscript DB does not know                                                                                           | `INVALID_QUERY`                | `$select`   |
 | `sum` or `avg` of what is no number (a text, a boolean, a date)                                                                | `INVALID_QUERY`                | `$select`   |

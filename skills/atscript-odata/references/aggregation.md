@@ -56,17 +56,18 @@ Check `aggregateFns` in `meta()` / `/meta` before offering a function.
 
 Both hosts `400`, same code, entry at the control or field:
 
-| Refused                                                                                                                                      | Code                           | Entry at             |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------------------- |
-| `first`/`last` with `$rowOrder`; a function the set does not offer (`count`, `countDistinct` on SAP; any on a set without `$apply` or on v2) | `AGG_FN_NOT_SUPPORTED`         | `$select`            |
-| conditional aggregate (`$where`)                                                                                                             | `AGG_WHERE_NOT_SUPPORTED`      | `$select`            |
-| `countDistinct` of several fields                                                                                                            | `AGG_FIELD_LIST_NOT_SUPPORTED` | `$select`            |
-| expression                                                                                                                                   | `AGG_EXPR_NOT_SUPPORTED`       | `$select`            |
-| two levels (`$from`)                                                                                                                         | `AGG_NESTED_NOT_SUPPORTED`     | `$from`              |
-| grouping without a function on a set without `$apply`                                                                                        | `NOT_SUPPORTED`                | `""`                 |
-| `count` of a field; `$search`                                                                                                                | `NOT_SUPPORTED`                | the field; `$search` |
-| `first`/`last` without `$rowOrder`, or the reverse                                                                                           | `INVALID_QUERY`                | `$rowOrder`          |
-| unknown function; `sum`/`avg` of a non-number                                                                                                | `INVALID_QUERY`                | `$select`            |
+| Refused                                                                                                                                                        | Code                           | Entry at    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------- |
+| `first`/`last` with `$rowOrder`; a function the set does not offer (`count`, `countDistinct` on SAP; any on a set without `$apply` or on v2)                   | `AGG_FN_NOT_SUPPORTED`         | `$select`   |
+| conditional aggregate (`$where`)                                                                                                                               | `AGG_WHERE_NOT_SUPPORTED`      | `$select`   |
+| `countDistinct` of several fields                                                                                                                              | `AGG_FIELD_LIST_NOT_SUPPORTED` | `$select`   |
+| expression                                                                                                                                                     | `AGG_EXPR_NOT_SUPPORTED`       | `$select`   |
+| two levels (`$from`)                                                                                                                                           | `AGG_NESTED_NOT_SUPPORTED`     | `$from`     |
+| grouping without a function on a set without `$apply`                                                                                                          | `NOT_SUPPORTED`                | `""`        |
+| `$search` where `ApplySupported/Transformations` lacks `search` (`/meta`: `aggregateSearch: false`; never list it on SAP CAP: it ignores it before a grouping) | `AGG_SEARCH_NOT_SUPPORTED`     | `$search`   |
+| `count` of a field                                                                                                                                             | `NOT_SUPPORTED`                | the field   |
+| `first`/`last` without `$rowOrder`, or the reverse                                                                                                             | `INVALID_QUERY`                | `$rowOrder` |
+| unknown function; `sum`/`avg` of a non-number                                                                                                                  | `INVALID_QUERY`                | `$select`   |
 
 Also `INVALID_QUERY` on both: a plain `$select` field not in `$groupBy`; a `$having`/`$sort` key that is neither a `$groupBy` field nor an alias (entry at the key); a `$sort` direction other than `1` / `-1` (entry at `$sort`, in any read); `$regex` in `$having` on a number.
 

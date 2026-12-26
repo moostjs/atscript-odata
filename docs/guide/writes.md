@@ -141,7 +141,7 @@ In front of a Moost server the page uses Atscript DB's own client, whose [`prefl
 
 ## Not possible
 
-- **Writes by filter** (`updateMany`, `replaceMany`, `deleteMany`). A `deleteMany` whose filter names each row by its whole key works: one `DELETE` per row.
+- **Writes by filter** (`updateMany`, `replaceMany`, `deleteMany`). A `deleteMany` in your server code whose filter names each row by its whole key works: one `DELETE` per row. The keys stand in an `$or` or an `$in`, and a condition beside them is checked for each row: `{ OrderId: { $in: ["4500000001", "4500000002"] }, SalesOrg: "1000" }`.
 - **Field operators** (`$inc`, `$mul`) and integer versions.
 - **Transactions**: multi-row and nested writes cannot roll back.
 

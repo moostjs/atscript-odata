@@ -92,6 +92,39 @@ Everything on it is Moost DB's own [action machinery](https://db.atscript.dev/ht
 | `queryTarget`                                                                                                                             | "All matching rows" in Atscript UI: see [Several Rows](./operations-rows)                                                                                                                |
 | [`@ODataOperation`](/api/moost-odata#odataoperation)                                                                                      | Ours: the operation's handle, and how several rows are grouped                                                                                                                           |
 
+## An action of your own on one row {#own-action}
+
+An action you write yourself can call an operation of the service too, and do more around it. This one releases an order and tells the customer:
+
+```ts
+import { DbAction, DbActionRow, TableController } from "@atscript/moost-db";
+import { ODataOperation } from "@atscript/moost-odata";
+import { Post } from "@moostjs/event-http";
+import { ops } from "../odata/sales.model.gen";
+
+@TableController(sales.Order, "api/sales/OrderSet")
+export class OrderSetController extends OrderSetBase {
+  @Post("actions/releaseAndTell")
+  @DbAction("releaseAndTell", {
+    label: "Release and tell the customer",
+    requiredFields: ["CustomerId", "__etag"],
+  })
+  @ODataOperation(ops.OrderSet.ReleaseOrder)
+  async releaseAndTell(
+    @DbActionRow() order: Pick<sales.Order, "OrderId" | "CustomerId" | "__etag">,
+  ) {
+    const answer = await this.runOperation({ rows: [order], params: { Note: "Released" } });
+    await tellCustomer(order.CustomerId, order.OrderId);
+    return answer;
+  }
+}
+```
+
+- **[`@ODataOperation`](/api/moost-odata#odataoperation)** says which operation `runOperation` calls. `tellCustomer()` is yours.
+- **`@DbActionRow()`** hands over the one row: its key and what `requiredFields` names. With `__etag` among them, the operation runs only on the order as it was read.
+- **The answer** is that of an action on rows, for one row: `{ matched: 1, processed: 1, …, value: [order] }` ([Several Rows](./operations-rows#the-answer)). When the service refuses, `runOperation` throws, so the customer is not told, and the caller gets the service's message.
+- **For several rows** take `@DbActionRows()` and hand all of them to one `runOperation`. From an action on one row, more than one is refused with a `500`, before any call.
+
 ## Calling them
 
 ```

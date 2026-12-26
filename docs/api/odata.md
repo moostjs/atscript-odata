@@ -159,7 +159,7 @@ interface ODataConnection {
 }
 ```
 
-A generated declaration the live service no longer has is not among `types`; a declaration only the live documents have is, an operation type (`<Name>Params`) included. `drift` is there on the slow path over a generated module when the source was given `onDrift`, on the fast path only when a value-help document could not be read (`unreadable`); `refusals` (an empty object when every operation fits) when it was given `verdicts`.
+A generated declaration the live service no longer has is not among `types`: its class, and your copies and views of it, stay as compiled, with your annotations. When an entity set is gone and its entity type is not, `types` holds the live type under that name, another object than the generated class; a declaration only the live documents have is, an operation type (`<Name>Params`) included. `drift` is there on the slow path over a generated module when the source was given `onDrift`, on the fast path only when a value-help document could not be read (`unreadable`); `refusals` (an empty object when every operation fits) when it was given `verdicts`.
 
 `rebase(view)` is for a host of your own: call it before you first read a view (`@db.view.for Order`, `interface OrderRow extends Order`). On the slow path the view's properties become the live entry's, in the live order (one the live service dropped goes, one only it has comes), then the view's own; an `annotate` block's change to an inherited property is written on the live one again.
 

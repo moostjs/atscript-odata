@@ -165,7 +165,7 @@ export class OrderSetController extends OrderSetBase {
 
 - **The app does not start** when a controller of such a set has no `rowOwner()`, or when the field is a text without `@db.column.collate 'binary'`. The field must be required: `Nullable="false"` in `$metadata`.
 - **All rows, on purpose:** return `ALL_OWNERS` of `@atscript/moost-db`, for a page of the people who run the app.
-- **A set without the field** gives all its rows, and [your own base class](#your-own-base-class) limits it. Its controller still needs a `rowOwner()` when `$with` reaches sets that have an owner. It returns an object then: `{ SalesOrg: currentSalesOrg() }`.
+- **A set without the field** gives all its rows, and [your own base class](#your-own-base-class) limits it. Its controller still needs a `rowOwner()` when `$with` reaches sets that have an owner. It returns an object then: `{ SalesOrg: currentSalesOrg() }`. That form works for a set with the field too, so one base class can serve both kinds. The names must be exactly the owner fields: another one is `500` `OWNER_INVALID`. Without it the server starts, and a request with such a `$with` is `500` `OWNER_MISSING`, logged, before the service is asked.
 - **[Value-help controllers](./value-help-controllers)** of such a set need a `base` with a `rowOwner()`.
 - **A [view](./computed-columns)** has the owner of the set it reads, when it shows the field.
 
