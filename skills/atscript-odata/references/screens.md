@@ -200,13 +200,14 @@ import { ClientError, VersionMismatchError } from "@atscript/db-client";
 
 ## References
 
-| Domain         | File                                   | When                                             |
-| -------------- | -------------------------------------- | ------------------------------------------------ |
-| Browser client | [browser-client.md](browser-client.md) | Registering the factory the URLs resolve through |
-| Server         | [server.md](server.md)                 | Declaring the controllers behind the URLs        |
-| Value helps    | [value-helps.md](value-helps.md)       | What the pickers in the form show and fill       |
-| Writes         | [writes.md](writes.md)                 | What a save sends, refused writes                |
-| Errors         | [errors.md](errors.md)                 | Putting service messages on the form             |
+| Domain         | File                                                           | When                                                  |
+| -------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+| Browser client | [browser-client.md](browser-client.md)                         | Registering the factory the URLs resolve through      |
+| Server         | [server.md](server.md)                                         | Declaring the controllers behind the URLs             |
+| Value helps    | [value-helps.md](value-helps.md)                               | What the pickers in the form show and fill            |
+| Writes         | [writes.md](writes.md)                                         | What a save sends, refused writes                     |
+| Errors         | [errors.md](errors.md)                                         | Putting service messages on the form                  |
+| Aggregation    | [aggregation.md](aggregation.md#charts-kpi-tiles-totals-table) | A page with charts, KPI tiles and a table with totals |
 
 ## See also
 

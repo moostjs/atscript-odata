@@ -42,7 +42,7 @@ What this page holds:
 
 A type that belongs to one of them is declared in its entry.
 
-Values on the Atscript side are what the generated types declare: a `decimal` as a string, a date-only value as `YYYY-MM-DD`, a v2 `Edm.DateTime` as epoch milliseconds, an `Edm.DateTimeOffset` as an ISO string. A date-only value is also taken as a `Date` or an ISO date-time (its UTC day), not as a number or bare digits (`20240131`): [`ODataValueError`](./odata-errors#odatavalueerror). Property paths use `.` between segments (`Address.City`).
+Values on the Atscript side are what the generated types declare: a `decimal` as a string, a date-only value as `YYYY-MM-DD`, a v2 `Edm.DateTime` as epoch milliseconds, an `Edm.DateTimeOffset` as an ISO string. If you call the engine yourself, a date-only value may also be a `Date` or an ISO date-time (its UTC day), but not a number or bare digits (`20240131`): [`ODataValueError`](./odata-errors#odatavalueerror). A typed client or table takes only the text: a write with anything else is refused before that. Property paths use `.` between segments (`Address.City`).
 
 "An SAP® service" on these pages means one whose `$metadata` an SAP S/4HANA® or SAP® Gateway system produced (RAP services included): the engine detects it and applies the `sap` [dialect](/guide/dialects).
 

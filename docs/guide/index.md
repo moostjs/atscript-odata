@@ -72,6 +72,7 @@ Atscript OData does the OData part:
 - it generates types from the `$metadata`: entity sets, keys, labels, relations, value helps, texts and version tokens (ETags);
 - it reads the `$metadata` again when the app runs, so the app follows the running service;
 - it turns queries and writes into OData requests, and the answers into rows;
+- it lets an OData v4 service add up the numbers for [charts, KPI tiles and totals](./analytics);
 - it takes care of CSRF tokens, ETags, sessions, paging links and error messages.
 
 It draws nothing, and it has no database. The screens come from [Atscript UI](https://ui.atscript.dev/guide/what). A server of yours is a [Moost](https://moost.org/moost/what) app with the REST controllers of [Atscript DB](https://db.atscript.dev/http/). The types are written in [Atscript](https://atscript.dev/packages/typescript/what).

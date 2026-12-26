@@ -252,5 +252,6 @@ Open the address it prints. The table lists the cafés of the service, with a me
 - [Core Concepts](./atscript-primer): the words that these docs use.
 - <a id="_5b-moost-server"></a>[Add a Moost Server](./moost-quick-start): the same page behind a server of your own.
 - [Generating Models](./generating-models#enrich-the-generated-types): your own labels, column widths and rules.
+- [Charts, KPI Tiles and Totals](./analytics): a sales page over the orders of this service.
 - [Choose Your Path](./choose-your-path): a page alone, or a server of your own between the page and the service.
 - [Reaching the service](./browser-client#reaching-the-service): a service with a login, such as SAP® Gateway.

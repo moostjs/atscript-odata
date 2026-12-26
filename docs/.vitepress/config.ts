@@ -233,6 +233,7 @@ const guideSidebar = [
       { text: "Relations", link: "/guide/relations" },
       { text: "Computed Columns", link: "/guide/computed-columns" },
       { text: "Aggregation", link: "/guide/aggregation" },
+      { text: "Charts, KPI Tiles and Totals", link: "/guide/analytics" },
       { text: "Batching", link: "/guide/batching" },
     ],
   },

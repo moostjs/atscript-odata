@@ -21,6 +21,8 @@ await odata.client(fin.LineItem).aggregate({
 // → [{ CompanyCode: "1000", Currency: "EUR", total: "1500.25" }, …]
 ```
 
+For a page with charts, KPI tiles and a table with subtotals you write no such call: see [Charts, KPI Tiles and Totals](./analytics).
+
 Over HTTP: `GET /api/fin/LineItems/query?CompanyCode=1000&$groupBy=CompanyCode,Currency&$select=CompanyCode,Currency,sum(Amount):total&$sort=-total&$limit=10`. The query shape is Atscript DB's; see [its aggregation reference](https://db.atscript.dev/api/aggregation).
 
 ::: tip See it live
@@ -135,6 +137,7 @@ Which properties a set lets you group by or aggregate is the service's knowledge
 
 ## See also
 
+- [Charts, KPI Tiles and Totals](./analytics): a finished page over these requests, for Vue and React.
 - [Atscript DB aggregation](https://db.atscript.dev/api/aggregation): the query shape.
 - [Limitations](./limitations).
 - [Type Safety](./type-safety): what is checked in an `aggregate()`, on each host.

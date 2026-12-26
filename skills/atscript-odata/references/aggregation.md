@@ -82,6 +82,29 @@ Hosts differ (`400` both):
 
 Left to the service (its `400` reaches the caller, `INVALID_QUERY` on the server): which properties may be grouped/aggregated, amounts compared in `$having` without currency.
 
+## Charts, KPI tiles, totals table
+
+Atscript UI's `<AsKpis>`, `<AsChart>` and `<AsAnalyticalTable>` in one `<AsTableRoot :grouping :query-rows="false">` send these grouped reads; the same page serves both hosts (only `url` differs). Needs marks in an `annotate` block of yours; the generator writes none:
+
+```atscript
+annotate Order {
+    @db.column.dimension
+    country_code
+
+    @db.column.dimension // the currency of `total` (@db.amount.currency.ref): unmarked → no total of the amount
+    currency_code
+
+    @db.column.measure
+    total
+}
+```
+
+- Import that `.as` file before the types are used: in the module that creates the client factory, or at the top of the Moost server's entry. A Moost server then refuses groups by unmarked fields (`FIELD_NOT_PERMITTED`).
+- No periods: an `Edm.DateTimeOffset` makes no groups; group by a day or a month field of the service. In a chart text months stand by size, not by time.
+- `compare` of `<AsKpis>` = `false`: it compares by a `number.timestamp`, which no OData v4 field becomes. A `target` works; return none for a user whose rows the server limits.
+- SAP services: no `count(*)`, so no tile and no column with the number of rows.
+- No search field on such a page (`aggregateSearch: false` in `/meta`).
+
 ## Key imports
 
 ```ts
@@ -97,4 +120,4 @@ import { planAggregate, aggregateSpecFromUniquery, aggregateFunctions } from "@a
 
 ## See also
 
-- https://odata.atscript.dev/guide/aggregation · Atscript DB aggregation: https://db.atscript.dev/api/aggregation
+- https://odata.atscript.dev/guide/analytics (a whole page, Vue and React) · https://odata.atscript.dev/guide/aggregation · Atscript DB aggregation: https://db.atscript.dev/api/aggregation

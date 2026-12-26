@@ -142,7 +142,8 @@ In front of a Moost server the page uses Atscript DB's own client, whose [`prefl
 ## Not possible
 
 - **Writes by filter** (`updateMany`, `replaceMany`, `deleteMany`). A `deleteMany` in your server code whose filter names each row by its whole key works: one `DELETE` per row. The keys stand in an `$or` or an `$in`, and a condition beside them is checked for each row: `{ OrderId: { $in: ["4500000001", "4500000002"] }, SalesOrg: "1000" }`.
-- **Field operators** (`$inc`, `$mul`) and integer versions.
+- **Field operators** (`$inc`, `$dec`, `$mul`): send the new value. On the server a table's `updateOne` and `updateMany` both answer with the entry `UNSUPPORTED_FIELD_OPERATOR` at the field.
+- **Integer versions**: OData compares the [version token](./version-tokens).
 - **Transactions**: multi-row and nested writes cannot roll back.
 
 ## Next steps
