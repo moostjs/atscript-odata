@@ -45,6 +45,13 @@ function writes(
   });
 }
 
+/** How a field operator at `path` is refused: coded as the browser client codes it. */
+const operatorAt = (path: string) => ({
+  code: "NOT_SUPPORTED",
+  message: "Field operators ($inc, $mul) cannot be expressed in an OData write: send the new value",
+  errors: [{ path, code: "UNSUPPORTED_FIELD_OPERATOR" }],
+});
+
 /** What the service was sent: method, URL below the root, `If-Match`, body. */
 function sent(s: Stack): [string, string, string | undefined, unknown][] {
   return s.net.calls.map((call: RecordedCall, i) => [
@@ -605,24 +612,34 @@ describe("updating an entity", () => {
     ]);
   });
 
-  it("refuses field operators, before any request", async () => {
+  // Quantity is an Edm.Int16, a field with limits: the table layer sends the patch of one row to
+  // updateOne or, to keep the limits, to updateMany. Discount is an Edm.Single without limits.
+  it("refuses field operators at the field, before any request, whichever way they come", async () => {
     const s = writes("northwind-v2.xml", NORTHWIND, []);
+    const table = s.table("Order_Detail");
+    const adapter = table.getAdapter();
+    const key = { OrderID: 10248, ProductID: 11 };
 
-    const error = await rejection(() =>
-      s
-        .table("Order_Detail")
-        .updateOne({ OrderID: 10248, ProductID: 11, Quantity: { $inc: 1 } } as never),
-    );
-
-    expect(error).toBeInstanceOf(ODataNotSupportedError);
-    expect(error).toMatchObject({
-      code: "NOT_SUPPORTED",
-      operation: "updateOne",
-      message:
-        "Field operators ($inc, $mul) cannot be expressed in an OData write: send the new value",
-      // At the field, coded as the browser client codes the same refusal.
-      errors: [{ path: "Quantity", code: "UNSUPPORTED_FIELD_OPERATOR" }],
-    });
+    for (const operator of [{ $inc: 1 }, { $dec: 1 }, { $mul: 2 }]) {
+      for (const field of ["Quantity", "Discount"]) {
+        const error = await rejection(() =>
+          table.updateOne({ ...key, [field]: operator } as never),
+        );
+        expect(error).toBeInstanceOf(ODataNotSupportedError);
+        expect(error).toMatchObject(operatorAt(field));
+      }
+      const many = await rejection(() =>
+        table.updateMany(key as never, { Discount: operator } as never),
+      );
+      expect(many).toMatchObject({ ...operatorAt("Discount"), operation: "updateMany" });
+    }
+    for (const ops of [{ inc: { Quantity: 1 } }, { mul: { Quantity: 2 } }]) {
+      for (const operation of ["updateOne", "updateMany"] as const) {
+        const error = await rejection(() => adapter[operation](key, {}, ops));
+        expect(error).toBeInstanceOf(ODataNotSupportedError);
+        expect(error).toMatchObject({ ...operatorAt("Quantity"), operation });
+      }
+    }
     expect(s.net.calls).toHaveLength(0);
   });
 

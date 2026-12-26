@@ -156,7 +156,7 @@ describe("/meta of an entity set", () => {
  * service model it cannot express; they are the evidence for capability flags in `/meta`.
  */
 describe("/meta over the Moost server against the facts of the service", () => {
-  it("lists every read control of moost-db in crud, whatever the entity set can do", async () => {
+  it("lists every control of moost-db for rows in crud, whatever the entity set can do, and none for groups without a function to total", async () => {
     const { meta, set } = await metas(
       gatewayModel(),
       GATEWAY,
@@ -181,8 +181,6 @@ describe("/meta over the Moost server against the facts of the service", () => {
         "rank",
         "with",
         "actions",
-        "groupBy",
-        "rowOrder",
       ],
       pages: [
         "filter",
@@ -263,13 +261,15 @@ describe("/meta over the Moost server against the facts of the service", () => {
     expect(service.net.calls).toHaveLength(0);
   });
 
-  it("calls every filterable field groupable although nothing can be aggregated", async () => {
+  it("calls no field groupable where the service has no function to total, as the browser client does", async () => {
     const { meta } = await metas(gatewayModel(), GATEWAY, ["OrderSet"]);
     const { fields, aggregateFns } = meta.OrderSet!;
 
     expect(aggregateFns).toEqual([]);
-    expect(fields.Country).toMatchObject({ groupable: true });
-    expect(fields.CustomerName!.groupable).toBeUndefined();
+    expect(Object.keys(fields)).toContain("Country");
+    for (const [path, field] of Object.entries(fields)) {
+      expect(field.groupable, path).toBeUndefined();
+    }
   });
 
   it("lists the search of the service as a named index", async () => {

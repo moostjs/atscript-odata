@@ -767,16 +767,7 @@ export class ODataAdapter extends BaseDbAdapter {
     expectedVersion?: TDbVersion,
   ): Promise<TDbUpdateResult> {
     return this.write("updateOne", "update", async (init, operation) => {
-      const opPath = fieldOpPath(ops);
-      if (opPath !== undefined) {
-        throw new ODataNotSupportedError(
-          operation,
-          this.entitySet.name,
-          "Field operators ($inc, $mul) cannot be expressed in an OData write: send the new value",
-          undefined,
-          { path: opPath, code: "UNSUPPORTED_FIELD_OPERATOR" },
-        );
-      }
+      this.refuseFieldOperators(operation, ops);
       const target = this.targetOf(operation, filter);
       const etag = this.expectedEtag(operation, expectedVersion);
       const patch = completePatch(data, this._table.type);
@@ -806,8 +797,15 @@ export class ODataAdapter extends BaseDbAdapter {
     );
   }
 
-  updateMany(): Promise<TDbUpdateResult> {
-    return this.refuseByFilter("updateMany");
+  /**
+   * Always refused: a field operator as {@link updateOne} refuses it (the table layer sends the one
+   * row of a patch with an operator on a limited field here too), anything else as a write by filter.
+   */
+  updateMany(_filter: FilterExpr, _data: Row, ops?: TFieldOps): Promise<TDbUpdateResult> {
+    return this.write("updateMany", "update", async (_init, operation) => {
+      this.refuseFieldOperators(operation, ops);
+      return this.refuseByFilter(operation);
+    });
   }
 
   replaceMany(): Promise<TDbUpdateResult> {
@@ -820,6 +818,19 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
+
+  /** Refuses `$inc`, `$dec` and `$mul`, at the first field that has one. */
+  private refuseFieldOperators(operation: string, ops: TFieldOps | undefined): void {
+    const path = fieldOpPath(ops);
+    if (path === undefined) return;
+    throw new ODataNotSupportedError(
+      operation,
+      this.entitySet.name,
+      "Field operators ($inc, $mul) cannot be expressed in an OData write: send the new value",
+      undefined,
+      { path, code: "UNSUPPORTED_FIELD_OPERATOR" },
+    );
+  }
 
   private refuseByFilter(operation: string): Promise<never> {
     const name = this._set?.name ?? "";

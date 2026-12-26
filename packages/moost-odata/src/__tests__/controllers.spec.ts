@@ -9,6 +9,7 @@ import { HttpError } from "@moostjs/event-http";
 import { defineInterceptor, Inherit, Intercept, Moost } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { propsOf } from "../../../odata/src/__tests__/view-type";
 import {
   ODataReadableController,
   ODataTableController,
@@ -435,20 +436,29 @@ describe("controllers of moost-db's own classes over an OData table", () => {
 });
 
 describe("a refusal /meta cannot show", () => {
-  it("answers moost-db's 400 as well: a field operator", async () => {
+  /** Patches Quantity, which has a limit, with `$inc` through a controller of `Base`. */
+  async function increment(Base?: Parameters<typeof tableController>[2]) {
     const service = served("northwind-v2.xml", NORTHWIND, () => json({}), {
       init: bearerAuth("anna"),
     });
+    const { metadata } = propsOf(service.types.Order_Detail!).get("Quantity")!;
+    (metadata as Map<string, unknown>).set("expect.max", { maxValue: 100 });
     const server = await serve((app) =>
-      app.registerControllers(tableController(service.table("Order_Detail"), "sap/Order_Details")),
+      app.registerControllers(
+        tableController(service.table("Order_Detail"), "sap/Order_Details", Base),
+      ),
     );
-
     const answer = await server.send("/sap/Order_Details", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ OrderID: 1, ProductID: 2, Quantity: { $inc: 1 } }),
     });
+    expect(service.net.calls).toHaveLength(0);
+    return answer;
+  }
 
+  it("answers moost-db's 400 as well: a field operator, on a field with a limit too", async () => {
+    const answer = await increment();
     expect(answer.status).toBe(400);
     expect(answer.body).toMatchObject({
       statusCode: 400,
@@ -456,7 +466,20 @@ describe("a refusal /meta cannot show", () => {
       // At the field, coded as the browser client codes the same refusal.
       errors: [{ path: "Quantity", code: "UNSUPPORTED_FIELD_OPERATOR" }],
     });
-    expect(service.net.calls).toHaveLength(0);
+  });
+
+  it("leaves the operator on a hidden field with a limit to moost-db, which refuses it first", async () => {
+    @Inherit()
+    class Hiding extends ODataTableController {
+      protected override hasField(path: string): boolean {
+        return path !== "Quantity" && super.hasField(path);
+      }
+    }
+    const answer = await increment(Hiding);
+    expect(answer.status).toBe(400);
+    expect(answer.body.errors).toEqual([
+      expect.objectContaining({ path: "Quantity", code: "FIELD_OP_UNREADABLE" }),
+    ]);
   });
 });
 
