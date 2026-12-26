@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.0.33 (2026-12-26)
 
-A Moost server can keep each request to the rows of one owner: name the field that says whose a row is, and write no hook for it. And a filter on a to-one relation holds whatever the service does with it: if your server limits the rows of `$with`, read the security section first.
+A Moost server can keep each request to the rows of one owner: name the field that says whose a row is, and write no hook for it. And a filter on a to-one relation holds whatever the service does with it: if your server limits the rows of `$with`, read the security section first. The peer dependencies are raised. Built and tested on Atscript 0.2.63, Atscript DB 0.1.260, Atscript UI 0.1.250, uniqu 0.6.2, Moost 0.7.39 and Wooks 0.8.30.
 
 ### Security
 
@@ -16,7 +16,12 @@ A Moost server can keep each request to the rows of one owner: name the field th
 
 - Moost server: the owner of a row, `@db.table.ownedBy` of Atscript DB, works over OData v4 and v2. Put it on a generated type in an `annotate` block, and let `rowOwner()` of the controller say whose rows a request is for: reads, related rows, writes, foreign keys and the generated operations on rows stay with that owner. Before, every request to such a table was a `500`. A text that names the owner needs `@db.column.collate 'binary'`, your word that the service compares it exactly; without it the app does not start. How to check your service, and what the annotation cannot see: [Rows that belong to an owner](https://odata.atscript.dev/guide/own-rules#row-owner). In the browser client it protects nothing.
 - `@atscript/db-odata`: `deleteMany` takes conditions beside its list of keys (`{ $or: [key, key], SalesOrg: "1000" }`) and checks them for each row. It was refused with `NOT_SUPPORTED`.
+- Moost server: with Atscript DB 0.1.260, a query too long for an address, such as a filter of 600 order numbers, reaches your server as a `POST` and is answered as the `GET` would be. The service gets it as a `$batch`. With `batch: false` it gets one long `GET`, which it may refuse.
 - OData v2: a filter on a to-one relation in `$with` works, on both hosts. It was refused with `400` `NOT_SUPPORTED`. One on a to-many relation still is, and the message names the way out.
+
+### Fixed
+
+- Moost server: `runOperation({ rows: [row] })` or `{ ids: [id] }` in an action of your own on one row (`@DbActionRow()`, `@DbActionID()`) called the service and then answered `500`, although the operation had run: a user who tried again ran it twice. It now answers as an action on rows does, with `matched: 1`. Several rows from such an action are refused before the service is called. **Who was affected:** only actions that you wrote yourself in this way; the generated ones take rows. **What to do:** upgrade. If you have such an action, check whether an operation ran more than once.
 
 ### Changed
 

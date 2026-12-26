@@ -157,6 +157,7 @@ The handle of a bound operation is called on the controller's entity set, the ha
 
 On rows it answers [`ODataRowsAnswer`](./odata#odatarowsanswer): moost-db's action target summary (`useDbActionTarget()`) with one `value` per row that ran and the service's messages. Each entry of `failed` carries the `status`, `code` and message moost-db answers that error with. On the collection it answers `{ value, message?, messages?, details? }`.
 
+- **An action on one row** of your own (`@DbActionRow()`, `@DbActionID()`), or one on the table that names its row itself, answers the same, with one `value`. Several rows need an action on rows (`@DbActionRows()`, `@DbActionIDs()`): from another one they are refused before any call, a plain `Error` (`500`).
 - **Several rows** go out as one `$batch` by the mark's grouping ([`ODataOperationOptions`](#odataoperationoptions)); with the space's `batch: false` one call per row, and a `changeSet` run is refused (`400` `NOT_SUPPORTED`).
 - **Every row of several failed**: the first row's error with every row's entries at `[i]`. Where the gate skipped rows, or on a query target, it is the summary instead (`processed: 0`, each row in `failed`).
 - **A refused `changeSet` run**: its one error, nothing applied (see [Several Rows](/guide/operations-rows)).

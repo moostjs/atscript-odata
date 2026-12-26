@@ -547,6 +547,28 @@ describe("value-help routes", () => {
     for (const call of net.calls) expect(call.headers.authorization).toBe("Basic U1ZDOnB3");
   });
 
+  it("answer a read by POST as the GET, their refusals too", async () => {
+    const { server } = await ordersServer();
+    const url = `/vh/orders/${COUNTRY}`;
+    for (const path of [`${url}/query`, `${url}/pages`]) {
+      for (const [q, status] of [
+        ["Country=DE", 200],
+        ["$with=Orders", 400],
+        ["Orders=$some(OrderId=1)", 400],
+      ] as const) {
+        const get = await server.get(`${path}?${q}`);
+        const byPost = await server.send(path, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ q }),
+        });
+        expect([q, get.status]).toEqual([q, status]);
+        expect([q, byPost.status, byPost.body]).toEqual([q, get.status, get.body]);
+      }
+    }
+    expect((await server.get(`${url}/meta`)).body.readsByPost).toBe(true);
+  });
+
   it("refuse $with and relational filters with 400, and have no write routes", async () => {
     const { server, net } = await ordersServer();
     const url = `/vh/orders/${COUNTRY}`;

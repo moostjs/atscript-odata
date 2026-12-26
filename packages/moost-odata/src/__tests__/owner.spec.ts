@@ -5,6 +5,7 @@ import {
   clearDbSpaces,
   DbAction,
   DbActionIDs,
+  DbActionRow,
   provideDbSpace,
   ReadableController,
   TableController,
@@ -293,6 +294,45 @@ describe.each<Version>(["v4", "v2"])("a table with an owner on OData %s", (versi
     expect(await run({ Id: "2" })).toBe(404);
     expect(given.writes()).toEqual([]);
     expect(await run()).toBe(201);
+    expect(given.writes()).toHaveLength(1);
+  });
+
+  it("runs an action on one row for the owner's row only", async () => {
+    const given = await world(version);
+    const { ops } = given.generated.module;
+    // What the action hands on in place of the row it is asked for.
+    let other: object | undefined;
+    @TableController(given.types.Order, "orders")
+    class Orders extends given.generated.controllers.OrdersBase {
+      rowOwner() {
+        return "acme";
+      }
+
+      @Post("actions/releaseOne")
+      @DbAction("releaseOne", { label: "Release" })
+      @ODataOperation(ops.Orders!.release)
+      releaseOne(@DbActionRow() asked: object) {
+        return this.runOperation({ rows: [other ?? asked] });
+      }
+
+      @Post("actions/releaseThree")
+      @DbAction("releaseThree", { label: "Release" })
+      @ODataOperation(ops.Orders!.release)
+      releaseThree() {
+        return this.runOperation({ ids: [{ Id: "3" }] });
+      }
+    }
+    const go = sender(await start(given, [Orders]));
+    const call = async (name: string, Id?: string) =>
+      (await go("POST", `/orders/actions/${name}`, Id ? { ids: { Id } } : {})).status;
+
+    expect(await call("releaseOne", "3")).toBe(404);
+    expect(await call("releaseThree")).toBe(404);
+    other = { Id: "3" };
+    expect(await call("releaseOne", "1")).toBe(404);
+    expect(given.writes()).toEqual([]);
+    other = undefined;
+    expect(await call("releaseOne", "1")).toBe(201);
     expect(given.writes()).toHaveLength(1);
   });
 

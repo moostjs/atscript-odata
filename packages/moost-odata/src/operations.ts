@@ -5,10 +5,13 @@ import {
   dbErrorToHttp,
   notFoundError,
   resolveDbSpace,
+  useDbActionRow,
   useDbActionRows,
   useDbActionTarget,
   UseValidationErrorTransform,
   type TDbActionInfo,
+  type TDbActionTarget,
+  type TDbActionTargetSummary,
   type TDbRequestContext,
   type THttpErrorEntry,
 } from "@atscript/moost-db";
@@ -237,21 +240,42 @@ function everyRowFailed(errors: unknown[]): unknown {
 export type StaleRow = (id: Record<string, unknown>) => Promise<HttpError>;
 
 /**
+ * The target of the current action, when it is one on rows (`@DbActionIDs`, `@DbActionRows`). An
+ * action on one row (`@DbActionID`, `@DbActionRow`) or on the table has none.
+ */
+function actionTarget(): TDbActionTarget | undefined {
+  try {
+    return useDbActionTarget();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The answer of an operation on rows: moost-db's action target summary (the gate's skipped
  * rows, the rows the run failed on reported with `fail(id, error)`, its counts), each failed row
  * with the status, code and message its call alone would have been answered with, and the
  * operation's values and messages. Every row of the request's ids failed: the error of
  * {@link everyRowFailed}. Where the gate skipped rows, or on a query target, the rows handed to
  * the run are not the request's ids, and a run whose every row failed answers the summary, as
- * moost-db's own targets do (`processed: 0`, `failed` by id, `skipped` kept). (One row never gets
- * here: the runner sends it as a plain call, whose failure is its own error.)
+ * moost-db's own targets do (`processed: 0`, `failed` by id, `skipped` kept). (One failed row
+ * never gets here: the runner sends it as a plain call, whose failure is its own error.) An action
+ * on one row has no target: its row ran.
  */
 async function rowsAnswer(
   readable: AtscriptDbReadable<any>,
   rows: readonly Record<string, unknown>[],
   answer: ODataCallAnswer,
   stale: StaleRow,
+  target: TDbActionTarget | undefined,
 ): Promise<ODataRowsAnswer> {
+  // The value, message, messages and details of the run.
+  const { failed: _failed, ...run } = answer;
+  const ran = run as Omit<ODataRowsAnswer, keyof TDbActionTargetSummary>;
+  if (!target) {
+    const { length } = rows;
+    return { matched: length, processed: length, skipped: [], failed: [], ...ran };
+  }
   const failed = await Promise.all(
     (answer.failed ?? []).map(async ({ index, error }) => ({
       index,
@@ -259,7 +283,6 @@ async function rowsAnswer(
       error: error === null ? await stale(keyOf(readable, rows[index]!)) : missingRow(error),
     })),
   );
-  const target = useDbActionTarget();
   if (
     failed.length > 0 &&
     failed.length === rows.length &&
@@ -269,10 +292,7 @@ async function rowsAnswer(
     throw everyRowFailed(failed.map((f) => f.error));
   }
   for (const { index, error } of failed) target.fail(keyOf(readable, rows[index]!), error);
-  const summary = target.summary();
-  // The value, message, messages and details of the run.
-  const { failed: _failed, ...ran } = answer;
-  return { ...summary, ...(ran as Omit<ODataRowsAnswer, keyof typeof summary>) };
+  return { ...target.summary(), ...ran };
 }
 
 /** Whether an id names the row of `key`: the same value for each key property. */
@@ -280,6 +300,12 @@ function sameRow(readable: AtscriptDbReadable<any>, id: unknown, key: Record<str
   if (id === null || typeof id !== "object") return false;
   const values = id as Record<string, unknown>;
   return readable.primaryKeys.every((name) => String(values[name]) === String(key[name]));
+}
+
+/** The row an action on one row was asked for; none for an action on the table. */
+async function oneRow(): Promise<unknown[]> {
+  const { ids } = await current().get(dbActionBodySlot);
+  return ids === undefined ? [] : [await useDbActionRow().load()];
 }
 
 /**
@@ -290,10 +316,11 @@ function sameRow(readable: AtscriptDbReadable<any>, id: unknown, key: Record<str
 async function refuseForeignRows(
   { bound, readable }: OperationHost,
   rows: readonly Record<string, unknown>[],
+  target: TDbActionTarget | undefined,
 ): Promise<void> {
   // No owner: a table without one, or a request for the rows of all (`ALL_OWNERS`).
   if (!bound.ownership || !readable.owner) return;
-  const own = await useDbActionRows().load();
+  const own = target ? await useDbActionRows().load() : await oneRow();
   const isOwn = (row: Record<string, unknown>) =>
     own.some((loaded) => sameRow(readable, loaded, keyOf(readable, row)));
   if (!rows.every(isOwn)) throw notFoundError();
@@ -308,7 +335,7 @@ async function refuseForeignRows(
 async function atRequestRows(readable: AtscriptDbReadable<any>, error: unknown): Promise<unknown> {
   if (!(error instanceof DbError) || !error.errors.some((entry) => entry.params?.id)) return error;
   const { ids } = await current().get(dbActionBodySlot);
-  const requested = useDbActionTarget().kind === "ids" && Array.isArray(ids) ? ids : [];
+  const requested = actionTarget()?.kind === "ids" && Array.isArray(ids) ? ids : [];
   const entries = error.errors.map((entry) => {
     const id = entry.params?.id as Record<string, unknown> | undefined;
     const at = id ? /^\[\d+\]\.?/.exec(entry.path) : null;
@@ -345,7 +372,13 @@ export async function runSetOperation(
   // moost-db's row load leaves a gap for an id it did not find (an action without a gate): the
   // row does not exist, as moost-db answers it, before any call.
   if (rows?.some((row) => row === null || row === undefined)) throw notFoundError();
-  if (rows) await refuseForeignRows(host, rows);
+  const target = rows && actionTarget();
+  if (rows && rows.length > 1 && !target) {
+    throw new Error(
+      `runOperation(): several rows need an action on rows. Take them with @DbActionRows() or @DbActionIDs() in ${useControllerContext().getMethod()}`,
+    );
+  }
+  if (rows) await refuseForeignRows(host, rows, target);
   const run = {
     operation,
     ...(rows ? { rows } : {}),
@@ -363,7 +396,7 @@ export async function runSetOperation(
   if (ran === null) throw await stale(keyOf(readable, rows![0]!));
   const table = { adapter, type: readable.type };
   const answer = servedAnswer(ran, run, adapter.options.connection?.(), table);
-  return rows ? rowsAnswer(readable, rows, answer, stale) : answer;
+  return rows ? rowsAnswer(readable, rows, answer, stale, target) : answer;
 }
 
 /**

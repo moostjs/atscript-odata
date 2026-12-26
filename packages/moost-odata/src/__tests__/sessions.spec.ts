@@ -84,6 +84,31 @@ describe("sessions with the service", () => {
     expect(logons).toEqual(["tech-a", "tech-b"]);
   });
 
+  it("are the caller's for a read by POST too", async () => {
+    const { call, server, cookies, net } = await withSessions();
+    const post = (tenant: string) =>
+      server.send("/sap/Orders/query", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-tenant": tenant },
+        body: JSON.stringify({ q: "" }),
+      });
+
+    await post("a");
+    expect((await post("b")).headers["set-cookie"]).toBeUndefined();
+    await call("a");
+    await post("b");
+
+    expect(cookies()).toEqual([
+      undefined,
+      undefined,
+      "SAP_SESSIONID=tech-a-1",
+      "SAP_SESSIONID=tech-b-1",
+    ]);
+    expect(net.calls.map((call) => call.headers.authorization)).toEqual(
+      ["a", "b", "a", "b"].map((tenant) => `Bearer tech-${tenant}`),
+    );
+  });
+
   it("follow a token that rotates: a new token starts a session of its own", async () => {
     let token = "t1";
     const { server, cookies } = await withSessions({ init: bearerAuth(() => token) });

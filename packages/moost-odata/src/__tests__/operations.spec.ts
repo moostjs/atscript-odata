@@ -4,6 +4,7 @@ import { ClientError, TransportError } from "@atscript/db-client";
 import { createODataSpace, type ODataSpace } from "@atscript/db-odata";
 import {
   DbAction,
+  DbActionID,
   DbActionRow,
   DbActionRows,
   DbActionsFrom,
@@ -1473,6 +1474,98 @@ describe("overrides in the application's subclass", () => {
 
     expect(answer.body).toEqual({ value: { Price: "3", Currency: "EUR" } });
     expect(calls(net).at(-1)).toBe("GET GetPrice?Material='1'");
+  });
+});
+
+describe("an operation on rows from an action of the app's own", () => {
+  /** A leaf with an action on one row, by row and by id, one on the table and one on rows. */
+  const own = (generated: GeneratedService) => {
+    const { ops } = generated.module;
+    const release = ops.OrderSet.ReleaseOrder;
+    @TableController(generated.types.Order as never, "sales/OrderSet")
+    class OrderSetController extends generated.controllers.OrderSetBase {
+      @Post("actions/byRow")
+      @DbAction("byRow", { label: "Release", requiredFields: ["__etag"] })
+      @ODataOperation(release)
+      byRow(@DbActionRow() row: object) {
+        return this.runOperation({ rows: [row] });
+      }
+
+      @Post("actions/byId")
+      @DbAction("byId", { label: "Release" })
+      @ODataOperation(release)
+      byId(@DbActionID() id: object) {
+        return this.runOperation({ ids: [id] });
+      }
+
+      @Post("actions/first")
+      @DbAction("first", { label: "Release the first" })
+      @ODataOperation(release)
+      first() {
+        return this.runOperation({ ids: [{ OrderId: "1" }] });
+      }
+
+      @Post("actions/twice")
+      @DbAction("twice", { label: "Release two" })
+      @ODataOperation(release)
+      twice(@DbActionRow() row: object) {
+        return this.runOperation({ rows: [row, { OrderId: "2" }] });
+      }
+    }
+    return [OrderSetController];
+  };
+  const answering = (release: () => ODataReply) => (call: ODataCall) => {
+    if (call.path.startsWith("OrderSet?")) return json({ d: { results: [order("1")] } });
+    if (call.path.startsWith("OrderSet(")) return json({ d: order("1", true, 'W/"9"') });
+    return release();
+  };
+  const one = { ids: { OrderId: "1" } };
+  const releases = (net: { calls: ODataCall[] }) =>
+    calls(net).filter((call) => call.startsWith("POST"));
+
+  it("runs once on the one row, and answers as an action on rows does", async () => {
+    const { app, net } = await server({
+      declare: own,
+      route: answering(() => v2Answer({ OrderId: "1", Note: "ok" })),
+    });
+    const ran = {
+      matched: 1,
+      processed: 1,
+      skipped: [],
+      failed: [],
+      value: [{ OrderId: "1", Note: "ok" }],
+    };
+
+    expect((await app.send("/sales/OrderSet/actions/byRow", post(one))).body).toEqual(ran);
+    expect((await app.send("/sales/OrderSet/actions/byId", post(one))).body).toEqual(ran);
+    expect((await app.send("/sales/OrderSet/actions/first", post({}))).body).toEqual(ran);
+    const once = `POST ReleaseOrder?OrderId='1' If-Match W/"9"`;
+    expect(releases(net)).toEqual([once, once, once]);
+  });
+
+  it("answers the row's own error: refused, changed since it was read", async () => {
+    let status = 400;
+    const { app } = await server({
+      declare: own,
+      route: answering(() => v2Error(status, "ZSALES/017", "Order 1 is blocked")),
+    });
+
+    const refused = await app.send("/sales/OrderSet/actions/byRow", post(one));
+    expect(refused.body).toMatchObject({ statusCode: 400, message: "Order 1 is blocked" });
+    status = 412;
+    const stale = await app.send("/sales/OrderSet/actions/byRow", post(one));
+    expect(stale.body).toEqual(versionMismatchError('W/"9"').body);
+  });
+
+  it("refuses several rows before any call: only an action on rows can report each", async () => {
+    const { app, net } = await server({ declare: own, route: answering(() => v2Answer({})) });
+
+    const answer = await app.send("/sales/OrderSet/actions/twice", post(one));
+
+    expect(answer.status).toBe(500);
+    const [logged] = app.logs.flatMap((log) => log.args as Error[]);
+    expect(logged!.message).toContain("@DbActionRows() or @DbActionIDs() in twice");
+    expect(releases(net)).toEqual([]);
   });
 });
 

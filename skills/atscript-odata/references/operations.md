@@ -116,6 +116,8 @@ export class OrderSetController extends OrderSetBase {
 }
 ```
 
+A bound operation from an action of your own: `runOperation({ rows })` with `@DbActionRows()` / `@DbActionRow()`, `{ ids }` with `@DbActionIDs()` / `@DbActionID()`, all answer the rows summary. Several rows from an action on one row are refused before the call (`500`): take `@DbActionRows()`.
+
 Override typing: `override op_X(...args: Parameters<OrderSetBase["op_X"]>) { return super.op_X(...args); }`.
 
 ## Recipe: another label, an own availability rule
