@@ -394,6 +394,63 @@ describe("createODataSource over a generated module", () => {
     expect(onDrift.mock.calls[0]![1]).toMatch(/entity set\(s\) gone: Customers/);
   });
 
+  it.each([
+    ["its type is still there", (xml: string) => xml],
+    [
+      "its type is gone too",
+      (xml: string) => xml.replace(/<EntityType Name="Product">[\s\S]*?<\/EntityType>/, ""),
+    ],
+    [
+      "another set of its type is new",
+      (xml: string) =>
+        xml.replace("<EntitySet ", '<EntitySet Name="Goods" EntityType="ZSRV.Product"/>$&'),
+    ],
+  ])("keeps the class of an entity set gone live as compiled: %s", async (_name, change) => {
+    const app = `${PRODUCTS_APP}
+@meta.label 'Our product'
+annotate Product {
+    @meta.label 'Its number'
+    ProductId
+}
+
+export annotate Product as ProductForm {
+    @meta.label 'In the form'
+    ProductId
+}
+
+@db.view.for Product
+export interface ProductRow extends Product {}
+`;
+    const project = await compileProject(PRODUCTS, app);
+    expect(project.diagnostics).toEqual([]);
+    const { Product } = project.types;
+    const { ProductForm, ProductRow } = project.app;
+    const kept = { Product: Product!, ProductForm: ProductForm!, ProductRow: ProductRow! };
+    const before = serialized(kept);
+    const live = change(PRODUCTS.replace(/<EntitySet Name="ProductSet"[^>]*\/>/, ""));
+    const connection = await createODataSource({
+      baseUrl: ROOT,
+      fetch: routedFetch({ "/svc/$metadata": live }).fetch,
+      model: project.model,
+      types: project.types,
+      copies: [ProductForm!],
+      onDrift: vi.fn(),
+    }).connect();
+    connection.rebase!(ProductRow!);
+
+    expect(serialized(kept)).toEqual(before);
+    expect(meta(Product!, "db.table")).toBe("ProductSet");
+    // What lives is told apart from it, and refers to it no longer.
+    expect(Object.values(connection.types)).not.toContain(Product);
+    expect(meta(prop(project.types.Order!, "ProductId"), "ui.valueHelp")).toBeUndefined();
+    expect(connection.drift).toMatchObject({
+      entitySets: { removed: ["ProductSet"] },
+      properties: { added: [], removed: [] },
+      changed: [],
+      dropped: ["Order.ProductId (ui.valueHelp)"],
+    });
+  });
+
   it("lists an entity set of the plugin's `entitySets` gone live, and connects without it", async () => {
     const live = XML.replace(/<EntitySet Name="Customers"[\s\S]*?<\/EntitySet>/, "");
     for (const entitySets of [["Orders", "Customers"], ["Customers"]]) {

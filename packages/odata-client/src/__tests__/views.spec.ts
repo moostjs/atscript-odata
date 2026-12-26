@@ -907,6 +907,51 @@ describe("a view over a live service", () => {
     expect(propsOf(CoffeeRow).get("name")).toBe(propsOf(Coffee).get("name"));
   });
 
+  it.each(["before", "after"])(
+    "answers 404 when the service dropped its entity set, as the type's own client: asked %s connect()",
+    async (when) => {
+      const saved = await generateService(XML, "roastery");
+      const Coffee = saved.types.Coffee as Node;
+      const CoffeeRow = viewOf(Coffee, "CoffeeRow");
+      const live = XML.replace(/<EntitySet Name="Coffees"[\s\S]*?<\/EntitySet>/, "")
+        .replaceAll(/<NavigationPropertyBinding [^>]*Target="Coffees"\/>/g, "")
+        .replaceAll(/<Annotations Target="[^"]*\/Coffees"[\s\S]*?<\/Annotations>/g, "");
+      expect(live).not.toContain('Name="Coffees"');
+      const asked: string[] = [];
+      const odata = createODataClientFactory({
+        services: [
+          {
+            baseUrl: ROOT,
+            fetch: async (url: string) => {
+              asked.push(url);
+              return text(live, "application/xml");
+            },
+            model: saved.model,
+            types: saved.types,
+          },
+        ],
+      });
+      if (when === "after") await odata.connect();
+      odata.computeHost(CoffeeRow as never, async () => {});
+      for (const type of [Coffee, CoffeeRow]) {
+        const client = odata.client(type) as ODataClient;
+        for (const call of [
+          () => client.query(),
+          () => client.meta(),
+          () => client.insert({ ID: 1 } as never),
+        ]) {
+          expect(await rejection(call)).toMatchObject({
+            status: 404,
+            body: { code: "NOT_FOUND" },
+          });
+        }
+      }
+      expect(odata.urlOf(Coffee)).toBe("/odata/roastery/Coffees");
+      // Only the documents were read.
+      expect(asked.every((url) => url.includes("$metadata"))).toBe(true);
+    },
+  );
+
   it("makes a copy of the view it served follow the live entity set too, its own label kept", async () => {
     const generated = await generateService(XML, "roastery", "EN");
     const Coffee = generated.types.Coffee as Node;

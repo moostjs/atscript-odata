@@ -9,6 +9,7 @@ import { buildTypes, type BuiltTypes } from "../emit/build-types";
 import { planService } from "../emit/plan";
 import type { ServicePlan } from "../emit/types";
 import { selectionIn } from "../operations/select";
+import { goneTables } from "./drift";
 import {
   copyEntries,
   overlayEntries,
@@ -107,8 +108,12 @@ export function rebuild(model: ServiceModel, generated: GeneratedModule): Rebuil
     }
   }
   const livePlan = planService(model, selectionIn(model, build));
-  const types = buildTypes(livePlan, { into: module });
-  const live = new Set(Object.keys(types));
+  const gone = goneTables(savedPlan, livePlan);
+  // A table the live service no longer has keeps its class as compiled. Its entity type may still
+  // be there, without a set: what lives and refers to that gets a declaration of its own.
+  const into = Object.fromEntries(Object.entries(module).filter(([name]) => !gone.has(name)));
+  const types = buildTypes(livePlan, { into });
+  const live = new Set(Object.keys(types).filter((name) => !gone.has(name)));
   const known = new Set(names);
   const keep = (value: unknown) =>
     referencesIn(value).every((type) => !known.has(type.id ?? "") || live.has(type.id!));
@@ -116,16 +121,9 @@ export function rebuild(model: ServiceModel, generated: GeneratedModule): Rebuil
   for (const [declaration, found] of entries) {
     if (live.has(declaration))
       dropped.push(...replayOverlay(declaration, types[declaration]!, found, keep));
-    else
-      dropped.push({
-        path: declaration,
-        keys: found.flatMap((entry) => entry.annotations.map((a) => a.key)),
-      });
   }
   for (const { copy, of, entries: own } of copied) {
-    const copyName = copy.id ?? of;
-    if (live.has(of)) dropped.push(...realias(copyName, copy, types[of]!, own, keep));
-    else dropped.push({ path: copyName, keys: ["(copy of a declaration gone live)"] });
+    if (live.has(of)) dropped.push(...realias(copy.id ?? of, copy, types[of]!, own, keep));
   }
   invalidateCompiledValidators();
   return {

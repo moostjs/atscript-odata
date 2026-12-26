@@ -86,6 +86,16 @@ function entitySetOf(iface: PlanInterface): string | undefined {
   return key === undefined ? arg.value : `${key}/${arg.value}`;
 }
 
+/**
+ * The declarations of `saved` that are the table of an entity set `live` does not have, by name.
+ * Their entity types may be there still, without that set.
+ */
+export function goneTables(saved: ServicePlan, live: ServicePlan): ReadonlySet<string> {
+  const sets = new Set(live.interfaces.map(entitySetOf));
+  const gone = saved.interfaces.filter((iface) => !sets.has(entitySetOf(iface)));
+  return new Set(gone.filter((iface) => entitySetOf(iface) !== undefined).map(({ name }) => name));
+}
+
 function typeText(type: PlanType): string {
   switch (type.kind) {
     case "primitive":
@@ -183,10 +193,12 @@ export function driftOf(
     const lost = [...writesOf(saved.model, set)].filter((write) => !now.has(write));
     if (lost.length > 0) drift.writes.push(`${set}: ${lost.join(", ")}`);
   }
-  // Operation types change with their operation: the operation verdicts judge those.
+  // Operation types change with their operation: the operation verdicts judge those. The table of a
+  // set that is gone stays as saved.
+  const gone = goneTables(saved.plan, live.plan);
   const liveInterfaces = new Map(live.plan.interfaces.map((iface) => [iface.name, iface]));
   for (const iface of saved.plan.interfaces) {
-    if (iface.source.kind === "operation") continue;
+    if (iface.source.kind === "operation" || gone.has(iface.name)) continue;
     const other = liveInterfaces.get(iface.name);
     if (!other) continue;
     const props = new Map(other.props.map((prop) => [prop.name, prop]));

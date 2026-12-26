@@ -430,6 +430,14 @@ interface Registered {
   copies: Set<TAtscriptAnnotatedType>;
 }
 
+/** Whether the models of a live service were generated with an entity set. */
+function isSaved(entry: Registered, entitySet: string, valueHelpService?: string): boolean {
+  const saved = entry.source?.model;
+  const model =
+    valueHelpService === undefined ? saved : saved?.valueHelpServices?.[valueHelpService]?.model;
+  return model !== undefined && Object.hasOwn(model.entitySets, entitySet);
+}
+
 function isFixed(
   registration: ClientServiceRegistration,
 ): registration is FixedServiceRegistration {
@@ -677,7 +685,10 @@ export function createODataClientFactory(options: ODataClientFactoryOptions): OD
         `${label}: the type is of service "${String(service)}", which this factory does not register (registered: ${[...registered.keys()].map((name) => `"${name}"`).join(", ")})`,
       );
     }
-    const url = urlOfSet(entry, entitySet, valueHelpService);
+    // The type of a set the live service dropped keeps its URL: its client answers 404.
+    const url = isSaved(entry, entitySet, valueHelpService)
+      ? urlFor(entry.name, entitySet, valueHelpService)
+      : urlOfSet(entry, entitySet, valueHelpService);
     if (url === undefined) {
       const where =
         valueHelpService === undefined ? "" : ` (value-help service "${valueHelpService}")`;

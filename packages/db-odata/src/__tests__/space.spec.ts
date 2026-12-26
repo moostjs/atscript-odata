@@ -219,37 +219,44 @@ describe("a live space", () => {
     });
   });
 
-  it("keeps the table of an entity set gone live, refuses its calls, and warns once naming it", async () => {
-    const { model, types } = saved();
-    const live = XML.replace(/<EntitySet Name="CustomerSet"[^>]*\/>/, "");
-    expect(live).not.toBe(XML);
-    const net = scriptedFetch(GATEWAY, xml(live));
-    const warn = vi.fn();
-    const space = createODataSpace({
-      baseUrl: GATEWAY,
-      fetch: net.fetch,
-      model,
-      types,
-      logger: { warn, error: vi.fn(), info: vi.fn(), log: vi.fn(), debug: vi.fn() } as never,
-    });
-    const customers = space.getTable(types.Customer as never);
-    await space.connect();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toMatch(/entity set\(s\) gone: CustomerSet/);
+  it.each(["before", "after"])(
+    "keeps the table of an entity set gone live, refuses its calls, and warns once naming it: got %s connect()",
+    async (got) => {
+      const { model, types } = saved();
+      const live = XML.replace(/<EntitySet Name="CustomerSet"[^>]*\/>/, "");
+      expect(live).not.toBe(XML);
+      const net = scriptedFetch(GATEWAY, xml(live));
+      const warn = vi.fn();
+      const space = createODataSpace({
+        baseUrl: GATEWAY,
+        fetch: net.fetch,
+        model,
+        types,
+        logger: { warn, error: vi.fn(), info: vi.fn(), log: vi.fn(), debug: vi.fn() } as never,
+      });
+      // Controllers bound by type get their tables after `connect()`, at `app.init()`.
+      const early = got === "before" ? space.getTable(types.Customer as never) : undefined;
+      await space.connect();
+      const customers = early ?? space.getTable(types.Customer as never);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toMatch(/entity set\(s\) gone: CustomerSet/);
 
-    const adapter = customers.getAdapter() as unknown as { gone: boolean };
-    expect(adapter.gone).toBe(true);
-    // Its fields are described as saved, so the controller can be created.
-    expect(customers.fieldDescriptors.length).toBeGreaterThan(0);
-    const error = await rejection(() => customers.findMany({ filter: {}, controls: {} } as never));
-    // A fault of the server's build (moost-db 500); moost-odata's bases answer 404 first.
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(DbError);
-    expect((error as Error).message).toBe(
-      'The OData service no longer has the entity set "CustomerSet"',
-    );
-    expect(net.calls).toHaveLength(1);
-  });
+      const adapter = customers.getAdapter() as unknown as { gone: boolean };
+      expect(adapter.gone).toBe(true);
+      // Its fields are described as saved, so the controller can be created.
+      expect(customers.fieldDescriptors.length).toBeGreaterThan(0);
+      const error = await rejection(() =>
+        customers.findMany({ filter: {}, controls: {} } as never),
+      );
+      // A fault of the server's build (moost-db 500); moost-odata's bases answer 404 first.
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(DbError);
+      expect((error as Error).message).toBe(
+        'The OData service no longer has the entity set "CustomerSet"',
+      );
+      expect(net.calls).toHaveLength(1);
+    },
+  );
 
   it("takes search: false: a v4 set the metadata does not declare searchable has no search", async () => {
     const root = "https://services.example.com/V4/Northwind.svc";
