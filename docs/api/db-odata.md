@@ -44,7 +44,7 @@ The `DbSpace` [`createODataSpace`](#createodataspace) returns: `space.getTable(T
 - **`service`** throws `Error` until the space is connected.
 - **`source`** is the live source of the space, for its `name`, `model` and `language`.
 - **`refusalOf(handle)`** is the verdict of an operation of the build the live service no longer fits: `gone` (it no longer has it) or `incompatible` (the build's calls no longer fit it), with the reason; `undefined` when it fits. A live space computes the verdicts once, on `connect()`, when the live `$metadata` differs from the saved one, and lists them in the drift report ([`operationVerdicts`](./odata#operationverdicts)). The OData bases of `@atscript/moost-odata` refuse such an operation `404` or `500`.
-- **`callOperation(input)`** calls an operation by its handle of `ops` ([`runOperation`](./odata#runoperation)) with the space's credentials, session and language. The handle types the call ([`ODataTypedRunInput`](./odata#odataruninput)). Failures are mapped as [`ODataAdapter.callOperation`](#odataadapter) maps them. An operation the live service no longer fits is refused: `OPERATION_GONE` (`400`) or a plain `Error`. Throws `Error` before the space is connected.
+- **`callOperation(input)`** calls an operation by its handle of `ops` ([`runOperation`](./odata#runoperation)) with the space's credentials, session and language. The handle types the call ([`ODataTypedRunInput`](./odata#odataruninput)). Failures are mapped as [`ODataAdapter.callOperation`](#odataadapter) maps them. An operation the live service no longer fits is refused: `OPERATION_GONE` (`400`) or a plain `Error`. Throws `Error` before the space is connected. `rows` of a set with an owner ([`@db.table.ownedBy`](/guide/own-rules#row-owner)) are refused with `OWNER_MISSING`, by name too: the space does not know whose they are. Call it through the adapter of [`ofAll()`](/guide/scripts-and-jobs#row-owner).
 - **`callOperationByName(input)`** calls one that only the live service has, by name and untyped; a bound one names its set in `entitySet`.
 
 ### `ODataAdapter`
@@ -90,23 +90,26 @@ What goes wrong on a row:
 
 A refused `changeSet` run throws its one `DbError`, a message that names a row at that row (`[1]`). The controller bases of `@atscript/moost-odata` answer the first two cases as `409` `VERSION_MISMATCH` and `404`. In code of your own, read the row and throw moost-db's `versionMismatchError(row.__etag)`, or `notFoundError()` when it is gone.
 
+**On a table with an owner** ([`@db.table.ownedBy`](/guide/own-rules#row-owner)) the adapter of the table, and of `of(owner)`, tells `entitySet`, `allowedWrites`, `gone` and `refusalOf`. `service`, `options` and the two calls of an operation throw `OWNER_MISSING`, because they reach the rows of every owner: take the adapter of `ofAll()`.
+
 `service` may be a function that answers the engine once it is known: a live space connects after its tables are created. `service`, `gone` and `entitySet` throw `Error` before then. On a set the live service no longer has (`gone`), every call throws a plain `Error` before any request (the server's build no longer fits the service: Moost DB answers `500`); the controller bases of `@atscript/moost-odata` answer such a table `404` first. `allowedWrites` are the live service's. Every failure of the service is a `DbError` ([`toDbError`](#todberror)); an error your `init` throws passes unchanged.
 
 What it declares to the table layer, and so what `/meta` and the table layer's own checks follow:
 
-| Capability                                    | Answer                                                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `supportsNestedObjects()`                     | `true`: complex types are nested objects, paths arrive as `Address.City`                          |
-| `supportsNativeForeignKeys()`                 | `true`: referential integrity is the service's business                                           |
-| `supportsNativeViews()`                       | `false`: a managed view reads through its entry table, a projection view only (see below)         |
-| `supportsWithInRead()`                        | `true`: the relations of `$with` ride the read as `$expand`                                       |
-| `supportsRelationFilters(mode)`               | `read`: a filter by a related row of a to-one navigation (`$some` / `$none`), OData v4; see below |
-| `sharesStoreWith(other)`                      | only a table of the same service                                                                  |
-| `canFilterField`, `canSortField`, `filterOps` | from the service model; a key or foreign key always takes `$eq` and `$in`                         |
-| `isSearchable()`, `getSearchIndexes()`        | the entity set's free-text search, as one index named [`ODATA_SEARCH_INDEX`](#odata-search-index) |
-| `aggregateFns()`                              | the functions of the set's `$apply`; none on OData v2                                             |
-| `nativeDefaultFns()`                          | `store`: values the service fills in (`@db.default.store`)                                        |
-| `supportsVersionTokens()`                     | `true`: the ETag is the version token (`@db.column.version.token`)                                |
+| Capability                                    | Answer                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supportsNestedObjects()`                     | `true`: complex types are nested objects, paths arrive as `Address.City`                                                                    |
+| `comparesTextExactly`                         | `false`: `$metadata` does not say how a service compares texts, so a text that names the owner of a row needs `@db.column.collate 'binary'` |
+| `supportsNativeForeignKeys()`                 | `true`: referential integrity is the service's business                                                                                     |
+| `supportsNativeViews()`                       | `false`: a managed view reads through its entry table, a projection view only (see below)                                                   |
+| `supportsWithInRead()`                        | `true`: the relations of `$with` ride the read as `$expand`                                                                                 |
+| `supportsRelationFilters(mode)`               | `read`: a filter by a related row of a to-one navigation (`$some` / `$none`), OData v4; see below                                           |
+| `sharesStoreWith(other)`                      | only a table of the same service                                                                                                            |
+| `canFilterField`, `canSortField`, `filterOps` | from the service model; a key or foreign key always takes `$eq` and `$in`                                                                   |
+| `isSearchable()`, `getSearchIndexes()`        | the entity set's free-text search, as one index named [`ODATA_SEARCH_INDEX`](#odata-search-index)                                           |
+| `aggregateFns()`                              | the functions of the set's `$apply`; none on OData v2                                                                                       |
+| `nativeDefaultFns()`                          | `store`: values the service fills in (`@db.default.store`)                                                                                  |
+| `supportsVersionTokens()`                     | `true`: the ETag is the version token (`@db.column.version.token`)                                                                          |
 
 | Method                                              | OData                                                                                              |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |

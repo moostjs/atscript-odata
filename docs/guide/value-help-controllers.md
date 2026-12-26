@@ -68,6 +68,7 @@ You never write these URLs: `/meta` carries them to Atscript UI, the application
 
 - **The service sees the technical user.** Every read is made with the space's `init`, never as the end user. A view the service restricts per user answers what the technical user may read.
 - **Your guards are the only check per user**: the guards and hooks of `base`, and the application's global interceptors. An application with neither opens these routes to anyone who reaches the server, with every row and field the technical user may read in each served set.
+- **A set whose rows belong to an owner** ([`@db.table.ownedBy`](./own-rules#row-owner)) is served when `base` has a `rowOwner()`; without one the app does not start.
 - **Aooth**: a global `arbacAuthorizeInterceptor` checks the resource and the action. The resource is the base's `@ArbacResource`, else the generated class name, which can repeat across services: set it on the base. ARBAC row and field scopes do not apply, as for every controller that extends the OData bases; rules per set go into the base's hooks (`transformFilter`, reading `this.boundType`).
 
 ## Declare one by hand {#declaring-one-by-hand}

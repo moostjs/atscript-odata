@@ -2,19 +2,26 @@
 
 ## Unreleased
 
-A filter on a to-one relation holds whatever the service does with it: if your server limits the rows of `$with`, read the security section first.
+A Moost server can keep each request to the rows of one owner: name the field that says whose a row is, and write no hook for it. And a filter on a to-one relation holds whatever the service does with it: if your server limits the rows of `$with`, read the security section first.
 
 ### Security
 
 - Both hosts: a filter on a to-one relation in `$with` was sent inside `$expand`, and a service that ignores it there answered with a related row that the filter excludes. The OData standard does not say what `$filter` means in the expansion of a single row. **What was exposed:** a row of another organization, for example the customer of an order, although the relation was limited. The rows themselves were always filtered. **Who was affected:** a Moost server that limits the rows of `$with`, as `scopeRelations` of our guide [Your Own Rules](https://odata.atscript.dev/guide/own-rules#your-own-base-class) does, over an OData v4 service that ignores such a filter. SAP CAP applies it; for others, SAP Gateway and RAP included, we do not know. In the browser client the same filter could show a related row that does not match. **Not affected:** relations to many, OData v2 (such a `$with` was refused) and a server without a filter on `$with`. **Affected versions:** up to 0.0.32. **What to do:** upgrade; your code stays as it is. The related entity set is now asked which of the related rows match, and the others are `null`. **What it costs:** one more round trip for a read with such a filter, and none when no row has a related one. **What can fail now:** the read, when the caller may not read that entity set itself or it cannot be filtered by its key.
 
-### Changed
+### Breaking (preview)
 
-- `@atscript/odata`: `planRead` lists the filters on to-one expansions in `related`, and its request holds them no longer. `buildReadRequest` refuses such a read (`UNSUPPORTED_EXPAND`). **What to do:** if you send planned requests yourself, ask the entity set of `related` too, or read through `createODataService`.
+- Peer dependencies: Atscript 0.2.63 (`@atscript/core`, `@atscript/typescript`, and `unplugin-atscript` in the build), Atscript DB 0.1.259 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), uniqu 0.6.2, and on a Moost server Moost 0.7.38 (`moost`, `@moostjs/event-http`) and Wooks 0.8.30. Atscript UI 0.1.218 stays. **What to do:** upgrade them in one step.
 
 ### Added
 
+- Moost server: the owner of a row, `@db.table.ownedBy` of Atscript DB, works over OData v4 and v2. Put it on a generated type in an `annotate` block, and let `rowOwner()` of the controller say whose rows a request is for: reads, related rows, writes, foreign keys and the generated operations on rows stay with that owner. Before, every request to such a table was a `500`. A text that names the owner needs `@db.column.collate 'binary'`, your word that the service compares it exactly; without it the app does not start. How to check your service, and what the annotation cannot see: [Rows that belong to an owner](https://odata.atscript.dev/guide/own-rules#row-owner). In the browser client it protects nothing.
+- `@atscript/db-odata`: `deleteMany` takes conditions beside its list of keys (`{ $or: [key, key], SalesOrg: "1000" }`) and checks them for each row. It was refused with `NOT_SUPPORTED`.
 - OData v2: a filter on a to-one relation in `$with` works, on both hosts. It was refused with `400` `NOT_SUPPORTED`. One on a to-many relation still is, and the message names the way out.
+
+### Changed
+
+- `@atscript/odata`: `planRead` lists the filters on to-one expansions in `related`, and its request holds them no longer. `buildReadRequest` refuses such a read (`UNSUPPORTED_EXPAND`). **What to do:** if you send planned requests yourself, ask the entity set of `related` too, or read through `createODataService`.
+- `space.callOperation` and `callOperationByName` refuse `rows` of a set with `@db.table.ownedBy` (`OWNER_MISSING`), as the space does not know whose they are. The message shows the call that runs on the rows of any owner.
 
 ## 0.0.32 (2026-12-26)
 

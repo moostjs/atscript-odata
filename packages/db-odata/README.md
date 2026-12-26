@@ -30,8 +30,8 @@
 pnpm add @atscript/db-odata @atscript/odata @atscript/db @atscript/core @atscript/typescript @uniqu/core
 ```
 
-Needs `@atscript/db` 0.1.255 or newer, `@atscript/typescript` 0.2.61 or newer and `@uniqu/core`
-0.6.1 or newer.
+Needs `@atscript/db` 0.1.259 or newer, `@atscript/typescript` 0.2.63 or newer and `@uniqu/core`
+0.6.2 or newer.
 
 The models come from the generator of `@atscript/odata`: see the
 [installation guide](https://odata.atscript.dev/guide/installation). Every export is documented in the
@@ -309,7 +309,10 @@ Every write addresses one entity by its key, as OData writes it:
   controller's `transformFilter`; the foreign key of a child in a nested write) have to hold for the
   row. It is read by the whole filter first: not there, nothing is written; there, it is written with
   the ETag of that read as `If-Match` (or with the caller's `$cas` token), so it cannot stop
-  meeting them in between. Without an ETag that moment stays open.
+  meeting them in between. Without an ETag that moment stays open. The owner of a row
+  (`@db.table.ownedBy`) is such a condition, on every write; a text owner needs
+  `@db.column.collate 'binary'`, your word that the service compares it exactly
+  ([Rows that belong to an owner](https://odata.atscript.dev/guide/own-rules#row-owner)).
 - **The inserted key** is the one the service reports (from the returned entity, else from the
   `Location` / `OData-EntityId` header), else the one the row carried. A key the service computes
   (`Core.Computed`, v2 `StoreGeneratedPattern="Identity"`, `sap:creatable="false"` with

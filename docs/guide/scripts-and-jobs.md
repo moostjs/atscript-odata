@@ -49,4 +49,32 @@ const answer = await space.callOperation({
 
 One only the live service has goes by its name, untyped, with `space.callOperationByName()`.
 
+An operation on rows takes them in `rows`. On a set with an owner, see below.
+
 What the compiler checks in these calls, and what it does not: [Type Safety](./type-safety). All methods: [`ODataSpace`](/api/db-odata#odataspace).
+
+## Rows that belong to an owner {#row-owner}
+
+On a set with [`@db.table.ownedBy`](./own-rules#row-owner), a script says whose rows it means. Without that, every read and write throws `OWNER_MISSING`, before any request:
+
+```ts
+import "./odata/sales-rules.as"; // before connect()
+
+const mine = space.getTable(sales.Order).of("1000"); // the orders of organization 1000
+await mine.findMany({ filter: { Status: "O" }, controls: {} });
+
+const org = space.of({ SalesOrg: "1000" }); // the whole space for one owner
+await org.getTable(sales.Order).updateOne({ OrderId: "4500000001", Status: "R" });
+
+const every = space.getTable(sales.Order).ofAll(); // the orders of all, on purpose
+```
+
+`space.callOperation()` does not know whose rows it is given, so it refuses `rows` of such a set with `OWNER_MISSING`. Read the rows of the owner, then call the operation through the adapter of `ofAll()`, which runs on every row you hand it:
+
+```ts
+import type { ODataAdapter } from "@atscript/db-odata";
+
+const rows = await mine.findMany({ filter: { Status: "O" }, controls: {} });
+const adapter = space.getTable(sales.Order).ofAll().dbAdapter as ODataAdapter;
+await adapter.callOperation({ operation: ops.OrderSet.ReleaseOrder, rows });
+```

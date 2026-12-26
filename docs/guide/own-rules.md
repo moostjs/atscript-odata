@@ -8,6 +8,10 @@ On a Moost server you decide which rows and fields a user gets. The rules go int
 
 ## Limit the rows {#your-own-base-class}
 
+::: tip One field says whose a row is?
+Then an annotation does it, without hooks: [Rows that belong to an owner](#row-owner).
+:::
+
 This base class keeps every controller that extends it to the caller's sales organization:
 
 ```ts
@@ -118,6 +122,72 @@ A scope through a to-many relation, and any on OData v2, is refused with `400` `
 ::: tip See it live
 The [Moost server app](https://moost.demo.odata.atscript.dev/orders) has two sample users: switch to Lena, sales Germany, in the header, and Orders and Cafés keep to her country. Code: [`src/server/rules.ts`](https://github.com/moostjs/atscript-odata-demo-moost/blob/main/src/server/rules.ts). More in [Two sample users](/demo/moost#sample-users).
 :::
+
+## Rows that belong to an owner {#row-owner}
+
+In many services one field of every row says whose it is: the sales organization, the company code, the customer. Name that field with [`@db.table.ownedBy`](./annotations#db-table-owned-by), and Moost DB keeps each request to the rows of one owner. You write no hook for it. The annotation goes into an [`annotate` block](./atscript-primer#how-atscript-odata-uses-it), one for each set that has the field:
+
+```atscript
+// src/odata/sales-rules.as
+import { Order } from './sales'   // the generated file
+
+@db.table.ownedBy 'SalesOrg'      // the field that says whose a row is
+annotate Order {
+    @db.column.collate 'binary'   // your word: the service compares it exactly
+    SalesOrg
+}
+```
+
+The controller says whose rows a request is for:
+
+```ts
+import "./odata/sales-rules.as"; // before the controllers and space.connect()
+
+@TableController(sales.Order, "api/sales/OrderSet")
+export class OrderSetController extends OrderSetBase {
+  protected override rowOwner() {
+    return currentSalesOrg();
+  }
+}
+```
+
+`currentSalesOrg()` is yours. What a caller of organization 1000 gets:
+
+| Request                                   | Answer                                                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| any read, count or search                 | the rows of 1000 only, whatever the filter says                                                                                                       |
+| `$with`, a filter by a related row        | related rows of 1000 only, from every set that has the annotation; a to-one relation to another owner's row is `null`                                 |
+| a create                                  | `SalesOrg` is filled in, also in the related rows of a nested write; another value is `400` `OWNER_MISMATCH`                                          |
+| an update, a replace                      | another owner's row stays as it is: `matchedCount: 0`, or `404` when the request carries the row's version token                                      |
+| `DELETE`                                  | `404` for another owner's row                                                                                                                         |
+| a foreign key to another owner's row      | `400` `FK_VIOLATION`, as for a key that names no row                                                                                                  |
+| an [operation on rows](./operations-rows) | Moost DB's answer to an id of no row: `409`, or the row is skipped. An override that hands on a row that was not asked for gets `404` before the call |
+
+- **The app does not start** when a controller of such a set has no `rowOwner()`, or when the field is a text without `@db.column.collate 'binary'`. The field must be required: `Nullable="false"` in `$metadata`.
+- **All rows, on purpose:** return `ALL_OWNERS` of `@atscript/moost-db`, for a page of the people who run the app.
+- **A set without the field** gives all its rows, and [your own base class](#your-own-base-class) limits it. Its controller still needs a `rowOwner()` when `$with` reaches sets that have an owner. It returns an object then: `{ SalesOrg: currentSalesOrg() }`.
+- **[Value-help controllers](./value-help-controllers)** of such a set need a `base` with a `rowOwner()`.
+- **A [view](./computed-columns)** has the owner of the set it reads, when it shows the field.
+
+### Does your service compare exactly? {#exact-owner}
+
+`$metadata` does not say how a service compares texts. One that ignores case takes `ACME` for `acme`, and one owner would read and change the rows of the other. So Atscript OData asks for your word, `@db.column.collate 'binary'`. Check it first, with an owner that exists. Ask for it in the other case, then without its leading zeros:
+
+```
+…/OrderSet?$filter=SalesOrg eq 'acme'&$top=1     (the owner is ACME)
+…/OrderSet?$filter=SalesOrg eq '42'&$top=1       (the owner is 0042)
+```
+
+Both must answer no row. If one does answer a row, use the annotation only when no two of your owners are the same for the service.
+
+### What it costs, and what it cannot see {#row-owner-limits}
+
+- **A write reads the row first**, by its key and its owner: one more request on a set without ETags. When the row gets another owner between the two, a set with ETags does not write it. A set without them does not notice.
+- **A to-one `$with`** asks the related set in one more request (see [Relations](./relations)). On OData v2, `$with` of a to-many relation is refused with `400` `NOT_SUPPORTED`, never answered with the rows of others.
+- **An operation without rows**, unbound or on the whole set, names no row to check: the service alone decides what it touches. Guard such an action, or leave it out.
+- **In the browser client the annotation protects nothing**: the user talks to the service, and only the service can limit the rows.
+
+An owner of several fields, and the rest about owners: [The owner of a row](https://db.atscript.dev/api/row-owner) in Atscript DB's docs. A script says whose rows it means with `of()`: [Scripts and Jobs](./scripts-and-jobs#row-owner).
 
 ## Hide a field from some users {#hide-fields}
 

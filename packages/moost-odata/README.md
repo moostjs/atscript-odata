@@ -49,8 +49,8 @@ pnpm add @atscript/moost-odata @atscript/db-odata @atscript/odata \
   moost @moostjs/event-http @wooksjs/event-core @wooksjs/event-http @wooksjs/http-body
 ```
 
-Needs `@atscript/db` and `@atscript/moost-db` 0.1.255 or newer, `@atscript/typescript` 0.2.61 or
-newer, `@uniqu/core` 0.6.1 or newer, Moost 0.7.37 or newer and Wooks 0.8.29 or newer.
+Needs `@atscript/db` and `@atscript/moost-db` 0.1.259 or newer, `@atscript/typescript` 0.2.63 or
+newer, `@uniqu/core` 0.6.2 or newer, Moost 0.7.38 or newer and Wooks 0.8.30 or newer.
 
 The models come from the generator of `@atscript/odata`: see the
 [installation guide](https://odata.atscript.dev/guide/installation). Every export is documented in the
@@ -187,6 +187,33 @@ export class SalesArbacTable<T extends TAtscriptAnnotatedType> extends AsArbacDb
   refused writes from `crud`, and a refused write answers `400` `NOT_SUPPORTED`. The start warning
   names it.
 
+### Rows that belong to an owner
+
+When one field of every row says whose it is, name it with `@db.table.ownedBy` in an `annotate`
+block, and say in the controller whose rows a request is for:
+
+```atscript
+@db.table.ownedBy 'SalesOrg'
+annotate Order {
+    @db.column.collate 'binary'   // your word: the service compares it exactly
+    SalesOrg
+}
+```
+
+```ts
+@TableController(sales.Order, "api/sales/OrderSet")
+export class OrderSetController extends ODataTableController<typeof sales.Order> {
+  protected override rowOwner() {
+    return currentSalesOrg();
+  }
+}
+```
+
+Reads, writes, related rows and operations on rows then stay with that owner. Before you use it,
+see [how to check your service](https://odata.atscript.dev/guide/own-rules#exact-owner) and
+[what it cannot see](https://odata.atscript.dev/guide/own-rules#row-owner-limits). For any other
+rule, write a base class:
+
 ### Your own base class
 
 Hooks shared by the entity sets of a service go into a class of your own between yours and ours.
@@ -231,10 +258,11 @@ anything is sent (`onWrite` alone would stamp the row into the caller's scope).
 
 `transformFilter` does not reach the related rows `$with` reads either. Scope a
 relation in `validateControls`, as moost-db documents it, by conjoining the scope into the
-`$with` entry. The adapter reads relations inside the request (`$expand`), so the scope goes to
-the service with the expansion (`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no
-filter in an expansion, such a request is refused with `400` `NOT_SUPPORTED`, never answered
-unscoped.
+`$with` entry. For a to-many relation the scope goes to the service with the expansion
+(`Items($filter=SalesOrg eq '1000')`); on OData v2, which has no filter in an expansion, such a
+request is refused with `400` `NOT_SUPPORTED`, never answered unscoped. For a to-one relation the
+related entity set is asked, after the read, which of the related rows are in the scope; the
+others are `null`.
 
 ```ts
 protected override validateControls(controls: Record<string, unknown>, type: TDbControlsType) {
