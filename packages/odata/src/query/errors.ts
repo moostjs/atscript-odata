@@ -47,13 +47,15 @@ export type ODataQueryErrorCode =
  * - `fieldList`: `countDistinct` of several fields (`AGG_FIELD_LIST_NOT_SUPPORTED`)
  * - `expression`: arithmetic in the `$select` (`AGG_EXPR_NOT_SUPPORTED`)
  * - `twoLevels`: a `$from` (`AGG_NESTED_NOT_SUPPORTED`)
+ * - `search`: a `$search` (`AGG_SEARCH_NOT_SUPPORTED`)
  */
 export type ODataAggregateReason =
   | "function"
   | "condition"
   | "fieldList"
   | "expression"
-  | "twoLevels";
+  | "twoLevels"
+  | "search";
 
 export class ODataQueryError extends Error {
   override readonly name = "ODataQueryError";

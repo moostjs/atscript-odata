@@ -24,7 +24,7 @@ import type {
 } from "../protocol";
 import { ODataQueryError, type ODataAggregateReason } from "./errors";
 import { evaluateFilter } from "./filter";
-import { gate, openSet, pageSize, rootFilter } from "./read";
+import { gate, openSet, pageSize, rootFilter, searchPhrase, searchTerm } from "./read";
 import { resolvePath, rootScope, type QueryEnv, type ResolvedPath, type Scope } from "./scope";
 import { orderByOf, wholeNumber } from "./uniquery";
 
@@ -113,6 +113,42 @@ function cannotAggregate(set: EntitySetModel, model: ServiceModel): string | und
 export function aggregateFunctions(set: EntitySetModel, model: ServiceModel): AggregateFunction[] {
   if (cannotAggregate(set, model) !== undefined || !set.capabilities.addressable) return [];
   return [...(model.vendor === "sap" ? SAP_FUNCTIONS : APPLY_FUNCTIONS)];
+}
+
+/**
+ * Whether a grouped read of the entity set may have a `$search`: `false` on a set that can search
+ * and can be aggregated, but not in one read, as its `ApplySupported` does not list `search`. By the
+ * standard a missing list means every transformation; SAP CAP takes `search()` then and leaves it
+ * out before a `groupby`, so only a list that names it counts.
+ */
+export function aggregatesSearch(set: EntitySetModel, model: ServiceModel): boolean {
+  const { searchable, applySearch } = set.capabilities;
+  return applySearch === true || !searchable || aggregateFunctions(set, model).length === 0;
+}
+
+/**
+ * The `search()` of a grouped read, its term as `$search` writes it ({@link searchTerm}).
+ * Parentheses are refused, and a raw term whose quotes do not close is sent as a phrase: the term
+ * must not reach the transformations after it, the filter of a scope among them.
+ */
+function searchStep(search: string, set: EntitySetModel, env: QueryEnv): string | undefined {
+  if (!aggregatesSearch(set, env.model)) {
+    throw unsupported(
+      "Totals of the rows found by a text search are not possible here; filter the rows instead",
+      "$search",
+      "search",
+    );
+  }
+  if (/[()]/.test(search)) {
+    throw new ODataQueryError(
+      "INVALID_VALUE",
+      "A text with parentheses cannot be searched for in a grouped read",
+      { path: "$search" },
+    );
+  }
+  const closed = /^(?:[^"\\]|"[^"\\]*")*$/.test(search);
+  const term = closed ? searchTerm(search, env) : searchPhrase(search);
+  return term === undefined ? undefined : `search(${term})`;
 }
 
 /** One computed column of a grouped read, as the request names it and as its rows carry it. */
@@ -414,11 +450,10 @@ export function planAggregate(
       { path: set.name },
     );
   }
-  if (spec.search !== undefined && spec.search !== "") {
-    throw unsupported(
-      "A free-text search cannot be combined with $apply; filter the rows instead",
-      "$search",
-    );
+  let search: string | undefined;
+  if (spec.search) {
+    gate(scope, "searchable");
+    search = searchStep(spec.search, set, env);
   }
 
   const grouped: Grouped[] = spec.groupBy.map((path) => {
@@ -478,6 +513,7 @@ export function planAggregate(
   if (having !== true) gate(scope, "filterable");
 
   const steps: string[] = [];
+  if (search !== undefined) steps.push(search);
   if (filter !== undefined) steps.push(`filter(${filter})`);
   const keys = grouped.map((group) => group.odata).join(",");
   const computed = columns.map((column) => column.text).join(",");

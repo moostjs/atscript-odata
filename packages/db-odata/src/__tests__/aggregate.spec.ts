@@ -39,6 +39,8 @@ describe("aggregate through the table layer", () => {
       "max",
     ]);
     expect(generic.table("Product").aggregateFns().size).toBe(0);
+    expect(generic.table("Sale").supportsAggregateSearch()).toBe(false);
+    expect(generic.table("Product").supportsAggregateSearch()).toBe(true);
   });
 
   it("sends the filter, the grouping and the sum as one $apply and answers the groups", async () => {

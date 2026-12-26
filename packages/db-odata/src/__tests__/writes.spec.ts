@@ -1053,6 +1053,25 @@ describe("deleting the entities a filter names", () => {
     ]);
   });
 
+  it("takes a list of keys, each once, a condition beside it for each", async () => {
+    const service = s([noContent(), noContent(), v2([]), v2([{ ShipperID: 2 }]), noContent()]);
+    const shippers = service.table("Shipper");
+    const $in = [1, 2, 1];
+    expect(await shippers.deleteMany({ ShipperID: { $in } } as never)).toEqual({ deletedCount: 2 });
+    const scoped = { ShipperID: { $in }, Phone: "1" };
+    expect(await shippers.deleteMany(scoped as never)).toEqual({ deletedCount: 1 });
+    expect(await shippers.deleteMany({ ShipperID: { $in: [] } } as never)).toEqual({
+      deletedCount: 0,
+    });
+    expect(sent(service).map(([method, url]) => `${method} ${url}`)).toEqual([
+      "DELETE Shippers(ShipperID=1)",
+      "DELETE Shippers(ShipperID=2)",
+      "GET Shippers?$top=1&$filter=(Phone eq '1' and ShipperID eq 1)",
+      "GET Shippers?$top=1&$filter=(Phone eq '1' and ShipperID eq 2)",
+      "DELETE Shippers(ShipperID=2)",
+    ]);
+  });
+
   it("takes a list beside the whole key as a condition on that entity", async () => {
     const service = s([v2([{ ShipperID: 1 }]), noContent()]);
     const filter = { $and: [{ ShipperID: 1 }, { $or: [{ Phone: "1" }, { Phone: "2" }] }] };
@@ -1073,7 +1092,10 @@ describe("deleting the entities a filter names", () => {
     ["one branch without the key", { $or: [{ ShipperID: 1 }, { Phone: "1" }] }],
     ["two lists of keys", { $and: [{ $or: [{ ShipperID: 1 }] }, { $or: [{ ShipperID: 1 }] }] }],
     ["a list that names no key", { $and: [{ Phone: "1" }, { $or: [{ Phone: "2" }] }] }],
-    ["a list of keys", { ShipperID: { $in: [1, 2] } }],
+    ["a list of values of another field", { Phone: { $in: ["1", "2"] } }],
+    ["a list of keys that are none", { ShipperID: { $in: [1, null] } }],
+    ["a list of keys with another operator", { ShipperID: { $in: [1, 2], $gt: 1 } }],
+    ["two lists, of keys and of filters", { ShipperID: { $in: [1] }, $or: [{ ShipperID: 1 }] }],
     ["no condition", {}],
   ])("refuses any other filter before the first request: %s", async (_case, filter) => {
     const service = s([]);

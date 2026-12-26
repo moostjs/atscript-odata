@@ -351,6 +351,31 @@ describe.each<Version>(["v4", "v2"])("a table with an owner on OData %s", (versi
     expect(answer.body).toMatchObject({ processed: 1 });
   });
 
+  it("takes the owner by the name of its field, from one base for sets with and without it", async () => {
+    // Orders and customers have an owner, items have none.
+    const sources = {
+      rules: rules()
+        .split(/(?=\n@db.table.ownedBy)/)
+        .filter((block) => !/annotate (Item|Slot) /.test(block))
+        .join(""),
+    };
+    const given = await world(version, { sources });
+    @Inherit()
+    class Base extends (ODataTableController as any) {
+      rowOwner() {
+        return { Tenant: "acme" };
+      }
+    }
+    @TableController(given.types.Order, "orders")
+    class Orders extends Base {}
+    @TableController(given.types.Item, "items")
+    class Items extends Base {}
+    const app = await start(given, [Orders, Items]);
+
+    expect((await app.get("/orders/query")).body.map((row: any) => row.Id)).toEqual(["1", "2"]);
+    expect((await app.get("/items/query")).body).toHaveLength(4);
+  });
+
   it("limits the related rows of a set without an owner, whose rowOwner() names the field", async () => {
     const [head, order] = rules().split(/(?=\n@db.table.ownedBy)/);
     const given = await world(version, { sources: { rules: head! + order! } });
@@ -373,7 +398,7 @@ describe.each<Version>(["v4", "v2"])("a table with an owner on OData %s", (versi
     ]);
     given.sent.length = 0;
     const refused = (await app.get("/unnamed/query?$with=Order")).body;
-    expect(refused).toMatchObject({ code: "OWNER_MISSING" });
+    expect(refused).toMatchObject({ statusCode: 500, code: "OWNER_MISSING" });
     expect(given.sent).toEqual([]);
   });
 

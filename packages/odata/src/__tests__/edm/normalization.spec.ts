@@ -556,3 +556,43 @@ describe("inline annotations", () => {
     });
   });
 });
+
+/** An `ApplySupported` on `target`, with its list of transformations when one is given. */
+const apply = (target: string, transformations?: string[], term = "ApplySupported") => `
+  <Annotations Target="${target}"><Annotation Term="Aggregation.${term}"><Record>${
+    transformations === undefined
+      ? ""
+      : `<PropertyValue Property="Transformations"><Collection>${transformations
+          .map((name) => `<String>${name}</String>`)
+          .join("")}</Collection></PropertyValue>`
+  }</Record></Annotation></Annotations>`;
+
+describe("the transformations of $apply", () => {
+  const capabilities = (...annotations: string[]) =>
+    parse(`
+      <EntityType Name="T"><Key><PropertyRef Name="Id"/></Key><Property Name="Id" Type="Edm.String" Nullable="false"/></EntityType>
+      <EntityContainer Name="C"><EntitySet Name="S" EntityType="n.T"/></EntityContainer>
+      ${annotations.join("")}`).entitySets.S!.capabilities;
+
+  it.each([
+    ["the set", apply("n.C/S", ["search", "groupby"])],
+    ["its type", apply("n.T", ["filter", "search"])],
+    ["the container", apply("n.C", ["search"])],
+    ["the container's defaults", apply("n.C", ["search"], "ApplySupportedDefaults")],
+  ])("include search where %s lists it", (_where, annotation) => {
+    expect(capabilities(annotation)).toMatchObject({ applySupported: true, applySearch: true });
+  });
+
+  it("do not include search without a list, or in a list without it", () => {
+    for (const annotation of [apply("n.C/S"), apply("n.C/S", ["filter", "groupby"])]) {
+      expect(capabilities(annotation)).toMatchObject({ applySupported: true });
+      expect(capabilities(annotation)).not.toHaveProperty("applySearch");
+    }
+  });
+
+  it("are those of the nearest list", () => {
+    const container = apply("n.C", ["search"]);
+    expect(capabilities(container, apply("n.C/S", ["groupby"]))).not.toHaveProperty("applySearch");
+    expect(capabilities(container, apply("n.C/S"))).toMatchObject({ applySearch: true });
+  });
+});

@@ -197,6 +197,7 @@ function readCrudOf(set: EntitySetDescription, relations: RelationInfo[]): TCrud
  * - aggregation: `aggregateFns` lists the functions of the set's `$apply` (none without it),
  *   `groupable` marks the filterable single values of such a set, and `crud.query` takes
  *   `groupBy`; expressions, conditions, field lists and two-level aggregates are off.
+ *   `aggregateSearch: false` on a set that searches and aggregates, but not in one read.
  * - search, vector and geo: `searchable` follows the entity set, the rest is off.
  * - `actions`: the ones given (`options.actions`), else none.
  * - a view (`options.view`): `type` is the view's; each host field it serves is listed as
@@ -255,5 +256,6 @@ export function buildMeta(options: BuildMetaOptions): MetaResponse {
     conditionalAggregates: false,
     distinctFieldLists: false,
     nestedAggregates: false,
+    ...(set.aggregateSearch === false ? { aggregateSearch: false as const } : {}),
   };
 }

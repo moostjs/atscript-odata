@@ -119,20 +119,36 @@ function conjuncts(filter: FilterExpr): FilterExpr[] {
 }
 
 /**
+ * The filters a condition lists as alternatives: the members of an `$or`, or one equality for each
+ * value of an `$in` on a key property. `undefined` for any other condition.
+ */
+function alternatives(
+  condition: FilterExpr,
+  keys: readonly string[],
+): readonly FilterExpr[] | undefined {
+  const [name, value] = Object.entries(condition)[0]!;
+  if (name === "$or") return Array.isArray(value) ? value : undefined;
+  if (!keys.includes(name) || !isPlainObject(value)) return undefined;
+  const { $in, ...more } = value;
+  if (!Array.isArray($in) || Object.keys(more).length > 0) return undefined;
+  return [...new Set($in)].map((one) => ({ [name]: one }) as FilterExpr);
+}
+
+/**
  * The entities a filter names, a filter each: the filter itself when it addresses one
- * ({@link addressedBy}), else the members of its `$or`, each with the conditions beside it
+ * ({@link addressedBy}), else its {@link alternatives}, each with the conditions beside them
  * (`{ $and: [owner, { $or: [key, key] }] }`: every key with the owner). Any other filter is
  * handed back as it is.
  */
-export function namedOneByOne(filter: FilterExpr, keys: readonly string[]): FilterExpr[] {
+export function namedOneByOne(filter: FilterExpr, keys: readonly string[]): readonly FilterExpr[] {
   if (addressedBy(filter, keys)) return [filter];
   const conditions = conjuncts(filter);
-  const lists = conditions.filter((condition) => "$or" in condition);
-  const named = (lists[0] as { $or?: unknown } | undefined)?.$or;
-  if (lists.length !== 1 || !Array.isArray(named)) return [filter];
+  const lists = conditions.filter((condition) => alternatives(condition, keys));
+  if (lists.length !== 1) return [filter];
+  const named = alternatives(lists[0]!, keys)!;
   const others = conditions.filter((condition) => condition !== lists[0]);
   if (others.length === 0) return named;
-  return named.map((one: FilterExpr) => ({ $and: [...others, one] }) as FilterExpr);
+  return named.map((one) => ({ $and: [...others, one] }) as FilterExpr);
 }
 
 const covers = (ancestor: string, path: string): boolean =>

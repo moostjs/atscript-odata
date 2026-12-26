@@ -57,6 +57,20 @@ describe("which entity sets aggregate, with what", () => {
     expect(describeEntitySet(m, "Products", STD_V4).aggregateFns).toEqual([]);
   });
 
+  it("takes a search only where the service lists it, and says so only where both exist apart", () => {
+    const m = structuredClone(generic());
+    const both = (set: string) => describeEntitySet(m, set, STD_V4).aggregateSearch;
+    expect(both("Sales")).toBe(false);
+    expect(both("Products")).toBeUndefined(); // it has no totals
+    const { capabilities } = m.entitySets.Sales!;
+    capabilities.searchable = false;
+    expect(both("Sales")).toBeUndefined(); // it has no search
+    capabilities.searchable = true;
+    capabilities.applySearch = true;
+    expect(both("Sales")).toBeUndefined();
+    expect(describeEntitySet(northwindV2(), "Orders", SAP_V2).aggregateSearch).toBeUndefined();
+  });
+
   it("offers nothing on OData v2", () => {
     expect(describeEntitySet(northwindV2(), "Orders", SAP_V2).aggregateFns).toEqual([]);
   });
@@ -298,6 +312,40 @@ describe("planAggregate: what is refused before any request", () => {
     }
   });
 
+  describe("a search, where the service lists it", () => {
+    const searched = (search: string, ctx = STD_V4) => {
+      const m = structuredClone(generic());
+      m.entitySets.Sales!.capabilities.applySearch = true;
+      const spec = { entitySet: "Sales", filter: { Units: 1 }, groupBy: ["Region"], search };
+      return planAggregate({ ...spec, aggregates: [] }, m, ctx);
+    };
+    const rest = "filter(Units eq 1)/groupby((Region))";
+
+    it("goes first, its term written as $search writes it", () => {
+      expect(url(searched("dark roast"))).toBe(`Sales?$apply=search("dark roast")/${rest}`);
+      expect(url(searched('dark OR "light roast"', SAP_V4))).toBe(
+        `Sales?$apply=search(dark OR "light roast")/${rest}`,
+      );
+      expect(url(searched('""'))).toBe(`Sales?$apply=${rest}`); // no word left to search for
+    });
+
+    it("never reaches the steps after it", () => {
+      for (const ctx of [STD_V4, SAP_V4]) {
+        for (const text of ["a)/groupby((Product))/search(b", "(a", 'a")']) {
+          expect(queryError(() => searched(text, ctx))).toMatchObject({
+            code: "INVALID_VALUE",
+            path: "$search",
+          });
+        }
+        // Open quotes, and a backslash that may escape one: a phrase.
+        expect(url(searched('dark "roast', ctx))).toBe(`Sales?$apply=search("dark roast")/${rest}`);
+        expect(url(searched('"dark\\" roast', ctx))).toBe(
+          `Sales?$apply=search("dark roast")/${rest}`,
+        );
+      }
+    });
+  });
+
   it("refuses what $apply has no form for", () => {
     const only = (fn: string, field: string) =>
       refused(() => sales({ groupBy: ["Region"], aggregates: [{ fn, field, alias: "x" }] }));
@@ -314,7 +362,7 @@ describe("planAggregate: what is refused before any request", () => {
     );
     expect(refused(() => sales({ groupBy: [], aggregates: [] }))).toMatch(/needs a property/);
     expect(refused(() => sales({ groupBy: ["Region"], aggregates: [], search: "north" }))).toMatch(
-      /free-text search/,
+      /found by a text search/,
     );
   });
 

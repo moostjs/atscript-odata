@@ -539,6 +539,8 @@ export interface EntitySetCapabilities {
   nonExpandable: string[];
   /** The service declares it supports `$apply` on this set (`Aggregation.ApplySupported`). */
   applySupported: boolean;
+  /** That declaration lists the transformation `search` (`Transformations`). Absent when not. */
+  applySearch?: true;
   /**
    * How optimistic concurrency is declared: property paths forming the ETag
    * (`Core.OptimisticConcurrency`, v2 `ConcurrencyMode="Fixed"`). Absent when not declared;

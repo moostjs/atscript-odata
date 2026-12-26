@@ -392,20 +392,24 @@ export function rootFilter(
  * of whitespace collapse to one space and the ends are trimmed. `undefined` when nothing is left
  * to search for.
  */
-function searchPhrase(term: string): string | undefined {
+export function searchPhrase(term: string): string | undefined {
   const words = term.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
   return words === "" ? undefined : `"${words}"`;
 }
 
+/** @internal The term of a free-text search as the dialect writes it, `undefined` for none. */
+export function searchTerm(search: string, { ctx }: QueryEnv): string | undefined {
+  const phrase = ctx.version === "v4" && ctx.dialect.v4SearchTerm === "phrase";
+  return phrase ? searchPhrase(search) : search;
+}
+
 function searchOption(spec: ReadSpec, scope: Scope, env: QueryEnv): QueryOption | undefined {
   if (spec.search === undefined || spec.search === "") return undefined;
-  const { version, dialect } = env.ctx;
-  const term =
-    version === "v4" && dialect.v4SearchTerm === "phrase" ? searchPhrase(spec.search) : spec.search;
+  const term = searchTerm(spec.search, env);
   if (term === undefined) return undefined;
   gate(scope, "searchable");
   // SAP Gateway's custom query option on v2.
-  return [version === "v2" ? "search" : "$search", term];
+  return [env.ctx.version === "v2" ? "search" : "$search", term];
 }
 
 /** What a read addresses, as the caller needs it to decode the answer. */

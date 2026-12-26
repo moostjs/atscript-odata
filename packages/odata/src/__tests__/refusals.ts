@@ -1,3 +1,5 @@
+import type { ServiceModel } from "../edm/model";
+
 /** A read of the `Sales` of `apply-v4-synthetic.xml` that is refused before any request. */
 export interface Refusal {
   read: "query" | "aggregate";
@@ -99,6 +101,19 @@ const grouped = (entry: object, more: object = {}) => ({
 const first = { $fn: "first", $field: "Units", $as: "unit" };
 const rowOrder = { $rowOrder: { SoldOn: 1 } };
 
+/** `apply-v4-synthetic.xml` with `search` among the transformations of the `Sales`. */
+export const listsSearch = (model: ServiceModel): ServiceModel => {
+  const copy = structuredClone(model);
+  copy.entitySets.Sales!.capabilities.applySearch = true;
+  return copy;
+};
+
+/** A grouped read of the `Sales` with a search, and what the service receives for it. */
+export const SEARCHED = {
+  controls: grouped(units, { $search: "beans" }),
+  request: 'Sales?$apply=search("beans")/groupby((Region),aggregate(Units with max as most))',
+};
+
 /**
  * Grouped reads of the same `Sales` that `$apply` has no form for: both hosts answer `400` with the
  * code Atscript DB has for each, one entry at the control. The words are each host's own.
@@ -136,6 +151,11 @@ export const AGGREGATE_REFUSALS: Record<string, { controls: object; code: string
       },
       code: "AGG_NESTED_NOT_SUPPORTED",
       path: "$from",
+    },
+    "a text search": {
+      controls: grouped(units, { $search: "beans" }),
+      code: "AGG_SEARCH_NOT_SUPPORTED",
+      path: "$search",
     },
     "first with its $rowOrder": {
       controls: grouped(first, rowOrder),

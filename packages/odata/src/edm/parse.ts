@@ -19,7 +19,7 @@ import {
   applyPropertyAnnotations,
   applyPropertyRestrictions,
   applyTypeAnnotations,
-  containerDeclaresApply,
+  applyContainerDefaults,
   foldValueLists,
   inheritFromDefinition,
   isRecord,
@@ -457,7 +457,6 @@ function settleUnits(type: StructuredType, statedUnits: Set<PropertyModel>): voi
 }
 
 function foldCapabilities(model: ServiceModel): void {
-  const containerApply = containerDeclaresApply(model.annotations);
   // Capability annotations written on an entity type apply to every set of that type; they are
   // removed from the type only once a set has taken them over.
   const takenFromType = new Map<EntityTypeModel, Set<string>>();
@@ -470,7 +469,7 @@ function foldCapabilities(model: ServiceModel): void {
     visitProperties(model, chain, (path, property) => {
       applyPropertyRestrictions(capabilities, path, property);
     });
-    if (containerApply) capabilities.applySupported = true;
+    applyContainerDefaults(capabilities, model.annotations);
     for (const type of chain) {
       const consumed = applyCapabilityAnnotations(capabilities, type.annotations, navigations);
       const taken = takenFromType.get(type) ?? new Set<string>();

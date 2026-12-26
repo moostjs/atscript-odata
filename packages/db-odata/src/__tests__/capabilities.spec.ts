@@ -175,6 +175,7 @@ describe("what the table reports about itself", () => {
     expect(orders.aggregateFns().size).toBe(0);
     expect(orders.calendarBucketUnits().size).toBe(0);
     expect(orders.supportsAggregateExpressions()).toBe(false);
+    expect(orders.supportsAggregateSearch()).toBe(true); // no totals on OData v2, nothing to combine
     expect(orders.supportsNullsPlacement()).toBe(false);
     expect(orders.isVectorSearchable()).toBe(false);
     expect(orders.isGeoSearchable()).toBe(false);

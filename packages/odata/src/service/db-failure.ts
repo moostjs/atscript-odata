@@ -46,7 +46,8 @@ export type ODataAggregateFailureCode =
   | "AGG_WHERE_NOT_SUPPORTED"
   | "AGG_FIELD_LIST_NOT_SUPPORTED"
   | "AGG_EXPR_NOT_SUPPORTED"
-  | "AGG_NESTED_NOT_SUPPORTED";
+  | "AGG_NESTED_NOT_SUPPORTED"
+  | "AGG_SEARCH_NOT_SUPPORTED";
 
 /** The codes of a service that did not serve the call: `ODataDbFailureCode`'s `STORE_*` ones. */
 export type ODataStoreFailureCode = "STORE_FAILED" | "STORE_TIMEOUT" | "STORE_THROTTLED";
@@ -87,6 +88,7 @@ const STATUS: Record<ODataDbFailureCode, ODataDbFailure["status"]> = {
   AGG_FIELD_LIST_NOT_SUPPORTED: 400,
   AGG_EXPR_NOT_SUPPORTED: 400,
   AGG_NESTED_NOT_SUPPORTED: 400,
+  AGG_SEARCH_NOT_SUPPORTED: 400,
   CONFLICT: 409,
   SERIALIZATION_FAILURE: 503,
   STORE_FAILED: 502,
@@ -126,6 +128,7 @@ const AGGREGATE_CODES: Record<ODataAggregateReason, ODataAggregateFailureCode> =
   fieldList: "AGG_FIELD_LIST_NOT_SUPPORTED",
   expression: "AGG_EXPR_NOT_SUPPORTED",
   twoLevels: "AGG_NESTED_NOT_SUPPORTED",
+  search: "AGG_SEARCH_NOT_SUPPORTED",
 };
 
 /**
@@ -263,7 +266,7 @@ function conflictEntries(
  * | Thrown                                                                         | Code (status)                 | Entries                                                                                 |
  * | ------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |
  * | `ODataQueryError` `UNSUPPORTED_AGGREGATE`, `UNSUPPORTED_ON_V2`                 | `NOT_SUPPORTED` (400)         | one at the error's path                                                                 |
- * | `ODataQueryError` `UNSUPPORTED_AGGREGATE` with a `reason` (`function`, `condition`, `fieldList`, `expression`, `twoLevels`) | `AGG_FN_NOT_SUPPORTED`, `AGG_WHERE_NOT_SUPPORTED`, `AGG_FIELD_LIST_NOT_SUPPORTED`, `AGG_EXPR_NOT_SUPPORTED`, `AGG_NESTED_NOT_SUPPORTED` (400) | one at the control, without a code |
+ * | `ODataQueryError` `UNSUPPORTED_AGGREGATE` with a `reason` (`function`, `condition`, `fieldList`, `expression`, `twoLevels`, `search`) | `AGG_FN_NOT_SUPPORTED`, `AGG_WHERE_NOT_SUPPORTED`, `AGG_FIELD_LIST_NOT_SUPPORTED`, `AGG_EXPR_NOT_SUPPORTED`, `AGG_NESTED_NOT_SUPPORTED`, `AGG_SEARCH_NOT_SUPPORTED` (400) | one at the control, without a code |
  * | `ODataWriteError` of `writeRefusal` (`NOT_INSERTABLE`, …), `CHANGESET_WITHOUT_BATCH` | `NOT_SUPPORTED` (400)   | one at `""`                                                                             |
  * | `ODataWriteError` `DRAFT_LOCKED` (a draft or lock blocks the write)            | `CONFLICT` (409)              | as for `409`; one at `""` with `DRAFT_LOCKED` when the service gives no code            |
  * | the same, for a draft another save of the user replaced (`404`, `410`, `412`)  | `CONFLICT` (409)              | one at `""`, `DRAFT_LOCKED`                                                             |

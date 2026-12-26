@@ -2,7 +2,12 @@ import { ClientError } from "@atscript/db-client";
 import { isPickerDeclined } from "@atscript/ui";
 import { describe, expect, it } from "vite-plus/test";
 
-import { AGGREGATE_REFUSALS, REFUSALS } from "../../../odata/src/__tests__/refusals";
+import {
+  AGGREGATE_REFUSALS,
+  listsSearch,
+  REFUSALS,
+  SEARCHED,
+} from "../../../odata/src/__tests__/refusals";
 import { ODataClient } from "../index";
 import {
   distinctPager,
@@ -332,6 +337,22 @@ describe("aggregate", () => {
       expect(f.net.calls).toEqual([]);
     },
   );
+
+  it("sends a search in the $apply where the service lists it, and /meta says where not", async () => {
+    const f = fixture(listsSearch(model("apply-v4-synthetic.xml")), SALES_ROOT, [
+      v4Rows([{ Region: "N", most: 3 }]),
+    ]);
+    const client = clientOf(f, "Sales", "Sale");
+    expect(await client.aggregate({ controls: SEARCHED.controls } as never)).toHaveLength(1);
+    expect(decoded(f, SALES_ROOT)).toEqual([SEARCHED.request]);
+
+    expect(await client.meta()).not.toHaveProperty("aggregateSearch");
+    expect((await sales().client.meta()).aggregateSearch).toBe(false);
+    // Searchable, but without totals: there is nothing to combine.
+    const products = await clientOf(sales(), "Products", "Product").meta();
+    expect(products).toMatchObject({ searchable: true, aggregateFns: [] });
+    expect(products).not.toHaveProperty("aggregateSearch");
+  });
 
   it("refuses an aggregate of a set without $apply as a Moost server does", async () => {
     const f = northwindV2();

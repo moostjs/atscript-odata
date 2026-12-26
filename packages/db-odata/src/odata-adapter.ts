@@ -451,6 +451,14 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   /**
+   * Whether a grouped read may have a `$search`, sent as `search()` in the `$apply`
+   * (`aggregateSearch` of `describeEntitySet`); the table layer refuses it otherwise.
+   */
+  override supportsAggregateSearch(): boolean {
+    return this.entitySet.aggregateSearch !== false;
+  }
+
+  /**
    * `store`: a property the service fills in (`@db.default.store`, which the generator emits) is
    * left to the service when an insert leaves it out: a property the service computes, whose
    * value the engine drops when one is given, one that is never null and set on update only,
@@ -786,9 +794,9 @@ export class ODataAdapter extends BaseDbAdapter {
   }
 
   /**
-   * Deletes the entities a filter names one by one: a filter {@link deleteOne} takes, or an `$or`
-   * of them (how the table layer deletes the children of a nested write), further conditions
-   * beside the `$or` holding for each. One request after the other, without rollback: the first
+   * Deletes the entities a filter names one by one: a filter {@link deleteOne} takes, an `$or` of
+   * them (how the table layer deletes the children of a nested write) or an `$in` on a key
+   * property, further conditions beside the list holding for each. One request after the other, without rollback: the first
    * failure ends it. Any other filter is refused before the first request: an OData service does
    * not delete by filter.
    */
@@ -969,7 +977,7 @@ export class ODataAdapter extends BaseDbAdapter {
   /** Deletes the entity each filter addresses, one after the other; all are checked first. */
   private async removeEach(
     operation: string,
-    filters: FilterExpr[],
+    filters: readonly FilterExpr[],
     init: ODataSendInit,
   ): Promise<TDbDeleteResult> {
     let deletedCount = 0;

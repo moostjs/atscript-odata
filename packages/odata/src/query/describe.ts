@@ -11,7 +11,7 @@ import { draftWriteFacts } from "../draft/descriptor";
 import { appKeyNames } from "../draft/keys";
 import { isDraftMember } from "../draft/members";
 import { ODataWriteError, type ODataWriteErrorCode } from "../write/errors";
-import { aggregateFunctions } from "./aggregate";
+import { aggregateFunctions, aggregatesSearch } from "./aggregate";
 import { ODataQueryError } from "./errors";
 import { findSet } from "./read";
 import {
@@ -132,6 +132,12 @@ export interface EntitySetDescription {
    * `501`), any other also `count` (of rows) and `countDistinct`.
    */
   aggregateFns: AggregateFunction[];
+  /**
+   * `false` on a set that can search and can be aggregated, but not in one read: a grouped read
+   * with a search is refused (its `Aggregation.ApplySupported` does not list `search`). Absent on
+   * any other.
+   */
+  aggregateSearch?: false;
   /**
    * The set declares that a read needs a filter that restricts something. Advisory: reads are
    * sent without one, and the service decides.
@@ -485,6 +491,7 @@ export function describeEntitySet(
     searchable: capabilities.searchable,
     countable: capabilities.countable,
     aggregateFns: aggregateFunctions(set, model),
+    ...(aggregatesSearch(set, model) ? {} : { aggregateSearch: false as const }),
     requiresFilter: capabilities.requiresFilter,
     requiredFilters: capabilities.requiredInFilter.map((listed) => listed.replace(/\//g, ".")),
     key,

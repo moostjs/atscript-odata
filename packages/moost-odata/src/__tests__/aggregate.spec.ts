@@ -2,9 +2,23 @@ import type { ClientError } from "@atscript/db-client";
 import { Inherit } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { AGGREGATE_REFUSALS, REFUSALS } from "../../../odata/src/__tests__/refusals";
+import {
+  AGGREGATE_REFUSALS,
+  listsSearch,
+  REFUSALS,
+  SEARCHED,
+} from "../../../odata/src/__tests__/refusals";
 import { ODataReadableController } from "../index";
-import { HOST, json, readableController, rejection, serve, served, stopServers } from "./helpers";
+import {
+  HOST,
+  json,
+  model,
+  readableController,
+  rejection,
+  serve,
+  served,
+  stopServers,
+} from "./helpers";
 
 afterEach(stopServers);
 
@@ -20,10 +34,13 @@ async function lineItems(answer: unknown) {
 }
 
 /** The generic synthetic service: Units is a whole number, Product a text. */
-async function sales() {
-  const service = served("apply-v4-synthetic.xml", `${HOST}/sales`, () => json({ value: [] }));
+async function sales(source: Parameters<typeof served>[0] = "apply-v4-synthetic.xml") {
+  const service = served(source, `${HOST}/sales`, () => json({ value: [] }));
   const server = await serve((app) =>
-    app.registerControllers(readableController(service.table("Sale"), "sales")),
+    app.registerControllers(
+      readableController(service.table("Sale"), "sales"),
+      readableController(service.table("Product"), "products"),
+    ),
   );
   return { ...service, server };
 }
@@ -146,6 +163,22 @@ describe("aggregation through moost-db's /query", () => {
       expect(net.calls).toHaveLength(0);
     },
   );
+
+  it("sends a search in the $apply where the service lists it, and /meta says where not", async () => {
+    const listed = await sales(listsSearch(model("apply-v4-synthetic.xml")));
+    const client = listed.server.client("/sales");
+    expect(await client.aggregate({ controls: SEARCHED.controls } as never)).toEqual([]);
+    expect(listed.net.paths()).toEqual([SEARCHED.request]);
+    expect(await client.meta()).not.toHaveProperty("aggregateSearch");
+    await stopServers();
+
+    const { server } = await sales();
+    expect((await server.client("/sales").meta()).aggregateSearch).toBe(false);
+    // Searchable, but without totals: there is nothing to combine.
+    const products = await server.client("/products").meta();
+    expect(products).toMatchObject({ searchable: true, aggregateFns: [] });
+    expect(products).not.toHaveProperty("aggregateSearch");
+  });
 
   it("refuses a pattern on a whole number in the URL", async () => {
     const { server, net } = await sales();

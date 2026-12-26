@@ -44,6 +44,7 @@ describe("dbFailureOf", () => {
       ["fieldList", "AGG_FIELD_LIST_NOT_SUPPORTED"],
       ["expression", "AGG_EXPR_NOT_SUPPORTED"],
       ["twoLevels", "AGG_NESTED_NOT_SUPPORTED"],
+      ["search", "AGG_SEARCH_NOT_SUPPORTED"],
     ] as const) {
       const error = new ODataQueryError("UNSUPPORTED_AGGREGATE", "No", { path: "$select", reason });
       expect(dbFailureOf(error)).toEqual({

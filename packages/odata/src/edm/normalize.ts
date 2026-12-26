@@ -930,18 +930,30 @@ export function applyCapabilityAnnotations(
 
   const apply = own(annotations, TERM.applySupported);
   if (isStated(apply)) {
-    capabilities.applySupported = true;
+    declareApply(capabilities, apply);
     if (isBareStatement(apply)) consumed.push(TERM.applySupported);
   }
   return consumed;
 }
 
 /** `Aggregation.ApplySupported` on the container: the default for every entity set (RAP). */
-export function containerDeclaresApply(annotations: AnnotationMap): boolean {
-  return (
-    isStated(own(annotations, TERM.applySupported)) ||
-    isStated(own(annotations, TERM.applySupportedDefaults))
-  );
+export function applyContainerDefaults(
+  capabilities: EntitySetCapabilities,
+  annotations: AnnotationMap,
+): void {
+  for (const term of [TERM.applySupportedDefaults, TERM.applySupported]) {
+    const apply = own(annotations, term);
+    if (isStated(apply)) declareApply(capabilities, apply);
+  }
+}
+
+/** Takes over an `ApplySupported`; one that lists no transformations leaves the list before it. */
+function declareApply(capabilities: EntitySetCapabilities, apply: AnnotationValue): void {
+  capabilities.applySupported = true;
+  const listed = isRecord(apply) ? apply.Transformations : undefined;
+  if (!Array.isArray(listed)) return;
+  if (listed.includes("search")) capabilities.applySearch = true;
+  else delete capabilities.applySearch;
 }
 
 function applyFilterExpressionRestriction(
