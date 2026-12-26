@@ -16,7 +16,7 @@ npm install @atscript/moost-odata @atscript/db-odata @atscript/moost-db moost @m
 npm install -D @moostjs/vite @types/node
 ```
 
-[Moost](./atscript-primer#moost) is the server framework. It reads its routes from TypeScript decorators, which need these options in `tsconfig.app.json`, next to the ones it has:
+[Moost](./atscript-primer#moost) is the server framework, and the three `@wooksjs` packages are the HTTP layer under it. Moost reads its routes from TypeScript decorators. Add these options to `compilerOptions` in `tsconfig.app.json`; `types` replaces the line that is there:
 
 ```json
 {
@@ -29,7 +29,7 @@ npm install -D @moostjs/vite @types/node
 }
 ```
 
-Without them the server does not start, or starts and serves no route.
+Without them the server starts but serves no route: each call answers `404`, and the log says that a controller "does not bind the route handler(s)".
 
 ## 2. Write the server
 
@@ -45,7 +45,7 @@ import { Moost } from "moost";
 import * as roastery from "../odata/roastery.as";
 import { model } from "../odata/roastery.model.gen";
 
-// the service as a space: a table for each entity set
+// the service as a space, a set of tables: one for each entity set
 const space = createODataSpace({
   baseUrl: "https://demo.odata.atscript.dev/odata/v4/roastery",
   model,
@@ -61,7 +61,7 @@ export class CafesController extends ODataTableController<typeof roastery.Cafe> 
 @ReadableController(roastery.Country, "api/roastery/Countries")
 export class CountriesController extends ODataReadableController<typeof roastery.Country> {}
 
-await space.connect(); // reads the live $metadata, before app.init()
+await space.connect(); // reads the live $metadata; app.init() needs the tables it describes
 
 const app = new Moost();
 const http = new MoostHttp({ router: { disableDuplicatePath: true } }); // refuses a path declared twice
@@ -74,7 +74,7 @@ await http.listen(); // Vite serves it
 - **`@TableController`** and **`@ReadableController`** come from Moost DB, the HTTP side of Atscript DB. The first serves a table for reads and writes, the second for reads only.
 - **`ODataTableController`** and **`ODataReadableController`** make that table your entity set, with only the writes that the service allows.
 - **[`@db.space`](./annotations#db-space)** in the generated types is the name of the service. A controller finds its table by it, so `provideDbSpace` uses the same name.
-- **A value help shows only when its target has a controller**, here the countries. For many of them, [`valueHelpControllers`](./value-help-controllers) declares the controllers for you.
+- **A dropdown list (value help) shows only when its target has a controller**, here the countries. For many of them, [`valueHelpControllers`](./value-help-controllers) declares the controllers for you.
 
 ## 3. Run it inside Vite
 
@@ -144,7 +144,7 @@ createRoot(document.getElementById("root")!).render(<App />);
 
 :::
 
-The page asks the server for the type of the form. This type knows the URL of each value help, which the one you import in the page does not:
+The page asks your server for the type of the form. That type says where on your server the entries of each dropdown list are:
 
 ::: code-group
 
@@ -179,11 +179,21 @@ async function add(cafe: unknown) {
 </script>
 
 <template>
-  <AsTableRoot :key="added" :url="url" :types="cellTypes">
-    <AsWindowTable :rows="10" />
-  </AsTableRoot>
-  <button type="button" class="btn" @click="openForm">New café</button>
-  <AsForm v-if="form" :def="form.def" :form-data="form.formData" :types="formTypes" @submit="add" />
+  <main style="padding: 1rem">
+    <AsTableRoot :key="added" :url="url" :types="cellTypes">
+      <AsWindowTable :rows="10" />
+    </AsTableRoot>
+    <button type="button" class="as-table-actions-btn" style="margin: 1rem 0" @click="openForm">
+      New café
+    </button>
+    <AsForm
+      v-if="form"
+      :def="form.def"
+      :form-data="form.formData"
+      :types="formTypes"
+      @submit="add"
+    />
+  </main>
 </template>
 ```
 
@@ -225,22 +235,25 @@ export default function App() {
   }
 
   return (
-    <>
+    <main style={{ padding: "1rem" }}>
       <AsTableRoot table={table} types={cellTypes}>
         <AsWindowTable rows={10} />
       </AsTableRoot>
-      <button type="button" className="btn" onClick={openForm}>
+      <button
+        type="button"
+        className="as-table-actions-btn"
+        style={{ margin: "1rem 0" }}
+        onClick={openForm}
+      >
         New café
       </button>
       {form && <AsForm def={form.def} formData={form.formData} types={formTypes} onSubmit={add} />}
-    </>
+    </main>
   );
 }
 ```
 
 :::
-
-The same page works over the browser client too, with the URL of `odata.urlOf(Cafe)`.
 
 ## 5. Try it
 
@@ -248,7 +261,9 @@ The same page works over the browser client too, with the URL of `odata.urlOf(Ca
 npm run dev
 ```
 
-The page looks as before. The network tab of the browser shows calls to `/api/roastery/Cafes` instead of OData. For production, `npx vite build` writes the page and the server, and `node dist/server/server.js` runs both.
+The table looks as before. The form now opens with **New café** and closes when the café is saved. The new café is the last row of the table. The network tab of the browser shows calls to `/api/roastery/Cafes` instead of OData.
+
+For production, `npx vite build` writes the page and the server, and `node dist/server/server.js` runs both. It prints its address; the variable `PORT` sets another port.
 
 ## A service with a login {#login}
 
@@ -276,7 +291,7 @@ export default defineConfig(({ mode }) => {
 });
 ```
 
-Then give the account to the space:
+Then give the account to the space. Replace the `createODataSpace` call in `src/server/main.ts`. This example is an SAP Gateway service: `sales` and `model` come from its generated files, and the controllers and the name in `provideDbSpace` change with them. For a service that is not SAP, leave out `sap-client`:
 
 ```ts
 // src/server/main.ts

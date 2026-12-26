@@ -72,7 +72,7 @@ Moost reads its routes and injections from TypeScript decorators, so the `tsconf
 }
 ```
 
-Add them to the options the file has. Without them the server does not start, or starts and serves no route. [`@moostjs/vite`](https://moost.org/webapp/vite) runs the server inside Vite, next to the page: [Add a Moost Server](./moost-quick-start) has the `vite.config.ts` and the server, step by step. Then continue with [Moost Server](./server).
+Add them to the options the file has; `types` replaces the line that is there. Without them the server starts but serves no route: each call answers `404`, and the log says that a controller "does not bind the route handler(s)". [`@moostjs/vite`](https://moost.org/webapp/vite) runs the server inside Vite, next to the page: [Add a Moost Server](./moost-quick-start) has the `vite.config.ts` and the server, step by step. Then continue with [Moost Server](./server).
 
 ## Generate the models on install {#generate-on-install}
 

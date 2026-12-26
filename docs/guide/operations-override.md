@@ -41,7 +41,34 @@ An override without decorators keeps the route, the action and the form of the b
 
 ## Another label or availability {#relabel}
 
-**Relabel** with an `@DbAction(name, { … })` of your own on the override, the same name and the options the base writes: your options win in `/meta`. The base's `disabled` still runs as well; to change the availability, give your own `requiredFields` and `disabled`.
+Put an `@DbAction` with the same name on the override and write only what changes. The rest comes from the base. Another label:
+
+```ts
+@DbAction("ReleaseOrder", { label: "Release for delivery" })
+override op_ReleaseOrder(...args: Parameters<OrderSetBase["op_ReleaseOrder"]>) {
+  return super.op_ReleaseOrder(...args);
+}
+```
+
+An availability rule of your own is `disabled`, with the fields it reads in `requiredFields`. Here only open orders can be released, and the service's own condition stays:
+
+```ts
+import { DbAction, perRow } from "@atscript/moost-db";
+
+@DbAction<typeof sales.Order, ["Release_ac", "Status"]>("ReleaseOrder", {
+  requiredFields: ["Release_ac", "Status"],
+  disabled: perRow((order) => order.Release_ac === false || order.Status !== "O"),
+})
+override op_ReleaseOrder(...args: Parameters<OrderSetBase["op_ReleaseOrder"]>) {
+  return super.op_ReleaseOrder(...args);
+}
+```
+
+- **One rule counts: the last one given.** Your `disabled` replaces the base's, so repeat its condition if it should stay. Without a `disabled` of your own, the base's rule stays.
+- **`requiredFields` add up.** Name what your rule reads; what the base's method needs, such as `__etag`, is still read.
+- **To switch something off, write it:** `disabled: perRow(() => false)` or `queryTarget: false`.
+
+More on this in Atscript DB: [Change an action in a subclass](https://db.atscript.dev/http/action-reference#overrides).
 
 ## All rows or none {#regroup}
 

@@ -46,7 +46,7 @@ Browser: no OData package; `<AsTableRoot url="/api/sales/OrderSet">` uses Atscri
 
 ## Build
 
-Vite runs the server next to the page with `@moostjs/vite`. The tsconfig that includes the server's files needs the decorator options, or the server does not start or serves no route. In a `create-vite` project that is `tsconfig.app.json`, which includes `src/` only: keep the server under `src/server/`.
+Vite runs the server next to the page with `@moostjs/vite`. The tsconfig that includes the server's files needs the decorator options, or the server starts but serves no route (every call `404`; log: "does not bind the route handler(s)"). In a `create-vite` project that is `tsconfig.app.json`, which includes `src/` only: keep the server under `src/server/`.
 
 ```json
 {
