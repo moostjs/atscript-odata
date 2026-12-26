@@ -31,5 +31,6 @@ export {
   planRead,
   type ReadPlan,
   type ReadTarget,
+  type RelatedFilter,
 } from "./read";
 export { readSpecFromUniquery, type ReadSpecOptions } from "./uniquery";

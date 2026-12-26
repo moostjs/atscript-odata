@@ -1,15 +1,19 @@
+import type { FilterExpr } from "@uniqu/core";
+
 import { ODataValueError } from "../codec/errors";
 import { encodePathSegment, formatKey } from "../codec/key";
+import { appKeyNames } from "../draft/keys";
 import { DRAFT_KEY, isDraftMember } from "../draft/members";
 import type { EntitySetModel, ServiceModel } from "../edm/model";
 import { own } from "../edm/names";
 import type { ExpandSpec, ODataRequest, OrderBySpec, ProtocolContext, ReadSpec } from "../protocol";
-import { ODataQueryError, onlyV4, type ODataQueryErrorCode } from "./errors";
+import { filteredListOnV2, ODataQueryError, onlyV4, type ODataQueryErrorCode } from "./errors";
 import { translateFilter } from "./filter";
 import {
   isListed,
   navigationScope,
   resolvePath,
+  restrictedBy,
   rootScope,
   sortableBy,
   type QueryEnv,
@@ -24,12 +28,17 @@ interface ExpandNode {
   path: string;
   /** Caller-side path from the root (`Orders.Items`). */
   label: string;
+  /** The navigation is to many. */
+  collection: boolean;
   spec: ExpandSpec;
   /** Target scope as part of a path from the root: the sets above keep their say. */
   pathScope: Scope;
   /** Target scope addressed on its own, as the options of a v4 `$expand` see it. */
   resourceScope: Scope;
-  /** The filter of the expansion, translated relative to the target. Absent when it restricts nothing. */
+  /**
+   * The filter of a to-many expansion, translated relative to the target. Absent when it restricts
+   * nothing; that of a to-one expansion is a {@link RelatedFilter} of the plan.
+   */
   filter?: string;
   children: ExpandNode[];
 }
@@ -171,6 +180,7 @@ function resolveExpands(
       name,
       path,
       label,
+      collection: navigation.collection,
       spec,
       pathScope,
       resourceScope: navigationScope(parent, navigation, name, "resource", env.model),
@@ -180,18 +190,72 @@ function resolveExpands(
 }
 
 /**
- * Translates the filters of the expansions.
+ * A filter on a to-one expansion. It is no part of the request: the OData standard does not say
+ * what `$filter` in the expansion of a single-valued navigation does, and a service may ignore it.
+ * The related rows are read without it, then the entity set they live in is asked which of them
+ * match (`applyRelatedFilters`).
+ */
+export interface RelatedFilter {
+  /** The navigation names from the entity set read. */
+  path: string[];
+  /** The entity set the related rows live in. */
+  entitySet: string;
+  /** Its key properties, as the rows hold them. */
+  key: string[];
+  filter: FilterExpr;
+}
+
+/** The {@link RelatedFilter} of an expansion; refused when its entity set cannot be asked by key. */
+function relatedFilterOf(node: ExpandNode, path: string[], env: QueryEnv): RelatedFilter {
+  const { label, resourceScope: scope } = node;
+  const { members } = scope;
+  const sets = Object.values(env.model.entitySets).filter((s) => s.entityType === members?.name);
+  const set = setOf(scope) ?? (sets.length === 1 ? sets[0] : undefined);
+  const refuse = (code: ODataQueryErrorCode, why: string): ODataQueryError =>
+    new ODataQueryError(
+      code,
+      `"${label}" cannot be filtered: ${why}, and only that set can tell which related rows ` +
+        "match. Read the relation without a filter",
+      { path: label },
+    );
+  if (!set) throw refuse("NOT_ADDRESSABLE", "the service names no entity set for its rows");
+  if (!set.capabilities.addressable) {
+    throw refuse("NOT_ADDRESSABLE", `${set.name} cannot be read directly`);
+  }
+  const key = appKeyNames(env.model, set.entityType, members?.key ?? []);
+  const asked = (name: string): boolean => {
+    const resolved = resolvePath(scope, name, env);
+    return resolved.property?.filterable !== false && !restrictedBy(resolved, "nonFilterable");
+  };
+  if (key.length === 0 || !key.every(asked)) {
+    throw refuse("NOT_FILTERABLE", `${set.name} cannot be filtered by its key`);
+  }
+  return { path, entitySet: set.name, key, filter: node.spec.filter! };
+}
+
+/**
+ * Translates the filters of the expansions, and lists those of the to-one ones: they leave the
+ * request ({@link RelatedFilter}).
  *
  * @throws ODataQueryError `MATCHES_NOTHING`, with the expansion's path, for a filter that can
  * never match (an empty `$in`, a contradiction): the relation would be empty whatever the service
  * holds. The service engine leaves the expansion out and answers it empty.
  */
-function settleExpandFilters(nodes: ExpandNode[], env: QueryEnv): void {
-  for (const node of nodes) {
-    node.filter = translateFilter(node.spec.filter, node.resourceScope, env, node.label);
-    if (node.filter !== undefined) gate(node.resourceScope, "filterable");
-    settleExpandFilters(node.children, env);
-  }
+function settleExpandFilters(
+  nodes: ExpandNode[],
+  env: QueryEnv,
+  parent: string[] = [],
+): RelatedFilter[] {
+  return nodes.flatMap((node) => {
+    const path = [...parent, node.name];
+    const filter = translateFilter(node.spec.filter, node.resourceScope, env, node.label);
+    if (filter !== undefined) gate(node.resourceScope, "filterable");
+    if (node.collection) node.filter = filter;
+    return [
+      ...(filter === undefined || node.collection ? [] : [relatedFilterOf(node, path, env)]),
+      ...settleExpandFilters(node.children, env, path),
+    ];
+  });
 }
 
 /** v4: every expansion carries its own options, `Nav($filter=…;$select=…;$expand=…)`. */
@@ -227,7 +291,7 @@ function v2ExpandPaths(nodes: ExpandNode[]): string[] {
     if (spec.top !== undefined || spec.skip) throw onlyV4(label, "paging an expansion");
     if (spec.orderBy && spec.orderBy.length > 0) throw onlyV4(label, "sorting an expansion");
     if (spec.count) throw onlyV4(label, "counting an expansion");
-    if (node.filter !== undefined) throw onlyV4(label, "a filter on an expansion");
+    if (node.filter !== undefined) throw filteredListOnV2(label);
     return node.children.length === 0 ? [node.path] : v2ExpandPaths(node.children);
   });
 }
@@ -358,6 +422,11 @@ export interface ReadTarget {
 export interface ReadPlan {
   request: ODataRequest;
   target: ReadTarget;
+  /**
+   * The filters on to-one expansions, which the request does not hold: the read applies them to
+   * the rows it answers. Absent when there are none.
+   */
+  related?: RelatedFilter[];
 }
 
 /**
@@ -382,7 +451,9 @@ export function planRead(spec: ReadSpec, model: ServiceModel, ctx: ProtocolConte
   // Before the filters of the expansions: a read whose own filter matches nothing is answered
   // empty, whatever the expansions ask for.
   const filter = single ? undefined : rootFilter(spec, scope, env);
-  settleExpandFilters(expands, env);
+  const related = settleExpandFilters(expands, env);
+  const planned = (sent: ODataRequest): ReadPlan =>
+    related.length > 0 ? { request: sent, target, related } : { request: sent, target };
   const expand = v2
     ? v2ExpandPaths(expands).join(",")
     : expands.map((node) => renderV4Expand(node, env)).join(",");
@@ -397,7 +468,7 @@ export function planRead(spec: ReadSpec, model: ServiceModel, ctx: ProtocolConte
     if (select) query.push(["$select", select.join(",")]);
     if (expand) query.push(["$expand", expand]);
     const key = encodePathSegment(keyPredicate(spec.key!, scope, env));
-    return { request: request(`${path}${key}`, query), target };
+    return planned(request(`${path}${key}`, query));
   }
 
   // Sent also where the set declares no paging (`sap:pageable="false"`, `TopSupported` false):
@@ -417,16 +488,30 @@ export function planRead(spec: ReadSpec, model: ServiceModel, ctx: ProtocolConte
     query.push(v2 ? ["$inlinecount", "allpages"] : ["$count", "true"]);
   }
   if (expand) query.push(["$expand", expand]);
-  return { request: request(path, query), target };
+  return planned(request(path, query));
 }
 
-/** The request of {@link planRead}, for callers that want nothing else. */
+/**
+ * The request of {@link planRead}, for callers that want nothing else.
+ *
+ * @throws ODataQueryError as {@link planRead}; `UNSUPPORTED_EXPAND` for a filter on a to-one
+ * expansion, which takes more than this request ({@link ReadPlan.related}).
+ */
 export function buildReadRequest(
   spec: ReadSpec,
   model: ServiceModel,
   ctx: ProtocolContext,
 ): ODataRequest {
-  return planRead(spec, model, ctx).request;
+  const { request, related } = planRead(spec, model, ctx);
+  if (related) {
+    const path = related[0]!.path.join(".");
+    throw new ODataQueryError(
+      "UNSUPPORTED_EXPAND",
+      `"${path}": a filter on a to-one expansion takes a second request; read through the service`,
+      { path },
+    );
+  }
+  return request;
 }
 
 function request(path: string, query: QueryOption[]): ODataRequest {

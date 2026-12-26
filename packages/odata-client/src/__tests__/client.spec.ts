@@ -377,6 +377,34 @@ describe("query", () => {
     expect(net.calls).toEqual([]);
   });
 
+  it("asks the related set for a filter on a to-one relation, with the signal and locale of the read", async () => {
+    const answer = [
+      { OrderID: 1, Customer: { CustomerID: "ALFKI", Country: "Germany" } },
+      { OrderID: 2, Customer: { CustomerID: "VINET", Country: "France" } },
+    ];
+    const $with = [{ name: "Customer", filter: { Country: "Germany" } }];
+    for (const [make, rows, root] of [
+      [northwindV2, v2Rows, NORTHWIND_V2],
+      [northwindV4, v4Rows, NORTHWIND_V4],
+    ] as const) {
+      const fixture = make([rows(answer), rows([{ CustomerID: "ALFKI" }]), rows(answer)]);
+      const client = clientOf(fixture, "Orders", "Order", { locale: () => "de" });
+      const controller = new AbortController();
+      const { signal } = controller;
+      expect(await client.query({ controls: { $with } }, { signal })).toEqual([
+        answer[0],
+        { OrderID: 2, Customer: null },
+      ]);
+      expect(fixture.net.urls()[1]).toBe(
+        `${root}/Customers?$filter=(Country eq 'Germany' and (CustomerID eq 'ALFKI' or CustomerID eq 'VINET'))&$select=CustomerID`,
+      );
+      expect(fixture.net.calls[1]!.signal).toBe(signal);
+      expect(fixture.net.calls[1]!.headers["accept-language"]).toBe("de");
+      // A question the service does not answer fails the read.
+      await expect(client.query({ controls: { $with } })).rejects.toBeInstanceOf(Error);
+    }
+  });
+
   it("passes the abort signal and the locale on", async () => {
     const controller = new AbortController();
     let locale: string | undefined = "de";

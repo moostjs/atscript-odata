@@ -229,12 +229,19 @@ describe("reads through the REST controllers", () => {
     expect(net.paths()).toEqual([]);
   });
 
-  it("sends the scope a controller conjoins into a $with entry with the expansion", async () => {
+  it("asks the related set for the scope a controller conjoins into a to-one $with entry", async () => {
     // A controller that lets a caller see only some customers scopes the relation in
     // `validateControls`, as moost-db documents for relations loaded through `$with`.
     const ID = "11111111-1111-1111-1111-111111111111";
-    const service = served(withoutInheritance(model("v4-features-synthetic.xml")), FEATURES, () =>
-      json({ id: ID, number: "1", customer: { id: ID, name: "Acme" } }),
+    const service = served(
+      withoutInheritance(model("v4-features-synthetic.xml")),
+      FEATURES,
+      (call) =>
+        json(
+          call.path.startsWith("Customers")
+            ? { value: [{ id: ID }] }
+            : { id: ID, number: "1", customer: { id: ID, name: "Acme" } },
+        ),
     );
     @ReadableController(service.table("Order"), "sap/Orders")
     class ScopedOrders extends ODataReadableController {
@@ -257,7 +264,8 @@ describe("reads through the REST controllers", () => {
 
     expect(answer.body).toMatchObject({ number: "1", customer: { name: "Acme" } });
     expect(service.net.paths()).toEqual([
-      `Orders(id=${ID})?$expand=customer($filter=name eq 'Acme';$select=name,id)`,
+      `Orders(id=${ID})?$expand=customer($select=name,id)`,
+      `Customers?$filter=(name eq 'Acme' and id eq ${ID})&$select=id`,
     ]);
   });
 
@@ -299,9 +307,10 @@ describe("reads through the REST controllers", () => {
 
     const scope = "$filter=OrderID eq 10248";
     expect(service.net.paths().map((path) => /\$expand=(.*)$/.exec(path)?.[1])).toEqual([
-      `Order(${scope};$expand=Order_Details($filter=(OrderID eq 10248 and Quantity gt 5)))`,
-      `Order(${scope};$expand=Order_Details(${scope}))`,
-      `Order_Details(${scope};$expand=Order(${scope};$expand=Order_Details(${scope})))`,
+      // The scope of a to-one relation is asked of its set, once there are related rows.
+      `Order($expand=Order_Details($filter=(OrderID eq 10248 and Quantity gt 5)))`,
+      `Order($expand=Order_Details(${scope}))`,
+      `Order_Details(${scope};$expand=Order($expand=Order_Details(${scope})))`,
     ]);
   });
 

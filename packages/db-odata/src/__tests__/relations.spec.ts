@@ -305,11 +305,17 @@ describe("$with as $expand in the read of the rows", () => {
     expect(rows).toEqual([{ ItemNo: "10", Order: { Country: "NL" } }]);
   });
 
-  it("sends the filter and selection of a relation inside its v4 expansion", async () => {
+  it("asks the related set for the filter of a to-one relation, on v4 and v2", async () => {
     const { table, net } = stack(
       "v4-features-synthetic.xml",
       FEATURES,
-      [v4([{ id: ORDER, number: "1", customer: { id: CUSTOMER, name: "Acme" } }])],
+      [
+        v4([
+          { id: ORDER, number: "1", customer: { id: CUSTOMER, name: "Acme" } },
+          { id: CUSTOMER, number: "2", customer: { id: ORDER, name: "Other" } },
+        ]),
+        v4([{ id: CUSTOMER }]),
+      ],
       { patch: withoutInheritance },
     );
 
@@ -324,9 +330,27 @@ describe("$with as $expand in the read of the rows", () => {
     );
 
     expect(net.urls()).toEqual([
-      "Orders?$filter=status eq 'A'&$select=number,id&$expand=customer($filter=name eq 'Acme';$select=name,id)",
+      "Orders?$filter=status eq 'A'&$select=number,id&$expand=customer($select=name,id)",
+      `Customers?$filter=(name eq 'Acme' and (id eq ${CUSTOMER} or id eq ${ORDER}))&$select=id`,
     ]);
-    expect(rows).toEqual([{ number: "1", customer: { name: "Acme" } }]);
+    expect(rows).toEqual([
+      { number: "1", customer: { name: "Acme" } },
+      { number: "2", customer: null },
+    ]);
+
+    const two = stack("northwind-v2.xml", NORTHWIND, [
+      v2One({ OrderID: 10248, Customer: { CustomerID: "VINET", Country: "France" } }),
+      v2([]),
+    ]);
+    const $with = [{ name: "Customer", filter: { Country: "Germany" } }];
+    expect(await two.table("Order").findOne(q({ OrderID: 10248 }, { $with }))).toEqual({
+      OrderID: 10248,
+      Customer: null,
+    });
+    expect(two.net.urls()).toEqual([
+      "Orders(OrderID=10248)?$expand=Customer",
+      "Customers?$filter=(Country eq 'Germany' and CustomerID eq 'VINET')&$select=CustomerID",
+    ]);
   });
 
   it("fails a read whose answer lacks a relation it asked for", async () => {
@@ -581,7 +605,7 @@ describe("a relation whose filter can never match", () => {
 });
 
 describe("what a relation read through $expand cannot do", () => {
-  it("refuses a filter or a sort of a relation on OData v2, before any request", async () => {
+  it("refuses a filter of a to-many relation and a sort of any on OData v2, before any request", async () => {
     const { table, net } = stack("northwind-v2.xml", NORTHWIND, []);
 
     const filtered = await rejection(() =>
@@ -599,7 +623,9 @@ describe("what a relation read through $expand cannot do", () => {
       expect(error).toBeInstanceOf(DbError);
       expect(error).toMatchObject({ code: "NOT_SUPPORTED", errors: [{ path: "Orders" }] });
     }
-    expect((filtered as Error).message).toMatch(/a filter on an expansion cannot be expressed/);
+    expect((filtered as Error).message).toMatch(
+      /a filter on a to-many expansion cannot be expressed in OData v2: read the related entity set/,
+    );
     expect((sorted as Error).message).toMatch(/sorting an expansion cannot be expressed/);
     expect(net.calls).toHaveLength(0);
   });

@@ -240,18 +240,18 @@ describe("$expand on v2", () => {
     expect(orders({ expand: [{ navigation: "Customer" }] })).toBe("Orders?$expand=Customer");
   });
 
-  it("refuses a filter on an expansion", () => {
+  it("refuses a filter on a to-many expansion, naming the way out", () => {
     const error = queryError(() =>
-      products({ expand: [{ navigation: "Category", filter: { CategoryName: "Beverages" } }] }),
+      orders({ expand: [{ navigation: "Order_Details", filter: { Quantity: { $gt: 10 } } }] }),
     );
     expect(error.code).toBe("UNSUPPORTED_ON_V2");
-    expect(error.path).toBe("Category");
+    expect(error.path).toBe("Order_Details");
     expect(error.message).toBe(
-      '"Category": a filter on an expansion cannot be expressed in OData v2',
+      '"Order_Details": a filter on a to-many expansion cannot be expressed in OData v2: read the related entity set itself, filtered by its foreign key too',
     );
     // An empty filter asks for nothing.
-    expect(products({ expand: [{ navigation: "Category", filter: {} }] })).toBe(
-      "Products?$expand=Category",
+    expect(orders({ expand: [{ navigation: "Order_Details", filter: {} }] })).toBe(
+      "Orders?$expand=Order_Details",
     );
   });
 
@@ -270,35 +270,26 @@ describe("$expand on v2", () => {
       expect(error.code).toBe("UNSUPPORTED_ON_V2");
       expect(error.path).toBe(expand.navigation);
     }
-    // Also below another expansion.
-    const below = queryError(() =>
-      orders({
-        expand: [
-          {
-            navigation: "Order_Details",
-            expand: [{ navigation: "Product", filter: { ProductName: "Chai" } }],
-          },
-        ],
-      }),
-    );
-    expect(below.code).toBe("UNSUPPORTED_ON_V2");
-    expect(below.path).toBe("Order_Details.Product");
-    expect(below.message).toBe(
-      '"Order_Details.Product": a filter on an expansion cannot be expressed in OData v2',
-    );
-  });
-
-  it("refuses a filter on an expansion of a single entity too", () => {
-    const error = queryError(() =>
-      products({
-        key: { ProductID: 1 },
-        expand: [{ navigation: "Category", filter: { CategoryName: "Beverages" } }],
-      }),
-    );
-    expect(error.code).toBe("UNSUPPORTED_ON_V2");
-    expect(error.message).toBe(
-      '"Category": a filter on an expansion cannot be expressed in OData v2',
-    );
+    // Also below another expansion, and on a read by key.
+    for (const key of [undefined, { CategoryID: 1 }]) {
+      const below = queryError(() =>
+        reader(
+          northwindV2(),
+          SAP_V2,
+          "Categories",
+        )({
+          key,
+          expand: [
+            {
+              navigation: "Products",
+              expand: [{ navigation: "Order_Details", filter: { Quantity: 1 } }],
+            },
+          ],
+        }),
+      );
+      expect(below.code).toBe("UNSUPPORTED_ON_V2");
+      expect(below.path).toBe("Products.Order_Details");
+    }
   });
 
   it("selects complex properties of an expansion as a whole", () => {

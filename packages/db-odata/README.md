@@ -223,9 +223,15 @@ await orders.findMany({
 - **A filter that can never match** (an empty `$in`, say a controller's scope for a user with no
   values) leaves the relation out of the request: every row has it empty, `[]` or `null`, as
   atscript-db answers it on other adapters. Nothing like `$filter=false` is sent.
+- **A filter on a to-one relation is a request of its own**, on both OData versions: a service may
+  ignore `$filter` in the expansion of a single row. The rows are read first, then the related
+  entity set is asked by key which of their related rows match, in the same session and language;
+  the others are `null`. A related set that cannot be read directly, or not be filtered by its key,
+  refuses the filter before any request.
 - **OData v2** has no options inside an expansion except the selection (written `Nav/Property` in
-  the root `$select`). A filter or a sort of a relation, a scope added by a controller included, is
-  refused with a `DbError` `NOT_SUPPORTED` before any request; moost-db answers `400`.
+  the root `$select`). A filter on a to-many relation and a sort of any relation, a scope added by
+  a controller included, are refused with a `DbError` `NOT_SUPPORTED` before any request; moost-db
+  answers `400`. Read the related set itself, filtered by its foreign key too.
 - **No paging inside `$with`.** The table layer refuses `$skip` and `$limit` in a `$with` entry
   (`NOT_SUPPORTED`).
 - **One service.** A relation is read only to a table of the same service (`sharesStoreWith`).

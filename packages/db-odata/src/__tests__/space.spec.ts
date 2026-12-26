@@ -181,6 +181,44 @@ describe("a live space", () => {
     ]);
   });
 
+  it("asks the related set of a filtered $with as the read itself: one call of init, its session and language", async () => {
+    const { model, types } = saved("EN");
+    const item = { OrderId: "1", ItemNo: "10", Order: { OrderId: "1", Country: "NL" } };
+    const net = scriptedFetch(
+      GATEWAY,
+      xml(XML),
+      json(
+        { d: { results: [{ OrderId: "1", Items: { results: [item] } }] } },
+        { headers: { "set-cookie": "SID=1; path=/" } },
+      ),
+      v2([]),
+    );
+    let asked = 0;
+    const space = createODataSpace({
+      baseUrl: GATEWAY,
+      fetch: net.fetch,
+      model,
+      types,
+      init: () => ({ headers: { Authorization: `Bearer ${asked++}` } }),
+    });
+    await space.connect();
+    const inner = { $with: [{ name: "Order", filter: { Country: "DE" } }] };
+    const $with = [{ name: "Items", controls: inner }];
+    const orders = space.getTable(types.Order as never);
+    expect(await orders.findMany({ filter: {}, controls: { $with } } as never)).toEqual([
+      { OrderId: "1", Items: [{ ...item, Order: null }] },
+    ]);
+    expect(asked).toBe(2);
+    expect(decodeURIComponent(net.calls[2]!.url)).toBe(
+      `${GATEWAY}/OrderSet?$filter=(Country eq 'DE' and OrderId eq '1')&$select=OrderId`,
+    );
+    expect(net.calls[2]!.headers).toMatchObject({
+      authorization: "Bearer 1",
+      "accept-language": "EN",
+      cookie: "SID=1",
+    });
+  });
+
   it("keeps the table of an entity set gone live, refuses its calls, and warns once naming it", async () => {
     const { model, types } = saved();
     const live = XML.replace(/<EntitySet Name="CustomerSet"[^>]*\/>/, "");

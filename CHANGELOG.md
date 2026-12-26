@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+A filter on a to-one relation holds whatever the service does with it: if your server limits the rows of `$with`, read the security section first.
+
+### Security
+
+- Both hosts: a filter on a to-one relation in `$with` was sent inside `$expand`, and a service that ignores it there answered with a related row that the filter excludes. The OData standard does not say what `$filter` means in the expansion of a single row. **What was exposed:** a row of another organization, for example the customer of an order, although the relation was limited. The rows themselves were always filtered. **Who was affected:** a Moost server that limits the rows of `$with`, as `scopeRelations` of our guide [Your Own Rules](https://odata.atscript.dev/guide/own-rules#your-own-base-class) does, over an OData v4 service that ignores such a filter. SAP CAP applies it; for others, SAP Gateway and RAP included, we do not know. In the browser client the same filter could show a related row that does not match. **Not affected:** relations to many, OData v2 (such a `$with` was refused) and a server without a filter on `$with`. **Affected versions:** up to 0.0.32. **What to do:** upgrade; your code stays as it is. The related entity set is now asked which of the related rows match, and the others are `null`. **What it costs:** one more round trip for a read with such a filter, and none when no row has a related one. **What can fail now:** the read, when the caller may not read that entity set itself or it cannot be filtered by its key.
+
+### Changed
+
+- `@atscript/odata`: `planRead` lists the filters on to-one expansions in `related`, and its request holds them no longer. `buildReadRequest` refuses such a read (`UNSUPPORTED_EXPAND`). **What to do:** if you send planned requests yourself, ask the entity set of `related` too, or read through `createODataService`.
+
+### Added
+
+- OData v2: a filter on a to-one relation in `$with` works, on both hosts. It was refused with `400` `NOT_SUPPORTED`. One on a to-many relation still is, and the message names the way out.
+
 ## 0.0.32 (2026-12-26)
 
 A Moost server compiles again with Atscript DB 0.1.258 and later. Peer dependencies stay as in 0.0.31. Built and tested on Atscript 0.2.63, Atscript DB 0.1.259, Atscript UI 0.1.250, uniqu 0.6.2, Moost 0.7.39 and Wooks 0.8.30.

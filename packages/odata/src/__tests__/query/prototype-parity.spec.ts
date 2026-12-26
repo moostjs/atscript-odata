@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { formatEntityPath } from "../../codec";
 import type { ServiceModel } from "../../edm/model";
+import { planRead } from "../../query";
 import { filterer, northwindV2, northwindV4, queryError, reader, SAP_V2, SAP_V4 } from "./helpers";
 
 const pattern = ($regex: string): FilterExpr => ({ ProductName: { $regex } });
@@ -310,21 +311,21 @@ describe("parity with notsapodata: intended differences", () => {
     ).toBe("Customers?$select=*,Orders/OrderID&$expand=Orders");
   });
 
-  it("a v2 filter on an expansion is refused, not hoisted", () => {
+  it("a v2 filter on an expansion is never hoisted: to one it is asked of the related set, to many refused", () => {
     // Prototype (generated-expands): the filter goes into the root $filter with the path in
     // front, as "(root) and (hoisted)". Hoisting restricts the roots, while a filter on a relation
     // is meant to restrict the related rows.
-    expect(
-      queryError(() =>
-        reader(
-          northwindV2(),
-          SAP_V2,
-          "Order_Details",
-        )({
-          expand: [{ navigation: "Product", filter: { ProductName: "Chai" } }],
-        }),
-      ).code,
-    ).toBe("UNSUPPORTED_ON_V2");
+    const product = { navigation: "Product", filter: { ProductName: "Chai" } };
+    const { request, related } = planRead(
+      { entitySet: "Order_Details", expand: [product] },
+      northwindV2(),
+      SAP_V2,
+    );
+    expect(request.query).toEqual([["$expand", "Product"]]);
+    expect(related).toMatchObject([{ entitySet: "Products", filter: product.filter }]);
+    const customers = reader(northwindV2(), SAP_V2, "Customers");
+    const orders = { navigation: "Orders", filter: { OrderID: 1 } };
+    expect(queryError(() => customers({ expand: [orders] })).code).toBe("UNSUPPORTED_ON_V2");
   });
 
   it("no default $top, and a sort direction is always written", () => {

@@ -66,7 +66,7 @@ describe("an expansion whose filter matches nothing", () => {
     });
   });
 
-  it("is refused on OData v2 like any filtered expansion, without a call", async () => {
+  it("is refused to many on OData v2, as any filter there, without a call", async () => {
     const net = scriptedFetch();
     const service = serviceOf(northwindV2(), NORTHWIND_V2, net);
     await expect(

@@ -174,6 +174,14 @@ function sales() {
       return text(SALES, { headers: { "content-type": "application/xml" } });
     }
     if (call.method === "HEAD") return text("", { headers: { "x-csrf-token": "T1" } });
+    if (call.path.startsWith("Items")) {
+      // A service that ignores what an expansion asks for beside the navigation.
+      const items = ["1", "3"].map((OrderId) => {
+        const Order = wire(rows.get(OrderId)!);
+        return { ItemId: `i${OrderId}`, OrderId, SalesOrg: "1000", Order };
+      });
+      return json({ value: items });
+    }
     const id = /^\w+\((?:OrderId=)?'(\w+)'\)/.exec(call.path)?.[1];
     if (id === undefined) {
       if (call.method === "POST") {
@@ -262,6 +270,24 @@ describe("the SalesTable recipe of the guide", () => {
     s.net.calls.length = 0;
     await s.send("GET", "/orders/query?$with=Items");
     expect(s.net.paths()[0]).toContain("$expand=Items($filter=SalesOrg eq '1000')");
+  });
+
+  it("shows no related row outside the scope, whatever the service does with the expansion", async () => {
+    const s = await start(() => {
+      @TableController(generated.types.Item as never, "items")
+      class ItemsController extends SalesTable<any> {}
+      return [ItemsController];
+    });
+    const { status, body } = await s.send("GET", "/items/query?$with=Order");
+    expect(status).toBe(200);
+    expect(body).toMatchObject([
+      { ItemId: "i1", Order: { OrderId: "1", SalesOrg: "1000" } },
+      { ItemId: "i3", Order: null },
+    ]);
+    expect(s.net.paths()).toEqual([
+      "Items?$top=1000&$filter=SalesOrg eq '1000'&$expand=Order",
+      "Orders?$filter=(SalesOrg eq '1000' and (OrderId eq '1' or OrderId eq '3'))&$select=OrderId",
+    ]);
   });
 
   it("keeps the caller's own filter by the scoped field: no foreign row, and none they did not ask for", async () => {

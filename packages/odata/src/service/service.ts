@@ -22,7 +22,7 @@ import {
   readAggregateRow,
   type ReadPlan,
 } from "../query";
-import { onlyV4 } from "../query/errors";
+import { filteredListOnV2 } from "../query/errors";
 import {
   createTransport,
   isODataError,
@@ -55,6 +55,7 @@ import {
 } from "./batch";
 import { completeExpansions } from "./expansions";
 import { nextPage, takePages, type PageBudget } from "./paging";
+import { applyRelatedFilters } from "./related-filter";
 import {
   DEFAULT_MAX_PAGES,
   type ODataAggregateResult,
@@ -236,7 +237,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   /**
    * Plans a read. An expansion whose filter can never match is left out of the request, which is
    * planned again, and listed: the read answers it empty. On v2, whose expansions take no filter,
-   * it is refused like any filtered expansion (`UNSUPPORTED_ON_V2`).
+   * a to-many one is refused like any with a filter (`UNSUPPORTED_ON_V2`).
    */
   function planExpanding(spec: ReadSpec): { plan: ReadPlan; empty: EmptyExpansion[] } {
     const empty: EmptyExpansion[] = [];
@@ -249,11 +250,12 @@ export function createODataService(options: ODataServiceOptions): ODataService {
             ? error.path
             : undefined;
         if (path === undefined) throw error;
-        if (context.version === "v2") throw onlyV4(path, "a filter on an expansion");
         const names = path.split(".");
+        const collection = toMany(model, spec.entitySet, names);
+        if (collection && context.version === "v2") throw filteredListOnV2(path);
         const left = withoutExpansion(current, names);
         if (!left) throw error;
-        empty.push({ path: names, collection: toMany(model, spec.entitySet, names) });
+        empty.push({ path: names, collection });
         current = left;
       }
     }
@@ -275,6 +277,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
       const entity = await readSingle(plan.request, entityType, send);
       const entities = entity ? [entity] : [];
       await complete(entities, spec.expand, budget, send);
+      await filterRelated(entities, plan, limit, send);
       return toResult(withEmpty(entities, empty), spec.count ? entities.length : undefined);
     }
 
@@ -282,6 +285,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
       decodeEntity(item, entityType, model, context),
     );
     await complete(items, spec.expand, budget, send);
+    await filterRelated(items, plan, limit, send);
     // A service that answers the inline count without one is asked through `/$count`.
     const total = reported ?? (spec.count ? await countOf(spec, init) : undefined);
     return toResult(withEmpty(items, empty), total);
@@ -300,6 +304,26 @@ export function createODataService(options: ODataServiceOptions): ODataService {
       send: (requests) => sendReads(transport, requests, init),
       page: (response) => readCollection(response.body, context),
       decode: (item, entityType) => decodeEntity(item, entityType, model, context),
+    });
+  }
+
+  /** Applies the filters on to-one expansions, which the request leaves out (`ReadPlan.related`). */
+  async function filterRelated(
+    entities: DecodedEntity[],
+    { related }: ReadPlan,
+    limit: number,
+    init: ODataSendInit,
+  ): Promise<void> {
+    if (!related) return;
+    const rows = entities.map((entity) => entity.data);
+    await applyRelatedFilters(rows, related, {
+      model,
+      context,
+      root,
+      limit,
+      send: (requests) => sendReads(transport, requests, init),
+      page: (response) => readCollection(response.body, context),
+      decode: (item, entityType) => decodeEntity(item, entityType, model, context).data,
     });
   }
 
@@ -383,6 +407,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
     const entity = await readSingle(plan.request, plan.target.entityType, send);
     if (!entity) return undefined;
     await complete([entity], spec.expand, { what: plan.request.path, limit, used: 1 }, send);
+    await filterRelated([entity], plan, limit, send);
     withEmpty([entity], empty);
     const result: ODataEntityResult = { row: entity.data };
     if (entity.etag !== undefined) result.etag = entity.etag;

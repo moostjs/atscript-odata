@@ -14,7 +14,7 @@ import { isNamedError } from "../codec/errors";
  * - `MATCHES_NOTHING`: a filter is false for every entity (an empty `$in`, …). Without a `path` it
  *   is the filter of the read itself: there is nothing to ask the service, and the service engine
  *   answers empty. With the `path` of an expansion it is that expansion's filter: the service
- *   engine leaves the expansion out and answers it empty (on OData v2 it refuses the read,
+ *   engine leaves the expansion out and answers it empty (a to-many one on OData v2 it refuses,
  *   `UNSUPPORTED_ON_V2`)
  */
 export type ODataQueryErrorCode =
@@ -84,8 +84,17 @@ export function isODataQueryError(value: unknown): value is ODataQueryError {
   return isNamedError(value, "ODataQueryError") && typeof value.code === "string";
 }
 
-/** `UNSUPPORTED_ON_V2` for what the caller-side path `label` asks for. */
-export function onlyV4(label: string, what: string): ODataQueryError {
-  const message = `"${label}": ${what} cannot be expressed in OData v2`;
+/** `UNSUPPORTED_ON_V2` for what the caller-side path `label` asks for; `wayOut` ends the message. */
+export function onlyV4(label: string, what: string, wayOut = ""): ODataQueryError {
+  const message = `"${label}": ${what} cannot be expressed in OData v2${wayOut}`;
   return new ODataQueryError("UNSUPPORTED_ON_V2", message, { path: label });
+}
+
+/** {@link onlyV4} for a filter on the to-many expansion `label`, with the way out. */
+export function filteredListOnV2(label: string): ODataQueryError {
+  return onlyV4(
+    label,
+    "a filter on a to-many expansion",
+    ": read the related entity set itself, filtered by its foreign key too",
+  );
 }

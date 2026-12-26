@@ -249,8 +249,14 @@ export interface ODataService {
    *
    * An expansion whose filter can never match (an empty `$in`, a scope with no values) is left
    * out of the request, and every entity has it empty: `[]` to many, `null` to one, as
-   * atscript-db answers such a relation. On OData v2, whose expansions take no filter, the read is
-   * refused like any filtered expansion: `ODataQueryError` `UNSUPPORTED_ON_V2`.
+   * atscript-db answers such a relation.
+   *
+   * A filter on a to-many expansion goes into it; OData v2 has no form for one, and refuses the
+   * read (`ODataQueryError` `UNSUPPORTED_ON_V2`). A filter on a to-one expansion is never sent in
+   * it, as a service may ignore it there: once the rows are read, the related entity set is asked
+   * which of the related rows match, with the options of this call, and the others are `null`. That
+   * is one round trip more, for a read whose rows hold such a relation. A related set that cannot
+   * be read directly, or not be filtered by its key, refuses the read before any call.
    *
    * The result is never cut short: a read that needs more than `maxPages` pages (of the call, else
    * of the service), those of its expansions included, fails with `ODataServiceError` `PAGE_LIMIT`, and the rows read so far are
@@ -294,7 +300,8 @@ export interface ODataService {
    *
    * @throws ODataQueryError as the read would; also `MATCHES_NOTHING` for a filter of the read
    * itself that can never match, which the reads answer with an empty result: there is no request
-   * then. An expansion that can never match is left out of the request, as the reads leave it.
+   * then. An expansion that can never match is left out of the request, as the reads leave it, and
+   * so is the filter on a to-one expansion, which the plan lists as `related`.
    */
   plan(spec: ReadSpec): ReadPlan;
 

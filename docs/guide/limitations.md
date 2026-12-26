@@ -52,7 +52,8 @@ These parts of OData have no support: JSON `$batch`, OData v2 analytical service
 
 **Relations**
 
-- **OData v2** has no filter or sort inside an expansion: such a `$with` entry (Atscript DB's way to load related rows, sent as `$expand`) is refused, never sent unscoped.
+- **OData v2** has no filter on a to-many relation and no sort of any in `$with` (Atscript DB's way to load related rows, sent as `$expand`): such an entry is refused, never sent without them. See [Rules of `$with`](./relations#rules-of-with).
+- **A filter on a to-one relation costs a second request**, on both OData versions, and needs a related entity set that can be read directly and filtered by its key.
 - **No version token** on related rows, and **no paging inside `$with`** on OData v2 or through a Moost server (see [Host differences](#host-differences)).
 - **A relation links entity sets of one service.** Nothing checks this across spaces: a table reads the type a relation points to in its own space. So an OData set's navigation still expands from the service after its target moved to Atscript DB, and an Atscript DB type whose relation points to a generated OData type reads the table of that name in your database, not the service. Related sets move together ([What moves together](/from-cap/atscript-db#what-moves-together)).
 - **Navigations of types in an OData inheritance hierarchy** are relations without foreign keys ([`@db.rel.store`](./annotations#db-rel-store)): they load, but give no foreign-key value help.
