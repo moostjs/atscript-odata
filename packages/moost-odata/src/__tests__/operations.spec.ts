@@ -1269,6 +1269,181 @@ describe("overrides in the application's subclass", () => {
     expect(copy.status).toBe(404);
   });
 
+  /**
+   * Orders 1 to 3 behind an override of ReleaseOrder: 1 is not available, 2 is "locked" by its note.
+   * The override takes `...args`, as the guide writes it, with the decorator given or with none.
+   */
+  const overriding = (decorated?: MethodDecorator, seen: (...args: any[]) => void = () => {}) =>
+    server({
+      route: (call) => {
+        if (!call.path.startsWith("OrderSet?")) {
+          return v2Answer({ OrderId: /OrderId='(\d)'/.exec(call.path)![1] });
+        }
+        const rows = [
+          { ...order("1", false), Note: "free" },
+          { ...order("2"), Note: "locked" },
+          { ...order("3"), Note: "free" },
+        ];
+        return json({
+          d: { results: rows.filter((row) => call.path.includes(`'${row.OrderId}'`)) },
+        });
+      },
+      declare: (generated) => {
+        const { OrderSetBase } = generated.controllers;
+        if (!decorated) {
+          @TableController(generated.types.Order as never, "sales/OrderSet")
+          class OrderSetController extends OrderSetBase {
+            op_ReleaseOrder(...args: any[]) {
+              seen(...args);
+              return super.op_ReleaseOrder(...args);
+            }
+          }
+          return [OrderSetController];
+        }
+        const own: MethodDecorator = decorated;
+        @TableController(generated.types.Order as never, "sales/OrderSet")
+        class OrderSetController extends OrderSetBase {
+          @own
+          op_ReleaseOrder(...args: any[]) {
+            seen(...args);
+            return super.op_ReleaseOrder(...args);
+          }
+        }
+        return [OrderSetController];
+      },
+    });
+  type Overridden = Awaited<ReturnType<typeof overriding>>;
+  const release = ({ app }: Overridden, ids: string[], input?: object) =>
+    app.send(
+      "/sales/OrderSet/actions/ReleaseOrder",
+      post({ ids: ids.map((OrderId) => ({ OrderId })), ...(input ? { input } : {}) }, STAFF),
+    );
+  const released = ({ net }: Overridden) =>
+    calls(net).filter((call) => call.startsWith("POST ReleaseOrder"));
+
+  it("keep the base's check, form and limit under a label of their own", async () => {
+    const s = await overriding(DbAction("ReleaseOrder", { label: "Release orders" }));
+
+    const [action] = (await s.app.get("/sales/OrderSet/meta")).body.actions;
+    const refused = await release(s, ["1"]);
+    const some = await release(s, ["1", "2"], { Note: "n" });
+    const many = await release(
+      s,
+      Array.from({ length: 51 }, (_, i) => String(i)),
+    );
+
+    expect(action).toMatchObject({
+      name: "ReleaseOrder",
+      label: "Release orders",
+      level: "rows",
+      inputForm: "ReleaseOrderParams",
+      disabled: "(rows) => rows.map((row) => row.Release_ac === false)",
+      queryTarget: { maxRows: 50 },
+    });
+    expect(refused.status).toBe(409);
+    expect(some.body).toMatchObject({ processed: 1, skipped: [{ id: { OrderId: "1" } }] });
+    expect(many.status).toBe(400);
+    expect(released(s)).toEqual([`POST ReleaseOrder?OrderId='2'&Note='n' If-Match W/"2"`]);
+  });
+
+  it("are checked by a `disabled` of their own, which replaces the base's, over the fields of both", async () => {
+    const s = await overriding(
+      DbAction<any, any>("ReleaseOrder", {
+        requiredFields: ["Note"],
+        disabled: (rows: any[]) => rows.map((row) => row.Note === "locked"),
+      }),
+    );
+
+    const [action] = (await s.app.get("/sales/OrderSet/meta")).body.actions;
+    const locked = await release(s, ["2"]);
+    const some = await release(s, ["1", "2"]);
+
+    // What /meta shows is what a call is checked by.
+    expect(action.disabled).toContain('row.Note === "locked"');
+    expect(locked.status).toBe(409);
+    expect(some.body).toMatchObject({ processed: 1, skipped: [{ id: { OrderId: "2" } }] });
+    // The base's `__etag` is still read: the row's token goes with its call.
+    expect(released(s)).toEqual([`POST ReleaseOrder?OrderId='1' If-Match W/"1"`]);
+  });
+
+  it("add `requiredFields` of their own to the base's, whose check stays", async () => {
+    const seen = vi.fn();
+    const s = await overriding(
+      DbAction<any, any>("ReleaseOrder", { requiredFields: ["Note"] }),
+      seen,
+    );
+
+    expect((await release(s, ["1"])).status).toBe(409);
+    expect((await release(s, ["3"])).body).toMatchObject({ processed: 1 });
+
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0]![0]).toEqual([expect.objectContaining({ Note: "free" })]);
+    expect(released(s)).toEqual([`POST ReleaseOrder?OrderId='3' If-Match W/"3"`]);
+  });
+
+  it.each<[string, MethodDecorator | undefined]>([
+    ["no decorator", undefined],
+    ["a guard", Authenticate(staff)],
+    ["a label", DbAction("ReleaseOrder", { label: "Release orders" })],
+  ])("are entered with a checked form only, with %s of their own", async (_name, decorator) => {
+    const seen = vi.fn();
+    const s = await overriding(decorator, seen);
+
+    const wrong = await release(s, ["3"], { Note: "x".repeat(41) });
+
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.errors).toEqual([expect.objectContaining({ path: "Note" })]);
+    expect(seen).not.toHaveBeenCalled();
+    expect(released(s)).toEqual([]);
+
+    expect((await release(s, ["3"], { Note: "n" })).body).toMatchObject({ processed: 1 });
+    expect(seen.mock.calls[0]![1]).toEqual({ Note: "n" });
+    expect(released(s)).toEqual([`POST ReleaseOrder?OrderId='3'&Note='n' If-Match W/"3"`]);
+  });
+
+  it.each([
+    ["no decorator", false],
+    ["a guard", true],
+  ])("of an unbound operation send no wrong body, with %s of their own", async (_name, own) => {
+    const seen = vi.fn();
+    const { app, net } = await server({
+      route: () => v2Answer({ Price: "1", Currency: "EUR" }),
+      declare: (generated) => {
+        const { SalesOperationsBase } = generated.controllers;
+        @Inherit()
+        @Controller("sales/ops")
+        class Plain extends SalesOperationsBase {
+          op_GetPrice(...args: any[]) {
+            seen(...args);
+            return super.op_GetPrice(...args);
+          }
+        }
+        @Inherit()
+        @Controller("sales/ops")
+        class Guarded extends SalesOperationsBase {
+          @Authenticate(staff)
+          op_GetPrice(...args: any[]) {
+            seen(...args);
+            return super.op_GetPrice(...args);
+          }
+        }
+        return [own ? Guarded : Plain];
+      },
+    });
+
+    for (const body of [{ Material: 5 }, { Material: "M-1", Extra: "x" }, {}]) {
+      const wrong = await app.send("/sales/ops/GetPrice", post(body, STAFF));
+      expect(wrong.status, JSON.stringify(body)).toBe(400);
+    }
+    // `runOperation` checks the body, against the live type.
+    expect(calls(net)).toEqual([]);
+
+    const right = await app.send("/sales/ops/GetPrice", post({ Material: "M-1" }, STAFF));
+    expect(right.body).toEqual({ value: { Price: "1", Currency: "EUR" } });
+    expect(seen).toHaveBeenLastCalledWith({ Material: "M-1" });
+    expect(calls(net)).toEqual(["GET GetPrice?Material='M-1'"]);
+  });
+
   it("put an unbound operation behind a row button of the app's own table controller (the recipe)", async () => {
     const { app, net } = await server({
       route: (call) =>

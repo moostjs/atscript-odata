@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.31 (2026-12-26)
+
+An override of a generated operation keeps the check, the form and the limits of its base. If you override an `op_…` method on a Moost server and put a decorator on it, read the security section first. The packages' own code is as in 0.0.30: the fixes are in Atscript DB and Moost, whose floors this release raises. Built and tested on Atscript 0.2.61, Atscript DB 0.1.255, Atscript UI 0.1.249, uniqu 0.6.1, Moost 0.7.37 and Wooks 0.8.29.
+
+### Security
+
+- Moost server: an override of a generated operation on rows lost the check of its rows when it had an `@DbAction` of its own, as our guide showed it for another label (`@DbAction("ReleaseOrder", { label: "…" })` over `op_ReleaseOrder`). **What was exposed:** a caller who may call the action could run it on rows that the service, or a rule of your own, marks as not available: no `disabled` was checked, neither the base's nor one on the override. The limit of 50 rows per request was gone too. Guards and the row scope (`transformFilter`) still held, and the service still applied its own checks. **Who was affected:** every override with an `@DbAction` of its own, whatever the types of its parameters. One without a decorator, or with a guard alone, kept the check. **Affected versions:** the fault is in Atscript DB up to 0.1.254, so what counts is its version, not ours. **What to do:** upgrade Atscript DB to 0.1.255, which this release asks for, and look at your overrides with a `disabled` of their own: it is checked now and replaces the base's, so repeat the base's condition if it should stay. `requiredFields` add up, and what you leave out comes from the base: [Another label or availability](https://odata.atscript.dev/guide/operations-override#relabel).
+- Moost server: an override of a generated operation on rows dropped the form without a word when it had a decorator of its own (a guard, a label, `@DbAction`) and took `...args`. **What happened:** the operation was called without the values the user had entered, and a wrong form was answered with success, not with `400`. No unchecked value reached your method or the service: the form was missing in both. **Who was not affected:** an override without a decorator of its own, one that names its parameters (`rows, params`), and an operation that is not called on rows (`<Service>OperationsBase`), whose wrong body was a `400` in every case. **Affected versions:** the fault is in Moost up to 0.7.36. **What to do:** upgrade Moost to 0.7.37, which this release asks for: a right form reaches the operation, a wrong one is a `400`. If an operation ran through such an override, check whether its values are missing in the service.
+
+### Breaking (preview)
+
+- Peer dependencies: Atscript DB 0.1.255 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`), and on a Moost server Moost 0.7.37 (`moost`, `@moostjs/event-http`). Atscript 0.2.61, Atscript UI 0.1.218, uniqu 0.6.1 and Wooks 0.8.29 stay. **What to do:** upgrade them in one step. The schema of your database does not change.
+
+### Fixed
+
+- Docs: the guide said that the base's `disabled` still runs next to one of your own. One rule counts, the last one given.
+
 ## 0.0.30 (2026-12-26)
 
 Fixes that a review of the docs found, and the same error code on both hosts for the same mistake in an aggregation or a `$cas`. If you copied the row scope from the guide [On a Moost server](https://odata.atscript.dev/guide/server), read "What to do" below: a caller could get rows they did not ask for. Peer dependencies stay as in 0.0.29. Built and tested on Atscript 0.2.61, Atscript DB 0.1.253, Atscript UI 0.1.248, uniqu 0.6.1, Moost 0.7.36 and Wooks 0.8.29.

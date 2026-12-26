@@ -5,20 +5,20 @@ packages:
 # What the repo develops and tests against (devDependencies): the latest ecosystem round.
 catalog:
   "@atscript/core": ^0.2.61
-  "@atscript/db": ^0.1.253
-  "@atscript/db-client": ^0.1.253
-  "@atscript/moost-db": ^0.1.253
+  "@atscript/db": ^0.1.255
+  "@atscript/db-client": ^0.1.255
+  "@atscript/moost-db": ^0.1.255
   "@atscript/typescript": ^0.2.61
-  "@atscript/ui": ^0.1.248
-  "@atscript/ui-table": ^0.1.248
-  "@moostjs/event-http": ^0.7.36
+  "@atscript/ui": ^0.1.249
+  "@atscript/ui-table": ^0.1.249
+  "@moostjs/event-http": ^0.7.37
   "@types/node": ^24
   "@uniqu/core": ^0.6.1
   "@uniqu/url": ^0.6.1
   "@wooksjs/event-core": ^0.8.29
   "@wooksjs/event-http": ^0.8.29
   "@wooksjs/http-body": ^0.8.29
-  "moost": ^0.7.36
+  "moost": ^0.7.37
   typescript: ^5
   unplugin-atscript: ^0.2.61
   vite: npm:@voidzero-dev/vite-plus-core@0.1.14
@@ -31,17 +31,17 @@ catalogs:
   # feature or fix the packages rely on, or when a raised peer asks for it, not with every round.
   peer:
     "@atscript/core": ^0.2.61
-    "@atscript/db": ^0.1.253
-    "@atscript/db-client": ^0.1.253
-    "@atscript/moost-db": ^0.1.253
+    "@atscript/db": ^0.1.255
+    "@atscript/db-client": ^0.1.255
+    "@atscript/moost-db": ^0.1.255
     "@atscript/typescript": ^0.2.61
     "@atscript/ui": ^0.1.218
-    "@moostjs/event-http": ^0.7.36
+    "@moostjs/event-http": ^0.7.37
     "@uniqu/core": ^0.6.1
     "@wooksjs/event-core": ^0.8.29
     "@wooksjs/event-http": ^0.8.29
     "@wooksjs/http-body": ^0.8.29
-    "moost": ^0.7.36
+    "moost": ^0.7.37
 
 catalogMode: prefer
 
