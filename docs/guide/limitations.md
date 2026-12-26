@@ -83,6 +83,7 @@ These parts of OData have no support: JSON `$batch`, OData v2 analytical service
 
 **Hosts**
 
+- **The owner of a row, [`@db.table.ownedBy`](https://db.atscript.dev/api/row-owner), does not work here.** On a Moost server, every request to the controller of such a table answers `500` with the code `OWNER_MISSING`, and nothing is sent to the service. In the browser client the annotation has no effect and protects nothing: all rows that the service returns are shown, and a change of another owner's row is sent. Limit the rows on a Moost server with [your own rules](./own-rules#your-own-base-class); in the browser client, only the service can.
 - **The browser client needs same-origin access or a proxy.** SAP systems rarely allow cross-origin calls.
 - **The fetch helper** authenticates with basic authentication or headers only (no OAuth flow or client certificate; put a token in `--header`), and a self-signed certificate needs Node's `NODE_EXTRA_CA_CERTS`.
 

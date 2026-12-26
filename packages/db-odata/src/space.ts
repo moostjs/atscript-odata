@@ -1,9 +1,4 @@
-import {
-  DbSpace,
-  type AtscriptDbView,
-  type TDbSpaceOptions,
-  type TGenericLogger,
-} from "@atscript/db";
+import { DbSpace, type TDbSpaceOptions, type TGenericLogger } from "@atscript/db";
 import {
   createODataSource,
   runOperation,
@@ -135,15 +130,16 @@ export class ODataSpace extends DbSpace {
    * table, the OData adapter having no native views: a projection view only, atscript-db's
    * refusal for any other. Once connected, an owned view of a generated declaration first follows
    * the live entry (`ODataConnection.rebase`): get views after `connect()`, as model-token
-   * controllers do at `app.init()`.
+   * controllers do at `app.init()`. It is a property, not a method, to take the type of the
+   * installed Atscript DB, whatever overloads that version declares.
    */
-  override getView<T extends TAtscriptAnnotatedType>(
-    type: T,
+  override getView: DbSpace["getView"] = (
+    type: TAtscriptAnnotatedType,
     logger?: TGenericLogger,
-  ): AtscriptDbView<T> {
+  ) => {
     this._connection?.rebase?.(type);
-    return super.getView(type, logger);
-  }
+    return super.getView(type, logger) as never; // the declared type says which view it is
+  };
 
   /** The engine of the connection. @throws Error before the space is connected. */
   get service(): ODataService {

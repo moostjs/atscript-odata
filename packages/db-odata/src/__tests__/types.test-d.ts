@@ -2,10 +2,12 @@
 // operation calls, over the types an application's build generates (the roastery fixture of
 // odata-client). Each mistake carries `@ts-expect-error`, so a regression in this package or an
 // upstream type (atscript-db, uniqu) fails the gate: an unused one fails the typecheck.
-import type { DecimalText } from "@atscript/db";
+import type { AtscriptDbView, DbSpace, DecimalText } from "@atscript/db";
 import type { ODataCallAnswer } from "@atscript/odata";
+import type { Validator } from "@atscript/typescript/utils";
 import { describe, expectTypeOf, it } from "vite-plus/test";
 
+import type { CoffeeRow } from "../../../odata-client/src/__tests__/fixtures/roastery/coffee-row.as";
 import * as metrics from "../../../odata-client/src/__tests__/fixtures/roastery/metrics.as";
 import * as roastery from "../../../odata-client/src/__tests__/fixtures/roastery/roastery.as";
 import { ops } from "../../../odata-client/src/__tests__/fixtures/roastery/roastery.model.gen";
@@ -16,6 +18,33 @@ declare const adapter: ODataAdapter;
 const Orders = space.getTable(roastery.Order);
 const Coffees = space.getTable(roastery.Coffee);
 const Cafes = space.getTable(roastery.Cafe);
+
+/** What the compiler writes for a view whose rows have the owner `origin_code`. */
+declare class OwnedRow extends CoffeeRow {
+  static __owner: "origin_code";
+  static validator: () => Validator<typeof OwnedRow>;
+}
+
+describe("an OData space where a DbSpace is asked for", () => {
+  it("is one, whatever overloads getView has there", () => {
+    expectTypeOf<ODataSpace>().toExtend<DbSpace>();
+    expectTypeOf<ODataSpace["getView"]>().toEqualTypeOf<DbSpace["getView"]>();
+  });
+
+  it("gives a view its rows, and one with an owner only after of()", async () => {
+    const view = space.getView({} as typeof CoffeeRow);
+    expectTypeOf(view).toEqualTypeOf<AtscriptDbView<typeof CoffeeRow>>();
+    const [row] = await view.findMany({ filter: { name: "Yirgacheffe" }, controls: {} });
+    expectTypeOf(row!.soldKg).toEqualTypeOf<number | undefined>();
+
+    const owned = space.getView({} as typeof OwnedRow);
+    // @ts-expect-error nobody said whose rows
+    void owned.findMany({ filter: {}, controls: {} });
+    void owned.of("ET").findMany({ filter: { name: "Yirgacheffe" }, controls: {} });
+    // @ts-expect-error the owner is a text
+    void owned.of(5);
+  });
+});
 
 describe("the headers of a live space", () => {
   it("are static, or given by a function that sees no request: they choose the call's session", () => {

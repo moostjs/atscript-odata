@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.32 (2026-12-26)
+
+A Moost server compiles again with Atscript DB 0.1.258 and later. Peer dependencies stay as in 0.0.31. Built and tested on Atscript 0.2.63, Atscript DB 0.1.259, Atscript UI 0.1.250, uniqu 0.6.2, Moost 0.7.39 and Wooks 0.8.30.
+
+### Fixed
+
+- Moost server: with Atscript DB 0.1.258 or later, TypeScript refused `provideDbSpace(space, "…")` with "Type 'ODataSpace' is not assignable to type 'DbSpace'", and so every other place that takes a `DbSpace`. Only the type check failed, the server ran as before. `getView` of an OData space now has the type that your version of Atscript DB gives it. **What to do:** upgrade `@atscript/db-odata` and `@atscript/moost-odata`, and take out a cast that you added for this.
+
+### Known limit
+
+- Atscript DB has, since 0.1.258, an annotation for the owner of a row, `@db.table.ownedBy`: it does not work yet on the tables of a Moost server over OData (requests answer `500`), and it protects nothing in the browser client. See [Limitations](https://odata.atscript.dev/guide/limitations).
+
 ## 0.0.31 (2026-12-26)
 
 An override of a generated operation keeps the check, the form and the limits of its base. If you override an `op_…` method on a Moost server and put a decorator on it, read the security section first. The packages' own code is as in 0.0.30: the fixes are in Atscript DB and Moost, whose floors this release raises. Built and tested on Atscript 0.2.61, Atscript DB 0.1.255, Atscript UI 0.1.249, uniqu 0.6.1, Moost 0.7.37 and Wooks 0.8.29.

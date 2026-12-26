@@ -9,10 +9,12 @@ import {
   type ServiceModel,
 } from "@atscript/odata";
 import { DbError } from "@atscript/db";
+import type { TAtscriptAnnotatedType } from "@atscript/typescript/utils";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createODataSpace } from "../index";
 import { sessionKeeper } from "../sessions";
+import { propsOf, viewOf } from "../../../odata/src/__tests__/view-type";
 import { GATEWAY, json, rejection, scriptedFetch, text, v2 } from "./helpers";
 
 const XML = readFileSync(
@@ -62,6 +64,28 @@ describe("a live space", () => {
     const query = { filter: {}, controls: { $limit: 1 } } as never;
     await Promise.all([customers.findMany(query), customers.findMany(query)]);
     expect(net.calls.map((call) => call.method)).toEqual(["GET", "GET", "GET"]);
+  });
+
+  it("gives an owned view that follows the live entry, by getView(), get() and of()", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { model, types } = saved();
+    const city = '<Property Name="City"';
+    const live = XML.replace(city, `<Property Name="LiveOnly" Type="Edm.String" />${city}`);
+    const net = scriptedFetch(GATEWAY, xml(live), v2([{}]), v2([{}]), v2([{}]));
+    const space = createODataSpace({ baseUrl: GATEWAY, fetch: net.fetch, model, types });
+    expect((await space.connect()).fast).toBe(false);
+    const readers = {
+      ByGetView: (view: TAtscriptAnnotatedType) => space.getView(view),
+      ByGet: (view: TAtscriptAnnotatedType) => space.get(view),
+      ByOwner: (view: TAtscriptAnnotatedType) => space.of({ tenant: "acme" }).getView(view),
+    };
+    for (const [id, viewIn] of Object.entries(readers)) {
+      const type = viewOf(types.Customer as never, id, { fields: ["CustomerId", "City"] });
+      const view = viewIn(type);
+      expect(propsOf(type).has("LiveOnly")).toBe(true);
+      await view.findMany({ filter: {}, controls: { $select: ["LiveOnly"] } } as never);
+      expect(decodeURIComponent(net.calls.at(-1)!.url)).toContain("$select=LiveOnly");
+    }
   });
 
   it("creates its tables before it is connected, and reads once connected", async () => {

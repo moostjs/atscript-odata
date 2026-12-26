@@ -2,7 +2,8 @@
 // application's build generates (the roastery fixture of odata-client), and of a combined
 // controller's host computation. Each mistake carries `@ts-expect-error`, so a regression fails the
 // gate.
-import type { TDbComputeHostContext } from "@atscript/moost-db";
+import type { ODataSpace } from "@atscript/db-odata";
+import { provideDbSpace, type TDbComputeHostContext } from "@atscript/moost-db";
 import type { ODataCallAnswer } from "@atscript/odata";
 import { describe, expectTypeOf, it } from "vite-plus/test";
 
@@ -13,6 +14,12 @@ import { operationsClient } from "../client";
 import { ODataTableController } from "../index";
 
 const roasteryOps = operationsClient("/api/roastery/ops");
+
+describe("the space of a Moost server", () => {
+  it("is taken by provideDbSpace", () => {
+    expectTypeOf(provideDbSpace).toBeCallableWith({} as ODataSpace, "roastery");
+  });
+});
 
 describe("a Moost page's operation calls, typed by the handles", () => {
   it("compiles the correct calls", async () => {
