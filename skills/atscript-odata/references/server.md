@@ -311,9 +311,9 @@ export class CoffeesController extends CoffeesBase {
 
 ## What `/meta` says (server)
 
-- `crud`: exactly the allowed writes; every Moost DB query control, even on a set that cannot count.
+- `crud`: exactly the allowed writes; every Moost DB query control except for grouping (below), even `count` on a set that cannot count.
 - `filterOps`: operators the service allows per field; others refused `400` before any call.
-- `groupable` marks fields even where the set cannot aggregate; mandatory filters are not marked.
+- `groupable` and the grouping controls only where the set can aggregate; mandatory filters are not marked.
 - `/pages` without `$sort` is ordered by key; refused on a set that cannot sort by its key.
 - A view: Moost DB's `/meta` of the view; host fields `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`.
 - The browser client's `meta()` can say more (count, aggregation): see [limitations.md](limitations.md#host-differences).

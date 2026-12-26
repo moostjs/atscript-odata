@@ -22,7 +22,7 @@ export interface Order {
 }
 ```
 
-- **An `interface`** lists fields and their types. Next to `string`, `number` and `boolean`, Atscript has more precise types, such as `decimal` (exact, held as a string), `number.int.int32`, `string.uuid` and `string.date`. [Edm types](./what-is-generated#edm-types) shows which Edm type becomes which.
+- **An `interface`** lists fields and their types. Next to `string`, `number` and `boolean`, Atscript has more precise types, such as `decimal` (exact, held as a string), `number.int.int32`, `string.uuid` and `string.day` ([a day](./what-is-generated#days) such as `2026-12-31`). [Edm types](./what-is-generated#edm-types) shows which Edm type becomes which.
 - **An annotation** (`@family.name value`) gives the field or interface below it a meaning. It plays the part of an OData vocabulary term (`Common.Label` becomes [`@meta.label`](./annotations#meta-label)), but it sits right on the field it describes.
 - **The compiler** turns a `.as` file into TypeScript types (a `.as.d.ts` file, which `asc -f dts` writes) and a JavaScript module that keeps the annotations at runtime and validates data against them. In a Vite app, `unplugin-atscript` compiles them as you go. Your code imports a `.as` file like any module: `import { Order } from "./odata/sales.as"`.
 - **Plugins** in `atscript.config.ts` declare the annotations a project can use, so a misspelled one is a build error, right in your editor.

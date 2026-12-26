@@ -111,7 +111,7 @@ Plugin-level: `services` (default `[]`), `root` (default Atscript `rootDir`; abs
 
 `@db.writable.create` / `.update`: entity-type properties only (scalar, FK, top-level complex value, collection); never a key or a computed property (both v2 flags false = computed).
 
-Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write and filter it as text); `Decimal` → `decimal`, a **string** in rows; v2 `DateTime` → `number.timestamp` (epoch ms, no zone) or `string.date` with a date-only format; `DateTimeOffset` → `string.isoDate`; `Time`/`TimeOfDay` → `string` (`HH:MM:SS`); `Binary` → base64 `string`; nullable → optional `?` (unless field control `Mandatory`). A v4 type definition → its underlying type, with its facets, labels, texts and bounds unless the property states its own. `Stream`, geo types and `Untyped` are left out.
+Edm traps: `Int64` → `long`, a **string** of its digits (exact int64; write and filter it as text); `Decimal` → `decimal`, a **string** in rows; v4 `Date`, and v2 `DateTime` with a date-only format → `string.day` (`yyyy-mm-dd`, the day must exist: `2026-02-31` is refused with code `DAY`); v2 `DateTime` otherwise → `number.timestamp` (epoch ms, no zone); `DateTimeOffset` → `string.isoDate` (a moment with its time zone, `2026-12-31T09:30:00Z`; a day alone is refused); `Time`/`TimeOfDay` → `string` (`HH:MM:SS`); `Binary` → base64 `string`; nullable → optional `?` (unless field control `Mandatory`). A v4 type definition → its underlying type, with its facets, labels, texts and bounds unless the property states its own. `Stream`, geo types and `Untyped` are left out.
 
 ## The trailer
 

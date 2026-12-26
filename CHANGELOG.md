@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.35 (2026-12-27)
+
+A day without a time, such as an order date, is a `string.day`: `yyyy-mm-dd`, and only days that exist. Forms and writes refuse February 31 before your service sees it. Your next build generates the models with it. Peer dependencies raised: Atscript UI 0.1.251 and Atscript DB 0.1.262. Built and tested on Atscript 0.2.63, Atscript DB 0.1.262, Atscript UI 0.1.251, uniqu 0.6.2, Moost 0.7.41 and Wooks 0.8.32.
+
+### Breaking (preview)
+
+- Generated and live types: an `Edm.Date`, and an OData v2 `DateTime` with a date-only format, is `string.day` and no longer `string.date`: in properties, complex types, collections, and the parameters and results of operations. The `@expect.pattern` the generator wrote above an `Edm.Date` is gone; the type itself holds the check. **What changes:** the form and the validation of a write refuse a day that does not exist, such as `2026-02-31`, in lists too. Before, they took it, and it was refused only when the request was written (`INVALID_VALUE`): none reached a service. The same goes for an OData v2 day written in another way, such as `31-12-2026`. A refused day has the text "Expected a real day such as 2026-12-31." and the code `DAY`; before, it was `PATTERN` or `DATE`. In TypeScript the value stays a `string`, and rows are read as before. [The docs](https://odata.atscript.dev/guide/what-is-generated#days) say what a day is and how it differs from a moment (`string.isoDate`). **What to do:** build again, and compare the generated files if you commit them. If your code checks the code or the text of a refused day, or the tag `date` of a generated field, change it to `day`.
+- A model generated with 0.0.34 or older, on a server that got the upgrade without a new build, keeps working while its days stay days, with the check of days it was generated with. A day that the service has since turned into a date with a time refuses every value there; a Moost server's drift report names the field. **What to do:** build again with the upgrade.
+- The list at the end of a generated `.as` file has no line about the "date format" of a list of days any more: `string.day[]` checks its entries.
+
+### Changed
+
+- Peer dependencies: Atscript DB 0.1.262 (`@atscript/db`, `@atscript/db-client`, `@atscript/moost-db`) and Atscript UI 0.1.251 (`@atscript/ui`), the first that knows `string.day`. An older Atscript UI takes a day for any text: its tables filter the column as a text. **What to do:** upgrade the packages of Atscript UI in the same step. The others stay as in 0.0.34.
+- Moost server: `/meta` marks no field as `groupable`, and lists no control for grouping, when the service cannot total the entity set. The browser client's metadata always said so.
+
+### Fixed
+
+- `@atscript/db-odata`: `updateMany` with a field operator (`$inc`, `$dec`, `$mul`) is refused as `updateOne` refuses it: `NOT_SUPPORTED` with the entry `UNSUPPORTED_FIELD_OPERATOR` at the field. The error said only that a write by filter is not possible. Atscript DB 0.1.262 sends the patch of one row this way too, when the field has a limit (`@expect.min`, `@expect.max`): with it, a `PATCH` to a Moost server names the field as before.
+
 ## 0.0.34 (2026-12-26)
 
 A server starts again when its service has dropped an entity set: only that set answers `404`. The rows a text search finds can be totaled where the service can do it, and `/meta` says where it cannot. Peer dependency raised: Atscript DB 0.1.261. Built and tested on Atscript 0.2.63, Atscript DB 0.1.261, Atscript UI 0.1.250, uniqu 0.6.2, Moost 0.7.40 and Wooks 0.8.31.

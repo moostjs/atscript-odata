@@ -54,7 +54,7 @@ To hide a field from some users only, see [Your Own Rules](./own-rules#hide-fiel
 
 - **Writes**: `crud` lists exactly the writes the set allows.
 - **Filters**: `filterOps` lists the operators the service allows on each field. A request for anything else is refused with `400` before the service is called.
-- **Reads**: it lists every query control of Moost DB, also ones this set cannot answer: `$count` on a set that cannot count (its `/pages` work, with the count known so far), `groupable` on a set that cannot aggregate. A mandatory filter is not marked. Such a request answers `400`.
+- **Reads**: `groupable` fields and the grouping controls are there only when the set can aggregate. The other query controls of Moost DB are all listed, also ones this set cannot answer: `$count` on a set that cannot count (its `/pages` work, with the count known so far). Such a request answers `400`. A mandatory filter is not marked.
 - **`/pages` without `$sort`** is ordered by the key, and refused on a set whose key the service cannot sort by.
 - **A view's** inherited fields have the entity set's capabilities, and each [computed field](./computed-columns) is `{ sortable: false, filterable: false, hostComputed: true, readOnly: true }`.
 

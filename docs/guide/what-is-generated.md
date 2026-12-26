@@ -88,10 +88,10 @@ Which fields can be sorted and filtered, which writes a set allows, whether it c
 | `Decimal`                                   | `decimal`                                       | a string on the wire, in your rows and in TypeScript                          |
 | `Double`, `Single`                          | `number.double`, `number.single`                |                                                                               |
 | `Guid`                                      | `string.uuid`                                   |                                                                               |
-| `DateTime` (v2) with a date-only format     | `string.date`                                   | `YYYY-MM-DD`, read in UTC                                                     |
+| `DateTime` (v2) with a date-only format     | `string.day`                                    | a [day](#days), read in UTC                                                   |
 | `DateTime` (v2), otherwise                  | `number.timestamp`                              | epoch milliseconds; the value has no time zone                                |
-| `DateTimeOffset`                            | `string.isoDate`                                |                                                                               |
-| `Date` (v4)                                 | `string.date`                                   |                                                                               |
+| `DateTimeOffset`                            | `string.isoDate`                                | a [moment](#days), with its time zone                                         |
+| `Date` (v4)                                 | `string.day`                                    | a [day](#days)                                                                |
 | `TimeOfDay` (v4), `Time` (v2)               | `string` with an `HH:MM:SS` pattern             |                                                                               |
 | `Duration`                                  | `string` with an ISO 8601 duration pattern      |                                                                               |
 | `Binary`                                    | `string`                                        | base64                                                                        |
@@ -103,6 +103,24 @@ Which fields can be sorted and filtered, which writes a set allows, whether it c
 | `Stream`, geography and geometry, `Untyped` | left out                                        | listed in the trailer                                                         |
 
 The codecs convert between the wire form of each OData version and these values, both ways: your code sees the same row whether the service speaks v2 or v4.
+
+### Days and moments {#days}
+
+An order date is a day: December 31 is December 31 in Berlin and in New York. The time of the last change is a moment: one instant, which clocks around the world show differently. OData has a type for each, and so does Atscript:
+
+|                                 | A day: `string.day`                                                                         | A moment: `string.isoDate`                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Comes from                      | `Edm.Date`; in OData v2 an `Edm.DateTime` with `sap:display-format="Date"`                  | `Edm.DateTimeOffset`                                                 |
+| Value in your rows              | `"2026-12-31"`, on v2 and v4 alike                                                          | `"2026-12-31T09:30:00Z"` or `"…+01:00"`                              |
+| Time zone                       | none: tables and forms show the same day to everybody                                       | part of the value: tables and forms show it in the user's time zone  |
+| Checked by forms and each write | four digits, two and two, and the day must exist: `2026-02-31` and `31.12.2026` are refused | a date, a time and a time zone must be there: a day alone is refused |
+| Filter for February             | `{ OrderDate: { $gte: "2026-02-01", $lt: "2026-03-01" } }`                                  | the same with two moments, such as `"2026-02-01T00:00:00+01:00"`     |
+
+- **In TypeScript both are a `string`.** The compiler takes any text; the check runs with your data.
+- **A refused day never reaches your service.** The form shows "Expected a real day such as 2026-12-31." at the field. A write from your code is refused with the same text and the code `DAY`, in the browser and on a Moost server, which answers `400`. In a filter the code is `INVALID_VALUE`.
+- **A moment with such a day**, `2026-02-31T09:30:00Z`, passes the form. It is refused when the request is written, with `INVALID_VALUE`, and does not reach your service either.
+- **Don't pass a day through JavaScript's `Date`.** `new Date("2026-12-31")` is midnight in UTC, so in New York it is still December 30. As texts, days compare and sort correctly.
+- **An OData v2 `Edm.DateTime` without the date-only format** is neither: it has a time, but no time zone. It becomes a `number.timestamp`, milliseconds counted as if it were UTC.
 
 ### Operations
 
