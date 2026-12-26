@@ -66,6 +66,7 @@ import { refusalIn } from "./refusals";
 import {
   addressedBy,
   keyOf,
+  namedOneByOne,
   readShapeOf,
   withRelations,
   type ReadContext,
@@ -363,6 +364,25 @@ export class ODataAdapter extends BaseDbAdapter {
   get entitySet(): EntitySetDescription {
     return this.describe();
   }
+
+  // ── The owner of a row (`@db.table.ownedBy`) ──────────────────────────────
+
+  /**
+   * What a table with an owner may tell of this adapter: facts of the entity set and of the live
+   * service. Everything else of its own reaches the rows of every owner ({@link callOperation},
+   * {@link service}, the credentials in {@link options}) and is refused there: take the adapter of
+   * `ofAll()`.
+   */
+  override membersWithoutRows(): readonly string[] {
+    return ["allowedWrites", "entitySet", "gone", "refusalOf"];
+  }
+
+  /**
+   * Nothing in `$metadata` says how a service compares texts, and many ignore case. A text that
+   * names the owner of a row is therefore taken only with `@db.column.collate 'binary'`: the word
+   * of the application that its service tells `acme` from `ACME`.
+   */
+  override readonly comparesTextExactly = false;
 
   // ── Capabilities ──────────────────────────────────────────────────────────
 
@@ -767,16 +787,15 @@ export class ODataAdapter extends BaseDbAdapter {
 
   /**
    * Deletes the entities a filter names one by one: a filter {@link deleteOne} takes, or an `$or`
-   * of them (how the table layer deletes the children of a nested write). One request after the
-   * other, without rollback: the first failure ends it. Any other filter is refused before the
-   * first request: an OData service does not delete by filter.
+   * of them (how the table layer deletes the children of a nested write), further conditions
+   * beside the `$or` holding for each. One request after the other, without rollback: the first
+   * failure ends it. Any other filter is refused before the first request: an OData service does
+   * not delete by filter.
    */
   deleteMany(filter: FilterExpr): Promise<TDbDeleteResult> {
-    return this.write("deleteMany", "delete", (init, operation) => {
-      const { $or: named, ...rest } = filter as { $or?: FilterExpr[] };
-      const list = Array.isArray(named) && Object.keys(rest).length === 0;
-      return this.removeEach(operation, list ? named : [filter], init);
-    });
+    return this.write("deleteMany", "delete", (init, operation) =>
+      this.removeEach(operation, namedOneByOne(filter, this.entitySet.key), init),
+    );
   }
 
   updateMany(): Promise<TDbUpdateResult> {

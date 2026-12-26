@@ -90,8 +90,16 @@ export class ODataReadableController<
     return applied;
   }
 
+  /** The table as it was bound; in a request on one with an owner, `readable` is that owner's. */
+  private readonly boundReadable = this.readable;
+
   private get operationHost(): OperationHost {
-    return { readable: this.readable, ctor: this.constructor, app: this.app };
+    return {
+      bound: this.boundReadable,
+      readable: this.readable,
+      ctor: this.constructor,
+      app: this.app,
+    };
   }
 
   /**
@@ -118,7 +126,8 @@ export class ODataReadableController<
    * controller's entity set: on `rows` (`@DbActionRows()`; each row's `__etag` is sent as
    * `If-Match`) or `ids` (`@DbActionIDs()`) for an operation called on rows, with `params` (the
    * `@InputForm`) and, on OData v2, `extra` (parameters the operation does not declare, set in
-   * code). An id the row load did not find answers `404`, before any call.
+   * code). An id the row load did not find answers `404`, before any call; on a table with an owner
+   * (`@db.table.ownedBy`) so does any row but those the action was asked for.
    *
    * On rows it answers `ODataRowsAnswer`: moost-db's action target summary (`matched`,
    * `processed`, `skipped` by the availability gate, `failed` with each row's `status` and
@@ -135,7 +144,7 @@ export class ODataReadableController<
   protected runOperation<R = unknown>(input?: ODataOperationInput): Promise<ODataCallAnswer<R>>;
   protected runOperation(input: ODataOperationInput = {}): Promise<unknown> {
     // Called for a 412 on a row's own token, which only a set with a version token sends.
-    return runSetOperation(this.readable, input, (id) =>
+    return runSetOperation(this.operationHost, input, (id) =>
       this._disambiguateMismatch(id, this.readable.versionColumn!),
     );
   }

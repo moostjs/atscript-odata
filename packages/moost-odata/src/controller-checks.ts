@@ -1,18 +1,21 @@
-import type { AtscriptDbReadable, TCrudPermissions } from "@atscript/db";
+import type { AtscriptDbReadable, AtscriptDbView, TCrudPermissions } from "@atscript/db";
 import { ODataAdapter } from "@atscript/db-odata";
 import { notFoundError } from "@atscript/moost-db";
 
 /**
  * The adapter of a readable when it is one of `@atscript/db-odata`: a table's own, or, for a
- * managed view read through its entity set, its entry table's.
+ * managed view read through its entity set, its entry table's. On a table with an owner
+ * (`@db.table.ownedBy`) it is guarded: it tells about the entity set and reaches no rows but the
+ * owner's.
  */
 export function odataAdapterOf(
   readable: AtscriptDbReadable<any> | undefined,
 ): ODataAdapter | undefined {
   const adapter = readable?.getAdapter();
   if (adapter instanceof ODataAdapter) return adapter;
-  // atscript-db's `ViewReadThroughAdapter` (not exported): the entry table's adapter.
-  const entry = (adapter as { entryAdapter?: unknown } | undefined)?.entryAdapter;
+  // atscript-db's `ViewReadThroughAdapter` (not exported) of a managed view.
+  if (!adapter || !("entryAdapter" in adapter)) return undefined;
+  const entry = (readable as unknown as AtscriptDbView).entryTable.getAdapter();
   return entry instanceof ODataAdapter ? entry : undefined;
 }
 

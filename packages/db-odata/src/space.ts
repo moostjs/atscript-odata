@@ -1,4 +1,4 @@
-import { DbSpace, type TDbSpaceOptions, type TGenericLogger } from "@atscript/db";
+import { DbError, DbSpace, type TDbSpaceOptions, type TGenericLogger } from "@atscript/db";
 import {
   createODataSource,
   runOperation,
@@ -82,6 +82,27 @@ export type ODataFixedSpaceOptions = SpaceOptions & {
 };
 
 export type ODataSpaceOptions = ODataLiveSpaceOptions | ODataFixedSpaceOptions;
+
+/**
+ * Refuses a call on rows of a set whose rows belong to an owner (`@db.table.ownedBy` on its type):
+ * nothing of the space knows whose rows they are.
+ */
+function refuseOwnedRows(types: ODataConnection["types"], entitySet: string): void {
+  const owned = Object.entries(types).find(([, type]) => {
+    const metadata = type?.metadata as ReadonlyMap<string, unknown> | undefined;
+    return (
+      metadata?.get("db.table") === entitySet &&
+      metadata.has("db.table.ownedBy") &&
+      !metadata.has("odata.valueHelpService")
+    );
+  });
+  if (!owned) return;
+  const message =
+    `The rows of "${entitySet}" belong to an owner, and a call of the space does not check whose ` +
+    "they are. To call the operation on the rows of any owner, take the table's adapter: " +
+    `space.getTable(${owned[0]}).ofAll().dbAdapter.callOperation({ operation, rows })`;
+  throw new DbError("OWNER_MISSING", [{ path: "rows", message }]);
+}
 
 const notConnected = () =>
   new Error("The OData space is not connected: call `await space.connect()` before `app.init()`");
@@ -193,6 +214,10 @@ export class ODataSpace extends DbSpace {
    * row of several is `{ index, error: null }` in `failed`), a row the service has no entity for
    * a `DbError` `NOT_FOUND`, the rest as the tables' calls (`toDbError`).
    *
+   * `rows` of a set with an owner (`@db.table.ownedBy`) are refused with `OWNER_MISSING`, before
+   * any call: the adapter of `space.getTable(Type).ofAll()` calls an operation on the rows of any
+   * owner.
+   *
    * @throws Error before the space is connected.
    */
   callOperation<P, R, K>(
@@ -214,11 +239,11 @@ export class ODataSpace extends DbSpace {
   private async run(input: ODataRunInput): Promise<ODataCallAnswer | null> {
     const connection = this._connection;
     if (!connection) throw notConnected();
-    const init = sendInit((await this.callInit?.()) ?? {});
-    // The entity set the message targets are mapped by: the input's, or that of the handle.
+    // The entity set of the call: that of the handle, or the one named beside a name.
     const { operation } = input;
-    const entitySet =
-      input.entitySet ?? (typeof operation === "string" ? undefined : operation.entitySet) ?? "";
+    const entitySet = (typeof operation === "string" ? input : operation).entitySet ?? "";
+    if (input.rows) refuseOwnedRows(connection.types, entitySet);
+    const init = sendInit((await this.callInit?.()) ?? {});
     return operationAnswer(runOperation(connection, input, init), input.rows, {
       // A 412 is the caller's version mismatch only where the call sent the row's own token.
       token: sendsRowToken(connection, input) ? VERSION_TOKEN : undefined,

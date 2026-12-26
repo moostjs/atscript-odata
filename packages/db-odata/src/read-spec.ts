@@ -109,6 +109,32 @@ export function keyOf(
   return addressed?.exact ? addressed.key : undefined;
 }
 
+/** The conditions of a filter that all have to hold, each a filter of its own. */
+function conjuncts(filter: FilterExpr): FilterExpr[] {
+  return Object.entries(filter).flatMap(([name, value]) =>
+    name === "$and" && Array.isArray(value)
+      ? value.flatMap(conjuncts)
+      : [{ [name]: value } as FilterExpr],
+  );
+}
+
+/**
+ * The entities a filter names, a filter each: the filter itself when it addresses one
+ * ({@link addressedBy}), else the members of its `$or`, each with the conditions beside it
+ * (`{ $and: [owner, { $or: [key, key] }] }`: every key with the owner). Any other filter is
+ * handed back as it is.
+ */
+export function namedOneByOne(filter: FilterExpr, keys: readonly string[]): FilterExpr[] {
+  if (addressedBy(filter, keys)) return [filter];
+  const conditions = conjuncts(filter);
+  const lists = conditions.filter((condition) => "$or" in condition);
+  const named = (lists[0] as { $or?: unknown } | undefined)?.$or;
+  if (lists.length !== 1 || !Array.isArray(named)) return [filter];
+  const others = conditions.filter((condition) => condition !== lists[0]);
+  if (others.length === 0) return named;
+  return named.map((one: FilterExpr) => ({ $and: [...others, one] }) as FilterExpr);
+}
+
 const covers = (ancestor: string, path: string): boolean =>
   path === ancestor || path.startsWith(`${ancestor}.`);
 

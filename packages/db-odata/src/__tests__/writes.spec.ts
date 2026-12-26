@@ -1035,6 +1035,32 @@ describe("deleting the entities a filter names", () => {
     ]);
   });
 
+  it.each<[string, object]>([
+    ["in one object", { $or: [{ ShipperID: 1 }, { ShipperID: 2 }], Phone: "1" }],
+    ["in an $and", { $and: [{ Phone: "1" }, { $or: [{ ShipperID: 1 }, { ShipperID: 2 }] }] }],
+    [
+      "deeper",
+      { $and: [{ Phone: "1" }, { $and: [{ $or: [{ ShipperID: 1 }, { ShipperID: 2 }] }] }] },
+    ],
+  ])("checks a condition beside the list for each entity: %s", async (_case, filter) => {
+    const service = s([v2([]), v2([{ ShipperID: 2 }]), noContent()]);
+    const adapter = service.table("Shipper").getAdapter();
+    expect(await adapter.deleteMany(filter)).toEqual({ deletedCount: 1 });
+    expect(sent(service).map(([method, url]) => `${method} ${url}`)).toEqual([
+      "GET Shippers?$top=1&$filter=(Phone eq '1' and ShipperID eq 1)",
+      "GET Shippers?$top=1&$filter=(Phone eq '1' and ShipperID eq 2)",
+      "DELETE Shippers(ShipperID=2)",
+    ]);
+  });
+
+  it("takes a list beside the whole key as a condition on that entity", async () => {
+    const service = s([v2([{ ShipperID: 1 }]), noContent()]);
+    const filter = { $and: [{ ShipperID: 1 }, { $or: [{ Phone: "1" }, { Phone: "2" }] }] };
+    const adapter = service.table("Shipper").getAdapter();
+    expect(await adapter.deleteMany(filter)).toEqual({ deletedCount: 1 });
+    expect(service.net.calls).toHaveLength(2);
+  });
+
   it("ends at the first failure: what was deleted before it stays deleted", async () => {
     const service = s([noContent(), v2Error(409, "", "In use")]);
     const $or = [{ ShipperID: 1 }, { ShipperID: 2 }, { ShipperID: 3 }];
@@ -1045,7 +1071,8 @@ describe("deleting the entities a filter names", () => {
 
   it.each<[string, object]>([
     ["one branch without the key", { $or: [{ ShipperID: 1 }, { Phone: "1" }] }],
-    ["a condition beside the $or", { $or: [{ ShipperID: 1 }, { ShipperID: 2 }], Phone: "1" }],
+    ["two lists of keys", { $and: [{ $or: [{ ShipperID: 1 }] }, { $or: [{ ShipperID: 1 }] }] }],
+    ["a list that names no key", { $and: [{ Phone: "1" }, { $or: [{ Phone: "2" }] }] }],
     ["a list of keys", { ShipperID: { $in: [1, 2] } }],
     ["no condition", {}],
   ])("refuses any other filter before the first request: %s", async (_case, filter) => {

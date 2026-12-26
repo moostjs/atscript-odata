@@ -118,16 +118,20 @@ export interface GeneratedService {
   controllers: Record<string, any>;
   /** The generation result of the service. */
   result: TODataGenerationResult;
+  /** The modules of the application's own `.as` files, by name. */
+  own: Record<string, Record<string, unknown>>;
 }
 
 /**
  * Generates the `.as` file, the model module and the controllers module of a service from its
  * `$metadata` with the OData plugin, compiles the `.as` file and loads the modules, as an
- * application's build and server do.
+ * application's build and server do. `sources` are `.as` files of the application beside it, by
+ * name (`{ rules: "import { Order } from './sales' …" }`): compiled with it, loaded after it.
  */
 export async function generateService(
   xml: string,
   service: Omit<TODataPluginService, "metadata">,
+  sources: Record<string, string> = {},
 ): Promise<GeneratedService> {
   mkdirSync(GENERATED, { recursive: true });
   const dir = mkdtempSync(path.join(GENERATED, "t-"));
@@ -138,17 +142,24 @@ export async function generateService(
     root: dir,
     services: [{ controllers: true, ...service, metadata: `${name}.xml` }],
   });
+  for (const [file, text] of Object.entries(sources)) {
+    writeFileSync(path.join(dir, `${file}.as`), text);
+  }
   const builder = await build({
     rootDir: dir,
     plugins: [tsPlugin({ moduleExtension: ".as.js" }), dbPlugin(), odataPlugin()],
     unknownAnnotation: "error",
   });
+  const load = (file: string): Promise<Record<string, unknown>> =>
+    import(pathToFileURL(path.join(dir, `${file}.as.js`)).href);
+  const errors = [...(await builder.diagnostics()).values()].flat();
+  const error = errors.find((message) => Number(message.severity) === 1);
+  if (error) throw new Error(`The models do not compile: ${error.message}`);
   await builder.write({ format: "js" });
   await builder.write({ format: "dts" });
-  const types = (await import(pathToFileURL(path.join(dir, `${name}.as.js`)).href)) as Record<
-    string,
-    unknown
-  >;
+  const types = await load(name);
+  const own: GeneratedService["own"] = {};
+  for (const file of Object.keys(sources)) own[file] = await load(file);
   const module = (await import(
     /* @vite-ignore */ path.join(dir, `${name}.model.gen.ts`)
   )) as GeneratedService["module"];
@@ -161,5 +172,5 @@ export async function generateService(
     writeFileSync(file, text);
     controllers = (await import(/* @vite-ignore */ file)) as GeneratedService["controllers"];
   }
-  return { dir, types, module, controllers, result: result! };
+  return { dir, types, module, controllers, result: result!, own };
 }

@@ -5,6 +5,7 @@ import {
   dbErrorToHttp,
   notFoundError,
   resolveDbSpace,
+  useDbActionRows,
   useDbActionTarget,
   UseValidationErrorTransform,
   type TDbActionInfo,
@@ -117,6 +118,9 @@ function operationsOf(ctor: Function, app: Moost): Map<string, OperationMark> {
 
 /** What the OData bases hand the operation checks: their table, class and application. */
 export interface OperationHost {
+  /** The table or view as it was bound: on one with an owner, whose rows are meant is open. */
+  readonly bound: AtscriptDbReadable<any>;
+  /** The one of the current request, with the rows of its owner. */
   readonly readable: AtscriptDbReadable<any>;
   readonly ctor: Function;
   readonly app: Moost;
@@ -279,6 +283,23 @@ function sameRow(readable: AtscriptDbReadable<any>, id: unknown, key: Record<str
 }
 
 /**
+ * On a table with an owner (`@db.table.ownedBy`), refuses a row the action was not asked for as a
+ * missing one: moost-db loaded those it was asked for with the owner, and the operation would run
+ * on whatever row an override hands on.
+ */
+async function refuseForeignRows(
+  { bound, readable }: OperationHost,
+  rows: readonly Record<string, unknown>[],
+): Promise<void> {
+  // No owner: a table without one, or a request for the rows of all (`ALL_OWNERS`).
+  if (!bound.ownership || !readable.owner) return;
+  const own = await useDbActionRows().load();
+  const isOwn = (row: Record<string, unknown>) =>
+    own.some((loaded) => sameRow(readable, loaded, keyOf(readable, row)));
+  if (!rows.every(isOwn)) throw notFoundError();
+}
+
+/**
  * The error of a refused changeset of several rows, its entries that name a row (`[k]`, with the
  * row's key as `params.id`) at that row's index in the request's ids (`[j]`), the rows handed to
  * the run being those the gate left; on a query target, which lists no ids, at `""` with
@@ -305,12 +326,14 @@ async function atRequestRows(readable: AtscriptDbReadable<any>, error: unknown):
  * are cut back to what a read serves ({@link servedAnswer}).
  */
 export async function runSetOperation(
-  readable: AtscriptDbReadable<any>,
+  host: OperationHost,
   input: ODataOperationInput,
   stale: StaleRow,
 ): Promise<ODataCallAnswer | ODataRowsAnswer> {
   const { operation, grouping } = currentMark();
-  const adapter = odataAdapterOf(readable);
+  const { bound, readable } = host;
+  // The one place that takes the adapter of every owner's rows: its rows are checked below.
+  const adapter = odataAdapterOf(bound.ownership ? bound.ofAll() : bound);
   if (!adapter) {
     throw new Error(
       `runOperation(): the table "${readable.tableName}" is no table of an OData space`,
@@ -322,6 +345,7 @@ export async function runSetOperation(
   // moost-db's row load leaves a gap for an id it did not find (an action without a gate): the
   // row does not exist, as moost-db answers it, before any call.
   if (rows?.some((row) => row === null || row === undefined)) throw notFoundError();
+  if (rows) await refuseForeignRows(host, rows);
   const run = {
     operation,
     ...(rows ? { rows } : {}),
