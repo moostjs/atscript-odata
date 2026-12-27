@@ -100,15 +100,16 @@ function serverFailureOf(error: unknown, entitySet: string): ODataDbFailure | un
  *
  * - every failure `dbFailureOf` of `@atscript/odata` maps (the one mapping both hosts answer
  *   with): `NOT_SUPPORTED` for what OData or the entity set cannot do (a write the set does not
- *   allow, a grouped read it cannot answer, what OData v2 cannot express) and for a `405` or `501`
- *   of the service (its messages by field); `INVALID_QUERY` for a
+ *   allow, a grouped read it cannot answer, what OData v2 cannot express), for a `405` or `501`
+ *   of the service (its messages by field) and for a request too large for it (`413`, `414`,
+ *   `431`); `INVALID_QUERY` for a
  *   read or write the engine refused (moost-db's codes on the entries: `UNKNOWN_FIELD`,
  *   `FIELD_NOT_PERMITTED`, …; a refused write keeps the engine's code), a value that cannot be
  *   written, a read past `maxPages` (on `$limit`) and a `400` of the service (its messages by
  *   field); `CONFLICT` for a `409` of the service; `SERIALIZATION_FAILURE` for a write that met a
- *   change between reading the entity's ETag and writing on every attempt; `STORE_THROTTLED`
- *   (`params.retryAfter`), `STORE_TIMEOUT` and `STORE_FAILED` for the service's `429`, `504` and
- *   other `5xx`
+ *   change between reading the entity's ETag and writing on every attempt; `STORE_THROTTLED`,
+ *   `STORE_TIMEOUT` and `STORE_FAILED` for the service's `429`, `504` and other `5xx`
+ *   (`params.retryAfter` when it named a wait)
  * - every other failure of the service, which `dbFailureOf` leaves to the host: `STORE_FAILED`
  *   (it could not be reached, refused the server's credentials or a write without a session,
  *   demanded a precondition its metadata does not declare (`PRECONDITION_REQUIRED` on the entry),

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.36 (2026-12-27)
+
+A write can leave out the fields your service does not know, a page learns how long a busy or closed service asks it to wait, and a request too large for the service says so. Peer dependencies stay as in 0.0.35. Built and tested on Atscript 0.2.67, Atscript DB 0.1.263, Atscript UI 0.1.253, uniqu 0.6.3, Moost 0.7.45 and Wooks 0.8.35.
+
+### Added
+
+- Browser client: `@expect.unknownProps 'strip'` of Atscript works as on a Moost server. Put it on a generated type in an `annotate` block, and `insert`, `update`, `replace` and `preflight` leave the fields out that the type does not declare, in nested objects and related rows that have the annotation too. Before, such a row was refused before any request, and without the annotation it still is. The annotation needs Atscript 0.2.67. Use it with Atscript DB 0.1.263: with 0.1.262 the fields are left out of the write too, but also deleted from the object you pass. See [Annotations](https://odata.atscript.dev/guide/annotations#expect-unknown-props).
+- Both hosts: when the service fails and names a wait (`Retry-After`), such as a `503` in maintenance, the entry of the `502` `STORE_FAILED` or `504` `STORE_TIMEOUT` has it as `params.retryAfter`, in seconds. Only the entry of a `429` had it. A Moost server sends the header `Retry-After` with a `429` only, as before.
+- `@atscript/moost-odata/client`: when your server, or a proxy in front of it, answers a call of `operationsClient` with `429` or `503` and a `Retry-After`, the `ClientError` has the wait in `errors[0].params.retryAfter`, as the `Client` of Atscript DB has it.
+- Docs: [Reads without a network](https://odata.atscript.dev/guide/server#offline) says how a page in front of a Moost server keeps rows on the user's device with `@db.http.offline` of Atscript DB 0.1.263, and what it shows when the service fails.
+
+### Changed
+
+- Both hosts: a request the service, or a proxy in front of it, refuses as too large (`413` for the body, `414` for the address, `431` for the headers) is `400` `NOT_SUPPORTED` with the message "The request is too large for the data service; send a smaller one". A Moost server answered `502` `STORE_FAILED` and logged it as an error, and the browser client passed on the service's status and message. The same request never passes, so do not repeat it. **What to do:** if your code checks for `413`, `414` or `431` in the browser, or for the `502` of a server, check for `NOT_SUPPORTED`; if your users meet it, name fewer keys in one filter or send less data in one write.
+
+### Fixed
+
+- Both hosts: the input of an operation or an action whose parameter type has `@expect.unknownProps 'strip'` is no longer changed in the object you pass. The unknown fields were deleted from it; now they are left out of a copy.
+- `@atscript/moost-odata/client`: an error answer whose body is JSON but no object (a text, a list, `null`) gives a `ClientError` with the status text as its message. The body was taken as it was, and the error had no message.
+
 ## 0.0.35 (2026-12-27)
 
 A day without a time, such as an order date, is a `string.day`: `yyyy-mm-dd`, and only days that exist. Forms and writes refuse February 31 before your service sees it. Your next build generates the models with it. Peer dependencies raised: Atscript UI 0.1.251 and Atscript DB 0.1.262. Built and tested on Atscript 0.2.63, Atscript DB 0.1.262, Atscript UI 0.1.251, uniqu 0.6.2, Moost 0.7.41 and Wooks 0.8.32.

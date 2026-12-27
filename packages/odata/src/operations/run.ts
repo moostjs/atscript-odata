@@ -10,6 +10,7 @@ import type { ODataMessage } from "../protocol";
 import { describeEntitySet, type EntitySetDescription } from "../query";
 import { batchAvailable, batchTurnedOff, sendEach } from "../service/batch";
 import type { ODataChangeset, ODataService } from "../service/types";
+import { copied } from "../rows";
 import { isODataError, ODataError, type ODataSendInit } from "../transport";
 import { copyError } from "../transport/batch";
 import type { OperationResult } from "../write";
@@ -545,7 +546,8 @@ export async function runOperation(
       path: label,
     });
   }
-  const params = input.params ?? {};
+  // A copy: the validator takes the fields out that `@expect.unknownProps 'strip'` drops.
+  const params = copied(input.params ?? {});
   type.validator().validate(params);
 
   // The operation of the model: what the call sends, and whether it writes.

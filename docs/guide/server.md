@@ -117,6 +117,49 @@ They are Moost DB's controllers with these additions:
 
 An `ODataReadableController` has no write routes: a write answers `404`. A [draft-enabled set](./drafts) takes its writes as any other, and a type you mark [`@db.table.appendOnly`](./annotations#db-table-append-only) takes inserts only (`400` `INSERT_ONLY`). When the service fails, every Moost DB controller answers `502`, `504` or `429` and logs it (see [Errors](./errors#server-answers)).
 
+## Reads without a network {#offline}
+
+A page in front of a Moost server can go on showing rows when the network or the service is away. The browser then keeps rows it has read, for the sets you allow. You allow a set in your own `.as` file, next to the generated one:
+
+```atscript
+// src/odata/sales-offline.as
+import { Order, Customer } from './sales'   // the generated file
+
+@db.http.offline
+annotate Order {}
+
+@db.http.offline 'all'
+annotate Customer {}
+```
+
+Import the file in the server's entry, before the controllers and `space.connect()`: `import "../odata/sales-offline.as"`.
+
+[`@db.http.offline`](./annotations#db-http-offline) says that the rows of this entity set may lie on the user's device. It keeps the answers the user has seen: the same query with the same filter and page works again without a network. With `'all'` the page loads the whole set, and other filters, sorting and search work on that copy too. Nothing of the other sets is kept but their `/meta`, and rows read with `$with` only when each set in the query has the annotation.
+
+In the page, give the clients a store and say who is signed in:
+
+```ts
+import { Client } from "@atscript/db-client";
+import { createOfflineStore } from "@atscript/db-client/offline";
+import type { Order } from "../odata/sales.as";
+
+const offline = createOfflineStore();
+const orders = new Client<typeof Order>("/api/sales/OrderSet", { offline });
+
+await offline.setUser(user.id); // after sign-in; setUser(null) at sign-out deletes everything
+```
+
+Without `setUser()` nothing is kept. What it does, how the page can tell old rows from new ones, and what a shared computer means for your data: [Work Offline](https://db.atscript.dev/http/offline) in the Atscript DB docs. Read it before you allow a set.
+
+What is special about an OData service behind the server:
+
+- **A failing service counts as no answer.** When it answers `5xx` (maintenance included), refuses the server's login or cannot be reached, your server answers `502` or `504`, and the page shows the rows it has kept. `offlineInfo()` tells you that they are old. A read with no kept rows fails with that error, and `params.retryAfter` on its entry names the wait if the service named one.
+- **A `429` does not.** When the service throttles your calls, your server answers `429` too: the read fails, with the wait in `params.retryAfter` if the service named one, and no kept rows are shown.
+- **`'all'` is for small sets**: at most 5,000 rows, read in one go. If the service sends them in pages, the read follows at most `maxPages` of them (100, an option of `createODataSpace`). A set that takes more is kept as without `'all'`: only what the user has seen.
+- **Writes and operations** always need the network and the service.
+
+The [browser client](./browser-client), which works without a server of yours, has no offline store.
+
 ## Sets gone or changed live
 
 The server starts also when the live service differs from your build:

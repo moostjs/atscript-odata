@@ -90,6 +90,29 @@ describe("a read whose URL is too long for a GET", () => {
     }
   });
 
+  it("is not sent again as a GET when its $batch is refused as too large or busy, whole or as a part", async () => {
+    const refusal = (status: number) => json({ error: { code: "X", message: "No" } }, { status });
+    for (const status of [413, 431, 503]) {
+      const part = server(V2_ROOT, () => refusal(status));
+      const whole = {
+        log: [] as string[],
+        fetch: (async (url: string, init: RequestInit) => {
+          whole.log.push(`${init.method} ${url.replace(`${V2_ROOT}/`, "")}`);
+          return init.method === "HEAD" ? text("") : refusal(status);
+        }) as ODataServiceOptions["fetch"],
+      };
+      for (const net of [part, whole]) {
+        const service = serviceOf(gatewayV2(), net);
+        const error = await service.read(LOOKUP).catch((thrown: unknown) => thrown);
+        expect(isODataError(error) && error.status).toBe(status);
+        expect(net.log.filter((line) => !line.startsWith("HEAD"))).toEqual(["POST $batch"]);
+        // Its next long read is one again: the service has a $batch endpoint.
+        await service.read(LOOKUP).catch(() => undefined);
+        expect(net.log.at(-1)).toBe("POST $batch");
+      }
+    }
+  });
+
   it("counts through a $batch", async () => {
     const net = gateway();
     expect(await serviceOf(gatewayV2(), net).count(LOOKUP)).toBe(2);

@@ -1,4 +1,9 @@
-import { ClientError, TransportError, type ClientOptions } from "@atscript/db-client";
+import {
+  ClientError,
+  TransportError,
+  type ClientOptions,
+  type ServerError,
+} from "@atscript/db-client";
 import type { ODataCallAnswer, ODataOperationRef } from "@atscript/odata";
 
 /**
@@ -17,7 +22,8 @@ export interface ODataOperationsClient {
    *
    * @throws `ClientError` of `@atscript/db-client` for an answer that is not `2xx` (its JSON body,
    * the status text for a body that is none: a `400` with the parameters' entries, `404` for an
-   * operation the live service no longer has), `TransportError` when the server cannot be reached
+   * operation the live service no longer has; the wait of a `Retry-After` on a `429` or `503` as
+   * `errors[0].params.retryAfter`, in seconds, as `Client` has it), `TransportError` when the server cannot be reached
    * or its answer is no JSON, and `Error` for a handle of a bound operation (a db action of its
    * table's controller: `client.action(name, ids, input)`).
    */
@@ -25,6 +31,26 @@ export interface ODataOperationsClient {
     operation: ODataOperationRef<P, R>,
     ...params: {} extends P ? [params?: NoInfer<P>] : [params: NoInfer<P>]
   ): Promise<ODataCallAnswer<R>>;
+}
+
+/**
+ * The body of an answer `429` or `503` with the wait its `Retry-After` names, in seconds, where
+ * `Client` of db-client puts it: on the first entry, or on one of its own with the body's message
+ * when there is none. A Moost server that names the wait in an entry itself is left as it is.
+ */
+function withRetryAfter(body: ServerError, res: Response): ServerError {
+  const value = res.status === 429 || res.status === 503 ? res.headers.get("retry-after") : null;
+  if (!value?.trim()) return body;
+  const seconds = /^\d+$/.test(value.trim())
+    ? Number(value)
+    : Math.max(0, Math.ceil((Date.parse(value) - Date.now()) / 1000));
+  const errors = body.errors ?? [];
+  if (Number.isNaN(seconds) || errors.some((entry) => entry.params?.retryAfter !== undefined)) {
+    return body;
+  }
+  const [first = { path: "", message: body.message }, ...rest] = errors;
+  const params = { ...first.params, retryAfter: seconds };
+  return { ...body, errors: [{ ...first, params }, ...rest] };
 }
 
 /**
@@ -69,11 +95,12 @@ export function operationsClient(
         throw new TransportError("POST", url, message, cause);
       }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({
-          message: res.statusText || `HTTP ${res.status}`,
-          statusCode: res.status,
-        }));
-        throw new ClientError(res.status, body);
+        const said: unknown = await res.json().catch(() => undefined);
+        const body =
+          typeof said === "object" && said !== null && !Array.isArray(said)
+            ? (said as ServerError)
+            : { message: res.statusText || `HTTP ${res.status}`, statusCode: res.status };
+        throw new ClientError(res.status, withRetryAfter(body, res));
       }
       return res.json().catch((cause: unknown) => {
         throw new TransportError("POST", url, `HTTP ${res.status} body is not JSON`, cause);

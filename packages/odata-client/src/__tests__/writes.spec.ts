@@ -89,6 +89,8 @@ function clientOf(
 const log = (net: Fixture["net"]): string[] =>
   net.calls.map((call) => `${call.method} ${decodeURIComponent(call.url)}`);
 
+type Row = Record<string, unknown>;
+
 const bodyOf = (call: RecordedCall | undefined): unknown =>
   call?.body === undefined ? undefined : JSON.parse(call.body);
 
@@ -2337,5 +2339,107 @@ describe("what a write says of complex values, write-only and ignored fields", (
     // The one call is the read of whether the row is there.
     expect(net.calls.map((call) => call.method)).toEqual(["GET"]);
     expect(await client.preflight(patch, "patch")).toEqual({ UserName: "r" });
+  });
+});
+
+describe("unknown fields where the model says @expect.unknownProps 'strip'", () => {
+  type Marked = { metadata: Map<string, unknown>; type: TAtscriptTypeObject };
+  const strip = (...types: unknown[]) => {
+    for (const type of types) (type as Marked).metadata.set("expect.unknownProps", "strip");
+  };
+  const refused = async (run: () => Promise<unknown>) => {
+    const error = (await rejection(run)) as ClientValidationError;
+    expect(error).toBeInstanceOf(ClientValidationError);
+    return error.errors.map(({ path, code }) => [path, code]);
+  };
+
+  it("v2: are left out of a row and of the related rows created with it", async () => {
+    const created = () => json({ d: orderWire("1") }, { status: 201 });
+    const { client, net, types } = orders([token("T"), created(), created(), empty(), empty()]);
+    strip(types.Order, types.OrderItem);
+    const given = { CustomerId: "C1", Nope: 1, Items: [{ ItemNo: "10", Product: "P", Bad: 2 }] };
+    const before = structuredClone(given);
+    await client.insert(given as never);
+    expect(bodyOf(net.calls.at(-1))).toEqual({
+      CustomerId: "C1",
+      Items: [{ ItemNo: "10", Product: "P" }],
+    });
+    expect(given).toEqual(before);
+    // An unknown field is nothing to write; `$cas` is one on an insert, as on a Moost server.
+    await client.insert({ CustomerId: "C1", $cas: { version: 1 } } as never);
+    expect(bodyOf(net.calls.at(-1))).toEqual({ CustomerId: "C1" });
+    await client.update({ OrderId: "1", Country: "DE", Nope: 1, __etag: ETAG } as never);
+    expect(bodyOf(net.calls.at(-1))).toEqual({ Country: "DE" });
+    expect(net.calls.at(-1)!.headers["if-match"]).toBe(ETAG);
+  });
+
+  const people = (script: Reply[] = [], batch?: false) => {
+    const service = fixture(model("TripPinRESTierService.xml"), TRIPPIN, script, {
+      csrf: false,
+      ...(batch === undefined ? {} : { batch }),
+    });
+    const { props } = service.types.Person!.type as TAtscriptTypeObject;
+    const address = props.get("HomeAddress")!;
+    const items = (props.get("AddressInfo")!.type as unknown as { of: unknown }).of;
+    return { ...service, client: clientOf(service, "People", "Person"), address, items };
+  };
+  const ROW = {
+    ...PERSON,
+    Nope: 1,
+    HomeAddress: { Address: "A", hint: { deep: 1 } },
+    AddressInfo: [{ Address: "B", hint: "h" }],
+  };
+  const STORED = {
+    ...PERSON,
+    HomeAddress: { Address: "A" },
+    AddressInfo: [{ Address: "B" }],
+  };
+
+  it("v4: are left out of every write, flat, nested and in a list, and of preflight's payload", async () => {
+    const { client, net, types, address, items } = people(
+      [empty(), empty(), empty(), empty(), empty()],
+      false,
+    );
+    strip(types.Person, address, items);
+    const before = structuredClone(ROW);
+    const sent = () => {
+      const { "@odata.type": _type, ...body } = bodyOf(net.calls.at(-1)) as Row;
+      return body;
+    };
+    await client.insert(ROW as never);
+    expect(sent()).toEqual(STORED);
+    await client.insert([ROW, { ...ROW, UserName: "s" }] as never);
+    expect(net.calls).toHaveLength(3);
+    expect(sent()).toEqual({ ...STORED, UserName: "s" });
+    await client.replace(ROW as never);
+    expect(sent()).toEqual(STORED);
+    await client.update({ UserName: "r", FirstName: "S", Nope: 1 } as never);
+    expect(sent()).toEqual({ FirstName: "S" });
+    expect(await client.preflight([ROW] as never, "insert")).toEqual([STORED]);
+    expect(await client.preflight(ROW as never, "replace")).toEqual(STORED);
+    expect(ROW).toEqual(before);
+  });
+
+  it("are refused as before in an object that does not say so, and without the annotation", async () => {
+    const { client, net, types, address } = people();
+    expect(await refused(() => client.insert(ROW as never))).toEqual([
+      ["AddressInfo.0.hint", "UNEXPECTED_PROPERTY"],
+      ["HomeAddress.hint", "UNEXPECTED_PROPERTY"],
+      ["Nope", "UNEXPECTED_PROPERTY"],
+    ]);
+    client.invalidateMeta();
+    strip(types.Person, address);
+    expect(await refused(() => client.insert(ROW as never))).toEqual([
+      ["AddressInfo.0.hint", "UNEXPECTED_PROPERTY"],
+    ]);
+    expect(net.calls).toEqual([]);
+  });
+
+  it("does not take a wrong value of a known field for one", async () => {
+    const { client, types } = people();
+    strip(types.Person);
+    expect(
+      await refused(() => client.insert({ ...PERSON, FirstName: 1, Nope: 1 } as never)),
+    ).toEqual([["FirstName", "TYPE"]]);
   });
 });

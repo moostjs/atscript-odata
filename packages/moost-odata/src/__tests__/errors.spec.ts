@@ -2,7 +2,7 @@ import { DbError } from "@atscript/db";
 import { ClientError } from "@atscript/db-client";
 import { ODataNotSupportedError } from "@atscript/db-odata";
 import { AsDbReadableController, ReadableController, dbErrorToHttp } from "@atscript/moost-db";
-import { ODataError } from "@atscript/odata";
+import { ODataError, parseMetadata } from "@atscript/odata";
 import { setTranslator } from "moost";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
@@ -15,6 +15,7 @@ import {
   serve,
   served as servedBy,
   stopServers,
+  tableController,
   text,
   v2,
   v2Error,
@@ -22,6 +23,7 @@ import {
   type ODataReply,
   type ODataRoute,
 } from "./helpers";
+import { SHOP, SHOP_XML } from "./owner-service";
 
 afterEach(stopServers);
 
@@ -197,6 +199,75 @@ describe("the service fails", () => {
       expect(answer.body).toEqual(envelope(502, "STORE_FAILED", FAILED, "Bad Gateway"));
       const { cause } = logged(server.logs);
       expect(cause).toMatchObject({ status, code: "SY/530", message: "ABAP dump in ZCL_ORDERS" });
+    },
+  );
+
+  describe.each(["v2", "v4"] as const)(
+    "a service that names a wait and a request too large, on OData %s",
+    (version) => {
+      /** The answers of a read and of a write to a service that answers both like this. */
+      const both = async (status: number, headers: Record<string, string> = {}) => {
+        const refuse: ODataRoute = (call) =>
+          call.method === "HEAD"
+            ? text("", { headers: { "x-csrf-token": "T1" } })
+            : text("<html>nginx on host-7</html>", {
+                status,
+                headers: { "content-type": "text/html", ...headers },
+              });
+        const service = servedBy(parseMetadata(SHOP_XML[version]), SHOP, refuse, {
+          init: basicAuth({ user: "SVC", password: "pw" }),
+        });
+        const server = await serve((app) => {
+          app.registerControllers(tableController(service.table("Customer"), "customers"));
+        });
+        server.logs.length = 0;
+        const read = await server.get("/customers/query");
+        const write = await server.send("/customers", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ Id: "9", Tenant: "acme" }),
+        });
+        return { answers: [read, write], logs: server.logs };
+      };
+
+      it("names the wait of a 503 on the entry of its 502, without a Retry-After", async () => {
+        const { answers, logs } = await both(503, { "retry-after": "30" });
+        for (const { status, body, headers } of answers) {
+          expect(status).toBe(502);
+          expect(body.code).toBe("STORE_FAILED");
+          expect(body.errors).toEqual([
+            { path: "", message: FAILED, code: "STORE_FAILED", params: { retryAfter: 30 } },
+          ]);
+          // moost-db sends the header with a 429 only.
+          expect(headers).not.toHaveProperty("retry-after");
+        }
+        // Logged as every failure of the service, the read's and the write's.
+        expect(logs.map(({ level }) => level)).toEqual(["error", "error"]);
+        const without = await both(503);
+        for (const { status, body } of without.answers) {
+          expect(status).toBe(502);
+          expect(body.errors).toEqual([{ path: "", message: FAILED, code: "STORE_FAILED" }]);
+        }
+      });
+
+      it.each([413, 414, 431])(
+        "answers a %i 400 NOT_SUPPORTED: send a smaller request",
+        async (status) => {
+          const { answers, logs } = await both(status);
+          const message = "The request is too large for the data service; send a smaller one";
+          for (const answer of answers) {
+            expect(answer.status).toBe(400);
+            expect(answer.body).toEqual({
+              statusCode: 400,
+              message,
+              code: "NOT_SUPPORTED",
+              errors: [{ path: "", message, code: "NOT_SUPPORTED" }],
+              error: "Bad Request",
+            });
+          }
+          expect(logs).toEqual([]);
+        },
+      );
     },
   );
 

@@ -281,6 +281,49 @@ describe("dbFailureOf", () => {
     }
   });
 
+  it.each([
+    [500, 502, "STORE_FAILED"],
+    [503, 502, "STORE_FAILED"],
+    [504, 504, "STORE_TIMEOUT"],
+  ])("answers a %i with a wait as one without, %i %s, and names it", (status, answer, failed) => {
+    const answered = (value?: string) => {
+      const {
+        code,
+        status: sent,
+        entries,
+      } = dbFailureOf(
+        http(status, value === undefined ? {} : { headers: { "retry-after": value } }),
+      )!;
+      return [code, sent, entries[0]!.params];
+    };
+    expect(answered("30")).toEqual([failed, answer, { retryAfter: 30 }]);
+    // No wait it can name: what the entry of a 429 leaves out too.
+    for (const value of [undefined, "0", "soon", "Wed, 21 Oct 2015 07:28:00 GMT"]) {
+      expect(answered(value), value).toEqual([failed, answer, undefined]);
+    }
+  });
+
+  it.each([413, 414, 431])(
+    "answers a %i NOT_SUPPORTED (400): a smaller request may pass",
+    (status) => {
+      const message = "The request is too large for the data service; send a smaller one";
+      const refused = {
+        message: "nginx/1.2 internal-host",
+        code: "X",
+        headers: { "retry-after": "9" },
+      };
+      const expected = {
+        code: "NOT_SUPPORTED",
+        status: 400,
+        message,
+        entries: [{ path: "", message, code: "NOT_SUPPORTED" }],
+      };
+      expect(dbFailureOf(http(status, refused), orders)).toEqual(expected);
+      // The one answer of a changeset, too large as a whole.
+      expect(dbFailureOf(http(status, { ...refused, changeset: { size: 2 } }))).toEqual(expected);
+    },
+  );
+
   it("answers a $batch the service has no endpoint for NOT_SUPPORTED, whatever its status: never a missing row", () => {
     for (const status of [404, 405, 501]) {
       expect(dbFailureOf(http(status, { hint: "batch-unsupported" })), String(status)).toEqual({

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { ClientError, TransportError } from "@atscript/db-client";
+import { Client, ClientError, TransportError } from "@atscript/db-client";
 import { createODataSpace, type ODataSpace } from "@atscript/db-odata";
 import {
   DbAction,
@@ -861,6 +861,59 @@ describe("the operations base", () => {
     const unreachable = await rejection(() => down.call(recalc));
     expect(unreachable).toBeInstanceOf(TransportError);
     expect(unreachable).toMatchObject({ method: "POST", url: "/api/ops/RecalcPrices" });
+  });
+
+  it("gives the wait of a Retry-After as db-client's Client does", async () => {
+    const recalc = {
+      service: "sales",
+      operation: "RecalcPrices",
+      paramsType: "RecalcPricesParams",
+    };
+    const inAMinute = new Date(Date.now() + 60_000).toUTCString();
+    const own = { path: "", message: "Slow down", code: "LIMIT" };
+    const bodies = [
+      { message: "Slow down", statusCode: 429 },
+      { message: "Slow down", statusCode: 429, errors: [own, own] },
+      { message: "Slow down", statusCode: 429, errors: [{ ...own, params: { retryAfter: 3 } }] },
+      "text",
+      null,
+      undefined,
+    ];
+    for (const status of [429, 503, 500]) {
+      for (const wait of [
+        "7",
+        "0",
+        inAMinute,
+        "Wed, 21 Oct 2015 07:28:00 GMT",
+        "soon",
+        undefined,
+      ]) {
+        for (const said of bodies) {
+          const fetch = async () =>
+            new Response(said === undefined ? "<html>" : JSON.stringify(said), {
+              status,
+              statusText: "Busy",
+              headers: wait === undefined ? {} : { "retry-after": wait },
+            });
+          const ours = (await rejection(() =>
+            operationsClient("/api/ops", { fetch }).call(recalc),
+          )) as ClientError;
+          const theirs = (await rejection(() =>
+            new Client("/api/orders", { fetch }).query({} as never),
+          )) as ClientError;
+          const at = JSON.stringify([status, wait, said]);
+          expect(ours, at).toBeInstanceOf(ClientError);
+          expect([ours.status, ours.body], at).toEqual([theirs.status, theirs.body]);
+        }
+      }
+    }
+    const busy = operationsClient("/api/ops", {
+      fetch: async () =>
+        new Response(JSON.stringify(bodies[0]), { status: 429, headers: { "retry-after": "7" } }),
+    });
+    expect(((await rejection(() => busy.call(recalc))) as ClientError).errors).toEqual([
+      { path: "", message: "Slow down", params: { retryAfter: 7 } },
+    ]);
   });
 
   it("sends the parameters an override sets in `extra`, never the body's", async () => {

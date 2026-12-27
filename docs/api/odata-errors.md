@@ -427,7 +427,7 @@ interface ODataDbFailureEntry {
   message: string;
   /** moost-db's code (UNKNOWN_FIELD, …), the engine's, the service's; else the failure's code. */
   code?: string;
-  /** Values the message names; { retryAfter } (seconds) on a STORE_THROTTLED entry. */
+  /** Values the message names; { retryAfter } (seconds) on a STORE_* entry. */
   params?: Record<string, unknown>;
 }
 ```
@@ -455,9 +455,10 @@ Both hosts answer such a failure with the same status and entries. The envelope 
 | `ODataError` `400`                                                                                                           | `INVALID_QUERY` (400)                | the service's messages by field ([`messageEntries`](#messageentries)); its leading message at `""` with its code when it names no field and no detail repeats it                  |
 | `ODataError` `409`                                                                                                           | `CONFLICT` (409)                     | as for `400`                                                                                                                                                                      |
 | `ODataError` `412` to an ETag                                                                                                | `SERIALIZATION_FAILURE` (503)        | one at `""`, no code: the last attempt of [`retryWhileChanged`](#retrywhilechanged) met a change too                                                                              |
+| `ODataError` `413`, `414`, `431` (a body, a URL or headers too large)                                                        | `NOT_SUPPORTED` (400)                | one at `""`, with a generic message: a smaller request may pass, the same one never does                                                                                          |
 | `ODataError` `429`                                                                                                           | `STORE_THROTTLED` (429)              | one at `""`, `params.retryAfter` (seconds) from the service's `Retry-After`                                                                                                       |
-| `ODataError` `504`                                                                                                           | `STORE_TIMEOUT` (504)                | one at `""`                                                                                                                                                                       |
-| `ODataError` other `5xx`                                                                                                     | `STORE_FAILED` (502)                 | one at `""`                                                                                                                                                                       |
+| `ODataError` `504`                                                                                                           | `STORE_TIMEOUT` (504)                | as for `429`                                                                                                                                                                      |
+| `ODataError` other `5xx`                                                                                                     | `STORE_FAILED` (502)                 | as for `429`                                                                                                                                                                      |
 | `ODataError` `405`, `501`                                                                                                    | `NOT_SUPPORTED` (400)                | as for `400`: a definite answer (a method the service does not allow, a method, function or query option it does not implement)                                                   |
 
 The `AGG_…` code of each `reason`:

@@ -251,6 +251,31 @@ describe("action()", () => {
     expect(calls[1]!.body).toEqual({ reason: "eom" });
   });
 
+  it.each([
+    ["v2", SALES_V2, "OrderSet", "ReleaseOrder", "ReleaseOrderParams", "Note"],
+    ["v4", SALES_V4, "Orders", "closeAll", "OrderCloseAllParams", "reason"],
+  ] as const)(
+    "drops the unknown fields of an input whose type says 'strip', the caller's input unchanged: %s",
+    async (version, xml, set, name, form, field) => {
+      const { client, calls, types } = sales(xml, (call) =>
+        call.method === "GET"
+          ? json({ d: { results: [order()] } })
+          : version === "v2"
+            ? json({ d: order() })
+            : new Response(null, { status: 204 }),
+      );
+      const input = { [field]: "x", Nope: 1 };
+      const ids = version === "v2" ? [{ OrderId: "1" }] : undefined;
+      const refused = await rejection(() => client(set).action(name, ids, input));
+      expect(refused).toBeInstanceOf(ClientValidationError);
+      (types[form]!.metadata as Map<string, unknown>).set("expect.unknownProps", "strip");
+      await client(set).action(name, ids, input);
+      expect(input).toEqual({ [field]: "x", Nope: 1 });
+      expect(JSON.stringify([calls.at(-1)!.url, calls.at(-1)!.body])).not.toContain("Nope");
+      expect(JSON.stringify([calls.at(-1)!.url, calls.at(-1)!.body])).toContain(field);
+    },
+  );
+
   it("runs on the rows of an @db.table.appendOnly table too: the service decides what it changes", async () => {
     const { client, calls, types } = sales(SALES_V4);
     (types.Order!.metadata as Map<string, unknown>).set("db.table.appendOnly", true);

@@ -17,13 +17,16 @@ import {
 } from "../index";
 import {
   features,
+  fixture,
   fixtureXml,
   gateway,
   GATEWAY_ROOT,
   json,
+  model,
   rejection,
   scriptedFetch,
   text,
+  TRIPPIN,
   tripPin,
   v2Rows,
   type Fixture,
@@ -656,6 +659,73 @@ describe("toClientError: a service that fails, times out or throttles", () => {
       },
     ]);
   });
+
+  describe.each(["v2", "v4"] as const)(
+    "a service that names a wait and a request too large, on OData %s",
+    (version) => {
+      /** The errors of a read, of two reads of one pass and of a write, all answered like this. */
+      const all = async (status: number, headers: Record<string, string> = {}) => {
+        const page = () => text("<html>nginx on host-7</html>", "text/html", { status, headers });
+        const script = [page(), page(), page(), page()];
+        const { service, types } =
+          version === "v2"
+            ? gateway(script)
+            : fixture(model("TripPinRESTierService.xml"), TRIPPIN, script, { csrf: false });
+        const [entitySet, type, row] =
+          version === "v2"
+            ? ["OrderSet", types.Order!, { CustomerId: "1" }]
+            : ["Airlines", types.Airline!, { AirlineCode: "1", Name: "A" }];
+        const client = new ODataClient({ service, entitySet, type });
+        const errors = [];
+        for (const run of [
+          () => client.query({}),
+          () => client.count({}),
+          () => client.insert(row),
+        ]) {
+          errors.push((await rejection(run)) as ClientError);
+        }
+        return errors;
+      };
+
+      it("names the wait of a 503 on its 502 STORE_FAILED, as a Moost server does", async () => {
+        for (const error of await all(503, { "retry-after": "30" })) {
+          expect(error).toBeInstanceOf(ClientError);
+          expect(error.status).toBe(502);
+          expect(error.body).toEqual({
+            message: FAILED,
+            statusCode: 502,
+            code: "STORE_FAILED",
+            errors: [
+              { path: "", message: FAILED, code: "STORE_FAILED", params: { retryAfter: 30 } },
+            ],
+          });
+          expect(error.cause).toMatchObject({ status: 503 });
+        }
+        for (const error of await all(503)) {
+          expect([error.status, error.body.code]).toEqual([502, "STORE_FAILED"]);
+          expect(error.errors[0]).not.toHaveProperty("params");
+        }
+      });
+
+      it.each([413, 414, 431])(
+        "answers a %i 400 NOT_SUPPORTED, as a Moost server does",
+        async (status) => {
+          const message = "The request is too large for the data service; send a smaller one";
+          for (const error of await all(status)) {
+            expect(error).toBeInstanceOf(ClientError);
+            expect(error.status).toBe(400);
+            expect(error.body).toEqual({
+              message,
+              statusCode: 400,
+              code: "NOT_SUPPORTED",
+              errors: [{ path: "", message, code: "NOT_SUPPORTED" }],
+            });
+            expect(error.cause).toMatchObject({ status });
+          }
+        },
+      );
+    },
+  );
 
   it("answers a 412 that reaches it as moost-db answers SERIALIZATION_FAILURE: 503", () => {
     const error = toClientError(

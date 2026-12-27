@@ -105,6 +105,34 @@ Both extend Moost DB's `AsDbReadableController` / `AsDbController` and add: `run
 | 13  | Value-help sets only the live service has (a reference the build could not read, e.g. a browser-saved `$metadata`, or a new one) get a type at connect; `valueHelpControllers` serves them, a hand-declared list cannot. The drift report lists them as entity sets added.                                                                                                                                                                                                                                                                                                                                       |
 | 14  | Operations in code: `space.callOperation({ operation: ops.GetPrice, params })` (also `ODataAdapter.callOperation` with `rows`) is typed by the handle alone: `params` required when the operation requires one, `rows` required on a rows operation and refused otherwise, `value` its result (one per row on rows). By name, untyped (live-only operations): `callOperationByName({ operation: "Z_RECALC", params })`. `rows` of a set with `@db.table.ownedBy` → `OWNER_MISSING`: read them with `of(owner)`, then `(space.getTable(T).ofAll().dbAdapter as ODataAdapter).callOperation({ operation, rows })`. |
 
+## Reads without a network
+
+```atscript
+// src/odata/sales-offline.as: your own file; import it in the server's entry, before the controllers and space.connect()
+import { Order, Customer } from './sales'
+@db.http.offline
+annotate Order {}
+@db.http.offline 'all'
+annotate Customer {}
+```
+
+```ts
+import { Client, offlineInfo } from "@atscript/db-client";
+import { createOfflineStore } from "@atscript/db-client/offline";
+const offline = createOfflineStore();
+const orders = new Client<typeof Order>("/api/sales/OrderSet", { offline });
+await offline.setUser(user.id); // after sign-in; null at sign-out; without it nothing is kept
+```
+
+| #   | Rule                                                                                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Only sets with the annotation are kept (plus every `/meta`); `$with` only when each set in the query has it. Plain: the answers seen, same request again. `'all'`: the whole set, other filters, sort and search work too. |
+| 2   | The service failing = no answer: `5xx` (maintenance included), no connection, the server's login refused → server `502` / `504` → kept rows, marked by `offlineInfo(rows)`; none kept → the read rejects with that error.  |
+| 3   | Service `429` → server `429` → the read rejects (`STORE_THROTTLED`, `params.retryAfter`), no kept rows.                                                                                                                    |
+| 4   | `'all'`: at most 5,000 rows, read at once; a service that pages them needs at most `maxPages` pages (default 100, option of `createODataSpace`), else only what was seen is kept.                                          |
+| 5   | Sign-out, shared computers, `offlineOwner()`, options: https://db.atscript.dev/http/offline. Read it before marking a set.                                                                                                 |
+| 6   | Browser client (`@atscript/odata-client`): no offline store; the annotation has no effect there.                                                                                                                           |
+
 ## Value-help controllers
 
 ```ts

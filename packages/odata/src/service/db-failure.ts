@@ -22,7 +22,7 @@ import {
  *
  * - `INVALID_QUERY`: the request cannot be expressed, or the service refused it with `400`
  * - `NOT_SUPPORTED`: what OData or the entity set cannot do, or the service answered `405` or
- *   `501`
+ *   `501`, or that the request is too large (`413`, `414`, `431`)
  * - `AGG_*`: a grouped read refused for what atscript-db has a code of its own
  *   (`ODataAggregateReason`)
  * - `CONFLICT`: the service answered `409`
@@ -65,7 +65,7 @@ export interface ODataDbFailureEntry {
   code?: string;
   /**
    * Values the message names (`{ field }`), for translating it; `{ retryAfter }` (seconds) on a
-   * `STORE_THROTTLED` entry when the service named its wait.
+   * `STORE_*` entry when the service named a wait.
    */
   params?: Record<string, unknown>;
 }
@@ -114,6 +114,10 @@ const STORE_MESSAGES: Record<ODataStoreFailureCode, string> = {
   STORE_TIMEOUT: "The data service did not answer in time",
   STORE_THROTTLED: "The data service is busy; try again later",
 };
+
+/** The service, or a proxy in front of it, refuses a body, a URL or headers of this size. */
+const TOO_LARGE: ReadonlySet<number> = new Set([413, 414, 431]);
+const TOO_LARGE_MESSAGE = "The request is too large for the data service; send a smaller one";
 
 /** Reads OData or the entity set cannot answer: `NOT_SUPPORTED`, as the adapter refuses them. */
 const UNSUPPORTED_READS: ReadonlySet<string> = new Set([
@@ -171,8 +175,8 @@ function failure(
 
 /**
  * A call the service did not serve, as atscript-db codes it: one entry at `""` with the generic
- * message of the code, and `params.retryAfter` (seconds) when the service named its wait. moost-db
- * answers it `502`, `504` or `429` (with `Retry-After`).
+ * message of the code, and `params.retryAfter` (seconds) when the service named a wait. moost-db
+ * answers it `502`, `504` or `429` (the last with `Retry-After`).
  */
 export function storeFailure(code: ODataStoreFailureCode, retryAfter?: number): ODataDbFailure {
   const message = STORE_MESSAGES[code];
@@ -281,14 +285,16 @@ function conflictEntries(
  * | `ODataError` `409`                                                             | `CONFLICT` (409)              | as for `400`                                                                            |
  * | `ODataError` `405` (a method not allowed), `501` (a method, function or query option not implemented) | `NOT_SUPPORTED` (400) | as for `400`, coded `NOT_SUPPORTED` where the service gives no code                     |
  * | `ODataError` `412` to an ETag: the last attempt of `retryWhileChanged` met a change too | `SERIALIZATION_FAILURE` (503) | one at `""`, without a code                                                    |
+ * | `ODataError` `413`, `414`, `431` (a body, a URL or headers too large)          | `NOT_SUPPORTED` (400)         | one at `""`: a smaller request may pass, the same one never does                        |
  * | `ODataError` `429`                                                             | `STORE_THROTTLED` (429)       | one at `""`, `params.retryAfter` (seconds) from the service's `Retry-After`             |
- * | `ODataError` `504`                                                             | `STORE_TIMEOUT` (504)         | one at `""`                                                                             |
- * | `ODataError` other `5xx`                                                       | `STORE_FAILED` (502)          | one at `""`                                                                             |
+ * | `ODataError` `504`                                                             | `STORE_TIMEOUT` (504)         | as for `429`                                                                            |
+ * | `ODataError` other `5xx`                                                       | `STORE_FAILED` (502)          | as for `429`                                                                            |
  *
  * The `STORE_*` messages are generic: what the service said stays in the error (the `cause` of
  * the host's error). A `405` or `501` keeps the service's message: it is a definite answer to the
  * request (a method the service does not allow or implement, a filter function or query option it
- * does not support), which no retry changes, as the engine's own refusals are `NOT_SUPPORTED`.
+ * does not support), which no retry changes, as the engine's own refusals are `NOT_SUPPORTED`. So is
+ * a request that is too large, whose message is generic: a web server or proxy often answers it.
  *
  * A `412` is answered as the last attempt of a write that read the entity's ETag itself (a table
  * write, or `runOperation` on a row without its `__etag`). A write or an operation with the
@@ -376,12 +382,16 @@ export function dbFailureOf(
   if (error.status === 409) {
     return failure("CONFLICT", error.message, serviceEntries(error, context));
   }
-  if (error.status === 429) return storeFailure("STORE_THROTTLED", retryAfterOf(error));
-  if (error.status === 504) return storeFailure("STORE_TIMEOUT");
+  if (TOO_LARGE.has(error.status)) {
+    return failure("NOT_SUPPORTED", TOO_LARGE_MESSAGE, [{ path: "", message: TOO_LARGE_MESSAGE }]);
+  }
+  const retryAfter = retryAfterOf(error);
+  if (error.status === 429) return storeFailure("STORE_THROTTLED", retryAfter);
+  if (error.status === 504) return storeFailure("STORE_TIMEOUT", retryAfter);
   if (error.status === 405 || error.status === 501) {
     return failure("NOT_SUPPORTED", error.message, serviceEntries(error, context));
   }
-  if (error.status >= 500) return storeFailure("STORE_FAILED");
+  if (error.status >= 500) return storeFailure("STORE_FAILED", retryAfter);
   return undefined;
 }
 

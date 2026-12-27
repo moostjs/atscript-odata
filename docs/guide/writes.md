@@ -28,6 +28,7 @@ await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that re
 | `replace(row)` / `PUT`                    | `PUT` of the whole entity                                          | `{ matchedCount, modifiedCount }`                  |
 | `remove(id)` / `DELETE`                   | `DELETE` by key                                                    | `{ deletedCount }`; a missing entity is a `404`    |
 
+- **An unknown field is refused** by the type's check, before any request. On an object you mark [`@expect.unknownProps 'strip'`](./annotations#expect-unknown-props) it is left out of the write instead, on both hosts.
 - **By key only.** A patch carries the key properties and the changed members, as an Atscript UI form's `getPatch()` plus the row's key gives it. There is no write by filter.
 - **The inserted key** is the one the service reports, else the one the row carried. `insert(row, { returning: true })` in the browser client also answers the entity; on a Moost server the controller decides with Moost DB's `returnRepresentation()`.
 - **A missing entity** matches nothing on an update or replace (`{ matchedCount: 0 }`, or `404` with a version token); a delete of one is a `404`.

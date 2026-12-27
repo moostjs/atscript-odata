@@ -14,6 +14,7 @@ import {
   aggregateSpecFromUniquery,
   changeByKey,
   completePatch,
+  copied,
   createSession,
   demandsOtherFilter,
   formatKey,
@@ -59,6 +60,7 @@ import { joinBatch, type BatchTicket, type CallEngine, type ODataClientCallOptio
 import { ignoredFields, type IgnoredFields } from "./ignored";
 import { buildMeta } from "./meta";
 import { callOperation, offered, rowsAnswer, setActions, type SetAction } from "./operations";
+import { unknownFields, type UnknownFields } from "./unknown-fields";
 import {
   hostRead,
   refuseHostFields,
@@ -186,6 +188,8 @@ interface SharedMeta {
   validator?: Promise<ClientValidator>;
   /** The `@db.ignore` fields the type's rows can hold; `null`: there are none. */
   ignored?: IgnoredFields | null;
+  /** Takes the unknown fields out that the type drops; `null`: it drops none. */
+  dropUnknown?: UnknownFields | null;
 }
 
 /** The {@link SharedMeta} of a type: that of the target the type was last settled in. */
@@ -648,6 +652,7 @@ class ODataEntityClient implements ClientLike<
     delete shared.etag;
     delete shared.validator;
     delete shared.ignored;
+    delete shared.dropUnknown;
   }
 
   async getValidator(): Promise<ClientValidator> {
@@ -716,7 +721,8 @@ class ODataEntityClient implements ClientLike<
     return this.guarded(undefined, async () => {
       const action = this.actionNamed(name);
       if (!action) throw new ActionNotFoundError(name);
-      const params = (input ?? {}) as Record<string, unknown>;
+      // A copy: the validator takes the fields out that `@expect.unknownProps 'strip'` drops.
+      const params = copied((input ?? {}) as Record<string, unknown>);
       action.form.validator().validate(params);
       const { op } = action;
       const run: ODataRunInput = {
@@ -946,7 +952,8 @@ class ODataEntityClient implements ClientLike<
 
   /**
    * db-client's checks of a payload: the type's `@normalize.*` applied, then validated in `mode`
-   * against the metadata's type. What it returns is what is sent.
+   * against the metadata's type, then without the unknown fields the type drops
+   * ({@link unknownFields}). What it returns is what is sent.
    *
    * @throws ClientValidationError before any call.
    */
@@ -954,7 +961,11 @@ class ODataEntityClient implements ClientLike<
     const validator = await this.getValidator();
     const prepared = validator.normalize(data, mode);
     validator.validate(prepared, mode);
-    return prepared;
+    const shared = this.shared!;
+    if (shared.dropUnknown === undefined) {
+      shared.dropUnknown = unknownFields(this.type, validator, await this.meta()) ?? null;
+    }
+    return shared.dropUnknown ? shared.dropUnknown(prepared, mode) : prepared;
   }
 
   /**
@@ -1221,7 +1232,9 @@ class ODataEntityClient implements ClientLike<
   /** The `@db.ignore` fields the type's rows can hold; `undefined` when there are none. */
   private get ignored(): IgnoredFields | undefined {
     const shared = this.shared!;
-    shared.ignored ??= ignoredFields(this.type, this.service.model, this.entitySet) ?? null;
+    if (shared.ignored === undefined) {
+      shared.ignored = ignoredFields(this.type, this.service.model, this.entitySet) ?? null;
+    }
     return shared.ignored ?? undefined;
   }
 

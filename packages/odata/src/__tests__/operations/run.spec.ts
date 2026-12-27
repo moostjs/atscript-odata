@@ -147,6 +147,17 @@ describe("runOperation on OData v2", () => {
     });
   });
 
+  it("drops the unknown parameters where the type says 'strip', out of a copy of the caller's", async () => {
+    const { connection, calls } = connect(SALES_V2, () =>
+      json({ d: { GetPrice: { Price: "1.00", Currency: "EUR" } } }),
+    );
+    connection.types.GetPriceParams!.metadata.set("expect.unknownProps" as never, "strip" as never);
+    const params = Object.freeze({ Material: "M", Extra: 1 });
+    await runOperation(connection, { operation: "GetPrice", params });
+    expect(calls.map((c) => c.url)).toEqual(["GetPrice?Material='M'"]);
+    expect(params).toEqual({ Material: "M", Extra: 1 });
+  });
+
   it("validates the parameters against the live operation type before any request", async () => {
     const { connection, calls } = connect(SALES_V2);
     for (const params of [

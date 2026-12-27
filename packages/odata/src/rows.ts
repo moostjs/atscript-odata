@@ -4,6 +4,20 @@ import type { ReadSpec } from "./protocol";
 
 type Row = Record<string, unknown>;
 
+/**
+ * @internal A payload with its objects and arrays copied, so that fields can be taken out of it:
+ * the caller's stays as it was given. A value of another class (a `Date`, a `Blob`) is not copied.
+ */
+export function copied<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copied) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([name, member]) => [name, copied(member)]),
+  ) as T;
+}
+
 /** What the rows of a read hold. */
 export interface RowShape {
   /** The paths a row keeps, each split into segments; absent when it keeps everything. */
