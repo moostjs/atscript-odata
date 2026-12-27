@@ -146,8 +146,7 @@ async function save(data: unknown) {
   try {
     await orders.update(data as Record<string, unknown>); // sent with If-Match
   } catch (error) {
-    if (error instanceof VersionMismatchError)
-      reload(); // changed since it was opened
+    if (error instanceof VersionMismatchError) reload(); // changed since it was opened
     else throw error;
   }
 }

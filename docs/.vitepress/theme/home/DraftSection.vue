@@ -30,9 +30,7 @@ const STEPS = [
         <ol>
           <li v-for="[name, method, path] in STEPS" :key="name">
             <h3>{{ name }}</h3>
-            <code
-              ><b>{{ method }}</b> {{ path }}</code
-            >
+            <code><b>{{ method }}</b> {{ path }}</code>
           </li>
         </ol>
       </div>

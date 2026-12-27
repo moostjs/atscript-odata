@@ -397,11 +397,10 @@ describe("pruneModel", () => {
       const pruned = pruneModel(model);
       // The model keeps the operations the generator selects and, of the draft lifecycle
       // operations, the actions a root's draft steps call (v2: named with their container).
-      const same = pruned.operations.map(
-        (op) =>
-          model.operations.find(
-            (o) => o.name === op.name && o.binding?.type.name === op.binding?.type.name,
-          )!,
+      const same = pruned.operations.map((op) =>
+        model.operations.find(
+          (o) => o.name === op.name && o.binding?.type.name === op.binding?.type.name,
+        )!,
       );
       expect(pruned.operations.length).toBeGreaterThan(2);
       expect(model.operations.some((op) => op.draft)).toBe(true);

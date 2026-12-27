@@ -56,6 +56,9 @@ function pairs(values: string[] | undefined, separator: string, what: string): [
   });
 }
 
+/** A file as the output names it: relative to the working directory. */
+const shown = (file: string) => path.relative(process.cwd(), file) || file;
+
 /**
  * Runs `atscript-odata` with the arguments after the program name and resolves with the exit code:
  * `0` when everything was saved, `1` when something could not be read (the rest is saved), `2`
@@ -119,7 +122,6 @@ export async function runODataCli(args: string[], io: TODataCliIO = {}): Promise
     headers.Authorization = `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
   }
 
-  const shown = (file: string) => path.relative(process.cwd(), file) || file;
   try {
     const result = await fetchODataMetadata({
       url,

@@ -128,7 +128,7 @@ Everything else: keys, labels, lengths, precision, required fields, ranges, rela
 - **`@odata.*` lines**, such as [`@odata.valueHelpService`](/guide/annotations#odata-valuehelpservice): remove them. Only the OData hosts read them.
 - **What the `$metadata` doesn't carry**: other `@assert.*` checks, `@assert.unique`, the bounds in the [trailer](/guide/what-is-generated#the-trailer-what-the-types-cannot-express). Add them as annotations or controller rules; the [concept map](./concepts) pairs them.
 - **Another database or several:** name a [space](https://db.atscript.dev/sync/model-manifest#multi-database-apps-db-space) of your own instead of the default one.
-  :::
+:::
 
 ## Creating the SQLite tables with `asc db sync` {#choose-the-database}
 

@@ -81,7 +81,7 @@ export function isOptionalParameter(parameter: ParameterModel): boolean {
 /** The structural property `name` of an entity or complex type, its own or inherited. */
 function propertyOf(model: ServiceModel, type: string, name: string): PropertyModel | undefined {
   const seen = new Set<string>();
-  for (let current: string | undefined = type; current && !seen.has(current); ) {
+  for (let current: string | undefined = type; current && !seen.has(current);) {
     seen.add(current);
     const declared: EntityTypeModel | ComplexTypeModel | undefined =
       model.entityTypes[current] ?? model.complexTypes[current];

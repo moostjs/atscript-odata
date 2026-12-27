@@ -11,8 +11,7 @@ try {
   await orders.update(patch);
 } catch (error) {
   if (error instanceof VersionMismatchError) reload();
-  else if (error instanceof ClientError)
-    showOnForm(error.errors, error.message); // entries by path
+  else if (error instanceof ClientError) showOnForm(error.errors, error.message); // entries by path
   else if (error instanceof TransportError) showOffline();
   else throw error;
 }

@@ -166,6 +166,11 @@ function writesOf(model: ServiceModel, set: string): Set<EntitySetWrite> {
   return new Set(WRITES.filter((write) => allowed[write]));
 }
 
+/** The names of the entity sets a plan has a table for. */
+function entitySetsOf(plan: ServicePlan): ReadonlySet<string> {
+  return new Set(plan.interfaces.flatMap((iface) => entitySetOf(iface) ?? []));
+}
+
 /**
  * The drift between the saved and the live metadata: the plans of both (planned with the same
  * options) and their models (for the writes each entity set allows).
@@ -175,10 +180,8 @@ export function driftOf(
   live: { plan: ServicePlan; model: ServiceModel },
   dropped: string[] = [],
 ): ODataDrift {
-  const sets = (plan: ServicePlan) =>
-    new Set(plan.interfaces.flatMap((iface) => entitySetOf(iface) ?? []));
-  const before = sets(saved.plan);
-  const after = sets(live.plan);
+  const before = entitySetsOf(saved.plan);
+  const after = entitySetsOf(live.plan);
   const drift: ODataDrift = {
     ...noDrift(),
     entitySets: {

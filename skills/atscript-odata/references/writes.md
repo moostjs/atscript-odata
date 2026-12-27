@@ -15,8 +15,7 @@ const row = await orders.one(insertedId); // carries __etag
 try {
   await orders.update({ ...row, Country: "FR" }); // If-Match: the ETag of that read
 } catch (error) {
-  if (error instanceof VersionMismatchError)
-    reload(); // changed since read
+  if (error instanceof VersionMismatchError) reload(); // changed since read
   else throw error;
 }
 ```

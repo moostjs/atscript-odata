@@ -107,7 +107,7 @@ export function inferDraftNodes(model: ServiceModel): void {
   for (const set of sets) {
     if (candidate(set) && activationVia(model, set).length > 0) set.capabilities.draft = "node";
   }
-  for (let grown = true; grown; ) {
+  for (let grown = true; grown;) {
     grown = false;
     for (const parent of sets) {
       if (!parent.capabilities.draft) continue;

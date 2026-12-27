@@ -107,7 +107,7 @@ Typed calls change too: `odata.call(ops.Books.restock, …)` becomes the control
 - **`vite.config.ts`:** `@moostjs/vite` runs the server; no `/odata` proxy, no build into `app/`.
 - **`package.json`:** Moost, `@atscript/moost-db`, `@atscript/moost-odata` and `@atscript/db-odata` in; `@atscript/odata-client` out.
 - **Unchanged:** `db/`, `srv/`, the generated types, every screen and component.
-  :::
+:::
 
 ::: tip Choose URLs you will keep
 The page only knows `/api/catalog/Books`. In step 3 a different controller answers there, and the page doesn't change.

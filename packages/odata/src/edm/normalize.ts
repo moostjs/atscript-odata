@@ -479,7 +479,7 @@ export function applyPropertyAnnotations(
   if (takeBoolean(annotations, TERM.fixedValues)) property.valueListFixed = true;
   const references = own(annotations, TERM.valueListReferences);
   if (Array.isArray(references) && references.every((item) => typeof item === "string")) {
-    property.valueListReferences = references.map((item) => String(item).trim());
+    property.valueListReferences = references.map((item) => item.trim());
     delete annotations[TERM.valueListReferences];
   }
   if (property.valueLists.length > 0 || property.valueListReferences) {

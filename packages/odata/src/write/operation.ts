@@ -66,7 +66,7 @@ interface Binding {
 /** The entity type and its base types. */
 function typeChain(name: string | undefined, model: ServiceModel): Set<string> {
   const chain = new Set<string>();
-  for (let current = name; current && !chain.has(current); ) {
+  for (let current = name; current && !chain.has(current);) {
     chain.add(current);
     current = own(model.entityTypes, current)?.baseType;
   }

@@ -300,6 +300,11 @@ export function createBatch(
     return group;
   }
 
+  const followUp = (sent: ODataSendInit): ODataSendInit => ({
+    ...sendInit,
+    signal: sent.signal ?? sendInit?.signal,
+  });
+
   /** The `init` of a call: its own options, and the slot its requests go through. */
   function slotted<T extends object>(init: T | undefined, group: Group | undefined): T {
     const own = init as ODataSendInit | undefined;
@@ -310,10 +315,6 @@ export function createBatch(
       );
     }
     let queued = false;
-    const followUp = (sent: ODataSendInit): ODataSendInit => ({
-      ...sendInit,
-      signal: sent.signal ?? sendInit?.signal,
-    });
     const slot: BatchSlot = (request, sent) => {
       if (queued) return sendRead(transport, request, followUp(sent));
       queued = true;

@@ -73,10 +73,7 @@ const CAFES = ["Café Brise", "Koffiehuis De Mol", "Café Ecke", "Kaffe Fjell", 
             <p><span class="is-label">Café</span> <i class="is-must">*</i></p>
             <div class="input is-help"><span class="picked">Café Brise (1)</span></div>
             <div class="list">
-              <p v-for="(cafe, i) in CAFES" :key="cafe">
-                <small>{{ i + 1 }}</small
-                >{{ cafe }}
-              </p>
+              <p v-for="(cafe, i) in CAFES" :key="cafe"><small>{{ i + 1 }}</small>{{ cafe }}</p>
             </div>
           </div>
           <div class="field">

@@ -241,7 +241,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
    */
   function planExpanding(spec: ReadSpec): { plan: ReadPlan; empty: EmptyExpansion[] } {
     const empty: EmptyExpansion[] = [];
-    for (let current = spec; ; ) {
+    for (let current = spec; ;) {
       try {
         return { plan: planRead(current, model, context), empty };
       } catch (error) {
@@ -551,7 +551,7 @@ export function createODataService(options: ODataServiceOptions): ODataService {
   ): Promise<void> {
     const budget: PageBudget = { what: request.path, limit: maxPages, used: 1 };
     let from = request;
-    for (let link = collectionLink(first.body, context); link !== undefined; ) {
+    for (let link = collectionLink(first.body, context); link !== undefined;) {
       takePages(budget, 1, link, `(${value.length} rows) and the service has more`);
       from = nextPage(link, root, from);
       const response = await sendRead(transport, from, send);

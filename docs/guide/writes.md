@@ -129,8 +129,7 @@ try {
   await orders.preflight(draft, "insert"); // no request
   goToNextStep();
 } catch (error) {
-  if (error instanceof ClientValidationError)
-    showErrors(error.errors); // [{ path: "Country", message }]
+  if (error instanceof ClientValidationError) showErrors(error.errors); // [{ path: "Country", message }]
   else throw error;
 }
 ```

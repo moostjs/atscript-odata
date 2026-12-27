@@ -52,7 +52,7 @@ export function rowFields(
   const keys: string[] = [];
   let token: string | undefined;
   const seen = new Set<string>();
-  for (let current: PlanInterface | undefined = iface; current && !seen.has(current.name); ) {
+  for (let current: PlanInterface | undefined = iface; current && !seen.has(current.name);) {
     seen.add(current.name);
     for (const prop of current.props) {
       if (prop.annotations.some((a) => a.key === "meta.id")) keys.push(prop.name);

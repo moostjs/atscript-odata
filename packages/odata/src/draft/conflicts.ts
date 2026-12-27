@@ -108,7 +108,7 @@ function chainOf(
 ): { sets: string[]; down: string[] } | undefined {
   const sets = [written.set];
   const down: string[] = [];
-  for (let at: DraftDescriptor | undefined = written; at && at.kind === "node"; ) {
+  for (let at: DraftDescriptor | undefined = written; at && at.kind === "node";) {
     if (!at.parent) return undefined;
     sets.unshift(at.parent.set);
     down.unshift(at.parent.navigation);

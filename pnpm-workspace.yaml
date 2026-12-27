@@ -21,9 +21,9 @@ catalog:
   "moost": ^0.7.41
   typescript: ^5
   unplugin-atscript: ^0.2.63
-  vite: npm:@voidzero-dev/vite-plus-core@0.1.14
-  vite-plus: 0.1.14
-  vitest: npm:@voidzero-dev/vite-plus-test@0.1.14
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+  vitest: 5.1.2
 
 catalogs:
   # The published peer floors (peerDependencies: "catalog:peer"): the oldest release the code
@@ -46,8 +46,8 @@ catalogs:
 catalogMode: prefer
 
 overrides:
-  vite: "catalog:"
-  vitest: "catalog:"
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
 
 peerDependencyRules:
   allowAny:

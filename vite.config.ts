@@ -34,5 +34,12 @@ export default defineConfig({
       "no-misused-spread": "off",
       "no-shadow": "off",
     },
+    overrides: [
+      {
+        // `void rows[0]!.typo` under `@ts-expect-error` reads a value only for its type
+        files: ["**/__tests__/**"],
+        rules: { "no-meaningless-void-operator": "off" },
+      },
+    ],
   },
 });
