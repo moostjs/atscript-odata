@@ -6,7 +6,7 @@ outline: deep
 
 How much did we sell, in which country, in which month? One page of [Atscript UI](https://ui.atscript.dev) answers it over your OData service: KPI tiles with the large numbers, charts, and a table with groups and subtotals. The service adds up every number, over all rows that match the filters. The page never loads all rows to count them itself.
 
-- **KPI tiles**: revenue, number of orders, average order.
+- **KPI tiles**: revenue, number of orders, average order, each compared with the period before.
 - **Charts**: bars, a donut or a pie. A click on a bar filters the whole page.
 - **A table with totals**: open a country to see its months, and a month to see its orders. The user can choose other groups and totals.
 
@@ -100,7 +100,7 @@ const tiles: KpiTile[] = [
   >
     <main style="display: grid; gap: 1rem; padding: 1rem">
       <AsFilters />
-      <AsKpis :compare="false" :tiles="tiles" />
+      <AsKpis compare="before" date="orderDate" :tiles="tiles" />
       <AsChart by="country_code" total="total" label="Revenue by country" />
       <AsChart by="cafe_ID" total="total" :limit="5" label="Best cafés" />
       <AsAnalyticalTable label="Sales by country and month" />
@@ -140,7 +140,7 @@ export default function SalesPage() {
     >
       <main style={{ display: "grid", gap: "1rem", padding: "1rem" }}>
         <AsFilters />
-        <AsKpis compare={false} tiles={TILES} />
+        <AsKpis compare="before" date="orderDate" tiles={TILES} />
         <AsChart by="country_code" total="total" label="Revenue by country" />
         <AsChart by="cafe_ID" total="total" limit={5} label="Best cafés" />
         <AsAnalyticalTable label="Sales by country and month" />
@@ -156,7 +156,9 @@ Show it in place of the app's first page: import `./SalesPage.vue` in `src/main.
 
 - **`<AsTableRoot>` holds the filters.** All parts inside follow them.
 - **`grouping`** has the levels of the table, from the outside to the inside.
-- **`compare`** is `false`, because [an OData v4 service has no date to compare by](#limits).
+- **`compare`** says what the tiles compare with: `"before"` is the period before, so this month with last month, `"year"` is the same days last year, and `false` is nothing. This month is compared up to today only: December 1 to 27 with November 1 to 27.
+- **`date`** names the field that the periods are read from, because an order has more than one date. It can be an `Edm.Date`, compared by whole days, or an `Edm.DateTimeOffset`, compared to the minute. It needs no mark.
+- **The user chooses the period**, in the filter "Ordered on". While none is chosen, the tiles show the numbers of all time without a change, and the line above them says "Choose a period to compare it with an earlier one." Your page can also [open with a period](https://ui.atscript.dev/tables/kpis#page).
 - **`queryRows`** is `false`, because this page shows no single rows. The orders behind a group load when the user opens it.
 
 All options are in the docs of Atscript UI: [totals](https://ui.atscript.dev/tables/totals), [charts](https://ui.atscript.dev/tables/charts), [KPI tiles](https://ui.atscript.dev/tables/kpis). A page that counts only some rows, for example no cancelled orders, takes a [fixed filter](https://ui.atscript.dev/tables/forced-scope).
@@ -185,14 +187,14 @@ The answer is cut here after two countries. `IsActiveEntity eq true` leaves out 
 
 ## Limits, and what to do {#limits}
 
-| What does not work                                                                                                                                                                                 | What to do                                                                                                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Groups by month or quarter of a date.** `$apply` needs `compute` for that, which hardly any service offers.                                                                                      | Let the service have a field with the month, as `orderMonth` is here (`2026-12`).                                                                    |
-| **Months in the order of time in a chart.** Such a month is a text, so a chart puts the largest one first.                                                                                         | Show months in the table, which has them in order. In a chart take bars: columns would look like a time axis.                                        |
-| **Groups by a time** (`Edm.DateTimeOffset`). Each moment would be a group of its own, so it is not offered.                                                                                        | Group by a field with the [day](./what-is-generated#days) (`Edm.Date`) or the month.                                                                 |
-| **A KPI compared with last month or last year.** The tiles compare by a `number.timestamp`, and no date of an OData v4 service becomes one.                                                        | Set `compare` to `false`. A [target](https://ui.atscript.dev/tables/kpis#target) works.                                                              |
-| **The number of rows on an SAP service** (SAP S/4HANA® or SAP® Gateway). It refuses to count inside `$apply`, so the tile "Orders" and the column "Rows" are left out.                             | Take [sums, averages, smallest and largest values](./aggregation#functions). If the service has a field that is 1 in each row, mark it as a measure. |
-| **Totals of a search.** Nearly no service can search and add up in one request. `/meta` then says `aggregateSearch: false`, and each part of the page shows an error while there is a search text. | Give this page filters and no search field.                                                                                                          |
+| What does not work                                                                                                                                                                                                                                                  | What to do                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Groups by month or quarter of a date.** `$apply` needs `compute` for that, which hardly any service offers. For the same reason the tiles have no small line of the last months.                                                                                  | Let the service have a field with the month, as `orderMonth` is here (`2026-12`).                                                                                          |
+| **Months in the order of time in a chart.** Such a month is a text, so a chart puts the largest one first.                                                                                                                                                          | Show months in the table, which has them in order. In a chart take bars: columns would look like a time axis.                                                              |
+| **Groups by a time** (`Edm.DateTimeOffset`). Each moment would be a group of its own, so it is not offered.                                                                                                                                                         | Group by a field with the [day](./what-is-generated#days) (`Edm.Date`) or the month.                                                                                       |
+| **A comparison by any other field.** A month kept as text, as `orderMonth` is, is no date for the tiles. A date that the service filters only by single values (`FilterExpressionRestrictions`) has no periods. The tiles then show their numbers without a change. | Name an `Edm.Date` or `Edm.DateTimeOffset` of the same set as `date`. Without one, set `compare` to `false`: a [target](https://ui.atscript.dev/tables/kpis#target) works. |
+| **The number of rows on an SAP service** (SAP S/4HANA® or SAP® Gateway). It refuses to count inside `$apply`, so the tile "Orders" and the column "Rows" are left out.                                                                                              | Take [sums, averages, smallest and largest values](./aggregation#functions). If the service has a field that is 1 in each row, mark it as a measure.                       |
+| **Totals of a search.** Nearly no service can search and add up in one request. The page then asks for no totals while there is a search text. It says "There are no totals while you search.", with a button "Clear search" that keeps the filters.                | Give this page filters and no search field.                                                                                                                                |
 
 **Rows that your server hides are not in the numbers.** A Moost server that [limits the rows](./own-rules#your-own-base-class) of a user limits the totals as well. That is right, but a fixed target of a KPI tile does not know it: a user who may see only Germany reads "17% of the target". Return no target for such a user.
 
