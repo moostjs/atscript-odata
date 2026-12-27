@@ -103,6 +103,8 @@ annotate Order {
 - No periods: an `Edm.DateTimeOffset` makes no groups; group by a day or a month field of the service. In a chart text months stand by size, not by time.
 - `<AsKpis compare="before" date="orderDate">` compares with the period before (`"year"`: the same days last year; `false`: nothing). `date` is an `Edm.Date` (whole days) or `Edm.DateTimeOffset` (to the minute) of the same set; name it when the set has more than one; it needs no mark. No change is shown while the user has chosen no period on it (all time), and none ever for a text month or a date whose `FilterExpressionRestrictions` allow only single values. No small line of the last months: that needs groups by month.
 - A `target` works too; return none for a user whose rows the server limits.
+- `<AsExportButton format="xlsx" content="groups" totals filters />` exports all levels, also closed ones: one request per group that has groups in it. On a Moost server keep the rate limit above that.
+- `<AsPresetPicker />` + `:preset="{ app, tableKey, url, systemPresets }"`: an OData service cannot keep saved views. `url` is an endpoint of `@atscript/moost-ui-presets` on your own server, or a name that your client factory answers with a `Client` subclass over `localStorage` (example: `src/lib/saved-views.ts` of the browser demo).
 - SAP services: no `count(*)`, so no tile and no column with the number of rows.
 - Where the set cannot total a search (`aggregateSearch: false` in `/meta`), the page asks for no totals while there is a search text and says so, with a button "Clear search". Give such a page filters, no search field.
 

@@ -9,6 +9,7 @@ How much did we sell, in which country, in which month? One page of [Atscript UI
 - **KPI tiles**: revenue, number of orders, average order, each compared with the period before.
 - **Charts**: bars, a donut or a pie. A click on a bar filters the whole page.
 - **A table with totals**: open a country to see its months, and a month to see its orders. The user can choose other groups and totals.
+- **To take along**: an Excel file with the groups and their totals, and views that users save under a name.
 
 It works in Vue and React, and on [both hosts](./#two-hosts-one-core): in the browser, and with a Moost server in between.
 
@@ -162,6 +163,33 @@ Show it in place of the app's first page: import `./SalesPage.vue` in `src/main.
 - **`queryRows`** is `false`, because this page shows no single rows. The orders behind a group load when the user opens it.
 
 All options are in the docs of Atscript UI: [totals](https://ui.atscript.dev/tables/totals), [charts](https://ui.atscript.dev/tables/charts), [KPI tiles](https://ui.atscript.dev/tables/kpis). A page that counts only some rows, for example no cancelled orders, takes a [fixed filter](https://ui.atscript.dev/tables/forced-scope).
+
+## 3. Excel export and saved views {#export-views}
+
+Both come with Atscript UI and work over an OData service without changes to it. The export is one line, the saved views need a place to be kept. Put the button and the menu next to the filters:
+
+::: code-group
+
+```vue-html [Vue]
+<AsPresetPicker />
+<AsFilters />
+<AsExportButton format="xlsx" content="groups" filename="sales" totals filters />
+```
+
+```tsx [React]
+<AsPresetPicker />
+<AsFilters />
+<AsExportButton format="xlsx" content="groups" filename="sales" totals filters />
+```
+
+:::
+
+**[`<AsExportButton>`](https://ui.atscript.dev/tables/export)** writes an Excel file with the groups, their totals and the filters. In its dialog the user can take the single orders instead, or both. The file has all levels of the table, also those that are closed on the page, so each group with groups in it is one more request to the service. Three levels in the demo, country, café and month, are 36 requests. The browser client sends them as 9 `$batch` calls; on a Moost server, let your [request limit](https://aooth.moost.org/moost/rate-limit-bundled) leave room for them.
+
+**[`<AsPresetPicker>`](https://ui.atscript.dev/tables/presets)** is a menu of views: filters, columns and groups under a name. Some are yours, such as "This month", and users can save their own. Give `<AsTableRoot>` a `preset` with the address where the saved ones are kept. An OData service has no place for them, so choose one:
+
+- **On a Moost server of yours**, in a table of your own database, so that users have them on every device: [the endpoint](https://ui.atscript.dev/tables/server-presets). A browser app can use it too, since the client sends each address that is not OData [to your own server](./browser-client).
+- **In the user's browser**, without a server: a small client that reads and writes `localStorage`. The demo apps do that in [`saved-views.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/lib/saved-views.ts), about 60 lines to copy. The views then stay in that one browser.
 
 ## What goes over the wire {#wire}
 
