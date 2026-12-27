@@ -12,6 +12,10 @@ How much did we sell, in which country, in which month? One page of [Atscript UI
 
 It works in Vue and React, and on [both hosts](./#two-hosts-one-core): in the browser, and with a Moost server in between.
 
+::: tip See it live
+Sales in the demo apps is such a page: click a country, and the tiles, the other charts and the table follow. It runs in the [browser app in Vue](https://browser.demo.odata.atscript.dev/sales), the [one in React](https://react.demo.odata.atscript.dev/sales) and the [Moost server app](https://moost.demo.odata.atscript.dev/sales). Code: [`SalesScreen.vue`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/screens/SalesScreen.vue), [`sales-screen.tsx`](https://github.com/moostjs/atscript-odata-demo-react/blob/main/src/screens/sales-screen.tsx).
+:::
+
 ## What the service must offer {#service}
 
 - **OData v4, with `$apply` for the entity set.** `$apply` is OData's request for groups and sums. The `$metadata` says that a set takes it, with the annotation `Aggregation.ApplySupported`. SAP® RAP services usually have it for all their sets. In SAP CAP you add it to an entity, as `@Aggregation.ApplySupported`.

@@ -4,7 +4,7 @@ outline: deep
 
 # Browser App in React
 
-The Coffees and Orders screens of the [browser client app](./browser), written in React over the same service. The page talks OData v4 to the service itself, with no server of your own. This walkthrough shows what is React in the app. The code is shortened; each part links to its file.
+The Coffees, Orders and Sales screens of the [browser client app](./browser), written in React over the same service. The page talks OData v4 to the service itself, with no server of your own. This walkthrough shows what is React in the app. The code is shortened; each part links to its file.
 
 [Open the app](https://react.demo.odata.atscript.dev/) · [Source: atscript-odata-demo-react](https://github.com/moostjs/atscript-odata-demo-react)
 
