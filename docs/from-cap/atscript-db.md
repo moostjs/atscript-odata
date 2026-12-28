@@ -40,7 +40,7 @@ You don't write the model from scratch. Step 2's generated [Atscript model](/gui
 cp 2_atscript_moost/src/generated/catalog.as 3_atscript_full/src/models/bookshop.as
 ```
 
-In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): of the copy's 104 lines of code, 12 went and 15 came, in six groups. They follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
+In [`bookshop.as`](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/src/models/bookshop.as), each changed line says what it was (`// was: …`): of the copy's 104 lines of code, 12 went and 16 came, in six groups. They follow; [the step's README](https://github.com/moostjs/atscript-odata-from-cap/blob/main/3_atscript_full/README.md#the-model-the-generated-types-made-into-tables) has the whole diff.
 
 ### Dropping the OData service's space {#drop-the-space}
 
@@ -106,6 +106,8 @@ The search box sends `$search`. Atscript DB looks the words up in this index, [`
 - **For part of a word on SQLite,** its built-in `trigram` tokenizer finds it from three characters on (`Emm` finds Emma), without stemming: give the index a language and map that language to it, `createAdapter(file, { ftsTokenizers: { english: "trigram" } })` ([tokenizers](https://db.atscript.dev/adapters/sqlite#fulltext-trigram)). It's SQLite only, and the example doesn't use it.
 - **The other databases** match words in their own way: see [full-text search](https://db.atscript.dev/search/).
 
+**The author picker in the form** finds a name by its start: `Her` finds Herman Melville, `Mel` finds nothing. SAP CAP found any part of it. Put [`@db.column.searchable`](https://db.atscript.dev/search/fallback) above `name` in `Authors`, and the picker finds any part here too.
+
 ### UI hints that now live in the model {#ui-hints-in-the-model}
 
 ```diff
@@ -114,7 +116,7 @@ The search box sends `$search`. Atscript DB looks the words up in this index, [`
      price: decimal
 ```
 
-Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file they can't edit. This file is yours, so the hints sit in it: the form leaves out the key and the audit fields, the widths of the title and the names ([`@ui.table.width`](/guide/annotations#ui-table-width)), the author picker's single column, and the message for a missing price ([`@expect.message`](/guide/annotations#expect-message)). Step 3 has no `catalog.ui.as`.
+Steps 1 and 2 keep their UI hints in `catalog.ui.as`, next to a generated file they can't edit. This file is yours, so the hints sit in it: the form leaves out the key and the audit fields, the widths of the title, the genre and the names ([`@ui.table.width`](/guide/annotations#ui-table-width)), the Author filter's single column, and the message for a missing price ([`@expect.message`](/guide/annotations#expect-message)). Step 3 has no `catalog.ui.as`.
 
 ### What stays as generated in the copy {#what-stays}
 

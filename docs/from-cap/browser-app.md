@@ -157,12 +157,15 @@ annotate Books {
     @ui.table.width '28ch'
     title
 
+    @ui.table.width '12ch'
+    genre_code
+
     @expect.message 'Enter a price'
     price
 }
 ```
 
-- [`@ui.table.width '28ch'`](/guide/annotations#ui-table-width): a wider title column.
+- [`@ui.table.width`](/guide/annotations#ui-table-width): a wider title column, and a narrower one for the genre, so that Restock stays in view beside an open book.
 - [`@expect.message`](/guide/annotations#expect-message): a missing price in plain words. SAP CAP's `@mandatory` made the price required, and the validator's own message reads too technical.
 
 SAP Fiori® elements annotations (`@UI.LineItem`, …) aren't read: you lay out the screens here. `src/api.ts` imports this file before the types are used ([Enrich the generated types](/guide/generating-models#enrich-the-generated-types)).
