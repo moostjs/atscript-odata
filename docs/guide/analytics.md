@@ -162,6 +162,7 @@ Show it in place of the app's first page: import `./SalesPage.vue` in `src/main.
 - **The user chooses the period**, in the filter "Ordered on". While none is chosen, the tiles show the numbers of all time without a change, and the line above them says "Choose a period to compare it with an earlier one." Your page can also [open with a period](https://ui.atscript.dev/tables/kpis#page).
 - **`queryRows`** is `false`, because this page shows no single rows. The orders behind a group load when the user opens it.
 - **A chart by month** takes `{ field: "orderMonth", period: "month" }` for `by`. The month is a text in the service, `2026-12`, and `period` says what it is: the chart shows columns in the order of time and writes "December 2026".
+- **The user asks a chart another question** when you name what it may show: with `name="main"` and `totalChoices` the title of the chart is a menu, for example Revenue, Orders and Average order by month. Each choice is one more total from the service. See [charts](https://ui.atscript.dev/tables/charts#choices).
 - **The orders of a group** open in a dialog. With `groupRows="inside"` (Vue: `group-rows="inside"`) the first ones open in the table, right under their group. What a click on an order does, you decide with [`onMainAction`](https://ui.atscript.dev/tables/totals#rows-inside) (Vue: `@main-action`), for example open the page of the order.
 - **Without a connection** the page keeps its numbers, says "Offline, data from 14:05" and loads again when the service is back. You write nothing for that.
 
@@ -189,10 +190,22 @@ Both come with Atscript UI and work over an OData service without changes to it.
 
 **[`<AsExportButton>`](https://ui.atscript.dev/tables/export)** writes an Excel file with the groups, their totals and the filters. In its dialog the user can take the single orders instead, or both. The file has all levels of the table, also those that are closed on the page, so each group with groups in it is one more request to the service. Three levels in the demo, country, café and month, are 36 requests. The browser client puts them into a few `$batch` calls. On a Moost server, let your [request limit](https://aooth.moost.org/moost/rate-limit-bundled) leave room for them; a read that meets the limit is asked again by itself, three times at most.
 
-**[`<AsPresetPicker>`](https://ui.atscript.dev/tables/presets)** is a menu of views: filters, columns and groups under a name. Some are yours, such as "This month", and users can save their own. Give `<AsTableRoot>` a `preset` with the address where the saved ones are kept. An OData service has no place for them, so choose one:
+**[`<AsPresetPicker>`](https://ui.atscript.dev/tables/presets)** is a menu of views: filters, columns and groups under a name. Some are yours, such as "This month", and users can save their own. Give `<AsTableRoot>` a `preset` that says where the saved ones are kept. An OData service has no place for them, so choose one:
 
 - **On a Moost server of yours**, in a table of your own database, so that users have them on every device: [the endpoint](https://ui.atscript.dev/tables/server-presets). A browser app can use it too, since the client sends each address that is not OData [to your own server](./browser-client).
-- **In the user's browser**, without a server: a small client that reads and writes `localStorage`. The demo apps do that in [`saved-views.ts`](https://github.com/moostjs/atscript-odata-demo-browser/blob/main/src/lib/saved-views.ts), about 60 lines to copy. The views then stay in that one browser.
+- **In the user's browser**, without a server. The demo apps do that. The views then stay in that one browser, and Safari deletes them when the user has not come back for a while: [what your users should know](https://ui.atscript.dev/tables/browser-presets).
+
+::: code-group
+
+```ts [Vue]
+const preset = { app: "my-app", tableKey: "sales", store: browserPresets() }; // <AsTableRoot :preset="preset">
+```
+
+```tsx [React]
+const PRESET = { app: "my-app", tableKey: "sales", store: browserPresets() }; // <AsTableRoot preset={PRESET}>
+```
+
+:::
 
 ## What goes over the wire {#wire}
 

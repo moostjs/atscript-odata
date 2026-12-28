@@ -9,8 +9,8 @@ catalog:
   "@atscript/db-client": ^0.1.267
   "@atscript/moost-db": ^0.1.267
   "@atscript/typescript": ^0.2.68
-  "@atscript/ui": ^0.1.255
-  "@atscript/ui-table": ^0.1.255
+  "@atscript/ui": ^0.1.256
+  "@atscript/ui-table": ^0.1.256
   "@moostjs/event-http": ^0.7.47
   "@types/node": ^24
   "@uniqu/core": ^0.6.3
