@@ -60,6 +60,8 @@ A client of a live service connects before its first call (see [`ODataClientOpti
 | `action()`, `getActionForm()`, `availableActions()`, `$actions` on reads | The operations bound to the set's type, with `operations` (see below)                                                                        |
 | `getActionFormTexts()`                                                   | `undefined`: the forms carry their labels                                                                                                    |
 
+The first `meta()` after `invalidateMeta()` asks the service whether it is there: one `HEAD` of its root, sent once for all clients that ask at the same moment, with the session and headers of a data call. Any answer will do, also a refusal (`401`, `404`, `500`), since the reads that follow say what is wrong. Without an answer `meta()` rejects with a `TransportError`, and for a `502`, `503` or `504` with the `ClientError` a read would get; the next `meta()` asks again. `getValidator()` and the writes do not ask.
+
 **Actions.** With the service's [`operations`](#odataclientoptions) (the factory passes them), the operations of the live service bound to the set's type are the client's db actions, as a Moost server's generated base declares them (see [Operations in the Browser](/guide/operations-browser)):
 
 - `meta().actions`: one per operation, named by its key in `ops` (the local name), `level` `rows` or `table`, `processor: "backend"`, `label` the `@meta.label` of its live `<Name>Params` type (else the name), `inputForm` where that type has properties, `value` `<url>/actions/<name>` (nothing is fetched from it).

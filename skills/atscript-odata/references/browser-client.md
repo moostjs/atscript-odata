@@ -107,15 +107,15 @@ const { sales } = await odata.connect();
 
 ## What the client does
 
-| `Client` member                                                       | `ODataClient`                                                          |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()`          | Built from the live model; same shape as Moost DB `/meta`              |
-| `query()`, `count()`, `pages()`, `one()`                              | OData reads; `one()` → `null` for a missing entity                     |
-| `insert()`, `update()`, `replace()`, `remove()`                       | OData writes where allowed ([writes.md](writes.md))                    |
-| `preflight(data, mode)`                                               | A write's checks, no request ([writes.md](writes.md#preflight))        |
-| `aggregate()`                                                         | One v4 `$apply` ([aggregation.md](aggregation.md))                     |
-| `geoSearch()`, `geoPages()`, `actionOnQuery()`, `countActionTarget()` | Reject: `ClientError` 400 `NOT_SUPPORTED`                              |
-| `action()`, `getActionForm()`, `availableActions()`, `$actions`       | The set's bound operations: see [operations.md](operations.md#browser) |
+| `Client` member                                                       | `ODataClient`                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()`          | Built from the live model, no request; same shape as Moost DB `/meta`. The first `meta()` after `invalidateMeta()` sends one `HEAD` of the service root: rejects with `TransportError` or `ClientError` 502/504 when the service is gone, any other answer is fine |
+| `query()`, `count()`, `pages()`, `one()`                              | OData reads; `one()` → `null` for a missing entity                                                                                                                                                                                                                 |
+| `insert()`, `update()`, `replace()`, `remove()`                       | OData writes where allowed ([writes.md](writes.md))                                                                                                                                                                                                                |
+| `preflight(data, mode)`                                               | A write's checks, no request ([writes.md](writes.md#preflight))                                                                                                                                                                                                    |
+| `aggregate()`                                                         | One v4 `$apply` ([aggregation.md](aggregation.md))                                                                                                                                                                                                                 |
+| `geoSearch()`, `geoPages()`, `actionOnQuery()`, `countActionTarget()` | Reject: `ClientError` 400 `NOT_SUPPORTED`                                                                                                                                                                                                                          |
+| `action()`, `getActionForm()`, `availableActions()`, `$actions`       | The set's bound operations: see [operations.md](operations.md#browser)                                                                                                                                                                                             |
 
 ## Rules
 

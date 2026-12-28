@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.37 (2026-12-28)
+
+A page of the browser client notices that the OData service is gone, and that it is back. Peer dependencies stay as in 0.0.36. Built and tested on Atscript 0.2.67, Atscript DB 0.1.265, Atscript UI 0.1.253, uniqu 0.6.3, Moost 0.7.45 and Wooks 0.8.35.
+
+### Fixed
+
+- Browser client: the first `meta()` after `invalidateMeta()` asks the service whether it is there, with one `HEAD` of its root for all clients that ask at the same moment. It was answered in the browser without a request. Atscript UI asks in this way, from 0.1.254 on, whether a lost connection is back: with the browser client it always heard yes, so the page did not notice that the service was gone. Any answer of the service will do, also a `401` or `404`; without one `meta()` rejects with a `TransportError`, and for a `502`, `503` or `504` with the `ClientError` a read would get. **What it costs:** nothing on a normal page load, and one small request per service on the first load after `resetMetaCache()` of Atscript UI, for example at sign-out. **What to do:** upgrade. If a proxy or gateway of yours lists the requests it lets through, allow `HEAD` on the root of the service: a write with a CSRF token needs it already.
+
 ## 0.0.36 (2026-12-27)
 
 A write can leave out the fields your service does not know, a page learns how long a busy or closed service asks it to wait, and a request too large for the service says so. Peer dependencies stay as in 0.0.35. Built and tested on Atscript 0.2.67, Atscript DB 0.1.263, Atscript UI 0.1.253, uniqu 0.6.3, Moost 0.7.45 and Wooks 0.8.35.

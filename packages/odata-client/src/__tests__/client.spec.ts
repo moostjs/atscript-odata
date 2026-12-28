@@ -20,6 +20,7 @@ import {
 } from "../index";
 import {
   distinctPager,
+  empty,
   features,
   fixture,
   gateway,
@@ -1050,7 +1051,7 @@ describe("meta and validator", () => {
   });
 
   it("rebuilds the metadata after invalidateMeta, picking up an enriched type", async () => {
-    const { client, types } = customers([]);
+    const { client, types } = customers([empty(200)]);
     const before = await client.meta();
     const etag = client.metaEtag();
     types.Customer!.metadata.set("meta.label", "Business partner");

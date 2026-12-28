@@ -27,6 +27,7 @@ import {
 } from "../index";
 import { compileService, generateService, removeCompiled } from "./compile";
 import {
+  empty,
   fixture,
   fixtureXml,
   gateway,
@@ -159,14 +160,14 @@ describe("createODataClientFactory: routing", () => {
   });
 
   it("builds the metadata and the validator of a set once for all its clients", async () => {
-    const { factory } = ordersFactory();
+    const { factory } = ordersFactory([empty(200)]);
     const client = (set: string) => factory(`/odata/orders/${set}`);
     const meta = await client("OrderSet").meta();
     const validator = await client("OrderSet").getValidator();
     expect(await client("OrderSet").meta()).toBe(meta);
     expect(await client("OrderSet").getValidator()).toBe(validator);
     expect(await client("CustomerSet").meta()).not.toBe(meta);
-    // `invalidateMeta()` has it built again, for every client of the set.
+    // `invalidateMeta()` has it built again, for every client of the set, once the service answers.
     const other = client("OrderSet");
     client("OrderSet").invalidateMeta();
     expect(other.metaEtag()).toBeUndefined();
@@ -693,7 +694,7 @@ describe("atscript-ui's meta cache", () => {
   });
 
   it("creates a new client after the cache is reset", async () => {
-    const { factory } = ordersFactory();
+    const { factory } = ordersFactory([empty(200)]);
     const created = inBrowser(factory);
     const url = "/odata/orders/OrderSet";
     const entry = getMetaEntry(url);

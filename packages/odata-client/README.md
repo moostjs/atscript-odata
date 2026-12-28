@@ -151,16 +151,16 @@ The value-help services are in the generated model module: register the service 
 
 ## What works
 
-| `Client` member                                              | `ODataClient`                                                                                                          |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()` | Built from the service model and the entity set's type                                                                 |
-| `query()`, `count()`, `pages()`, `one()`                     | OData reads; `one()` resolves `null` for a missing entity                                                              |
-| `insert()`, `update()`, `replace()`, `remove()`              | OData writes, where the service allows them (see below)                                                                |
-| `preflight()`                                                | The checks of a write, without the request (see [Checking a write](https://odata.atscript.dev/guide/writes#preflight)) |
-| `aggregate()`                                                | One OData v4 `$apply` request (see below)                                                                              |
-| `geoSearch()`, `geoPages()`                                  | Reject: `ClientError` 400, code `NOT_SUPPORTED`                                                                        |
-| `action()`, `getActionForm()`, `availableActions()`          | The service's operations bound to the set (see below)                                                                  |
-| `actionOnQuery()`, `countActionTarget()`                     | Reject: `ClientError` 400, code `NOT_SUPPORTED`                                                                        |
+| `Client` member                                              | `ODataClient`                                                                                                                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `meta()`, `metaEtag()`, `invalidateMeta()`, `getValidator()` | Built from the service model and the entity set's type; the first `meta()` after `invalidateMeta()` asks the service whether it is there |
+| `query()`, `count()`, `pages()`, `one()`                     | OData reads; `one()` resolves `null` for a missing entity                                                                                |
+| `insert()`, `update()`, `replace()`, `remove()`              | OData writes, where the service allows them (see below)                                                                                  |
+| `preflight()`                                                | The checks of a write, without the request (see [Checking a write](https://odata.atscript.dev/guide/writes#preflight))                   |
+| `aggregate()`                                                | One OData v4 `$apply` request (see below)                                                                                                |
+| `geoSearch()`, `geoPages()`                                  | Reject: `ClientError` 400, code `NOT_SUPPORTED`                                                                                          |
+| `action()`, `getActionForm()`, `availableActions()`          | The service's operations bound to the set (see below)                                                                                    |
+| `actionOnQuery()`, `countActionTarget()`                     | Reject: `ClientError` 400, code `NOT_SUPPORTED`                                                                                          |
 
 Rows come in the order an atscript-db backend over the same service returns them: a sort gets the
 key properties it leaves out appended in the direction of its last key, and `pages()` without a

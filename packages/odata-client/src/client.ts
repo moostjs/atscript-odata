@@ -56,6 +56,7 @@ import {
   versionMismatch,
   type ODataClientErrorContext,
 } from "./errors";
+import { askService, moment } from "./ask-service";
 import { joinBatch, type BatchTicket, type CallEngine, type ODataClientCallOptions } from "./batch";
 import { ignoredFields, type IgnoredFields } from "./ignored";
 import { buildMeta } from "./meta";
@@ -190,6 +191,19 @@ interface SharedMeta {
   ignored?: IgnoredFields | null;
   /** Takes the unknown fields out that the type drops; `null`: it drops none. */
   dropUnknown?: UnknownFields | null;
+  /** The {@link moment} of the last `invalidateMeta()`: `meta()` asks the service after it. */
+  staleSince?: number;
+}
+
+/** Gives up what was built for a target: `invalidateMeta()` at the moment `since`. */
+function giveUp(shared: SharedMeta, since: number): void {
+  delete shared.meta;
+  delete shared.etag;
+  delete shared.validator;
+  delete shared.ignored;
+  delete shared.dropUnknown;
+  // A client that connects late may bring an earlier moment than another has set.
+  shared.staleSince = Math.max(since, shared.staleSince ?? 0);
 }
 
 /** The {@link SharedMeta} of a type: that of the target the type was last settled in. */
@@ -361,6 +375,8 @@ class ODataEntityClient implements ClientLike<
   private described?: EntitySetDescription;
   /** Known once the client is connected. */
   private shared?: SharedMeta;
+  /** The {@link moment} of an `invalidateMeta()` before that. */
+  private staleSince?: number;
   private loadedActions?: SetAction[];
 
   constructor(options: ODataClientOptions) {
@@ -404,6 +420,7 @@ class ODataEntityClient implements ClientLike<
   private settle(target: ODataClientTarget): void {
     this.target = target;
     this.shared = sharedMeta(target, this.entitySet, this.url);
+    if (this.staleSince !== undefined) giveUp(this.shared, this.staleSince);
     this.token = versionTokenOf(target.type);
     this.errorContext = { ...this.errorContext, model: target.service.model };
   }
@@ -613,10 +630,31 @@ class ODataEntityClient implements ClientLike<
 
   // ── Metadata ───────────────────────────────────────────────────────────────────────────────
 
-  /** Built once for all clients of the target, until `invalidateMeta()` of one of them. */
+  /**
+   * Built once for all clients of the target, until `invalidateMeta()` of one of them. After that,
+   * the service is asked first whether it is there ({@link askService}), as a db-client asks its
+   * server anew: Atscript UI finds out in this way that a connection is lost or back.
+   */
   meta(): Promise<MetaResponse> {
     const { shared } = this;
     if (!shared) return this.ready().then(() => this.meta());
+    const { staleSince } = shared;
+    const asked =
+      staleSince === undefined
+        ? undefined
+        : askService(this.service, staleSince, () => this.init(undefined));
+    if (!asked) return this.builtMeta();
+    return asked.then(
+      () => this.meta(),
+      (error: unknown) => {
+        throw toClientError(error, this.errorContext);
+      },
+    );
+  }
+
+  /** The metadata without a question to the service: what the client's own checks need. */
+  private builtMeta(): Promise<MetaResponse> {
+    const shared = this.shared!;
     if (shared.meta) return shared.meta;
     try {
       const meta = buildMeta({
@@ -646,13 +684,9 @@ class ODataEntityClient implements ClientLike<
   }
 
   invalidateMeta(): void {
-    const { shared } = this;
-    if (!shared) return;
-    delete shared.meta;
-    delete shared.etag;
-    delete shared.validator;
-    delete shared.ignored;
-    delete shared.dropUnknown;
+    const since = moment();
+    if (this.shared) giveUp(this.shared, since);
+    else this.staleSince = since;
   }
 
   async getValidator(): Promise<ClientValidator> {
@@ -661,7 +695,7 @@ class ODataEntityClient implements ClientLike<
     if (!shared.validator) {
       // Loaded on demand, as db-client does, to keep the validator out of an app's first chunk.
       const loading: Promise<ClientValidator> = Promise.all([
-        this.meta(),
+        this.builtMeta(),
         import("@atscript/db-client/validator"),
       ])
         .then(([meta, { createClientValidator }]) => createClientValidator(meta))
@@ -963,7 +997,7 @@ class ODataEntityClient implements ClientLike<
     validator.validate(prepared, mode);
     const shared = this.shared!;
     if (shared.dropUnknown === undefined) {
-      shared.dropUnknown = unknownFields(this.type, validator, await this.meta()) ?? null;
+      shared.dropUnknown = unknownFields(this.type, validator, await this.builtMeta()) ?? null;
     }
     return shared.dropUnknown ? shared.dropUnknown(prepared, mode) : prepared;
   }
