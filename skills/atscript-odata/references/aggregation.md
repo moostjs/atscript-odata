@@ -101,7 +101,7 @@ annotate Order {
 
 - Import that `.as` file before the types are used: in the module that creates the client factory, or at the top of the Moost server's entry. A Moost server then refuses groups by unmarked fields (`FIELD_NOT_PERMITTED`).
 - No periods: an `Edm.DateTimeOffset` makes no groups; group by a day or a month field of the service. A chart over a text month (`2026-12`) needs `:by="{ field: 'orderMonth', period: 'month' }"`: columns in the order of time.
-- `<AsChart name="main" by="…" :total-choices="[…]">`: the title is a menu of totals; `:by-choices` does the same for the groups. The choice is in the address and in saved views.
+- `<AsChart name="main" by="…" :total-choices="[…]">`: the title is a menu of totals, each a field, `{ fn, field }` or `{ total, label }` with your own word; `:by-choices` does the same for the groups. The choice is in the address and in saved views.
 - `<AsAnalyticalTable group-rows="inside">` opens the first rows of a group in the table (default: a dialog); `@main-action` / `onMainAction` of the root opens a row's page.
 - A lost connection: loaded numbers stay with "Offline, data from …", and the page loads again by itself.
 - `<AsKpis compare="before" date="orderDate">` compares with the period before (`"year"`: the same days last year; `false`: nothing). `date` is an `Edm.Date` (whole days) or `Edm.DateTimeOffset` (to the minute) of the same set; name it when the set has more than one; it needs no mark. No change is shown while the user has chosen no period on it (all time), and none ever for a text month or a date whose `FilterExpressionRestrictions` allow only single values. No small line of the last months: that needs groups by month.
